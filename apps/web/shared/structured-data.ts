@@ -242,7 +242,7 @@ export const courseNode = (site: string, course: CourseLevel): Node => ({
   },
   hasCourseInstance: {
     "@type": "CourseInstance",
-    courseMode: "Onsite",
+    courseMode: course.online ? ["Onsite", "Online"] : "Onsite",
     // One 1.5-hour session a week, for the 6 weeks at the floor of the 6–8
     // week range. courseWorkload is the total; the schedule is the rhythm.
     courseWorkload: isoDuration(SESSION_HOURS * MODULE_WEEKS_MIN),

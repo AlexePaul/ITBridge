@@ -12,6 +12,8 @@ export interface CourseLevel {
   topics: string;
   /** The technologies and subjects taught, for structured data. */
   teaches: string[];
+  /** Also taught online. Absent everywhere else: the courses are held in the room. */
+  online?: true;
 }
 
 export const COURSE_LEVELS: CourseLevel[] = [
@@ -112,6 +114,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
       "Probleme tip pentru Bacalaureat, algoritmi de concurs, timp și strategie de examen, " +
       "feedback și corecții la fiecare ședință.",
     teaches: ["Bacalaureat informatică", "Algoritmi de concurs", "Strategie de examen"],
+    online: true,
   },
 ];
 
@@ -122,6 +125,15 @@ export const COURSE_LEVELS: CourseLevel[] = [
  * is the one that would drift.
  */
 export const SUBJECTS_COVERED = [...new Set(COURSE_LEVELS.flatMap((course) => course.teaches))];
+
+/**
+ * Where the teaching happens, in one sentence, quoted wherever a page answers
+ * "is it online?". The exception is derived from the level that carries the
+ * flag, so the sentence and the structured data cannot name different courses.
+ */
+export const ONLINE_NOTE =
+  "Cursurile se țin la sală, la cele două locații. Singura excepție sunt meditațiile pentru " +
+  "Bacalaureat, care se pot face și online.";
 
 /** What a module costs and how long it runs — stated once, quoted everywhere. */
 export const PRICE_ONE_CHILD = 350;

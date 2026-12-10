@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { COURSE_LEVELS } from "../shared/courses";
 import { findGuide, GUIDES } from "../shared/guides";
 import {
   CONTENT_UPDATED_ISO,
@@ -9,7 +10,7 @@ import {
   pageUpdated,
   PUBLIC_PAGES,
 } from "../shared/seo";
-import { articleNode, ids, schoolGraph, webPageNode } from "../shared/structured-data";
+import { articleNode, courseNode, ids, schoolGraph, webPageNode } from "../shared/structured-data";
 
 const site = "https://itbridgeschool.com";
 
@@ -63,5 +64,20 @@ describe("articleNode", () => {
     expect(node.headline).toBe(seo.title.split(" | ")[0]);
     expect(node.datePublished).toBe(GUIDES[0]!.published);
     expect(node.dateModified).toBe(pageUpdated(seo));
+  });
+});
+
+describe("online teaching", () => {
+  it("is offered for the Bacalaureat level and for nothing else", () => {
+    const mode = (slug: string) => {
+      const course = COURSE_LEVELS.find((level) => level.slug === slug)!;
+      const instance = courseNode(site, course).hasCourseInstance as { courseMode: unknown };
+      return instance.courseMode;
+    };
+    expect(COURSE_LEVELS.filter((level) => level.online).map((level) => level.slug)).toEqual([
+      "pregatire-bacalaureat",
+    ]);
+    expect(mode("pregatire-bacalaureat")).toEqual(["Onsite", "Online"]);
+    expect(mode("clasa-3-4")).toBe("Onsite");
   });
 });

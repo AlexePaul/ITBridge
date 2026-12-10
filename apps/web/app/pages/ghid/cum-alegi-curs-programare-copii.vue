@@ -121,7 +121,10 @@
           mâinile, iar copilul nu are alt tab deschis.
         </p>
         <p class="body-text measure-wide">
-          La noi: cursurile se țin la sală, la cele două locații.
+          La noi: cursurile se țin la sală, la cele două locații. Singura excepție sunt
+          <NuxtLink to="/cursuri/bac-informatica" class="link"
+            >meditațiile pentru Bacalaureat</NuxtLink
+          >, care se pot face și online.
         </p>
       </section>
 
@@ -204,7 +207,8 @@ const faq = [
   {
     question: "Unde se țin cursurile IT Bridge School?",
     answer:
-      "La sală, în două locații din București: Drumul Taberei (Sector 6) și Străulești (Sector 1).",
+      "La sală, în două locații din București: Drumul Taberei (Sector 6) și Străulești (Sector " +
+      "1). Meditațiile pentru Bacalaureat se pot face și online.",
   },
 ];
 

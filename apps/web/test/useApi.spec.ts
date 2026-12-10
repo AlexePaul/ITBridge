@@ -212,7 +212,10 @@ describe("useApi — rotating refresh tokens", () => {
         issued += 1;
         tokenStore.refreshToken = `refresh-${issued}`;
         unauthorized = false;
-        return Promise.resolve({ accessToken: `acces-${issued}`, refreshToken: `refresh-${issued}` });
+        return Promise.resolve({
+          accessToken: `acces-${issued}`,
+          refreshToken: `refresh-${issued}`,
+        });
       }
       if (unauthorized) return Promise.reject(httpError(401));
       return Promise.resolve({ ok: true });

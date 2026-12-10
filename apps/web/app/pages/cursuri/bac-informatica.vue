@@ -10,7 +10,8 @@
         ale IT Bridge School: pe Valea Oltului, în Drumul Taberei, și pe Șoseaua
         București-Târgoviște, în Străulești. Probleme tip din variantele de examen, scrise în C++,
         timp și strategie, corecturi la fiecare ședință. Se predă la {{ levelsLine }}, o ședință de
-        1,5 ore pe săptămână, {{ PRICE_ONE_CHILD }} lei pe lună.
+        1,5 ore pe săptămână, {{ PRICE_ONE_CHILD }} lei pe lună. Meditațiile pentru Bacalaureat se
+        pot face și online.
       </p>
       <p class="note">Actualizat: {{ CONTENT_UPDATED }}</p>
       <div class="actions">
@@ -149,6 +150,14 @@ const faq = [
       "Nivelul de clasa 9–12 acoperă programa de liceu de la început; nivelul de pregătire " +
       "pentru Bacalaureat e pentru ultimul an, când se lucrează numai pe variante. Un elev de a " +
       "XI-a care vrea să înceapă devreme intră la 9–12.",
+  },
+  {
+    // The one course the school also teaches online; every other page says
+    // "la sală", so this is the page that has to carry the exception.
+    question: "Se poate și online?",
+    answer:
+      "Da. Meditațiile pentru Bacalaureat se pot face și online, nu doar la sală. E singurul " +
+      "curs la care există varianta asta; celelalte niveluri se țin la cele două locații.",
   },
   {
     question: "În ce limbaj se lucrează?",

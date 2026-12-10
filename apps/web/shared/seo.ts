@@ -225,12 +225,12 @@ const SUBJECT_PAGES: PageSeo[] = [
     // 40–47, and the word was in the lede but not in the title.
     title: "Pregătire și meditații BAC informatică, București | IT Bridge School",
     description:
-      "Meditații pentru Bacalaureatul la informatică, în grupe mici, la Drumul Taberei și " +
-      `Străulești: variante de examen, C++, timp și strategie, corecturi la fiecare ședință. ` +
+      "Meditații pentru Bacalaureatul la informatică, în grupe mici, la Drumul Taberei, la " +
+      `Străulești sau online: variante de examen, C++, timp și strategie, corecturi pe loc. ` +
       `${PRICE_ONE_CHILD} lei pe lună.`,
     summary:
       "Meditații pentru BAC la informatică: cum arată o ședință, cine predă, la ce nivel, la " +
-      "ambele locații.",
+      "ambele locații sau online.",
     priority: 0.8,
   },
 ];

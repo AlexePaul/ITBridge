@@ -97,7 +97,7 @@
           La IT Bridge School, pregătirea pentru BAC e un nivel separat: variante de examen
           rezolvate cap-coadă în C++, timp și strategie, corecturi la fiecare ședință, în grupe
           mici. O ședință de 1,5 ore pe săptămână, {{ PRICE_ONE_CHILD }} lei pe lună, la Drumul
-          Taberei și la Străulești. Detaliile sunt pe pagina de
+          Taberei, la Străulești sau online. Detaliile sunt pe pagina de
           <NuxtLink to="/cursuri/bac-informatica" class="link"
             >pregătire pentru Bacalaureat</NuxtLink
           >.

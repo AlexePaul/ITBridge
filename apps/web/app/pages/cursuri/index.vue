@@ -183,7 +183,7 @@ import { useReveal } from "~/composables/useReveal";
 import { useSeo } from "~/composables/useSeo";
 import { useJsonLd } from "~/composables/useJsonLd";
 import { SCHOOL_LOCATIONS, SCHOOL_PHONE, SCHOOL_PHONE_HREF } from "#shared/school";
-import { COURSE_LEVELS, PRICE_ONE_CHILD, PRICE_TWO_CHILDREN } from "#shared/courses";
+import { COURSE_LEVELS, ONLINE_NOTE, PRICE_ONE_CHILD, PRICE_TWO_CHILDREN } from "#shared/courses";
 import { SUBJECTS, courseSubjects, subjectAges } from "#shared/subjects";
 import { CONTENT_UPDATED, pageSeo } from "#shared/seo";
 import { TESTIMONIALS } from "#shared/testimonials";
@@ -283,7 +283,7 @@ const faq = [
     question: "Unde au loc cursurile?",
     answer:
       `În două locații din București: ${SCHOOL_LOCATIONS.map((location) => location.street).join(" și ")}. ` +
-      "Alegi locația mai convenabilă la înscriere.",
+      `Alegi locația mai convenabilă la înscriere. ${ONLINE_NOTE}`,
   },
   {
     question: "Ce se întâmplă la o ședință?",
