@@ -14,6 +14,7 @@
           <p class="kicker">Pagini</p>
           <div class="footer-links">
             <NuxtLink to="/cursuri" class="footer-link">Cursuri IT și înscrieri</NuxtLink>
+            <NuxtLink to="/ghid" class="footer-link">Ghiduri pentru părinți</NuxtLink>
             <NuxtLink to="/despre-noi" class="footer-link">Despre noi</NuxtLink>
             <NuxtLink to="/contact" class="footer-link">Contact</NuxtLink>
           </div>

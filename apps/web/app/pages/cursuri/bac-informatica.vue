@@ -6,13 +6,13 @@
         Meditații pentru Bacalaureatul la informatică, în Drumul Taberei și Străulești
       </h1>
       <p class="lede">
-        Pregătire pentru proba de informatică de la Bacalaureat, în grupe mici, la cele două săli
-        ale IT Bridge School: pe Valea Oltului, în Drumul Taberei, și pe Șoseaua
+        Pregătire pentru proba de informatică de la Bacalaureat, individual sau în grupă mică, la
+        cele două săli ale IT Bridge School: pe Valea Oltului, în Drumul Taberei, și pe Șoseaua
         București-Târgoviște, în Străulești. Probleme tip din variantele de examen, scrise în C++,
-        timp și strategie, corecturi la fiecare ședință. Se predă la {{ levelsLine }}, o ședință de
-        1,5 ore pe săptămână, {{ PRICE_ONE_CHILD }} lei pe lună.
+        timp și strategie, corecturi la fiecare ședință. Se predă la {{ levelsLine }}.
+        {{ BAC_FORMAT_NOTE }} Meditațiile pentru Bacalaureat se pot face și online.
       </p>
-      <p class="note">Actualizat: {{ CONTENT_UPDATED }}</p>
+      <p class="note">Actualizat: {{ updated }}</p>
       <div class="actions">
         <a :href="SCHOOL_PHONE_HREF" class="btn btn-primary tnum">{{ SCHOOL_PHONE }}</a>
         <NuxtLink to="/cursuri" class="btn btn-ghost">Toate nivelurile</NuxtLink>
@@ -35,10 +35,10 @@
         <div>
           <h3 class="block-title">De la pseudocod la program</h3>
           <p class="body-text">
-            Cele trei subiecte cer lucruri diferite: să citești un algoritm în pseudocod și să spui
-            ce face, să scrii unul de mână, să scrii un program întreg în C++. Se lucrează pe toate
-            trei, în ordinea în care apar la examen, și pe timp, fiindcă la BAC timpul e parte din
-            problemă.
+            Cele trei subiecte cer lucruri diferite: unul e de tip grilă, la al doilea trebuie să
+            înțelegi cod gata scris și să spui ce face, la al treilea scrii tu cod, de mână. Se
+            lucrează pe toate trei, în ordinea în care apar la examen, și pe timp, fiindcă la BAC
+            timpul e parte din problemă.
           </p>
         </div>
       </div>
@@ -99,8 +99,8 @@
     <section class="section-close" data-reveal>
       <h2 class="block-title">Spune-ne în ce clasă e și când dă examenul</h2>
       <p class="body-text measure-wide">
-        Sună-ne și îți spunem ce grupe de pregătire se formează la locația mai apropiată de tine, de
-        când și la ce oră.
+        Sună-ne și stabilim împreună când începe și la ce oră: individual, la sală sau online, ori
+        într-o grupă, dacă se formează una la locația mai apropiată de tine.
       </p>
       <div class="actions">
         <a :href="SCHOOL_PHONE_HREF" class="btn btn-primary tnum">{{ SCHOOL_PHONE }}</a>
@@ -115,8 +115,13 @@ import { useReveal } from "~/composables/useReveal";
 import { useSeo } from "~/composables/useSeo";
 import { useJsonLd } from "~/composables/useJsonLd";
 import { SCHOOL_LOCATIONS, SCHOOL_PHONE, SCHOOL_PHONE_HREF } from "#shared/school";
-import { PRICE_ONE_CHILD, PRICE_TWO_CHILDREN } from "#shared/courses";
-import { CONTENT_UPDATED, pageSeo } from "#shared/seo";
+import {
+  BAC_FORMAT_NOTE,
+  BAC_INDIVIDUAL_HOURS,
+  BAC_INDIVIDUAL_PRICE,
+  PRICE_ONE_CHILD,
+} from "#shared/courses";
+import { monthAndYear, pageSeo, pageUpdated } from "#shared/seo";
 import { findSubject, subjectLevels, subjectLevelsLine } from "#shared/subjects";
 import {
   breadcrumbNode,
@@ -134,14 +139,18 @@ useReveal();
 const subject = findSubject("bac-informatica")!;
 const levelsLine = subjectLevelsLine(subject);
 
+const seo = pageSeo(`/cursuri/${subject.slug}`);
+const updated = monthAndYear(pageUpdated(seo));
+
 const faq = [
   {
-    // "Meditații" usually means one-to-one. Say what it is here without
-    // denying anything the school might offer on the phone.
+    // "Meditații" usually means one-to-one, and here it mostly is. The page
+    // must not promise a group: one runs only when enough pupils ask for it.
     question: "E individual sau în grupă?",
     answer:
-      "Cursurile sunt în grupă mică, cu același profesor de la un modul la altul: destul de mică " +
-      "încât fiecare elev să primească corecturile lui la fiecare ședință.",
+      "Mai ales individual: elevul lucrează singur cu profesorul, în ședințe de " +
+      `${BAC_INDIVIDUAL_HOURS} ore. Se poate și în grupă mică, atunci când se formează una; ` +
+      "întreabă-ne la telefon dacă e vreuna în lucru.",
   },
   {
     question: "Din ce clasă merită să înceapă?",
@@ -149,6 +158,14 @@ const faq = [
       "Nivelul de clasa 9–12 acoperă programa de liceu de la început; nivelul de pregătire " +
       "pentru Bacalaureat e pentru ultimul an, când se lucrează numai pe variante. Un elev de a " +
       "XI-a care vrea să înceapă devreme intră la 9–12.",
+  },
+  {
+    // The one course the school also teaches online; every other page says
+    // "la sală", so this is the page that has to carry the exception.
+    question: "Se poate și online?",
+    answer:
+      "Da. Meditațiile pentru Bacalaureat se pot face și online, nu doar la sală. E singurul " +
+      "curs la care există varianta asta; celelalte niveluri se țin la cele două locații.",
   },
   {
     question: "În ce limbaj se lucrează?",
@@ -159,13 +176,12 @@ const faq = [
   {
     question: "Cât costă?",
     answer:
-      `${PRICE_ONE_CHILD} lei pe lună pentru un elev și ${PRICE_TWO_CHILDREN} lei pe lună pentru ` +
-      `doi copii din aceeași familie. Același preț ca la orice alt nivel. Preț verificat în ` +
-      `${CONTENT_UPDATED}.`,
+      `Individual, ${BAC_INDIVIDUAL_PRICE} lei pentru o ședință de ${BAC_INDIVIDUAL_HOURS} ore. ` +
+      `În grupă mică, atunci când se formează una, ${PRICE_ONE_CHILD} lei pe lună, ca la orice ` +
+      `alt nivel. Prețuri verificate în ${updated}.`,
   },
 ];
 
-const seo = pageSeo(`/cursuri/${subject.slug}`);
 useSeo(seo);
 
 const site = String(useRuntimeConfig().public.siteUrl);

@@ -18,7 +18,7 @@ import {
   SUBJECTS_COVERED,
   type CourseLevel,
 } from "./courses";
-import { CONTENT_UPDATED_ISO } from "./seo";
+import { pageUpdated } from "./seo";
 
 type Node = Record<string, unknown>;
 
@@ -148,7 +148,7 @@ export const websiteNode = (site: string): Node => ({
 
 export const webPageNode = (
   site: string,
-  page: { path: string; title: string; description: string },
+  page: { path: string; title: string; description: string; updated?: string },
   /** A location page is about that address, not only about the school. */
   about?: string
 ): Node => ({
@@ -162,7 +162,31 @@ export const webPageNode = (
   inLanguage: "ro-RO",
   // The one signal that lets a reader — human or machine — tell this page from
   // an older copy of the same facts still sitting in an index or a directory.
-  dateModified: CONTENT_UPDATED_ISO,
+  dateModified: pageUpdated(page),
+});
+
+/**
+ * A guide is an article as well as a page: the Article node is what carries a
+ * publication date and a publisher, and it points back at the page it is the
+ * main content of. The school is the author — the guides state the school's
+ * practice, and no single teacher's name is put under words they did not sign.
+ */
+export const articleNode = (
+  site: string,
+  page: { path: string; title: string; description: string; updated?: string },
+  published: string
+): Node => ({
+  "@type": "Article",
+  "@id": `${trimSlash(site)}${page.path}#articol`,
+  headline: page.title.split(" | ")[0],
+  description: page.description,
+  datePublished: published,
+  dateModified: pageUpdated(page),
+  author: { "@id": ids.organization(site) },
+  publisher: { "@id": ids.organization(site) },
+  mainEntityOfPage: { "@id": ids.page(site, page.path) },
+  image: `${trimSlash(site)}/images/og-default.jpg`,
+  inLanguage: "ro-RO",
 });
 
 export const breadcrumbNode = (site: string, trail: { name: string; path: string }[]): Node => ({
@@ -218,7 +242,7 @@ export const courseNode = (site: string, course: CourseLevel): Node => ({
   },
   hasCourseInstance: {
     "@type": "CourseInstance",
-    courseMode: "Onsite",
+    courseMode: course.online ? ["Onsite", "Online"] : "Onsite",
     // One 1.5-hour session a week, for the 6 weeks at the floor of the 6–8
     // week range. courseWorkload is the total; the schedule is the rhythm.
     courseWorkload: isoDuration(SESSION_HOURS * MODULE_WEEKS_MIN),

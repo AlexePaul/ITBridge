@@ -22,7 +22,7 @@ describe("webPageNode", () => {
 
   it("dates every public page, so an older copy of the same facts loses", () => {
     for (const page of PUBLIC_PAGES) {
-      expect(webPageNode(site, page).dateModified).toBe(CONTENT_UPDATED_ISO);
+      expect(webPageNode(site, page).dateModified).toBe(page.updated ?? CONTENT_UPDATED_ISO);
     }
   });
 

@@ -1,5 +1,11 @@
 import { SCHOOL_EMAIL, SCHOOL_PHONE } from "./school";
-import { MODULE_WEEKS_MAX, MODULE_WEEKS_MIN, PRICE_ONE_CHILD } from "./courses";
+import {
+  BAC_INDIVIDUAL_HOURS,
+  BAC_INDIVIDUAL_PRICE,
+  MODULE_WEEKS_MAX,
+  MODULE_WEEKS_MIN,
+  PRICE_ONE_CHILD,
+} from "./courses";
 
 /**
  * The day the facts on the fact-carrying pages were last checked, or the pages
@@ -34,7 +40,10 @@ const MONTHS_RO = [
  * The same day as a reader sees it, derived rather than retyped — two constants
  * spelling one date is two constants that eventually disagree.
  */
-export const CONTENT_UPDATED = `${MONTHS_RO[Number(CONTENT_UPDATED_ISO.slice(5, 7)) - 1]} ${CONTENT_UPDATED_ISO.slice(0, 4)}`;
+export const monthAndYear = (iso: string) =>
+  `${MONTHS_RO[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+
+export const CONTENT_UPDATED = monthAndYear(CONTENT_UPDATED_ISO);
 
 export interface PageSeo {
   path: string;
@@ -44,7 +53,16 @@ export interface PageSeo {
   /** One line for llms.txt — what a reader would find here. */
   summary: string;
   priority: number;
+  /**
+   * The day this page was written or last revised, where that is not the day
+   * the school's facts were last checked. A guide is dated on its own: it is
+   * an article, and a reader weighs it by when it was written.
+   */
+  updated?: string;
 }
+
+/** The date a page carries in the sitemap and in its structured data. */
+export const pageUpdated = (page: { updated?: string }) => page.updated ?? CONTENT_UPDATED_ISO;
 
 const STATIC_PAGES: PageSeo[] = [
   {
@@ -78,6 +96,8 @@ const STATIC_PAGES: PageSeo[] = [
     summary:
       "Cele șase niveluri de curs pe vârste, cum decurge înscrierea, prețurile și întrebările frecvente.",
     priority: 0.9,
+    // The Bacalaureat price by the session joined the price answer.
+    updated: "2026-12-10",
   },
   {
     path: "/despre-noi",
@@ -208,15 +228,87 @@ const SUBJECT_PAGES: PageSeo[] = [
     // "Meditații" is the word a parent types for this, and it appeared nowhere
     // on the site; the two neighbourhoods are in the H1, not here — the title
     // has room for the city, and one page serves both searches.
-    title: "Meditații BAC informatică în București | IT Bridge School",
+    // "Pregătire" joined it in December 2026: Search Console showed "pregatire
+    // bacalaureat informatica" and "pregatire bac informatica" at positions
+    // 40–47, and the word was in the lede but not in the title.
+    title: "Pregătire și meditații BAC informatică, București | IT Bridge School",
     description:
-      "Meditații pentru Bacalaureatul la informatică, în grupe mici, la Drumul Taberei și " +
-      `Străulești: variante de examen, C++, timp și strategie, corecturi la fiecare ședință. ` +
-      `${PRICE_ONE_CHILD} lei pe lună.`,
+      "Meditații pentru Bacalaureatul la informatică, individual sau în grupă mică, la Drumul " +
+      "Taberei, la Străulești sau online: variante de examen, C++, corecturi pe loc. " +
+      `${BAC_INDIVIDUAL_PRICE} lei ședința de ${BAC_INDIVIDUAL_HOURS} ore.`,
     summary:
       "Meditații pentru BAC la informatică: cum arată o ședință, cine predă, la ce nivel, la " +
-      "ambele locații.",
+      "ambele locații sau online.",
     priority: 0.8,
+    // One-to-one at a price by the session, a group only when one forms.
+    updated: "2026-12-10",
+  },
+];
+
+/**
+ * The guides under /ghid: articles that answer what a parent asks before they
+ * know they want a course. Written one at a time, like the subject pages, and
+ * dated on their own. The paths have to match GUIDES in guides.ts — a test
+ * holds the two lists together.
+ */
+const GUIDES_INDEX: PageSeo = {
+  path: "/ghid",
+  title: "Ghiduri pentru părinți: programare pentru copii | IT Bridge School",
+  description:
+    "Răspunsuri scurte la ce întreabă părinții: de la ce vârstă programare, Scratch, Python sau " +
+    "C++, cum alegi un curs în București și cum arată BAC-ul la informatică.",
+  summary: "Lista ghidurilor pentru părinți, fiecare cu răspunsul în primul paragraf.",
+  priority: 0.6,
+  updated: "2026-12-10",
+};
+
+const GUIDE_PAGES: PageSeo[] = [
+  {
+    path: "/ghid/de-la-ce-varsta-programare",
+    title: "De la ce vârstă poate învăța un copil programare? | IT Bridge School",
+    description:
+      "De la 6 ani, calculatorul ca unealtă; de la 9 ani, primele programe în Scratch; de la 13 " +
+      "ani, C++. Ce poate face un copil la fiecare vârstă și cum îți dai seama că e pregătit.",
+    summary:
+      "Ce poate învăța un copil la 6, 9, 11 și 13 ani, și cum îți dai seama că e pregătit pentru " +
+      "programare.",
+    priority: 0.6,
+    updated: "2026-12-10",
+  },
+  {
+    path: "/ghid/scratch-python-sau-cpp",
+    title: "Scratch, Python sau C++: cu ce începe un copil? | IT Bridge School",
+    description:
+      "Sub 12–13 ani, Scratch. Apoi un limbaj scris: C++ pentru olimpiadă și BAC, Python pentru " +
+      "alte scopuri. Ce are fiecare și de ce ideile contează mai mult decât limbajul.",
+    summary:
+      "Cele trei limbaje comparate pe vârste și scopuri, și de ce școala merge de la Scratch la C++.",
+    priority: 0.6,
+    updated: "2026-12-10",
+  },
+  {
+    path: "/ghid/cum-alegi-curs-programare-copii",
+    title: "Cum alegi un curs de programare pentru copii în București",
+    description:
+      "Opt întrebări de pus oricărei școli înainte să înscrii copilul la programare: grupa, " +
+      "profesorul, ce face la o oră, unde duce cursul, prețul, drumul. Cu răspunsurile noastre.",
+    summary:
+      "Opt întrebări de pus oricărei școli de programare pentru copii, cu răspunsurile IT Bridge " +
+      "School la fiecare.",
+    priority: 0.6,
+    updated: "2026-12-10",
+  },
+  {
+    path: "/ghid/bac-informatica-cum-te-pregatesti",
+    title: "BAC la informatică: cum arată proba și cum te pregătești | IT Bridge School",
+    description:
+      "Proba de informatică de la Bacalaureat: cine o dă, ce cer cele trei subiecte, în ce limbaj " +
+      "se scrie și cum arată o pregătire care ține, din clasa a XI-a până în iunie.",
+    summary:
+      "Cine dă proba de informatică la Bacalaureat, ce cer cele trei subiecte și cum se " +
+      "pregătește un elev.",
+    priority: 0.6,
+    updated: "2026-12-10",
   },
 ];
 
@@ -225,6 +317,8 @@ export const PUBLIC_PAGES: PageSeo[] = [
   LOCATIONS_INDEX,
   ...LOCATION_PAGES,
   ...SUBJECT_PAGES,
+  GUIDES_INDEX,
+  ...GUIDE_PAGES,
 ];
 
 export const pageSeo = (path: string): PageSeo => {
