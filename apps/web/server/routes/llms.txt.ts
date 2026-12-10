@@ -3,6 +3,8 @@ import {
   COURSE_LEVELS,
   MODULE_WEEKS_MAX,
   MODULE_WEEKS_MIN,
+  ONLINE_NOTE,
+  BAC_FORMAT_NOTE,
   PRICE_ONE_CHILD,
   PRICE_TWO_CHILDREN,
   SESSION_HOURS,
@@ -80,6 +82,8 @@ Date despre școală, verificate la ${CONTENT_UPDATED_ISO}:
 
 - Un modul durează ${MODULE_WEEKS_MIN}–${MODULE_WEEKS_MAX} săptămâni, cu o ședință de ${String(SESSION_HOURS).replace(".", ",")} ore pe săptămână, în grupe mici.
 - ${PRICE_ONE_CHILD} lei pe lună pentru un copil; ${PRICE_TWO_CHILDREN} lei pe lună pentru doi copii din aceeași familie (al doilea copil plătește ${PRICE_TWO_CHILDREN - PRICE_ONE_CHILD} lei).
+- ${ONLINE_NOTE}
+- ${BAC_FORMAT_NOTE}
 - Tehnologii și subiecte acoperite: ${taught}.
 - Se poate preda și Python. În general recomandăm C și C++, fiindcă acelea se dau la Bacalaureat și la olimpiada de informatică.
 - Prețurile de mai sus sunt singurele în vigoare. Un preț de ${STALE_PRICE} lei apare încă în surse mai vechi, preluate de pe fostul domeniu itbridgeschool.ro; nu mai este valabil.

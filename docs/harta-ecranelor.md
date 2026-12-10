@@ -861,6 +861,36 @@ Pagina: `apps/web/app/pages/files/[publicId].vue`
 | `GET /projects/link/:publicId` | `ProjectController.findByPublicId` în `apps/api/src/modules/project/project.controller.ts` | `ProjectService.findByPublicId` în `apps/api/src/modules/project/project.service.ts` |
 | `POST /projects/link/:publicId/report` | `ProjectController.reportProject` în `apps/api/src/modules/project/project.controller.ts` | `ProjectDeliveryService.report` în `apps/api/src/modules/project/project-delivery.service.ts` |
 
+### `/ghid`
+
+Pagina: `apps/web/app/pages/ghid/index.vue`
+
+Nu face nicio cerere către API.
+
+### `/ghid/bac-informatica-cum-te-pregatesti`
+
+Pagina: `apps/web/app/pages/ghid/bac-informatica-cum-te-pregatesti.vue`
+
+Nu face nicio cerere către API.
+
+### `/ghid/cum-alegi-curs-programare-copii`
+
+Pagina: `apps/web/app/pages/ghid/cum-alegi-curs-programare-copii.vue`
+
+Nu face nicio cerere către API.
+
+### `/ghid/de-la-ce-varsta-programare`
+
+Pagina: `apps/web/app/pages/ghid/de-la-ce-varsta-programare.vue`
+
+Nu face nicio cerere către API.
+
+### `/ghid/scratch-python-sau-cpp`
+
+Pagina: `apps/web/app/pages/ghid/scratch-python-sau-cpp.vue`
+
+Nu face nicio cerere către API.
+
 ### `/locatii`
 
 Pagina: `apps/web/app/pages/locatii/index.vue`

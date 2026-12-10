@@ -1,10 +1,11 @@
-import { CONTENT_UPDATED_ISO, PUBLIC_PAGES } from "#shared/seo";
+import { pageUpdated, PUBLIC_PAGES } from "#shared/seo";
 
 /**
  * Written by hand rather than by a module: one entry per public page, one
  * source of truth, no dependency.
  *
- * <lastmod> is CONTENT_UPDATED_ISO — the hand-maintained day the facts were
+ * <lastmod> is the page's own date where it has one (a guide), and otherwise
+ * CONTENT_UPDATED_ISO — the hand-maintained day the facts were
  * last checked — not the build time and not the request time. A date that moves
  * on its own is one a search engine learns to discount; one that moves only
  * when a page actually changed is what it reads to decide which URLs to fetch
@@ -23,7 +24,7 @@ export default defineEventHandler((event) => {
     (page) =>
       `  <url>\n` +
       `    <loc>${siteUrl}${page.path}</loc>\n` +
-      `    <lastmod>${CONTENT_UPDATED_ISO}</lastmod>\n` +
+      `    <lastmod>${pageUpdated(page)}</lastmod>\n` +
       `    <priority>${page.priority.toFixed(1)}</priority>\n` +
       `  </url>`
   ).join("\n");
