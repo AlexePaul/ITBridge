@@ -221,7 +221,7 @@ const faq = [
   {
     question: "Faceți meditații pentru Bacalaureatul la informatică în Străulești?",
     answer:
-      `Da, în grupe mici, la sala de pe ${location.street}: probleme tip din variantele de ` +
+      `Da, individual sau în grupă mică, la sala de pe ${location.street}: probleme tip din variantele de ` +
       "examen, scrise în C++, corecturi la fiecare ședință, cu un profesor care a luat el " +
       "însuși Bacalaureatul cu 10 la informatică. Nivelul e pentru clasa 9–12 și pentru " +
       "ultimul an.",

@@ -7,9 +7,9 @@
         <p class="lede">
           Pe scurt: informatica e una dintre materiile pe care un elev de la profilul real le poate
           alege la proba E.d) a Bacalaureatului. Proba e scrisă, pe hârtie, durează trei ore și are
-          trei subiecte: unul în care citești algoritmi, unul în care scrii bucăți de cod și unul cu
-          programe întregi. Se scrie în C/C++ sau în Pascal. Pregătirea care ține înseamnă variante
-          rezolvate cap-coadă, pe timp, cu cineva care corectează.
+          trei subiecte: unul de tip grilă, unul în care trebuie să înțelegi cod scris de altcineva
+          și unul în care scrii tu cod. Se scrie în C/C++ sau în Pascal. Pregătirea care ține
+          înseamnă variante rezolvate cap-coadă, pe timp, cu cineva care corectează.
         </p>
         <p class="note">IT Bridge School · {{ updated }}</p>
       </section>
@@ -37,11 +37,10 @@
       <section class="section" data-reveal>
         <h2 class="block-title">Ce cer cele trei subiecte</h2>
         <p class="body-text measure-wide">
-          Cele trei subiecte cer lucruri diferite. Primul verifică dacă înțelegi ce citești:
-          expresii, secvențe scurte, întrebări cu variante de răspuns. Al doilea pornește de obicei
-          de la un algoritm în pseudocod: spui ce afișează pentru niște date, îl rescrii, îl
-          transpui în limbaj. Al treilea cere programe întregi, scrise de la zero, inclusiv unul în
-          care contează cât de eficientă e soluția.
+          Cele trei subiecte cer lucruri diferite. Primul e de tip grilă: întrebări scurte, cu
+          variante de răspuns. Al doilea e despre înțeles cod: primești un algoritm sau o secvență
+          gata scrisă și trebuie să spui ce face, ce afișează, cum s-ar scrie altfel. Al treilea e
+          despre scris cod: pornești de la o cerință și scrii tu rezolvarea, de la zero.
         </p>
         <p class="body-text measure-wide">
           Totul se scrie de mână. Pare un detaliu și nu e: pe hârtie nu există compilator care să-ți
@@ -95,9 +94,8 @@
         <h2 class="block-title">Cum facem noi</h2>
         <p class="body-text measure-wide">
           La IT Bridge School, pregătirea pentru BAC e un nivel separat: variante de examen
-          rezolvate cap-coadă în C++, timp și strategie, corecturi la fiecare ședință, în grupe
-          mici. O ședință de 1,5 ore pe săptămână, {{ PRICE_ONE_CHILD }} lei pe lună, la Drumul
-          Taberei, la Străulești sau online. Detaliile sunt pe pagina de
+          rezolvate cap-coadă în C++, timp și strategie, corecturi la fiecare ședință, la Drumul
+          Taberei, la Străulești sau online. {{ BAC_FORMAT_NOTE }} Detaliile sunt pe pagina de
           <NuxtLink to="/cursuri/bac-informatica" class="link"
             >pregătire pentru Bacalaureat</NuxtLink
           >.
@@ -129,8 +127,8 @@
     <section class="section-close" data-reveal>
       <h2 class="block-title">Spune-ne în ce clasă e și când dă examenul</h2>
       <p class="body-text measure-wide">
-        Sună-ne și îți spunem ce grupe de pregătire se formează la locația mai apropiată de tine, de
-        când și la ce oră.
+        Sună-ne și stabilim împreună când începe și la ce oră: individual, la sală sau online, ori
+        într-o grupă, dacă se formează una la locația mai apropiată de tine.
       </p>
       <div class="actions">
         <a :href="SCHOOL_PHONE_HREF" class="btn btn-primary tnum">{{ SCHOOL_PHONE }}</a>
@@ -143,7 +141,7 @@
 <script setup lang="ts">
 import { useReveal } from "~/composables/useReveal";
 import { useGuidePage } from "~/composables/useGuidePage";
-import { PRICE_ONE_CHILD } from "#shared/courses";
+import { BAC_FORMAT_NOTE } from "#shared/courses";
 import { SCHOOL_PHONE, SCHOOL_PHONE_HREF } from "#shared/school";
 
 definePageMeta({ layout: "default" });
@@ -155,7 +153,8 @@ useReveal();
 const faq = [
   {
     question: "Cât durează proba de informatică de la Bacalaureat?",
-    answer: "Trei ore. Proba este scrisă, pe hârtie, și are trei subiecte.",
+    answer:
+      "Trei ore. Proba este scrisă, pe hârtie, și are trei subiecte: unul de tip grilă, unul în care trebuie să înțelegi cod și unul în care scrii cod.",
   },
   {
     question: "În ce limbaj se dă Bacalaureatul la informatică?",

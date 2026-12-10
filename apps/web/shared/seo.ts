@@ -1,5 +1,11 @@
 import { SCHOOL_EMAIL, SCHOOL_PHONE } from "./school";
-import { MODULE_WEEKS_MAX, MODULE_WEEKS_MIN, PRICE_ONE_CHILD } from "./courses";
+import {
+  BAC_INDIVIDUAL_HOURS,
+  BAC_INDIVIDUAL_PRICE,
+  MODULE_WEEKS_MAX,
+  MODULE_WEEKS_MIN,
+  PRICE_ONE_CHILD,
+} from "./courses";
 
 /**
  * The day the facts on the fact-carrying pages were last checked, or the pages
@@ -90,6 +96,8 @@ const STATIC_PAGES: PageSeo[] = [
     summary:
       "Cele șase niveluri de curs pe vârste, cum decurge înscrierea, prețurile și întrebările frecvente.",
     priority: 0.9,
+    // The Bacalaureat price by the session joined the price answer.
+    updated: "2026-12-10",
   },
   {
     path: "/despre-noi",
@@ -225,13 +233,15 @@ const SUBJECT_PAGES: PageSeo[] = [
     // 40–47, and the word was in the lede but not in the title.
     title: "Pregătire și meditații BAC informatică, București | IT Bridge School",
     description:
-      "Meditații pentru Bacalaureatul la informatică, în grupe mici, la Drumul Taberei, la " +
-      `Străulești sau online: variante de examen, C++, timp și strategie, corecturi pe loc. ` +
-      `${PRICE_ONE_CHILD} lei pe lună.`,
+      "Meditații pentru Bacalaureatul la informatică, individual sau în grupă mică, la Drumul " +
+      "Taberei, la Străulești sau online: variante de examen, C++, corecturi pe loc. " +
+      `${BAC_INDIVIDUAL_PRICE} lei ședința de ${BAC_INDIVIDUAL_HOURS} ore.`,
     summary:
       "Meditații pentru BAC la informatică: cum arată o ședință, cine predă, la ce nivel, la " +
       "ambele locații sau online.",
     priority: 0.8,
+    // One-to-one at a price by the session, a group only when one forms.
+    updated: "2026-12-10",
   },
 ];
 

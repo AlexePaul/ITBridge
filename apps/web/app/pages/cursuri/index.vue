@@ -9,7 +9,7 @@
         calculator până la C++, olimpiade și Bacalaureat. Un modul durează 6–8 săptămâni, cu o
         ședință de 1,5 ore pe săptămână, în grupe mici.
       </p>
-      <p class="note">Actualizat: {{ CONTENT_UPDATED }}</p>
+      <p class="note">Actualizat: {{ updated }}</p>
     </section>
 
     <hr class="rule" />
@@ -183,9 +183,15 @@ import { useReveal } from "~/composables/useReveal";
 import { useSeo } from "~/composables/useSeo";
 import { useJsonLd } from "~/composables/useJsonLd";
 import { SCHOOL_LOCATIONS, SCHOOL_PHONE, SCHOOL_PHONE_HREF } from "#shared/school";
-import { COURSE_LEVELS, ONLINE_NOTE, PRICE_ONE_CHILD, PRICE_TWO_CHILDREN } from "#shared/courses";
+import {
+  BAC_FORMAT_NOTE,
+  COURSE_LEVELS,
+  ONLINE_NOTE,
+  PRICE_ONE_CHILD,
+  PRICE_TWO_CHILDREN,
+} from "#shared/courses";
 import { SUBJECTS, courseSubjects, subjectAges } from "#shared/subjects";
-import { CONTENT_UPDATED, pageSeo } from "#shared/seo";
+import { monthAndYear, pageSeo, pageUpdated } from "#shared/seo";
 import { TESTIMONIALS } from "#shared/testimonials";
 import {
   schoolGraph,
@@ -256,6 +262,9 @@ const cards: Record<string, { blurb: string; cta: string }> = {
   },
 };
 
+const seo = pageSeo("/cursuri");
+const updated = monthAndYear(pageUpdated(seo));
+
 const faq = [
   {
     question: "Cum aleg nivelul potrivit?",
@@ -277,7 +286,7 @@ const faq = [
     answer:
       `${PRICE_ONE_CHILD} lei pe lună pentru un copil și ${PRICE_TWO_CHILDREN} lei pe lună pentru ` +
       `doi copii din aceeași familie, adică ${PRICE_TWO_CHILDREN - PRICE_ONE_CHILD} lei pentru al ` +
-      `doilea copil. Preț verificat în ${CONTENT_UPDATED}.`,
+      `doilea copil. ${BAC_FORMAT_NOTE} Prețuri verificate în ${updated}.`,
   },
   {
     question: "Unde au loc cursurile?",
@@ -294,7 +303,6 @@ const faq = [
   },
 ];
 
-const seo = pageSeo("/cursuri");
 useSeo(seo);
 
 const site = String(useRuntimeConfig().public.siteUrl);

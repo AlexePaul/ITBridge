@@ -7,8 +7,8 @@
         <p class="lede">
           Pe scurt: de la 6 ani un copil poate folosi calculatorul ca unealtă, de la 9 ani poate
           scrie primele programe în Scratch, iar de la 13 ani poate trece la un limbaj scris, cum e
-          C++. Contează mai puțin vârsta din certificat decât ce știe deja să facă: să citească o
-          cerință, să folosească mouse-ul și tastatura, să ducă un lucru început până la capăt.
+          C++. Mai mult decât vârsta contează ce știe deja să facă: să citească o cerință, să
+          folosească mouse-ul și tastatura, să ducă un lucru început până la capăt.
         </p>
         <p class="note">IT Bridge School · {{ updated }}</p>
       </section>
@@ -16,7 +16,7 @@
       <hr class="rule" />
 
       <section class="section" data-reveal>
-        <h2 class="block-title">6–9 ani: calculatorul ca unealtă, nu ca televizor</h2>
+        <h2 class="block-title">6–9 ani: calculatorul ca unealtă de lucru</h2>
         <p class="body-text measure-wide">
           La vârsta asta nu se scrie cod, și nu e nicio pierdere. Un copil de clasa 0–2 învață să
           folosească mouse-ul și tastatura cu precizie, să salveze și să regăsească ce a lucrat, să

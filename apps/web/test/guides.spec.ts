@@ -44,7 +44,7 @@ describe("GUIDES", () => {
 describe("pageUpdated", () => {
   it("is the page's own date where it has one, and the school's otherwise", () => {
     expect(pageUpdated(pageSeo("/ghid"))).toBe("2026-12-10");
-    expect(pageUpdated(pageSeo("/cursuri"))).toBe(CONTENT_UPDATED_ISO);
+    expect(pageUpdated(pageSeo("/contact"))).toBe(CONTENT_UPDATED_ISO);
     expect(monthAndYear("2026-12-10")).toBe("decembrie 2026");
   });
 });

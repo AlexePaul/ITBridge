@@ -141,3 +141,15 @@ export const PRICE_TWO_CHILDREN = 600;
 export const SESSION_HOURS = 1.5;
 export const MODULE_WEEKS_MIN = 6;
 export const MODULE_WEEKS_MAX = 8;
+
+/**
+ * Bacalaureat prep is the one level that is mostly taught one-to-one, and it is
+ * priced by the session, not by the month. A group runs at the usual monthly
+ * price when one forms; the pages must not promise that one exists.
+ */
+export const BAC_INDIVIDUAL_PRICE = 150;
+export const BAC_INDIVIDUAL_HOURS = 2;
+export const BAC_FORMAT_NOTE =
+  `Pregătirea pentru Bacalaureat se face mai ales individual: ${BAC_INDIVIDUAL_PRICE} lei pentru ` +
+  `o ședință de ${BAC_INDIVIDUAL_HOURS} ore. În grupă mică, atunci când se formează una, costă ` +
+  `${PRICE_ONE_CHILD} lei pe lună, cu o ședință de 1,5 ore pe săptămână.`;
