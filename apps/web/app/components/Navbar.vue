@@ -119,6 +119,7 @@ const navigationItems = [
   { label: "Acasă", to: "/" },
   { label: "Cursuri", to: "/cursuri" },
   { label: "Locații", to: "/locatii" },
+  { label: "Ghiduri", to: "/ghid" },
   { label: "Despre noi", to: "/despre-noi" },
   { label: "Lecție de probă", to: "/proba" },
   { label: "Contact", to: "/contact" },

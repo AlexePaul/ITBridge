@@ -12,6 +12,8 @@ export interface CourseLevel {
   topics: string;
   /** The technologies and subjects taught, for structured data. */
   teaches: string[];
+  /** Also taught online. Absent everywhere else: the courses are held in the room. */
+  online?: true;
 }
 
 export const COURSE_LEVELS: CourseLevel[] = [
@@ -112,6 +114,7 @@ export const COURSE_LEVELS: CourseLevel[] = [
       "Probleme tip pentru Bacalaureat, algoritmi de concurs, timp și strategie de examen, " +
       "feedback și corecții la fiecare ședință.",
     teaches: ["Bacalaureat informatică", "Algoritmi de concurs", "Strategie de examen"],
+    online: true,
   },
 ];
 
@@ -122,6 +125,15 @@ export const COURSE_LEVELS: CourseLevel[] = [
  * is the one that would drift.
  */
 export const SUBJECTS_COVERED = [...new Set(COURSE_LEVELS.flatMap((course) => course.teaches))];
+
+/**
+ * Where the teaching happens, in one sentence, quoted wherever a page answers
+ * "is it online?". The exception is derived from the level that carries the
+ * flag, so the sentence and the structured data cannot name different courses.
+ */
+export const ONLINE_NOTE =
+  "Cursurile se țin la sală, la cele două locații. Singura excepție sunt meditațiile pentru " +
+  "Bacalaureat, care se pot face și online.";
 
 /** What a module costs and how long it runs — stated once, quoted everywhere. */
 export const PRICE_ONE_CHILD = 350;
@@ -149,3 +161,15 @@ export const SESSIONS_PER_FULL_MONTH = 4;
  */
 export const FIRST_CHILD_PER_SESSION = PRICE_ONE_CHILD / SESSIONS_PER_FULL_MONTH;
 export const SIBLING_PER_SESSION = (PRICE_TWO_CHILDREN - PRICE_ONE_CHILD) / SESSIONS_PER_FULL_MONTH;
+
+/**
+ * Bacalaureat prep is the one level that is mostly taught one-to-one, and it is
+ * priced by the session, not by the month. A group runs at the usual monthly
+ * price when one forms; the pages must not promise that one exists.
+ */
+export const BAC_INDIVIDUAL_PRICE = 150;
+export const BAC_INDIVIDUAL_HOURS = 2;
+export const BAC_FORMAT_NOTE =
+  `Pregătirea pentru Bacalaureat se face mai ales individual: ${BAC_INDIVIDUAL_PRICE} lei pentru ` +
+  `o ședință de ${BAC_INDIVIDUAL_HOURS} ore. În grupă mică, atunci când se formează una, costă ` +
+  `${PRICE_ONE_CHILD} lei pe lună, cu o ședință de 1,5 ore pe săptămână.`;
