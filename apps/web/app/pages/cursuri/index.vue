@@ -141,6 +141,17 @@
 
     <hr class="rule" />
 
+    <!--
+      The questions that come before "which level": answered at length under
+      /ghid, and linked from the page a parent is deciding on.
+    -->
+    <section class="section" data-reveal>
+      <h2 class="kicker">Înainte să alegi</h2>
+      <GuideList />
+    </section>
+
+    <hr class="rule" />
+
     <section class="section" data-reveal>
       <h2 class="kicker">Ce spun părinții</h2>
       <div class="cols-2" data-reveal-children>

@@ -152,7 +152,21 @@ Web Vitals să poată spune ceva — o citire, nu o lucrare, consemnată aici c�
 sus sunt de laborator, ceea ce acceptanța spune explicit că nu e suficient — deci story-ul e livrat
 ca lucrare, dar confirmarea vine de la Google.
 
-### S6 · Conținut — muncă viitoare, blocat
+### S6 · Conținut — început (10 decembrie 2026)
+
+**Primele patru ghiduri sunt sub `/ghid`**: de la ce vârstă programare, Scratch, Python sau C++, cum
+alegi un curs în București, și proba de informatică de la Bacalaureat. Motivul e citirea din Search
+Console la trei luni de la lansare: 53 de clicuri din 1.595 de afișări, cu toate căutările care aduc
+familii („cursuri programare copii", „cursuri informatica elevi", „pregatire bacalaureat
+informatica") pe pozițiile 40–68, deși partea tehnică e curată. Lista e `GUIDES` din
+`apps/web/shared/guides.ts`, titlurile și descrierile sunt în `seo.ts` lângă celelalte pagini, iar
+`guides.spec.ts` ține cele două liste împreună. Fiecare ghid își poartă data lui (`updated` pe
+`PageSeo`, citită de sitemap și de `dateModified`), are un nod `Article` cu școala ca autor și
+folosește numai fapte care sunt deja în `shared/`. Ce rămâne din story e ritmul: ghidul următor se
+adaugă declarând o intrare în cele două liste și scriind pagina.
+
+Textul de dinainte, păstrat fiindcă e încă planul:
+
 
 Un plan editorial care răspunde la ce caută părinții înainte să știe că vor un curs: de la ce vârstă
 are sens programarea, Scratch sau Python, cât timp în fața ecranului e prea mult, ce face un copil
