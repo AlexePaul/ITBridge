@@ -167,7 +167,6 @@ adaugă declarând o intrare în cele două liste și scriind pagina.
 
 Textul de dinainte, păstrat fiindcă e încă planul:
 
-
 Un plan editorial care răspunde la ce caută părinții înainte să știe că vor un curs: de la ce vârstă
 are sens programarea, Scratch sau Python, cât timp în fața ecranului e prea mult, ce face un copil
 la un curs de robotică.
