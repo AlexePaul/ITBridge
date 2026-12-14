@@ -125,7 +125,9 @@ export const SCHOOL_LOCATIONS: SchoolLocation[] = [
     neighbourhood: "Străulești",
     street: "Șoseaua București-Târgoviște 19A",
     district: "Sector 1",
-    postalCode: "013505",
+    // Șoseaua București-Târgoviște is split by parity and number in the postal nomenclature:
+    // odd 11–55 is 013502, while 013505 is even 18 upwards — so 19A is 013502.
+    postalCode: "013502",
     city: "București",
     region: "București",
     country: "RO",
