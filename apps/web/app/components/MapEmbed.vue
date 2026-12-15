@@ -34,11 +34,7 @@
           Deschide în Google Maps
         </a>
       </div>
-      <p class="note">
-        Ce pune Google și cât ține scrie în
-        <NuxtLink to="/cookies" class="link">politica de cookie-uri</NuxtLink>. Alegerea ține cât
-        stai pe site; la o vizită nouă întrebăm din nou.
-      </p>
+      <p class="note">Alegerea ține cât stai pe site; la o vizită nouă întrebăm din nou.</p>
     </div>
   </div>
 </template>

@@ -29,13 +29,11 @@
       <div class="nav-actions">
         <template v-if="!signedIn">
           <!--
-            E20/S2. The main call to action now leads to the booking form rather than to the contact
-            page: the whole point of the epic is that a parent can pick an hour at 20:00 without
-            ringing anybody, and „Înscrie-ți copilul" also promised something the school does not do
-            from a form — enrolment is an admin's job, a trial is not.
+            Leads to the contact page while the booking form of E20/S2 is parked
+            (`shared/parked-pages.ts`); when `/proba` opens, this is the link that moves there.
           -->
-          <NuxtLink to="/proba" class="btn btn-primary" @click="isOpen = false">
-            Programează o probă
+          <NuxtLink to="/contact" class="btn btn-primary" @click="isOpen = false">
+            Înscrie-ți copilul
           </NuxtLink>
         </template>
         <template v-else>
@@ -120,7 +118,6 @@ const navigationItems = [
   { label: "Locații", to: "/locatii" },
   { label: "Ghiduri", to: "/ghid" },
   { label: "Despre noi", to: "/despre-noi" },
-  { label: "Lecție de probă", to: "/proba" },
   { label: "Contact", to: "/contact" },
 ];
 

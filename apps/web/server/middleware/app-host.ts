@@ -1,4 +1,5 @@
 import { APP_HOME, hostVerdict, sameHost } from "#shared/app-host";
+import { isParkedServerRoute } from "#shared/parked-pages";
 
 /**
  * The server's half of "the app lives on its own host" — see `shared/app-host.ts`.
@@ -8,6 +9,11 @@ import { APP_HOME, hostVerdict, sameHost } from "#shared/app-host";
  * a crawler could read is a sign-in form.
  */
 export default defineEventHandler((event) => {
+  // What only a parked page reads is closed with it — see `shared/parked-pages.ts`.
+  if (isParkedServerRoute(event.path)) {
+    throw createError({ statusCode: 404, statusMessage: "Page Not Found" });
+  }
+
   const appHost = useRuntimeConfig(event).public.appHost as string | undefined;
   if (!appHost) return;
 

@@ -1334,6 +1334,18 @@ acolo, și originea ei în `CORS_ORIGINS` al API-ului — fără a treia, browse
 și arată ca o parolă greșită. Pe gazda aplicației formularul de autentificare stă singur, fără bara
 site-ului, fără înregistrare și fără „Ți-ai uitat parola?" (un admin n-are unde primi linkul).
 
+**Paginile pentru familii sunt scrise, dar parcate** (15 decembrie 2026;
+`apps/web/shared/parked-pages.ts`). Platforma se lansează ca unealtă a biroului: nimeni în afara
+școlii n-are cont. Deci `/proba`, `/dezabonare`, cele patru texte juridice (încă ciorne, cu `[[…]]`
+în ele), `/versiuni/**` și paginile de cont ale unui părinte — înregistrare, confirmare, linkul de
+cont, resetarea parolei — **nu se construiesc**: `nuxt.config.ts` le scoate rutele în
+`pages:extend`, deci adresa e 404-ul unei pagini care n-a existat, pe orice gazdă. Nu sunt în
+sitemap, nici în `llms.txt`, iar `/api/legal/**` răspunde 404 odată cu ele. Butoanele site-ului duc
+la `/contact`, ca înainte de E20, iar formularul de autentificare n-are linkuri spre înregistrare.
+Fișierele rămân în repo: o pagină se deschide ștergându-i rândul din listă și punându-i linkurile
+la loc — `pnpm test:links` pică pe un link spre o pagină parcată. **API-ul nu e parcat de asta**:
+`POST /auth/register` și `POST /trial/bookings` răspund în continuare oricui le cheamă direct.
+
 **Cinci parole greșite de la o adresă blochează autentificarea de la adresa aia**
 (`modules/auth/login-block.rules.ts`): 15 minute prima dată, dublu la fiecare repetare, cel mult o
 zi. Pe adresă, nu pe cont — pe cont, oricine ar încuia biroul afară tastându-i numele de utilizator.
