@@ -86,6 +86,8 @@
         </p>
       </section>
     </template>
+
+    <AdminLoginBlocks />
   </AdminPage>
 </template>
 

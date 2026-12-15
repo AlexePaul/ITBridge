@@ -3,6 +3,8 @@ import { AuthService } from './auth.service';
 import { PasswordResetService } from './password-reset.service';
 import { buildController, requestOf } from 'src/testing/controller.spec-helpers';
 import { Role } from 'src/enum/role.enum';
+import { LoginBlockService } from './login-block.service';
+import type { Request as ExpressRequest } from 'express';
 
 describe('AuthController', () => {
     /** The second service the controller takes, shared by the three password routes. */
@@ -31,7 +33,7 @@ describe('AuthController', () => {
                 confirmEmail: jest.fn().mockResolvedValue({ emailConfirmed: true, active: false }),
                 resendConfirmation: jest.fn().mockResolvedValue({ message: 'Am retrimis linkul de confirmare' }),
             },
-            [{ provide: PasswordResetService, useValue: passwordResets }],
+            [{ provide: PasswordResetService, useValue: passwordResets }, LoginBlockService],
         );
 
     /** Every field `RegisterDto` requires since E11/S2. */
@@ -53,8 +55,10 @@ describe('AuthController', () => {
     it('passes credentials to the service without touching them', async () => {
         const { controller, service } = await build();
         const dto = { username: 'ana', password: 'secret' };
-        await controller.login(dto, 'jest');
-        expect(service.login).toHaveBeenCalledWith(dto, 'jest');
+        const request = { ip: '203.0.113.7' } as ExpressRequest;
+        await controller.login(dto, request, 'jest');
+        // The client's address goes with them: the block on repeated wrong passwords is per address.
+        expect(service.login).toHaveBeenCalledWith(dto, 'jest', '203.0.113.7');
     });
 
     it('register delegates to the service', async () => {

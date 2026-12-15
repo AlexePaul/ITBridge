@@ -20,12 +20,14 @@ import { AccountClaimService } from './account-claim.service';
  * injected is `OutboxService`, never `MailService` — the queue is the contract, so a provider
  * outage can never fail a registration.
  */
+import { LoginBlockService } from './login-block.service';
+
 @Module({
     // `AuditModule` for the account-claim link (E11 S2, review of 26 September 2026): the office
     // sending a way into a family, and the family creating an account on the office's row, are both
     // decisions about access, and the trail records them where they happen.
     imports: [EntitiesModule, MailModule, AuditModule, JwtModule.register({})],
-    providers: [AuthService, SessionService, EmailConfirmationService, PasswordResetService, AccountClaimService, AuthGuard],
+    providers: [AuthService, LoginBlockService, SessionService, EmailConfirmationService, PasswordResetService, AccountClaimService, AuthGuard],
     controllers: [AuthController],
     exports: [EmailConfirmationService, AccountClaimService],
 })

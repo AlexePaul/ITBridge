@@ -7,9 +7,14 @@
   <UDashboardGroup storage="local">
     <UDashboardSidebar id="admin" collapsible class="border-r">
       <template #header>
-        <NuxtLink to="/" class="font-bold text-lg text-highlighted">IT Bridge School</NuxtLink>
+        <NuxtLink to="/admin/dashboard" class="font-bold text-lg text-highlighted">
+          IT Bridge School
+        </NuxtLink>
       </template>
       <UNavigationMenu :items="navigationItems" orientation="vertical" class="mt-3" />
+      <template v-if="isAdmin" #footer="{ collapsed }">
+        <AdminInstallApp v-if="!collapsed" />
+      </template>
     </UDashboardSidebar>
     <UDashboardPanel>
       <template #header>
@@ -78,6 +83,7 @@ const { handleLogout } = useLogout();
 const userStore = useUserStore();
 const isAdmin = userStore.user?.role === "ADMIN";
 const route = useRoute();
+const onAppHost = useAppHost();
 
 /**
  * Whether this page filters on the location selection (E08 S4): the groups, the children, the two
@@ -103,6 +109,28 @@ useHead(() => ({
 
 // The portal is behind a login; nothing in it belongs in a search index.
 useSeoMeta({ robots: "noindex, nofollow" });
+
+/*
+ * The admin area installs as its own app: its manifest opens on the dashboard, not on the public
+ * home page, and replaces the site's (same `key`). The service worker is registered here, scoped
+ * to `/admin/`, so no public page is ever controlled by it — see `public/sw.js`.
+ */
+useHead({
+  link: [{ key: "manifest", rel: "manifest", href: "/admin.webmanifest" }],
+  meta: [
+    { name: "mobile-web-app-capable", content: "yes" },
+    { name: "apple-mobile-web-app-title", content: "ITBridge" },
+  ],
+});
+
+onMounted(() => {
+  if (!("serviceWorker" in navigator)) return;
+  // A browser that refuses the worker still runs the app; it just opens from the network.
+  navigator.serviceWorker.register("/sw.js", { scope: "/admin/" }).catch(() => {});
+  // The register is the screen opened in a classroom, so its code is fetched — and kept by the
+  // worker — while there is still a connection to fetch it over.
+  void preloadRouteComponents("/admin/attendance/azi").catch(() => {});
+});
 
 const pendingProjects = usePendingProjectsStore();
 const unplacedAbsences = useUnplacedAbsencesStore();
@@ -175,10 +203,13 @@ if (isAdmin) {
  * never needs were the two they read first, every time.
  */
 const navigationItems = computed(() => {
+  // On the app's own host the site is another address, so its links leave the app.
+  const site = onAppHost ? String(useRuntimeConfig().public.siteUrl) : "";
+  const outside = onAppHost ? { target: "_blank" } : {};
   const siteGroup = [
     { type: "label" as const, label: "Site" },
-    { label: "Acasă", to: "/", icon: "i-lucide-home" },
-    { label: "Contact", to: "/contact", icon: "i-lucide-mail" },
+    { label: "Acasă", to: `${site}/`, icon: "i-lucide-home", ...outside },
+    { label: "Contact", to: `${site}/contact`, icon: "i-lucide-mail", ...outside },
   ];
 
   // Only an admin reaches this layout now; a parent is on `layouts/portal.vue` (S4). The branch is

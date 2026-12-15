@@ -2,7 +2,9 @@
   <div class="page">
     <section class="section-lead" data-reveal>
       <div class="auth-panel">
-        <div class="seg auth-seg">
+        <!-- On the app's own host there is nothing to register for and no family to send a reset
+             link to: the form is the office's way in, and nothing else. -->
+        <div v-if="!onAppHost" class="seg auth-seg">
           <NuxtLink to="/auth/login" class="seg-opt" :aria-current="isLogin ? 'page' : undefined">
             Autentificare
           </NuxtLink>
@@ -171,17 +173,19 @@
           forgotten. It sits under the button rather than beside the field, because a parent looks
           for it after the password has already failed.
         -->
-        <p v-if="isLogin" class="colophon">
-          <NuxtLink to="/auth/forgot-password" class="link">Ți-ai uitat parola?</NuxtLink>
-        </p>
+        <template v-if="!onAppHost">
+          <p v-if="isLogin" class="colophon">
+            <NuxtLink to="/auth/forgot-password" class="link">Ți-ai uitat parola?</NuxtLink>
+          </p>
 
-        <hr class="rule" />
-        <p class="colophon">
-          {{ copy.switchHint }}
-          <NuxtLink :to="isLogin ? '/auth/register' : '/auth/login'" class="link">
-            {{ copy.switchLabel }}
-          </NuxtLink>
-        </p>
+          <hr class="rule" />
+          <p class="colophon">
+            {{ copy.switchHint }}
+            <NuxtLink :to="isLogin ? '/auth/register' : '/auth/login'" class="link">
+              {{ copy.switchLabel }}
+            </NuxtLink>
+          </p>
+        </template>
       </div>
     </section>
   </div>
@@ -237,6 +241,7 @@ const emit = defineEmits<{
 useReveal();
 
 const isLogin = computed(() => props.mode === "login");
+const onAppHost = useAppHost();
 
 const copy = computed(() =>
   isLogin.value

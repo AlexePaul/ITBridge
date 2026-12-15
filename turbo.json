@@ -9,6 +9,7 @@
     "NODE_ENV",
     "PORT",
     "API_BASE",
+    "APP_HOST",
     "SITE_URL",
     "RESEND_API_KEY",
     "CONTACT_FROM",

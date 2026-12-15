@@ -37,7 +37,6 @@
           <NuxtLink to="/proba" class="btn btn-primary" @click="isOpen = false">
             Programează o probă
           </NuxtLink>
-          <NuxtLink to="/auth/login" class="btn btn-ghost" @click="isOpen = false">Cont</NuxtLink>
         </template>
         <template v-else>
           <NuxtLink :to="dashboardRoute" class="btn btn-primary" @click="isOpen = false">

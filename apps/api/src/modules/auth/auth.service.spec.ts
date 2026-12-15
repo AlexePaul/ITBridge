@@ -29,6 +29,7 @@ import { AccountClaimService } from './account-claim.service';
 import { AuditService } from 'src/modules/audit/audit.service';
 import { claimedFamilyOf } from './claimant';
 import { AccountClaim } from 'src/entities/account-claim.entity';
+import { LoginBlockService } from './login-block.service';
 
 // The claimant read is SQL over two tables, exercised against Postgres by the claim e2e suite; here
 // each test says whether the caller is an account waiting to be attached to a family.
@@ -147,6 +148,7 @@ describe('AuthService', () => {
                 // No office-entered family holds the address unless a test says so.
                 { provide: AccountClaimService, useValue: claims },
                 { provide: AuditService, useValue: audit },
+                LoginBlockService,
                 // The real template service over a repo with no overrides: the wording assertions
                 // below then hold against the shipped defaults, which is what actually goes out.
                 MailTemplateService,
