@@ -1,5 +1,4 @@
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
-import type { LoginBlock } from '@itbridge/types';
 import { addressKey, afterFailure, afterSuccess, isBlocked, isForgettable, type LoginRecord } from './login-block.rules';
 
 /** Past this many addresses, the ones with nothing in force are swept before another is added. */
@@ -16,6 +15,14 @@ const SWEEP_ABOVE = 1000;
  * `RATE_LIMIT_ENABLED=false` turns it off together with the throttler, for the same reason and the
  * same deployments.
  */
+/** A block as an admin sees it; `LoginBlock` in the contract is the same shape on the wire. */
+export interface LoginBlockView {
+    address: string;
+    blockedUntil: string;
+    lastUsername: string;
+    strikes: number;
+}
+
 @Injectable()
 export class LoginBlockService {
     private readonly logger = new Logger(LoginBlockService.name);
@@ -57,7 +64,7 @@ export class LoginBlockService {
     }
 
     /** The blocks in force, the one that ends last first. */
-    list(now = Date.now()): LoginBlock[] {
+    list(now = Date.now()): LoginBlockView[] {
         return [...this.records.entries()]
             .filter(([, record]) => isBlocked(record, now))
             .map(([address, record]) => ({

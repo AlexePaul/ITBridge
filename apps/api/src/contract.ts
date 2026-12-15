@@ -26,6 +26,7 @@ import type { EarlySignals } from './modules/dashboard/early-signals.service';
 import type { AnnouncementDetail, AnnouncementPreview, AnnouncementResult, AnnouncementSummary } from './modules/announcement/announcement.service';
 import type { PendingSummary } from './modules/project/project.service';
 import type { ReferralReward } from './modules/discount/discount.rules';
+import type { LoginBlockView } from './modules/auth/login-block.service';
 import type { FamilyDiscount } from './modules/discount/discount.service';
 import type { PaymentDetails } from './modules/invoice/invoice.controller';
 import type { AnnouncementAudience } from './enum/announcement-audience.enum';
@@ -299,6 +300,8 @@ type _DiscountTypeBack = Check<`${DiscountType}`, Wire.DiscountType>;
 // a screen renders `−` from it, and would render the button wrong if the shape drifted.
 type _ReferralReward = Check<Wire.ReferralReward, Serialized<ReferralReward>>;
 type _ReferralRewardBack = Check<Serialized<ReferralReward>, Wire.ReferralReward>;
+type _LoginBlock = Check<Wire.LoginBlock, LoginBlockView>;
+type _LoginBlockBack = Check<LoginBlockView, Wire.LoginBlock>;
 // Terms §11.4 and §11.3: what the portal's payments page reads about discounts and transfers.
 type _FamilyDiscount = Check<Wire.FamilyDiscount, Serialized<FamilyDiscount>>;
 type _PaymentDetails = Check<Wire.PaymentDetails, Serialized<PaymentDetails>>;
