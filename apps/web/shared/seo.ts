@@ -84,20 +84,25 @@ const STATIC_PAGES: PageSeo[] = [
   },
   {
     path: "/cursuri",
-    title: "Cursuri de programare pentru copii, 6–19 ani | IT Bridge School",
+    // "Informatică" and "elevi" joined the title in December 2026: Search Console
+    // showed "cursuri informatica elevi" at position 58, and neither word was in
+    // any title outside the Bacalaureat page. Added beside "programare" and
+    // "copii", not in their place. No brand suffix, as on the location pages:
+    // with it the title runs past 85 characters.
+    title: "Cursuri de informatică și programare pentru copii și elevi, 6–19 ani",
     // "Informatică" here and "IT" on the home page: the two pages used to open
     // with the same phrase and compete for it. Each now owns one.
     // The price inside the first eighty characters: a snippet is cut at about
     // 155 on a desktop and 120 on a phone, and the price is what gets the click.
     description:
-      `Cursuri de informatică și programare pentru copii de 6–19 ani, ${PRICE_ONE_CHILD} lei pe lună. ` +
+      `Cursuri de informatică și programare pentru copii și elevi de 6–19 ani, ${PRICE_ONE_CHILD} lei pe lună. ` +
       "Șase niveluri, de la primii pași pe calculator la C++ și BAC, în module de " +
       `${MODULE_WEEKS_MIN}–${MODULE_WEEKS_MAX} săptămâni.`,
     summary:
       "Cele șase niveluri de curs pe vârste, cum decurge înscrierea, prețurile și întrebările frecvente.",
     priority: 0.9,
-    // The Bacalaureat price by the session joined the price answer.
-    updated: "2026-12-10",
+    // "Informatică" and "elevi" joined the title, the description and the lede.
+    updated: "2026-12-15",
   },
   {
     path: "/despre-noi",
