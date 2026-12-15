@@ -2,9 +2,10 @@
   <div class="page">
     <section class="section-lead" data-reveal>
       <div class="auth-panel">
-        <!-- On the app's own host there is nothing to register for and no family to send a reset
-             link to: the form is the office's way in, and nothing else. -->
-        <div v-if="!onAppHost" class="seg auth-seg">
+        <!-- On the app's own host, and while a parent's account pages are parked, there is nothing
+             to register for and no family to send a reset link to: the form is the office's way
+             in, and nothing else. -->
+        <div v-if="!officeOnly" class="seg auth-seg">
           <NuxtLink to="/auth/login" class="seg-opt" :aria-current="isLogin ? 'page' : undefined">
             Autentificare
           </NuxtLink>
@@ -173,7 +174,7 @@
           forgotten. It sits under the button rather than beside the field, because a parent looks
           for it after the password has already failed.
         -->
-        <template v-if="!onAppHost">
+        <template v-if="!officeOnly">
           <p v-if="isLogin" class="colophon">
             <NuxtLink to="/auth/forgot-password" class="link">Ți-ai uitat parola?</NuxtLink>
           </p>
@@ -193,6 +194,7 @@
 
 <script setup lang="ts">
 import { computed, reactive, watch } from "vue";
+import { isParked } from "#shared/parked-pages";
 import type * as z from "zod";
 import { MIN_PASSWORD_LENGTH, loginSchema, registrationSchema } from "~/composables/useAuthForms";
 import { useReveal } from "~/composables/useReveal";
@@ -242,6 +244,7 @@ useReveal();
 
 const isLogin = computed(() => props.mode === "login");
 const onAppHost = useAppHost();
+const officeOnly = computed(() => onAppHost || isParked("/auth/register"));
 
 const copy = computed(() =>
   isLogin.value

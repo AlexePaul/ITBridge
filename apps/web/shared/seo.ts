@@ -1,3 +1,4 @@
+import { isParked } from "./parked-pages";
 import { SCHOOL_EMAIL, SCHOOL_PHONE } from "./school";
 import {
   BAC_INDIVIDUAL_HOURS,
@@ -366,6 +367,10 @@ const GUIDE_PAGES: PageSeo[] = [
   },
 ];
 
+/**
+ * A parked page keeps its copy above and is left out here, so it is in neither the sitemap nor
+ * `llms.txt` and is not prerendered — see `parked-pages.ts`.
+ */
 export const PUBLIC_PAGES: PageSeo[] = [
   ...STATIC_PAGES,
   LOCATIONS_INDEX,
@@ -374,7 +379,7 @@ export const PUBLIC_PAGES: PageSeo[] = [
   ...LEGAL_PAGES,
   GUIDES_INDEX,
   ...GUIDE_PAGES,
-];
+].filter((page) => !isParked(page.path));
 
 export const pageSeo = (path: string): PageSeo => {
   const page = PUBLIC_PAGES.find((entry) => entry.path === path);

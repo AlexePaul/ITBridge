@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { legacyRouteRules } from "./shared/legacy-redirects";
 import { PUBLIC_PAGES } from "./shared/seo";
 import { vercelAppHostRoutes } from "./shared/app-host";
+import { isParked } from "./shared/parked-pages";
 
 const LEGAL_ARCHIVE_DIR = fileURLToPath(new URL("../../docs/legal/versiuni", import.meta.url));
 
@@ -184,6 +185,15 @@ export default defineNuxtConfig({
   // The Romanian slugs are the ones we want indexed; the English ones were
   // never linked from anywhere public, but a permanent redirect costs nothing
   // and keeps any stray link alive.
+  // A parked page is not built at all (`shared/parked-pages.ts`): removed here, its address is the
+  // 404 of a page that never existed, on every preset and every host.
+  hooks: {
+    "pages:extend"(pages) {
+      for (let index = pages.length - 1; index >= 0; index--) {
+        if (isParked(pages[index]!.path)) pages.splice(index, 1);
+      }
+    },
+  },
   routeRules: {
     // Nothing here embeds the site, and the map iframes are embedded *by* it,
     // so denying framing outright costs nothing and closes clickjacking on the
