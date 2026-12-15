@@ -352,6 +352,14 @@ verde, dar site-ul e stricat, deploy-ul de dinainte se readuce cu **„Instant R
 
   E singura cale: un admin n-are profil, deci linkul de resetare n-are unde pleca.
 
+- **„Prea multe parole greșite de la această conexiune":** adresa de IP e blocată la
+  autentificare — cinci parole greșite în 15 minute; 15 minute prima dată, dublu la fiecare
+  repetare, cel mult o zi. Blocarea oprește doar autentificarea, deci în ordine: un admin deja
+  autentificat (și de la aceeași adresă) deschide „Starea platformei" și apasă „Deblochează"; sau
+  te autentifici din altă rețea — datele mobile ale telefonului — și deblochezi de acolo; sau
+  aștepți. Dacă nu e nimeni înăuntru și nu se poate aștepta: `pm2 restart <nume>` pe instanță,
+  fiindcă blocările stau în memoria procesului. De aceea și un deploy le ridică pe toate.
+
 - **Un părinte nu se poate autentifica:** „Ți-ai uitat parola?" din formular trimite un link valabil
   o oră.
   Dacă intră, dar nu vede nimic: „Conturi în așteptare" (`/admin/approvals`) — contul poate aștepta confirmarea emailului,

@@ -40,3 +40,17 @@ export interface AccountClaimSent {
 
 /** What `POST /auth/register` answers: an account signed in, or a link sent to finish one. */
 export type RegisterResponse = LoginResponse | AccountClaimSent;
+
+/**
+ * An address that may not sign in right now: five wrong passwords in fifteen minutes. An IPv4
+ * address as it is, an IPv6 one as its /64. `GET /auth/login-blocks`, the office's alone.
+ */
+export interface LoginBlock {
+    address: string;
+    /** When the block runs out by itself, as an instant. */
+    blockedUntil: string;
+    /** The username of the last wrong attempt, as it was typed. */
+    lastUsername: string;
+    /** How many times in a row this address has been blocked; each one lasts twice the last. */
+    strikes: number;
+}

@@ -1,4 +1,10 @@
-export type { SystemNote, SystemNoteCode, SystemNoteLevel, SystemStatus } from "@itbridge/types";
+export type {
+  LoginBlock,
+  SystemNote,
+  SystemNoteCode,
+  SystemNoteLevel,
+  SystemStatus,
+} from "@itbridge/types";
 
 import type { SystemNoteCode, SystemStatus } from "@itbridge/types";
 import { countOf } from "~/composables/useRomanianCount";

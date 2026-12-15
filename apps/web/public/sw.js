@@ -1,0 +1,96 @@
+/*
+ * The service worker of the installed admin app. Registered from `layouts/dashboard.vue` with the
+ * scope `/admin/`, so it never controls a public page: a visitor of the site gets no worker, no
+ * cache and nothing to update.
+ *
+ * It does two things, both for a phone on the classroom's connection:
+ *
+ *  - Build assets (`/_nuxt/`, `/_fonts/`) are answered from the cache once fetched. Their names
+ *    carry a content hash, so a cached copy is never stale.
+ *  - The app shell is asked from the network first and kept. With no answer within a few seconds,
+ *    or no network at all, the kept shell is served, so the app opens instead of the browser's
+ *    offline page. `/admin/**` is `ssr: false`: every admin address gets the same shell and the
+ *    router reads the address in the browser, which is why one kept copy serves them all.
+ *
+ * Nothing else is touched. The API is another origin and is never cached here: what the office
+ * reads is a family's data, and a stale copy of it is worse than an error.
+ *
+ * Network-first for the shell is also the whole update story: a deploy reaches an installed app
+ * the next time it is opened online, with nothing to prompt and no worker to swap. A shell from a
+ * new build drops the assets of the old one.
+ */
+
+const SHELL_CACHE = "itbridge-admin-shell";
+const ASSET_CACHE = "itbridge-admin-assets";
+const SHELL_KEY = "/admin/__shell";
+const BUILD_KEY = "/admin/__build";
+const SHELL_TIMEOUT_MS = 4000;
+
+self.addEventListener("install", () => {
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(self.clients.claim());
+});
+
+const isAsset = (url) => url.pathname.startsWith("/_nuxt/") || url.pathname.startsWith("/_fonts/");
+
+const isShell = (request, url) =>
+  request.mode === "navigate" && (url.pathname === "/admin" || url.pathname.startsWith("/admin/"));
+
+const buildIdOf = (html) => /buildId:"([^"]+)"/.exec(html)?.[1] ?? null;
+
+/** Keeps the shell; when it belongs to a build other than the kept one, drops the old assets. */
+const keepShell = async (response) => {
+  const html = await response.clone().text();
+  const cache = await caches.open(SHELL_CACHE);
+  const buildId = buildIdOf(html);
+  if (buildId) {
+    const kept = await cache.match(BUILD_KEY);
+    if (kept && (await kept.text()) !== buildId) await caches.delete(ASSET_CACHE);
+    await cache.put(BUILD_KEY, new Response(buildId));
+  }
+  await cache.put(SHELL_KEY, response);
+};
+
+const isHtml = (response) =>
+  response.ok &&
+  !response.redirected &&
+  (response.headers.get("content-type") || "").includes("text/html");
+
+const shell = async (event) => {
+  const cache = await caches.open(SHELL_CACHE);
+  const kept = await cache.match(SHELL_KEY);
+
+  const fresh = fetch(event.request).then((response) => {
+    if (isHtml(response)) event.waitUntil(keepShell(response.clone()));
+    return response;
+  });
+
+  if (!kept) return fresh;
+
+  const late = new Promise((resolve) => setTimeout(() => resolve(kept), SHELL_TIMEOUT_MS));
+  return Promise.race([fresh.catch(() => kept), late]);
+};
+
+const asset = async (request) => {
+  const cache = await caches.open(ASSET_CACHE);
+  const kept = await cache.match(request);
+  if (kept) return kept;
+
+  const response = await fetch(request);
+  if (response.ok) await cache.put(request, response.clone());
+  return response;
+};
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.method !== "GET") return;
+
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  if (isShell(request, url)) event.respondWith(shell(event));
+  else if (isAsset(url)) event.respondWith(asset(request));
+});

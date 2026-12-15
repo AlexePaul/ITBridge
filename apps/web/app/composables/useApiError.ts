@@ -37,6 +37,11 @@ const MESSAGES: Record<string, string> = {
   FORBIDDEN: "Nu ai dreptul să faci această operațiune.",
   NOT_FOUND: "Nu am găsit ce ai cerut.",
   TOO_MANY_REQUESTS: "Prea multe încercări. Încearcă din nou peste un minut.",
+  // Five wrong passwords from one address. Signing in is all it stops, so a colleague already in
+  // can lift it; the first block also runs out by itself in a quarter of an hour.
+  LOGIN_BLOCKED:
+    "Prea multe parole greșite de la această conexiune. Autentificarea e blocată o vreme: încearcă mai târziu sau roagă un coleg deja autentificat să deblocheze adresa din „Starea platformei”.",
+  LOGIN_BLOCK_NOT_FOUND: "Adresa nu mai e blocată.",
   RELATED_RECORD_MISSING: "O înregistrare la care se face referire nu există.",
   // The filter's answer to a foreign key that refused a delete. A service that can say *what* still
   // points at the row names it with its own code; this is the floor under the ones that don't.

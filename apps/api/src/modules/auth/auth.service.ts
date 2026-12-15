@@ -32,6 +32,7 @@ import { AccountClaim } from 'src/entities/account-claim.entity';
 import { ClaimAccountDto } from 'src/modules/auth/dto/claimAccount.dto';
 import { AuditService } from 'src/modules/audit/audit.service';
 import { AuditAction } from 'src/enum/audit-action.enum';
+import { LoginBlockService } from './login-block.service';
 
 /** What `register` answers when the address belongs to a family the office typed in. */
 export const CLAIM_SENT_MESSAGE = 'Familia ta este deja în evidența școlii. Ți-am trimis pe email un link cu care îți termini crearea contului.';
@@ -58,6 +59,7 @@ export class AuthService {
         @InjectDataSource() private dataSource: DataSource,
         private accountClaims: AccountClaimService,
         private audit: AuditService,
+        private loginBlocks: LoginBlockService,
     ) {}
 
     /** When a refresh token issued now stops being accepted. */
@@ -379,7 +381,11 @@ export class AuthService {
         return { message: 'Am retrimis linkul de confirmare' };
     }
 
-    async login(loginDto: LoginDto, userAgent?: string) {
+    async login(loginDto: LoginDto, userAgent?: string, address?: string) {
+        // Before anything is read: an address that has guessed wrong too often is told so whatever
+        // it sends now, the right password included (`login-block.rules.ts`).
+        this.loginBlocks.assertMaySignIn(address);
+
         // Matched the same way registration checks for collisions, so the account you are stopped
         // from creating is the account you can sign in to.
         // `addSelect`, because the column is `select: false` on the entity: this is the one place in
@@ -391,14 +397,17 @@ export class AuthService {
             .getOne();
 
         if (!user) {
+            this.loginBlocks.recordFailure(address, loginDto.username);
             throw new UnauthorizedException('Invalid credentials');
         }
 
         const isPasswordValid = await bcrypt.compare(loginDto.password, user.passwordHash);
 
         if (!isPasswordValid) {
+            this.loginBlocks.recordFailure(address, loginDto.username);
             throw new UnauthorizedException('Invalid credentials');
         }
+        this.loginBlocks.recordSuccess(address, loginDto.username);
 
         // Terms §14. After the password, so the answer says nothing about an account to somebody who
         // does not hold it; with its own code, so the family reads „contul e suspendat, ți-am scris

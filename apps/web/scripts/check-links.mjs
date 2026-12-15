@@ -27,9 +27,8 @@ import { launchChromium, publicPaths, startPreviewServer } from "./preview-site.
  * sibling checks already pay for, and it is what a reader has: a link built at runtime counts, and
  * a link that only exists in a `.vue` file that nothing renders does not.
  *
- * Pages come from the sitemap; targets do not have to. `/auth/login` is linked from the navigation
- * and is deliberately absent from the sitemap, and it is exactly as broken as any other page if it
- * stops answering.
+ * Pages come from the sitemap; targets do not have to: a page that is linked and deliberately
+ * absent from the sitemap is exactly as broken as any other if it stops answering.
  */
 
 const PORT = Number(process.env.LINK_CHECK_PORT ?? 3125);

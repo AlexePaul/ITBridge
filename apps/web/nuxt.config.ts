@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { legacyRouteRules } from "./shared/legacy-redirects";
 import { PUBLIC_PAGES } from "./shared/seo";
+import { vercelAppHostRoutes } from "./shared/app-host";
 
 const LEGAL_ARCHIVE_DIR = fileURLToPath(new URL("../../docs/legal/versiuni", import.meta.url));
 
@@ -89,7 +90,7 @@ export default defineNuxtConfig({
         { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32x32.png" },
         { rel: "icon", type: "image/png", sizes: "16x16", href: "/favicon-16x16.png" },
         { rel: "apple-touch-icon", sizes: "180x180", href: "/apple-touch-icon.png" },
-        { rel: "manifest", href: "/site.webmanifest" },
+        { key: "manifest", rel: "manifest", href: "/site.webmanifest" },
       ],
       // The palette follows the reader's system setting, so the browser chrome
       // has to as well — a single value paints a pale bar over a dark page.
@@ -151,6 +152,9 @@ export default defineNuxtConfig({
   // text is replaced; `legal-versions.spec.ts` keeps it complete after that.
   nitro: {
     virtual: { "#legal-archive": legalArchiveModule },
+    // On Vercel a prerendered page is served before Nitro is asked, so the rule that keeps the
+    // public pages off the app's host has to be a route there — see `shared/app-host.ts`.
+    vercel: { config: { routes: vercelAppHostRoutes(process.env.APP_HOST) } },
     prerender: {
       // Only the declared pages, never what they link to. Left on, the crawler
       // would follow the header into /auth/login and the footer into the
@@ -168,6 +172,9 @@ export default defineNuxtConfig({
     contactFrom: process.env.CONTACT_FROM || "IT Bridge School <contact@itbridgeschool.com>",
     public: {
       apiBase: process.env.API_BASE,
+      // The host the admin app answers on, and the only one (`shared/app-host.ts`). Unset, the
+      // app is served beside the site, as it is locally.
+      appHost: process.env.APP_HOST || "",
       // Canonical URLs, the sitemap and the structured data are all absolute:
       // they need the address the site is actually served from.
       siteUrl: process.env.SITE_URL || "https://itbridgeschool.com",
@@ -217,6 +224,9 @@ export default defineNuxtConfig({
      * we found and leaves the next one to be found the same way. These screens are `noindex`, carry
      * no SEO and fetch everything on mount, so server-rendering them buys nothing to trade against.
      */
+    // The admin app's service worker (`public/sw.js`) is re-read on every visit, so a change to it
+    // is never held back by a cached copy.
+    "/sw.js": { headers: { "cache-control": "no-cache" } },
     "/admin/**": { ssr: false },
     "/user/**": { ssr: false },
     // The link in the email about a child's work. Same layout, same portal chrome, same reason —

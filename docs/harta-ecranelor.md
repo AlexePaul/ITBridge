@@ -596,7 +596,9 @@ Pagina: `apps/web/app/pages/admin/sistem/index.vue`
 
 | Cerere | Răspunde | Serviciile |
 | --- | --- | --- |
+| `GET /auth/login-blocks` | `AuthController.listLoginBlocks` în `apps/api/src/modules/auth/auth.controller.ts` | `LoginBlockService.list` în `apps/api/src/modules/auth/login-block.service.ts` |
 | `GET /system/status` | `SystemStatusController.status` în `apps/api/src/modules/health/system-status.controller.ts` | `SystemStatusService.read` în `apps/api/src/modules/health/system-status.service.ts` |
+| `POST /auth/login-blocks/lift` | `AuthController.liftLoginBlock` în `apps/api/src/modules/auth/auth.controller.ts` | `LoginBlockService.lift` în `apps/api/src/modules/auth/login-block.service.ts`, apoi `LoginBlockService.list` în `apps/api/src/modules/auth/login-block.service.ts` |
 
 ### `/admin/stergeri` — Cereri de ștergere
 

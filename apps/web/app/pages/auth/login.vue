@@ -61,7 +61,7 @@ async function onSubmit(payload: { username: string; password: string; remember:
     // once the password is right) and the rate limit, which every retry prolongs.
     const code = apiErrorCode(error);
     errorMessage.value =
-      code === "ACCOUNT_SUSPENDED" || code === "TOO_MANY_REQUESTS"
+      code === "ACCOUNT_SUSPENDED" || code === "TOO_MANY_REQUESTS" || code === "LOGIN_BLOCKED"
         ? apiErrorMessage(error)
         : "Utilizator sau parolă incorectă. Te rugăm să încerci din nou.";
   } finally {

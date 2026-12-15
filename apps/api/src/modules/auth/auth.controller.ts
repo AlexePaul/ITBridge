@@ -1,4 +1,5 @@
-import { Controller, Post, Body, Get, UseGuards, Request, HttpCode, Headers, Delete, Param, ParseIntPipe } from '@nestjs/common';
+import { Controller, Post, Body, Get, UseGuards, Request, Req, HttpCode, Headers, Delete, Param, ParseIntPipe, NotFoundException } from '@nestjs/common';
+import type { Request as ExpressRequest } from 'express';
 import { ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
@@ -14,6 +15,11 @@ import { ClaimAccountDto } from 'src/modules/auth/dto/claimAccount.dto';
 import { ListSessionsDto } from 'src/modules/auth/dto/listSessions.dto';
 import { PasswordResetService } from './password-reset.service';
 import { AuthGuard } from 'src/guards/auth.guard';
+import { RolesGuard } from 'src/guards/role.guard';
+import { Roles } from 'src/decorators/role.decorator';
+import { Role } from 'src/enum/role.enum';
+import { LiftLoginBlockDto } from 'src/modules/auth/dto/liftLoginBlock.dto';
+import { LoginBlockService } from './login-block.service';
 import type { AuthenticatedRequest } from 'src/types/authenticated-request';
 
 @Controller('auth')
@@ -21,6 +27,7 @@ export class AuthController {
     constructor(
         private readonly authService: AuthService,
         private readonly passwordResets: PasswordResetService,
+        private readonly loginBlocks: LoginBlockService,
     ) {}
 
     @Throttle({ default: { ttl: 60_000, limit: 10 } })
@@ -28,8 +35,41 @@ export class AuthController {
     @HttpCode(200)
     @ApiResponse({ status: 200, description: 'Login successful' })
     @ApiResponse({ status: 401, description: 'Invalid credentials' })
-    async login(@Body() loginDto: LoginDto, @Headers('user-agent') userAgent?: string) {
-        return this.authService.login(loginDto, userAgent);
+    @ApiResponse({ status: 429, description: 'Too many wrong passwords from this address' })
+    async login(@Body() loginDto: LoginDto, @Req() request: ExpressRequest, @Headers('user-agent') userAgent?: string) {
+        // `request.ip` is the client's own address: `main.ts` trusts exactly one proxy, Caddy.
+        return this.authService.login(loginDto, userAgent, request.ip);
+    }
+
+    /**
+     * The addresses that may not sign in right now — five wrong passwords in fifteen minutes
+     * (`login-block.rules.ts`). For the office: a colleague who mistyped is on this list.
+     */
+    @Get('login-blocks')
+    @ApiBearerAuth()
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
+    @ApiResponse({ status: 200, description: 'The sign-in blocks in force' })
+    listLoginBlocks() {
+        return this.loginBlocks.list();
+    }
+
+    /**
+     * Lifts one block. Signing in is all a block stops, so an admin whose session predates it can
+     * do this from the blocked address itself — the way out for an office behind one address.
+     */
+    @Post('login-blocks/lift')
+    @HttpCode(200)
+    @ApiBearerAuth()
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
+    @ApiResponse({ status: 200, description: 'The address may sign in again' })
+    @ApiResponse({ status: 404, description: 'No block on that address' })
+    liftLoginBlock(@Body() dto: LiftLoginBlockDto, @Request() req: AuthenticatedRequest) {
+        if (!this.loginBlocks.lift(dto.address, req.user.username)) {
+            throw new NotFoundException({ message: 'No sign-in block on that address', error: 'LOGIN_BLOCK_NOT_FOUND' });
+        }
+        return this.loginBlocks.list();
     }
 
     @Throttle({ default: { ttl: 60_000, limit: 5 } })
