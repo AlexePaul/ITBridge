@@ -69,10 +69,10 @@ const STATIC_PAGES: PageSeo[] = [
     path: "/",
     // "IT" is the word parents type — "cursuri it" is the one Romanian query
     // Search Console shows for this site — and it appeared in no title outside
-    // the brand. The suffix pushes this past 60 characters; Google shows the
-    // site name on its own line from the WebSite node, so the part it may
-    // truncate is the part it already prints.
-    title: "Cursuri IT și programare pentru copii în București | IT Bridge School",
+    // the brand. No brand suffix, as on the location pages: with it the title
+    // ran to 69 characters and Google cut the end of it, and the site name is
+    // printed on its own line from the WebSite node anyway.
+    title: "Cursuri IT și programare pentru copii în București",
     // The service first, then the price, then both sectors: a snippet is read
     // against the query, and "cursuri it sector 6" should find its words in it.
     description:
