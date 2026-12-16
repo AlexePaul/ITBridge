@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createTestApp, promoteToAdmin, registerUser, truncateAll, TestUser } from './helpers';
+import { createClassSession, createTestApp, promoteToAdmin, registerUser, truncateAll, TestUser, createRoom, groupBody } from './helpers';
 
 /**
  * Cover for E05/S1. Until the pipe was registered, the class-validator decorators on 22 DTO files
@@ -15,6 +15,7 @@ describe('Request validation (e2e)', () => {
     let admin: TestUser;
     let parentId: number;
     let groupId: number;
+    let classSessionId: number;
 
     beforeAll(async () => {
         ({ app, dataSource } = await createTestApp());
@@ -38,9 +39,10 @@ describe('Request validation (e2e)', () => {
         const group = await request(app.getHttpServer())
             .post('/groups')
             .set('Authorization', admin.auth)
-            .send({ weekday: 1, startTime: '16:00', endTime: '17:30', minAge: 7, maxAge: 10 })
+            .send(groupBody(await createRoom(app, admin)))
             .expect(201);
         groupId = group.body.id as number;
+        classSessionId = await createClassSession(dataSource, groupId);
     });
 
     const post = (path: string, body: Record<string, unknown>) => request(app.getHttpServer()).post(path).set('Authorization', admin.auth).send(body);
@@ -64,10 +66,14 @@ describe('Request validation (e2e)', () => {
             }).expect(400);
         });
 
+        /**
+         * Named in the words the reader uses: the child's form answers a parent in Romanian since the
+         * portal adds children too, so the field is „Prenumele copilului", not `firstName`.
+         */
         it('reports which field was wrong, not just that something was', async () => {
             const res = await post('/children', { parentId, lastName: 'Pop', birthDate: '2016-01-01' }).expect(400);
 
-            expect(JSON.stringify(res.body)).toContain('firstName');
+            expect((res.body.details as string[]).join(' ')).toContain('Prenumele copilului');
         });
 
         it('accepts a well-formed body', async () => {
@@ -79,16 +85,21 @@ describe('Request validation (e2e)', () => {
         it('validates inside a nested array, not just its shape', async () => {
             // `@ValidateNested` without `@Type` leaves the entries as plain objects, so the
             // decorators on ChildAttendanceDto never ran. A string childId used to sail through.
-            await post(`/attendance/${groupId}`, {
+            await post(`/attendance/session/${classSessionId}`, {
                 childrenAttendance: [{ childId: 'not-a-number', present: true }],
-                date: '2026-03-10',
-                startTime: '16:00',
             }).expect(400);
         });
 
         it('rejects an empty attendance array', async () => {
-            await post(`/attendance/${groupId}`, {
-                childrenAttendance: [],
+            await post(`/attendance/session/${classSessionId}`, { childrenAttendance: [] }).expect(400);
+        });
+
+        it('rejects a body that still describes the class with a date and an hour', async () => {
+            // The old client sent `{ childrenAttendance, date, startTime }` to `/attendance/:groupId`.
+            // Both fields are gone from the DTO, and `forbidNonWhitelisted` turns a stale client into
+            // a 400 rather than a silently ignored half of its request.
+            await post(`/attendance/session/${classSessionId}`, {
+                childrenAttendance: [{ childId: 1, present: true }],
                 date: '2026-03-10',
                 startTime: '16:00',
             }).expect(400);
@@ -117,6 +128,31 @@ describe('Request validation (e2e)', () => {
         it('turns a numeric route parameter into a number', async () => {
             // ParseIntPipe already handled this, but `transform: true` must not break it.
             await request(app.getHttpServer()).get(`/groups/${groupId}`).set('Authorization', admin.auth).expect(200);
+        });
+    });
+
+    /**
+     * „Cerere nouă" prints the server's sentence under the form: a mistyped number answered
+     * "parentPhone must be a valid phone number" (QA of 27 September 2026).
+     */
+    describe("the office's lead forms", () => {
+        const lead = { parentName: 'Ioana Popescu', childFirstName: 'Matei', childLastName: 'Popescu', childBirthDate: '2017-05-10', source: 'phone' };
+
+        it('refuses a mistyped phone number in Romanian', async () => {
+            const res = await post('/leads', { ...lead, parentPhone: '12345' }).expect(400);
+
+            expect(res.body.details).toEqual(['Numărul de telefon nu pare valid']);
+        });
+
+        it('refuses it in the same words on the lead file', async () => {
+            const created = await post('/leads', { ...lead, parentPhone: '0712345678' }).expect(201);
+
+            const res = await request(app.getHttpServer())
+                .patch(`/leads/${created.body.id as number}`)
+                .set('Authorization', admin.auth)
+                .send({ parentPhone: '12345' })
+                .expect(400);
+            expect(res.body.details).toEqual(['Numărul de telefon nu pare valid']);
         });
     });
 });

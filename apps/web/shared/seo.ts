@@ -1,3 +1,4 @@
+import { isParked } from "./parked-pages";
 import { SCHOOL_EMAIL, SCHOOL_PHONE } from "./school";
 import {
   BAC_INDIVIDUAL_HOURS,
@@ -122,6 +123,19 @@ const STATIC_PAGES: PageSeo[] = [
     summary: "Telefon, email, program de lucru, adresele și hărțile celor două locații.",
     priority: 0.7,
   },
+  {
+    path: "/proba",
+    title: "Lecție de probă gratuită | IT Bridge School",
+    description:
+      "Programează online o lecție de probă gratuită, fără cont și fără telefon. Alegi ziua și ora " +
+      "dintre grupele cu locuri libere, la Drumul Taberei sau Străulești.",
+    summary:
+      "Formularul prin care un părinte își programează singur o lecție de probă gratuită, alegând " +
+      "ora dintre grupele care au loc liber.",
+    // Second only to the home page: it is the conversion path the whole site leads to, and the one
+    // page a search result should land on when somebody types „lecție de probă programare copii".
+    priority: 0.9,
+  },
 ];
 
 const LOCATIONS_INDEX: PageSeo = {
@@ -172,6 +186,47 @@ const LOCATION_PAGES: PageSeo[] = [
       "Locația din Străulești: din ce zone vin copiii, cum ajungi cu mașina sau cu metroul M4, " +
       "program și preț.",
     priority: 0.8,
+  },
+];
+
+// The legal pages — E22 S2. In the sitemap so they are found and checked (the a11y run reads the
+// sitemap back), at the bottom of the list because nobody searches for them.
+const LEGAL_PAGES: PageSeo[] = [
+  {
+    path: "/termeni",
+    title: "Termeni și condiții | IT Bridge School",
+    description:
+      "Termenii de utilizare a contului de părinte: ce e contul, ce poți face din portal, cum se " +
+      "facturează, ce se întâmplă cu datele la retragere.",
+    summary: "Termenii contului de părinte, acceptați la înregistrare.",
+    priority: 0.2,
+  },
+  {
+    path: "/confidentialitate",
+    title: "Politica de confidențialitate | IT Bridge School",
+    description:
+      "Ce date păstrăm despre familie și despre copil, de ce, cât timp, cu cine le împărțim și ce " +
+      "drepturi ai.",
+    summary: "Nota de informare privind prelucrarea datelor familiei și ale copilului.",
+    priority: 0.2,
+  },
+  {
+    path: "/cookies",
+    title: "Politica de cookie-uri | IT Bridge School",
+    description:
+      "Cele cinci cookie-uri proprii ale portalului, ce ține browserul în afara lor, și harta Google " +
+      "care se încarcă doar dacă o ceri.",
+    summary: "Cookie-urile site-ului și ale portalului, și singurul terț.",
+    priority: 0.2,
+  },
+  {
+    path: "/acord-lucrari",
+    title: "Acordul pentru lucrările copilului | IT Bridge School",
+    description:
+      "Ce înseamnă să ne dai voie să folosim lucrările copilului în materialele școlii: unde apar, " +
+      "ce nu apare niciodată lângă ele și cum retragi acordul.",
+    summary: "Textul acordului pe care îl dă un părinte, copil cu copil, din portal.",
+    priority: 0.2,
   },
 ];
 
@@ -317,14 +372,19 @@ const GUIDE_PAGES: PageSeo[] = [
   },
 ];
 
+/**
+ * A parked page keeps its copy above and is left out here, so it is in neither the sitemap nor
+ * `llms.txt` and is not prerendered — see `parked-pages.ts`.
+ */
 export const PUBLIC_PAGES: PageSeo[] = [
   ...STATIC_PAGES,
   LOCATIONS_INDEX,
   ...LOCATION_PAGES,
   ...SUBJECT_PAGES,
+  ...LEGAL_PAGES,
   GUIDES_INDEX,
   ...GUIDE_PAGES,
-];
+].filter((page) => !isParked(page.path));
 
 export const pageSeo = (path: string): PageSeo => {
   const page = PUBLIC_PAGES.find((entry) => entry.path === path);

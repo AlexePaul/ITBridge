@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createTestApp, promoteToAdmin, registerUser, truncateAll, TestUser } from './helpers';
+import { createTestApp, enrolInNewGroup, promoteToAdmin, registerUser, truncateAll, TestUser } from './helpers';
 
 /**
  * Cover for E05/S2. Errors used to leave the API in whatever shape Nest, TypeORM or a `throw` in a
@@ -119,11 +119,14 @@ describe('Error shape (e2e)', () => {
                 .send({ firstName: 'Ana', lastName: 'Pop', email: 'ana@example.com', phone: '+40700000001' })
                 .expect(201);
 
-            await request(app.getHttpServer())
+            const child = await request(app.getHttpServer())
                 .post('/children')
                 .set('Authorization', admin.auth)
                 .send({ parentId: profile.body.id, firstName: 'Maria', lastName: 'Pop', birthDate: '2016-01-01' })
                 .expect(201);
+
+            // An invoice counts active enrolments now, not children on file (E11/S4).
+            await enrolInNewGroup(app, admin, [child.body.id as number]);
 
             const invoice = { parentIds: [profile.body.id], monthIssued: '2026-03', dateIssued: '2026-03-01' };
             await request(app.getHttpServer()).post('/invoices').set('Authorization', admin.auth).send(invoice).expect(201);
@@ -133,6 +136,99 @@ describe('Error shape (e2e)', () => {
             expect(res.status).toBe(409);
             expect(res.body.code).toBe('ALREADY_EXISTS');
             expect(`${res.body.message}`).not.toContain('duplicate key');
+        });
+    });
+
+    // Found with the error record (E06 S1) on its first day: an id of eleven digits typed into an
+    // address passes `ParseIntPipe` and overflows the `integer` column, which Postgres reports as
+    // 22003 — the caller's value, not our fault, and it was answered as a 500 in the fault channel.
+    it('answers an id too large for its column with a 400, not a 500', async () => {
+        const res = await request(app.getHttpServer()).get('/locations/99999999999').set('Authorization', admin.auth);
+
+        expect(res.status).toBe(400);
+        expect(res.body.code).toBe('VALUE_OUT_OF_RANGE');
+        expect(`${res.body.message}`).not.toContain('integer');
+    });
+
+    /**
+     * QA of 27 September 2026: a day that does not exist, typed into a query, went through to
+     * Postgres — `IsDateString` without `strict` checks the shape only — and came back a 500 on the
+     * error screen. The DTOs refuse it now, in Romanian; the routes that read a bare value are on
+     * DTOs too; and the filter answers what still reaches Postgres as the caller's value.
+     */
+    describe('a day that does not exist', () => {
+        const errorRows = async () => Number((await dataSource.query<{ n: string }[]>('SELECT count(*) AS n FROM error_reports'))[0].n);
+
+        it.each([
+            ['/reports/funnel?from=2026-02-30', 'Prima zi a intervalului nu e o zi din calendar'],
+            ['/deliveries?from=2026-02-31', 'Prima zi nu e o zi din calendar'],
+            ['/enrollments/group/1/members?date=2026-13-01', 'Ziua nu e o zi din calendar'],
+            ['/enrollments/group/1/members?date=abc', 'Ziua se scrie AAAA-LL-ZZ, de exemplu 2026-10-05'],
+            ['/class-sessions/non-teaching/impact', 'Prima zi se scrie AAAA-LL-ZZ, de exemplu 2026-12-21'],
+        ])('answers %s with a 400 in Romanian, recorded nowhere', async (path, sentence) => {
+            const before = await errorRows();
+
+            const res = await request(app.getHttpServer()).get(path).set('Authorization', admin.auth);
+
+            expect(res.status).toBe(400);
+            expect(res.body.details).toContain(sentence);
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            expect(await errorRows()).toBe(before);
+        });
+    });
+
+    /** QA of 27 September 2026: an id or a month typed into an address came back in English on the screen. */
+    it.each([
+        ['/profiles?profileId=abc', 'Numărul familiei din adresă nu e valid'],
+        ['/invoices?monthIssued=2026-13', 'Luna se scrie AAAA-LL, de exemplu 2026-09'],
+        ['/invoices/worksheet?monthIssued=2026-13', 'Luna se scrie AAAA-LL, de exemplu 2026-09'],
+    ])('answers %s in Romanian, sentence by sentence', async (path, sentence) => {
+        const res = await request(app.getHttpServer()).get(path).set('Authorization', admin.auth).expect(400);
+
+        expect(res.body.details).toContain(sentence);
+    });
+
+    /**
+     * Express's body parser refuses these before any route is matched, and Nest does not convert
+     * them: they went out as a 500 and were recorded on the error screen — by anybody, without
+     * signing in, one row per invented path (review of 27 September 2026). The caller's, with its
+     * own status, and nothing on the screen.
+     */
+    describe('a body the parser refuses', () => {
+        const errorRows = async () => Number((await dataSource.query<{ n: string }[]>('SELECT count(*) AS n FROM error_reports'))[0].n);
+
+        it('answers a charset it cannot read with a 415, recorded nowhere', async () => {
+            const before = await errorRows();
+
+            const res = await request(app.getHttpServer()).post('/x7f3').set('Content-Type', 'application/json; charset=latin1').send('{}');
+
+            expect(res.status).toBe(415);
+            expect(res.body.code).toBe('UNSUPPORTED_MEDIA_TYPE');
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            expect(await errorRows()).toBe(before);
+        });
+
+        it('answers a body over the limit with a 413, and takes a statement near the page’s cap', async () => {
+            const huge = JSON.stringify({ csv: 'x'.repeat(600 * 1024) });
+            const tooBig = await request(app.getHttpServer())
+                .post('/reconciliation/statements')
+                .set('Authorization', admin.auth)
+                .set('Content-Type', 'application/json')
+                .send(huge);
+            expect(tooBig.status).toBe(413);
+            expect(tooBig.body.code).toBe('PAYLOAD_TOO_LARGE');
+
+            // 90,000 characters of quotes and line breaks — the worst a CSV does to JSON — is past
+            // Express's 100 KB default once escaped, and inside the limit the API now sets.
+            const nearTheCap = JSON.stringify({ csv: '"a";"b"\n'.repeat(11_250) });
+            expect(Buffer.byteLength(nearTheCap)).toBeGreaterThan(100 * 1024);
+            const accepted = await request(app.getHttpServer())
+                .post('/reconciliation/statements')
+                .set('Authorization', admin.auth)
+                .set('Content-Type', 'application/json')
+                .send(nearTheCap);
+            expect(accepted.status).not.toBe(413);
+            expect(accepted.status).toBeLessThan(500);
         });
     });
 });

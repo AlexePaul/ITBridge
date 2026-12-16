@@ -1,5 +1,6 @@
 import { MiddlewareConsumer, Module, NestModule, ValidationPipe } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
+import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from './modules/auth/auth.module';
@@ -7,17 +8,32 @@ import { UserModule } from './modules/user/user.module';
 import { EntitiesModule } from './entities/entities.module';
 import { ProfileModule } from './modules/profile/profile.module';
 import { ChildModule } from './modules/child/child.module';
+import { EnrollmentModule } from './modules/enrollment/enrollment.module';
 import { GroupModule } from './modules/group/group.module';
+import { LocationModule } from './modules/location/location.module';
+import { RoomModule } from './modules/room/room.module';
+import { ClassSessionModule } from './modules/class-session/class-session.module';
 import { AttendanceModule } from './modules/attendance/attendance.module';
 import { InvoiceModule } from './modules/invoice/invoice.module';
 import { PaymentModule } from './modules/payment/payment.module';
+import { AuditModule } from './modules/audit/audit.module';
+import { PrivacyModule } from './modules/privacy/privacy.module';
 import { DiscountModule } from './modules/discount/discount.module';
 import { HealthModule } from './modules/health/health.module';
+import { MailModule } from './modules/mail/mail.module';
+import { StorageModule } from './modules/storage/storage.module';
+import { ProjectModule } from './modules/project/project.module';
 import { dataSourceOptions } from './data-source';
 import { AllExceptionsFilter } from './common/all-exceptions.filter';
 import { RequestIdMiddleware } from './common/request-id.middleware';
+import { SecurityHeadersMiddleware } from './common/security-headers.middleware';
 import { AppThrottlerGuard } from './common/app-throttler.guard';
 import { RequestLoggerMiddleware } from './common/request-logger.middleware';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { AnnouncementModule } from './modules/announcement/announcement.module';
+import { LeadModule } from './modules/lead/lead.module';
+import { ReconciliationModule } from './modules/reconciliation/reconciliation.module';
+import { ErrorReportModule } from './modules/error-report/error-report.module';
 
 @Module({
     imports: [
@@ -25,18 +41,37 @@ import { RequestLoggerMiddleware } from './common/request-logger.middleware';
         // much tighter limit via @Throttle. Without any of this, /auth/login accepted attempts as
         // fast as they arrived.
         ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 300 }]),
+        // The cron/interval runtime, for the outbox dispatcher and the scheduled jobs that follow
+        // it. Pinned to `@nestjs/schedule` v6: v12 is ESM-only and cannot be loaded by jest, which
+        // is why `session.service.ts` still schedules its purge on a bare `setInterval`. That purge
+        // moves here once someone touches it — E17/S3 always intended one scheduler, not two.
+        ScheduleModule.forRoot(),
         TypeOrmModule.forRoot(dataSourceOptions),
         AuthModule,
         UserModule,
         EntitiesModule,
         ProfileModule,
         ChildModule,
+        EnrollmentModule,
         GroupModule,
+        LocationModule,
+        RoomModule,
+        ClassSessionModule,
         AttendanceModule,
         InvoiceModule,
         PaymentModule,
+        AuditModule,
+        PrivacyModule,
         DiscountModule,
         HealthModule,
+        MailModule,
+        StorageModule,
+        ProjectModule,
+        DashboardModule,
+        AnnouncementModule,
+        LeadModule,
+        ReconciliationModule,
+        ErrorReportModule,
     ],
     providers: [
         {
@@ -71,6 +106,6 @@ export class AppModule implements NestModule {
     configure(consumer: MiddlewareConsumer): void {
         // Runs before everything, so the id exists by the time the filter needs one.
         // Order matters: the id has to exist before the logger reads it.
-        consumer.apply(RequestIdMiddleware, RequestLoggerMiddleware).forRoutes('*');
+        consumer.apply(SecurityHeadersMiddleware, RequestIdMiddleware, RequestLoggerMiddleware).forRoutes('*');
     }
 }

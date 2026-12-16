@@ -1,120 +1,82 @@
 <template>
-  <div class="w-full max-w-7xl mx-auto px-4 py-6 space-y-6">
-    <!-- Header -->
-    <div class="flex items-center justify-between">
-      <div>
-        <h1 class="text-3xl font-bold">Profiluri de Utilizatori</h1>
-        <p class="text-muted mt-1">Gestionează și vizualizează toate profilurile utilizatorilor</p>
-      </div>
+  <AdminPage title="Profiluri" subtitle="Familiile școlii, cu datele lor de contact" width="xl">
+    <template #actions>
       <UButton
         color="secondary"
         variant="subtle"
-        class="mr-3 ml-auto flex items-center h-11"
         size="lg"
-        @click="navigateTo('/admin/profiles/new')"
+        class="min-h-11 flex items-center"
+        icon="i-lucide-user-plus"
+        to="/admin/profiles/new"
       >
-        <UIcon name="i-lucide-user-plus" class="mr-2" />
-        Adaugă Profil Nou
+        Adaugă profil nou
       </UButton>
-      <UBadge color="primary" variant="subtle" size="lg" class="h-11 flex items-center px-4">
+      <UBadge color="primary" variant="subtle" size="lg" class="min-h-11 flex items-center px-4">
         {{ filteredProfiles.length }} total
       </UBadge>
-    </div>
+    </template>
 
-    <!-- Filters Card -->
-    <UCard class="border">
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <UInput
-          v-model="filters.search"
-          placeholder="Caută după nume..."
-          icon="i-lucide-search"
-          color="primary"
-        >
-          <template #trailing>
-            <UButton
-              v-if="filters.search"
-              color="neutral"
-              variant="link"
-              icon="i-lucide-x"
-              :padded="false"
-              @click="filters.search = ''"
-            />
-          </template>
-        </UInput>
+    <AdminFilterBar
+      :count-label="`Afișez ${filteredProfiles.length} din ${profiles.length} profiluri`"
+      :active="hasActiveFilters"
+      @clear="clearFilters"
+    >
+      <AdminSearchInput v-model="filters.search" label="Nume" placeholder="Caută după nume..." />
+      <AdminSearchInput
+        v-model="filters.email"
+        label="Email"
+        placeholder="Filtrare după email..."
+        icon="i-lucide-mail"
+      />
+      <AdminSearchInput
+        v-model="filters.phone"
+        label="Telefon"
+        placeholder="Filtrare după telefon..."
+        icon="i-lucide-phone"
+      />
+    </AdminFilterBar>
 
-        <UInput
-          v-model="filters.email"
-          placeholder="Filtrare după email..."
-          icon="i-lucide-mail"
-          color="primary"
-        >
-          <template #trailing>
-            <UButton
-              v-if="filters.email"
-              color="neutral"
-              variant="link"
-              icon="i-lucide-x"
-              :padded="false"
-              @click="filters.email = ''"
-            />
-          </template>
-        </UInput>
+    <AdminLoading v-if="loading" />
 
-        <UInput
-          v-model="filters.phone"
-          placeholder="Filtrare după telefon..."
-          icon="i-lucide-phone"
-          color="primary"
-        >
-          <template #trailing>
-            <UButton
-              v-if="filters.phone"
-              color="neutral"
-              variant="link"
-              icon="i-lucide-x"
-              :padded="false"
-              @click="filters.phone = ''"
-            />
-          </template>
-        </UInput>
-      </div>
+    <AdminError v-else-if="loadError" :message="loadError" @retry="load" />
 
-      <div class="flex justify-between items-center mt-4 pt-4 border-t">
-        <div class="text-sm text-muted">
-          Afișez {{ filteredProfiles.length }} din {{ profiles.length }} profiluri
-        </div>
-        <UButton
-          color="neutral"
-          variant="ghost"
-          icon="i-lucide-refresh-cw"
-          @click="clearFilters"
-          :disabled="!hasActiveFilters"
-        >
-          Șterge Filtre
-        </UButton>
-      </div>
-    </UCard>
-
-    <!-- Table Card -->
-    <UCard class="border">
-      <UTable ref="table" :data="filteredProfiles" :columns="columns" class="w-full" />
-    </UCard>
-  </div>
+    <!--
+      The empty state belongs to `AdminTable` now, and it can tell the two empties apart: a school
+      with no families, and a filter that matched none. Until E18/S6 measured it this screen had no
+      `catch` at all, so an unreachable API read as the first — on the screen where somebody would
+      go to add one.
+    -->
+    <AdminTable
+      v-else
+      :rows="filteredProfiles"
+      :columns="columns"
+      :actions="rowActions"
+      :to="(profile) => `/admin/profiles/${profile.id}`"
+      empty-icon="i-lucide-users"
+      :empty-text="hasActiveFilters ? 'Nicio familie nu se potrivește.' : 'Nicio familie încă.'"
+      :empty-description="
+        hasActiveFilters
+          ? 'Încearcă alt nume, email sau telefon.'
+          : 'Familiile apar aici după înregistrare sau după ce le adaugă biroul.'
+      "
+    />
+  </AdminPage>
 </template>
 
 <script setup lang="ts">
-import type { TableColumn } from "@nuxt/ui";
+import type { DropdownMenuItem } from "@nuxt/ui";
+import type { AdminTableColumn } from "~/types/admin-ui.types";
+import { apiErrorMessage } from "~/composables/useApiError";
 import { useProfileApi } from "~/composables/api/useProfileApi";
 import type { Profile } from "~/types/profile.types";
+import { formatDateKey } from "~/composables/useAdminFormat";
 import { computed } from "vue";
 
 const profileApi = useProfileApi();
-const UBadge = resolveComponent("UBadge");
-const UIcon = resolveComponent("UIcon");
-const UDropdownMenu = resolveComponent("UDropdownMenu");
-const UButton = resolveComponent("UButton");
 
 const profiles: Ref<Profile[]> = ref([]);
+const loading = ref(true);
+const loadError = ref<string | null>(null);
 
 definePageMeta({
   layout: "dashboard" as any,
@@ -166,139 +128,72 @@ const clearFilters = () => {
   filters.value.phone = "";
 };
 
-onMounted(async () => {
-  profiles.value = await profileApi.fetchProfile();
-});
+const load = async () => {
+  loading.value = true;
+  loadError.value = null;
+  try {
+    profiles.value = await profileApi.fetchProfile();
+  } catch (err: unknown) {
+    loadError.value = apiErrorMessage(err, "Nu am putut încărca familiile.");
+  } finally {
+    loading.value = false;
+  }
+};
 
-const columns: TableColumn<Profile>[] = [
-  {
-    accessorKey: "id",
-    header: "#",
-    cell: ({ row }) =>
-      h(
-        UBadge,
-        { class: "capitalize", variant: "subtle", color: "primary" },
-        () => `#${row.getValue("id")}`
-      ),
-  },
-  {
-    accessorKey: "hasUser",
-    header: "Are utilizator",
-    cell: ({ row }) => {
-      const color = {
-        true: "success" as const,
-        false: "error" as const,
-      }[row.getValue("hasUser") as string];
+onMounted(load);
 
-      return h(UBadge, { class: "capitalize", variant: "subtle", color }, () =>
-        row.getValue("hasUser") ? "Da" : "Nu"
-      );
-    },
+/**
+ * The columns, as config rather than a hundred lines of `h()` — E18/S5b, last of the seven dialects.
+ *
+ * The migration is also where four English strings a person actually reads go away: the column
+ * header said "Phone", and the row menu said "Actions", "View Profile", "Add Children" and "Edit
+ * Profile", with `aria-label="Actions dropdown"` on the button. The rule is English everywhere
+ * except what somebody sees or hears, and a menu is both.
+ */
+const columns: AdminTableColumn<Profile>[] = [
+  { key: "id", label: "#", type: "id" },
+  {
+    key: "hasUser",
+    label: "Are cont",
+    type: "badge",
+    accessor: (profile) => (profile.hasUser ? "Da" : "Nu"),
+    badgeColor: (profile) => (profile.hasUser ? "success" : "error"),
   },
   {
-    id: "name",
-    header: () =>
-      h("div", { class: "flex items-center gap-2" }, [
-        h(UIcon, { name: "i-lucide-user", class: "text-secondary" }),
-        h("span", "Nume"),
-      ]),
-    cell: ({ row }) => {
-      const firstName = row.original.firstName || "";
-      const lastName = row.original.lastName || "";
-      return `${firstName} ${lastName}`.trim() || h("span", { class: "text-muted" }, "N/A");
-    },
+    key: "name",
+    label: "Nume",
+    icon: "i-lucide-user",
+    accessor: (profile) => `${profile.firstName ?? ""} ${profile.lastName ?? ""}`.trim(),
   },
+  { key: "email", label: "Email", icon: "i-lucide-mail" },
+  { key: "phone", label: "Telefon", icon: "i-lucide-phone" },
+  { key: "address", label: "Adresă", icon: "i-lucide-map-pin" },
   {
-    accessorKey: "email",
-    header: () =>
-      h("div", { class: "flex items-center gap-2" }, [
-        h(UIcon, { name: "i-lucide-mail", class: "text-secondary" }),
-        h("span", "Email"),
-      ]),
+    key: "children",
+    label: "Copii",
+    icon: "i-lucide-baby",
+    type: "badge",
+    accessor: (profile) => String(profile.children?.length ?? 0),
+    badgeColor: () => "secondary",
   },
+  // E04/S5: a family the school recorded as gone stays on the list until its term runs out
+  // (E22/S3) — said on the row, so it is not mistaken for one still coming.
   {
-    accessorKey: "phone",
-    header: () =>
-      h("div", { class: "flex items-center gap-2" }, [
-        h(UIcon, { name: "i-lucide-phone", class: "text-secondary" }),
-        h("span", "Phone"),
-      ]),
+    key: "withdrawnAt",
+    label: "Retragere",
+    icon: "i-lucide-door-open",
+    accessor: (profile) =>
+      profile.withdrawnAt ? `Retrasă din ${formatDateKey(profile.withdrawnAt)}` : "",
   },
-  {
-    accessorKey: "address",
-    header: () =>
-      h("div", { class: "flex items-center gap-2" }, [
-        h(UIcon, { name: "i-lucide-map-pin", class: "text-secondary" }),
-        h("span", "Adresă"),
-      ]),
-    cell: ({ row }) => row.getValue("address") || h("span", { class: "text-muted" }, "N/A"),
-  },
-  {
-    accessorKey: "children",
-    header: () =>
-      h("div", { class: "flex items-center gap-2" }, [
-        h(UIcon, { name: "i-lucide-baby", class: "text-secondary" }),
-        h("span", "Copii"),
-      ]),
-    cell: ({ row }) =>
-      h(
-        UBadge,
-        { color: "secondary", variant: "subtle" },
-        () => `${row.original.children?.length ?? 0}`
-      ),
-  },
-  {
-    id: "actions",
-    enableHiding: false,
-    meta: {
-      class: {
-        td: "text-right",
-      },
-    },
-    cell: ({ row }) => {
-      const items = [
-        {
-          type: "label",
-          label: "Actions",
-        },
-        {
-          type: "link",
-          label: "View Profile",
-          icon: "i-lucide-eye",
-          to: `/admin/profiles/${row.original.id}`,
-        },
-        {
-          type: "link",
-          label: "Add Children",
-          icon: "i-lucide-plus",
-          to: `/admin/profiles/${row.original.id}/children/new`,
-        },
-        {
-          type: "link",
-          label: "Edit Profile",
-          icon: "i-lucide-edit",
-          to: `/admin/profiles/${row.original.id}/edit`,
-        },
-      ];
+];
 
-      return h(
-        UDropdownMenu,
-        {
-          content: {
-            align: "end",
-          },
-          items,
-          "aria-label": "Actions dropdown",
-        },
-        () =>
-          h(UButton, {
-            icon: "i-lucide-ellipsis-vertical",
-            color: "neutral",
-            variant: "ghost",
-            "aria-label": "Actions dropdown",
-          })
-      );
-    },
+const rowActions = (profile: Profile): DropdownMenuItem[] => [
+  { label: "Vezi familia", icon: "i-lucide-eye", to: `/admin/profiles/${profile.id}` },
+  {
+    label: "Adaugă un copil",
+    icon: "i-lucide-plus",
+    to: `/admin/profiles/${profile.id}/children/new`,
   },
+  { label: "Editează", icon: "i-lucide-pencil", to: `/admin/profiles/${profile.id}/edit` },
 ];
 </script>

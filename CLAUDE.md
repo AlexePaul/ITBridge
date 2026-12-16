@@ -1302,6 +1302,63 @@ eroarea unui buton din modală apărea sub fundalul ei întunecat. Și dispărea
 când ajungea mouse-ul pe ea — tocmai când cineva voia să copieze codul erorii. Toaster-ul e teleportat,
 se oprește cât e ținut mouse-ul pe el și are buton de închidere; o eroare stă 15 secunde.
 
+**Zona de admin se instalează ca aplicație de telefon, iar site-ul public nu** (14 decembrie 2026).
+Layout-ul `dashboard` înlocuiește manifestul site-ului cu `admin.webmanifest` (aceeași `key`), care
+pornește pe tabloul de bord, și înregistrează `public/sw.js` cu scopul `/admin/` — deci nicio pagină
+publică nu e controlată de worker și niciun vizitator nu primește cache. Worker-ul e scris de mână,
+fără dependențe, și face două lucruri: ține fișierele de build (`/_nuxt/`, `/_fonts/`, cu hash în
+nume) și shell-ul aplicației, cerut **întâi din rețea** și servit din cache doar după patru secunde
+fără răspuns. De aici și actualizarea: un deploy ajunge la aplicația instalată la prima deschidere
+cu rețea, fără niciun prompt, iar un shell dintr-un build nou aruncă fișierele celui vechi. **API-ul
+nu se pune în cache niciodată** — o copie veche a datelor unei familii e mai rea decât o eroare.
+Butonul „Instalează aplicația" stă la baza meniului (`AdminInstallApp`): pe Android și desktop
+deschide dialogul browserului, prins de `plugins/06.install-prompt.client.ts`; pe iOS explică cele
+două atingeri din Safari, fiindcă acolo nu există altă cale. `admin-app.spec.ts` ține manifestul
+legat de pagini și iconițe care există. **Fără rețea deloc, aplicația se deschide pe formularul de
+autentificare**: `admin-check` cere utilizatorul de la `/auth/me`. Ce merge offline e catalogul deja
+deschis, prin `useMarkQueue`.
+
+**Aplicația răspunde pe gazda ei, și numai acolo, când `APP_HOST` e setată** (15 decembrie 2026;
+`shared/app-host.ts`). Cu `APP_HOST=app.itbridgeschool.com`, `/admin/**` și `/auth/login` sunt 404
+pe site-ul public — nimic de pe site nu mai duce la ele, butonul „Cont" a plecat din bara de
+navigare —, iar gazda aplicației trimite orice altă pagină la tabloul de bord și cere să nu fie
+indexată. Nesetată, o gazdă le servește pe amândouă: așa rulează local și CI-ul. **Asta ascunde ușa,
+nu o încuie**; ce ține un străin afară e parola și blocarea de mai jos. Regula e una, `hostVerdict`,
+citită din trei locuri care trebuie să spună același lucru: middleware-ul Nitro (ce ajunge la
+server), middleware-ul de rută `00.app-host.global.ts` (navigarea din browser) și **o rută Vercel
+scrisă la build** (`vercelAppHostRoutes`, în `nitro.vercel.config`), fiindcă o pagină prerandată e
+un fișier static pe care Vercel îl servește înainte să întrebe Nitro. A treia e un tipar, nu
+funcția, iar `app-host.spec.ts` le ține împreună. `APP_HOST` se citește **la build**, ca
+`API_BASE`. Ca să pornească un mediu pe gazda lui: domeniul adăugat în Vercel, `APP_HOST` setată
+acolo, și originea ei în `CORS_ORIGINS` al API-ului — fără a treia, browserul refuză fiecare cerere
+și arată ca o parolă greșită. Pe gazda aplicației formularul de autentificare stă singur, fără bara
+site-ului, fără înregistrare și fără „Ți-ai uitat parola?" (un admin n-are unde primi linkul).
+
+**Paginile pentru familii sunt scrise, dar parcate** (15 decembrie 2026;
+`apps/web/shared/parked-pages.ts`). Platforma se lansează ca unealtă a biroului: nimeni în afara
+școlii n-are cont. Deci `/proba`, `/dezabonare`, cele patru texte juridice (încă ciorne, cu `[[…]]`
+în ele), `/versiuni/**` și paginile de cont ale unui părinte — înregistrare, confirmare, linkul de
+cont, resetarea parolei — **nu se construiesc**: `nuxt.config.ts` le scoate rutele în
+`pages:extend`, deci adresa e 404-ul unei pagini care n-a existat, pe orice gazdă. Nu sunt în
+sitemap, nici în `llms.txt`, iar `/api/legal/**` răspunde 404 odată cu ele. Butoanele site-ului duc
+la `/contact`, ca înainte de E20, iar formularul de autentificare n-are linkuri spre înregistrare.
+Fișierele rămân în repo: o pagină se deschide ștergându-i rândul din listă și punându-i linkurile
+la loc — `pnpm test:links` pică pe un link spre o pagină parcată. **API-ul nu e parcat de asta**:
+`POST /auth/register` și `POST /trial/bookings` răspund în continuare oricui le cheamă direct.
+
+**Cinci parole greșite de la o adresă blochează autentificarea de la adresa aia**
+(`modules/auth/login-block.rules.ts`): 15 minute prima dată, dublu la fiecare repetare, cel mult o
+zi. Pe adresă, nu pe cont — pe cont, oricine ar încuia biroul afară tastându-i numele de utilizator.
+Patru lucruri: **se blochează doar autentificarea**, deci cine e deja înăuntru lucrează mai departe
+și ridică blocarea din „Starea platformei" (`GET /auth/login-blocks`, `POST
+/auth/login-blocks/lift`) — ieșirea unui birou din spatele unei singure adrese; **o parolă corectă
+șterge greșelile acelui utilizator, nu și ale altuia**, ca un cont propriu să nu poată reseta
+numărătoarea dintre ghiciri; **o adresă IPv6 e /64-ul ei**; și **totul stă în memoria procesului**,
+dinadins — API-ul e o singură instanță, iar o tabelă ar face dintr-un IP o dată personală păstrată,
+ca să salveze o numărătoare de un sfert de oră. Urmarea: un deploy sau un `pm2 restart` ridică toate
+blocările. `RATE_LIMIT_ENABLED=false` o oprește odată cu limitatorul. Refuzul e 429 `LOGIN_BLOCKED`,
+dat înainte să fie citită parola.
+
 **Zona autentificată se verifică pe telefon, la 390px, nu doar pe desktop** (E18 S7). Două lucruri
 se strică acolo și nicăieri altundeva. Grupul din dreapta al navbar-ului are nevoie de `min-w-0`:
 fără el își păstrează lățimea intrinsecă și crește **peste** butonul de meniu din stânga — din 44px
@@ -2827,9 +2884,12 @@ porni pe un commit roșu — și apoi:
 2. trimite comanda prin **SSM**, deci nu se deschide niciun port pentru deploy și nu există cheie SSH
    care să se scurgă.
 3. pe instanță rulează întâi `fetch-env.sh` **ca root** — regenerează `/etc/itbridge/stage.env` din
-   Parameter Store, iar `/etc/itbridge` e 750 —, apoi `deploy.sh` **ca `deploy`**: SSM rulează ca
-   root, iar un `node_modules` al lui root sau un al doilea daemon PM2 ar strica fiecare deploy de
-   după ăsta, în timp ce ăsta ar raporta succes.
+   Parameter Store, iar `/etc/itbridge` e 750 —, apoi `deploy.sh` **ca `admin`**, userul cu care se
+   intră pe instanță și care deține checkout-ul: SSM rulează ca root, iar un `node_modules` al lui
+   root sau un al doilea daemon PM2 ar strica fiecare deploy de după ăsta, în timp ce ăsta ar
+   raporta succes. Ce contează e că **nu e root**, nu numele: până în noiembrie 2026 era un user
+   dedicat, `deploy`, mutat ca `pm2 ls` să meargă gol în shell-ul pe care îl are cineva care
+   depanează. Un text mai vechi care spune `sudo -iu deploy` vorbește despre asta.
 4. `deploy.sh` face `install`, `build`, **se oprește dacă n-a ieșit `apps/api/dist/main.js`** —
    `deleteOutDir` golește `dist/` la început, deci un build întrerupt lasă procesul viu servind din
    memorie și rupe abia la următoarea repornire —, rulează `migration:run`, apoi `pm2 reload`, și
@@ -2837,8 +2897,28 @@ porni pe un commit roșu — și apoi:
 5. workflow-ul verifică la final `/ready`, nu `/health`: `/ready` atinge Postgres și S3, deci prinde
    un proces pornit lângă o bază la care migrarea n-a ajuns.
 
+**O unealtă de operator din `scripts/` se scrie în Node, nu în bash** (noiembrie 2026).
+`scripts/secrets.mjs` a fost `secrets.sh` și cerea bash, AWS CLI și jq pe **același** PATH — iar pe
+Windows ăla e PATH-ul lui Git Bash, nu al shell-ului din care au fost instalate uneltele. Deci
+`aws --version` răspundea în PowerShell în timp ce scriptul se oprea cu „aws is not installed", adică
+trimitea cititorul să instaleze ce avea deja; și, chiar reparat, mai rămâneau trei unelte de pus pe
+un PATH în loc de una. `node` e deja toolchain-ul, moștenește PATH-ul shell-ului care a rulat `pnpm`,
+citește JSON fără jq și se poartă la fel pe toate trei platformele — o singură implementare, nu un
+`.ps1` lângă un `.sh`. CLI-ul se cheamă cu vector de argumente și **fără shell**, fiindcă argumentele
+sunt secrete: o valoare cu ghilimele, spații sau `;` ajunge ca ea însăși, verificat octet cu octet.
+`scripts/redeploy.sh` e încă bash și n-a fost încă rulat de nimeni pe Windows.
+
+**Aceiași pași se pot rula de pe laptop, cu `pnpm redeploy stage`** (`scripts/redeploy.sh`), pentru
+un deploy de reluat după ce cauza a fost reparată pe instanță — alternativa pe care o caută toată
+lumea e un commit gol, într-un branch al cărui istoric e evidența a ce s-a deployat. Trimite exact
+cele două comenzi ale workflow-ului, ca aceiași doi utilizatori. Două lucruri **nu** le face, și
+amândouă sunt scrise în capul scriptului: nu deployează arborele tău de lucru, fiindcă `deploy.sh`
+face `git reset --hard origin/<branch>` ca la orice deploy, și nu rulează verificările — citește
+starea lor pe commit și se oprește pe una roșie, dar aia e o amintire că poarta e scoasă, nu poarta
+pe care o are workflow-ul.
+
 **Configurația nu e în repo și nu e în GitHub.** Stă în **SSM Parameter Store** și ajunge pe instanță
-ca `/etc/itbridge/<env>.env` (640, `root:deploy`), regenerat la fiecare deploy. O variabilă nouă se
+ca `/etc/itbridge/<env>.env` (640, `root:admin`), regenerat la fiecare deploy. O variabilă nouă se
 scrie acolo — dacă aplicația n-o vede după un deploy, ori n-a fost pusă în Parameter Store, ori
 lipsește din lista lui `fetch-env.sh`.
 

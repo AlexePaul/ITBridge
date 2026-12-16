@@ -44,7 +44,7 @@ branch-uri".
    `release/stage` — și după fiecare schimbare în Parameter Store: un `NODE_ENV` sau un `SITE_URL`
    greșit apare aici, nu în primul email. Dacă scrie că API-ul nu știe din ce commit rulează, git nu
    i-a răspuns din directorul aplicației (lipsește, sau checkout-ul e al altui utilizator decât
-   `deploy`); restul paginii e la fel de adevărat.
+   `admin`); restul paginii e la fel de adevărat.
 3. **Tabloul de bord** (`/admin/dashboard`) — mesaje nelivrate, cataloage nefăcute, conturi în
    așteptare.
 4. **GitHub → Actions → „Deploy"** — ultima rulare pe `release/stage`: verde înseamnă că e pe
@@ -61,13 +61,21 @@ Nu există SSH și nu există chei: se intră prin **AWS Systems Manager**.
 - **Din terminal**, cu AWS CLI și pluginul Session Manager instalate:
   `aws ssm start-session --target <id-ul instanței> --region eu-north-1`.
 
-Aplicația rulează ca utilizatorul `deploy`, deci primul pas e întotdeauna:
+Aplicația rulează ca `admin`, adică exact userul cu care intri, deci comenzile merg direct:
 
 ```sh
-sudo -iu deploy
 pm2 ls                                   # procesele și numele lor; coloana „status" trebuie să fie „online"
 pm2 logs <nume> --lines 200 --nostream   # ultimele 200 de linii, fără să rămână deschis
+curl -fsS http://127.0.0.1:3100/ready    # portul e `PORT` din /etc/itbridge/stage.env
 ```
+
+Portul e singurul număr de aici care nu se ghicește: cel din tabelul de la începutul lui
+CLAUDE.md, 3000, e portul de dezvoltare locală, iar pe stage aplicația ascultă pe **3100**.
+Un `curl` pe 3000 răspunde „Could not connect" și arată exact ca o aplicație căzută.
+
+Până în noiembrie 2026 aplicația rula ca un user dedicat, `deploy`, iar fiecare comandă de pe
+instanță începea cu `sudo -iu deploy`. Dacă dai peste forma aia într-un text mai vechi, vorbește
+despre asta.
 
 Ce e unde pe instanță (nimic din lista asta nu e în repo):
 
@@ -75,7 +83,7 @@ Ce e unde pe instanță (nimic din lista asta nu e în repo):
 | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | Clona repo-ului pe care rulează mediul                                 | `/srv/itbridge/stage`                                                  |
 | Scripturile de deploy, de mediu și de backup; configurația PM2         | `/srv/itbridge/{deploy.sh,fetch-env.sh,backup.sh,ecosystem.config.js}` |
-| Variabilele de mediu, regenerate din Parameter Store la fiecare deploy | `/etc/itbridge/stage.env` (640, `root:deploy`)                         |
+| Variabilele de mediu, regenerate din Parameter Store la fiecare deploy | `/etc/itbridge/stage.env` (640, `root:admin`)                          |
 | Postgres 17 și Caddy                                                   | servicii `systemd` pe aceeași mașină                                   |
 
 ## 2. Un bug
@@ -200,7 +208,6 @@ ignorată de codul vechi. Dacă migrarea a șters sau a redenumit ceva de care c
 **înainte** de merge-ul revert-ului, pe instanță, cât timp codul cu migrarea e încă acolo:
 
 ```sh
-sudo -iu deploy
 cd /srv/itbridge/stage
 set -a; . /etc/itbridge/stage.env; set +a
 pnpm --filter api migration:revert       # desface ultima migrare rulată, una singură
@@ -220,6 +227,23 @@ GitHub → Actions → rularea „Deploy" → jobul roșu → pasul roșu.
   migrarea se repară într-un PR nou.
 - **Ultimul pas, `/ready`, e roșu:** procesul nou a pornit, dar nu vede baza sau stocarea →
   [3.4](#34-baza-de-date) sau [3.7](#37-stocarea-s3).
+- **`ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY`:** `pnpm install` a vrut să șteargă
+  `node_modules` și a cerut o confirmare, iar o comandă trimisă prin SSM n-are niciodată un
+  terminal care s-o dea. Ce-l face să vrea e un `node_modules` instalat cu alt store — store-ul lui
+  pnpm e per-utilizator, deci mutarea aplicației de pe un user pe altul o produce o dată.
+  Reparația stă în `deploy.sh`, un `export CI=true` înaintea lui `pnpm install`: un deploy **e** CI,
+  iar `--frozen-lockfile` e deja scris explicit acolo și în `ci.yml`, deci variabila nu schimbă
+  altceva. Până atunci se oprește înainte de build, deci versiunea veche servește mai departe.
+
+**Reluarea unui deploy**, după ce cauza e reparată pe instanță, nu are nevoie de un commit gol pe
+branch. Două căi, în ordinea asta:
+
+- GitHub → Actions → rularea → **Re-run failed jobs**: reia doar jobul `deploy`, fiindcă `verify`
+  e deja verde, și lasă urma în același loc în care o caută oricine altcineva.
+- `pnpm redeploy stage`, de pe laptop: trimite exact cele două comenzi ale workflow-ului, prin
+  SSM, și verifică `/ready` la final. Cere `ITBRIDGE_INSTANCE_ID_STAGE` și credențiale AWS. Sare
+  peste CI — de aia citește verificările commitului și se oprește pe una roșie — iar ce deployează
+  e capul lui `origin/release/stage`, ca orice deploy, nu ce ai în arborele de lucru.
 
 ### 3.4 Baza de date
 
@@ -246,10 +270,10 @@ sudo du -xh / --max-depth=2 2>/dev/null | sort -h | tail -20
 
 Ce se poate șterge fără grijă, în ordinea în care crește de obicei:
 
-- logurile PM2: `pm2 flush` (ca `deploy`). Rotația lor e modulul `pm2-logrotate`; `pm2 conf
+- logurile PM2: `pm2 flush`. Rotația lor e modulul `pm2-logrotate`; `pm2 conf
 pm2-logrotate` arată dacă e pornit;
 - jurnalul sistemului: `sudo journalctl --vacuum-time=7d`;
-- depozitul pnpm: `pnpm store prune` (ca `deploy`).
+- depozitul pnpm: `pnpm store prune`.
 
 **Nu** se șterge nimic din directorul de date al Postgres-ului. **Rezolvat când:** `df -h` arată loc
 liber, iar `/ready` e `ready` (dacă baza s-a oprit, pornește-o, [3.4](#34-baza-de-date)).
@@ -321,13 +345,20 @@ verde, dar site-ul e stricat, deploy-ul de dinainte se readuce cu **„Instant R
   de dezvoltare din `data-source.ts` și nu găsește contul:
 
   ```sh
-  sudo -iu deploy
   cd /srv/itbridge/stage
   set -a; . /etc/itbridge/stage.env; set +a
   pnpm --filter api admin:create --username <nume> --reset-password
   ```
 
   E singura cale: un admin n-are profil, deci linkul de resetare n-are unde pleca.
+
+- **„Prea multe parole greșite de la această conexiune":** adresa de IP e blocată la
+  autentificare — cinci parole greșite în 15 minute; 15 minute prima dată, dublu la fiecare
+  repetare, cel mult o zi. Blocarea oprește doar autentificarea, deci în ordine: un admin deja
+  autentificat (și de la aceeași adresă) deschide „Starea platformei" și apasă „Deblochează"; sau
+  te autentifici din altă rețea — datele mobile ale telefonului — și deblochezi de acolo; sau
+  aștepți. Dacă nu e nimeni înăuntru și nu se poate aștepta: `pm2 restart <nume>` pe instanță,
+  fiindcă blocările stau în memoria procesului. De aceea și un deploy le ridică pe toate.
 
 - **Un părinte nu se poate autentifica:** „Ți-ai uitat parola?" din formular trimite un link valabil
   o oră.
@@ -371,7 +402,6 @@ producție refuză oricum.
 Se rulează **pe instanță**, fiindcă Postgres stă lângă API și nu se vede din afară:
 
 ```sh
-sudo -iu deploy
 cd /srv/itbridge/stage
 set -a; . /etc/itbridge/stage.env; set +a
 read -rs -p "Parola conturilor de pe stage: " SEED_PASSWORD; echo; export SEED_PASSWORD
@@ -418,7 +448,6 @@ schimbat), mesajele către familii, recalcularea stării facturii, oferirea locu
 câmpurile derivate — `Child.group`, de exemplu, are un singur scriitor, `EnrollmentService`. Deci:
 
 ```sh
-sudo -iu deploy
 set -a; . /etc/itbridge/stage.env; set +a
 export PGHOST="$DB_HOST" PGPORT="$DB_PORT" PGUSER="$DB_USER" PGPASSWORD="$DB_PASSWORD" PGDATABASE="$DB_NAME"
 pg_dump -Fc > ~/inainte-de-corectura.dump
