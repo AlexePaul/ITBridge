@@ -1,8 +1,14 @@
 <template>
   <div class="page">
     <section class="section-lead" data-intro>
-      <span class="kicker">Cursuri</span>
-      <h1 class="page-title">Un nivel pentru fiecare vârstă</h1>
+      <!--
+        As on the home page: the <h1> is the small line and says what the page
+        is in the words a parent searches; the slogan keeps its size and is no
+        longer the heading. In December 2026 this page sat at position 33 with
+        a heading that named neither the subject nor the city.
+      -->
+      <h1 class="kicker">Cursuri de informatică și programare pentru copii în București</h1>
+      <p class="page-title">Un nivel pentru fiecare vârstă</p>
       <p class="lede">
         La IT Bridge School se țin cursuri de informatică și programare pentru copii și elevi de
         6–19 ani, în București, la Drumul Taberei și la Străulești. Șase niveluri, de la primii pași

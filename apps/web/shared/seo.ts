@@ -101,8 +101,9 @@ const STATIC_PAGES: PageSeo[] = [
     summary:
       "Cele șase niveluri de curs pe vârste, cum decurge înscrierea, prețurile și întrebările frecvente.",
     priority: 0.9,
-    // "Informatică" and "elevi" joined the title, the description and the lede.
-    updated: "2026-12-15",
+    // "Informatică" and "elevi" joined the title, the description and the lede;
+    // four days later the <h1> took the searched phrase and the city.
+    updated: "2026-12-19",
   },
   {
     path: "/despre-noi",
@@ -137,6 +138,8 @@ const LOCATIONS_INDEX: PageSeo = {
     "(Sector 6), și Șos. București-Târgoviște 19A, Străulești (Sector 1).",
   summary: "Cele două locații, cu adresă și zonele pe care le acoperă fiecare.",
   priority: 0.8,
+  // The <h1> names the two sectors, as the title does.
+  updated: "2026-12-19",
 };
 
 // Written one at a time, on purpose. A template over SCHOOL_LOCATIONS would
@@ -161,6 +164,8 @@ const LOCATION_PAGES: PageSeo[] = [
       "Locația din Drumul Taberei: cum ajungi cu metroul M5 sau cu autobuzul, program, preț și " +
       "întrebări frecvente.",
     priority: 0.8,
+    // Links to the C++ and Bacalaureat pages joined the text.
+    updated: "2026-12-19",
   },
   {
     path: "/locatii/straulesti",
