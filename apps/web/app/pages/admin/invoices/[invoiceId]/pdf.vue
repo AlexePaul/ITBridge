@@ -3,10 +3,10 @@
     <div class="flex items-center justify-between mb-6">
       <div>
         <h1 class="text-3xl font-bold">Factura PDF - {{ invoiceId }}</h1>
-        <p class="text-muted mt-1">Previzualizare facturii</p>
+        <p class="text-muted mt-1">Previzualizarea facturii</p>
       </div>
       <div class="flex gap-2">
-        <UButton @click="downloadPdf" :loading="isLoading" icon="i-heroicons-arrow-down-tray">
+        <UButton @click="downloadPdf" :loading="isLoading" icon="i-lucide-download">
           Descarcă
         </UButton>
         <UButton @click="navigateTo('/admin/invoices')" variant="outline"> Înapoi </UButton>
@@ -19,20 +19,31 @@
       </div>
     </div>
 
+    <!--
+      On the theme's error token, not raw Tailwind reds (E18/S6). `text-red-600` on `bg-red-50`
+      measured 4.36:1 and `text-red-500` less — close enough to look fine and not close enough to
+      read. `text-error` follows `--ui-error`, which S6 moved off its ramp's 500, so this line
+      moves with the rest of the admin area instead of drifting on its own.
+    -->
     <div
       v-else-if="error"
-      class="flex items-center justify-center h-96 bg-red-50 rounded-lg border border-red-200"
+      class="flex items-center justify-center h-96 bg-error/10 rounded-lg border border-error/25"
     >
       <div class="text-center">
-        <p class="text-red-600 font-semibold">Eroare la încărcarea facturii</p>
-        <p class="text-red-500 mt-2">{{ error }}</p>
+        <p class="text-error font-semibold">Eroare la încărcarea facturii</p>
+        <p class="text-error mt-2">{{ error }}</p>
       </div>
     </div>
 
     <div v-else class="bg-white rounded-lg shadow-lg overflow-hidden">
+      <!-- The frame is the whole screen, so its name is what a screen reader announces on arrival.
+           Without one it says "frame", and there is nothing else on the page to say which invoice
+           this is. CI never saw it: that job has no object storage, so the PDF never loads there
+           and this element is never drawn. -->
       <iframe
         v-if="pdfUrl"
         :src="pdfUrl"
+        :title="`Factura ${invoiceId}, în format PDF`"
         class="w-full"
         style="height: 80vh"
         frameborder="0"

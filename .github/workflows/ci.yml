@@ -2,14 +2,26 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches: [release/prod]
+  # Called by deploy.yml on a push to a release branch, so the checks and the deploy form one run
+  # and the deploy cannot start on a red commit. Deliberately no `push:` trigger of its own - it
+  # would duplicate every run that deploy.yml already covers.
+  workflow_call:
 
 # A new push on the same PR cancels the previous run - there is no point verifying a commit that
 # another one has already replaced.
+#
+# Cancellation is off for a deploy, and that is the whole reason this is an expression. Called
+# through `workflow_call`, `github.workflow` resolves to the *caller's* name, so every deploy on a
+# branch lands in one group - `ci-Deploy-refs/heads/release/stage` - and `cancel-in-progress: true`
+# cancelled the run in flight, taking the parent Deploy run with it. deploy.yml's own
+# `cancel-in-progress: false` cannot prevent that: the cancellation happens in here. Two pushes a
+# minute apart did exactly this on 7 September, killing run 7 mid-`verify`. Harmless there, but the
+# guarantee deploy.yml documents - never interrupt a deploy between `migration:run` and
+# `pm2 reload` - was not actually held. With this off, a second deploy queues behind the first
+# instead, which is what deploy.yml's own group already asks for.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # Turborepo skips tasks whose inputs have not changed. The cache is restored from actions/cache,
@@ -18,7 +30,7 @@ env:
 
 jobs:
   verify:
-    name: Lint, typecheck, test, build
+    name: Lint, typecheck, test, build, accessibility, privacy, links
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -45,6 +57,13 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      # E07/S6: no secret in what the repository tracks — keys, tokens, private keys, credentials
+      # in URLs. The tree, not the history: the Let's Encrypt key committed at 58e2634 is still in
+      # the history and is treated as compromised (CLAUDE.md), and a scan that fails on every run
+      # for a known, dead key is a scan nobody reads. What a push can still add is in the tree.
+      - name: Secrets
+        run: pnpm secrets
+
       - name: Typecheck
         run: pnpm typecheck
 
@@ -58,6 +77,152 @@ jobs:
         run: pnpm build
         env:
           API_BASE: http://localhost:3000
+
+      # Chromium alone: the check drives one browser, and the other two would be three times the
+      # download for the same answer. `--with-deps` adds the shared libraries the runner image does
+      # not ship, which is the difference between a browser that starts and one that hangs.
+      # `--with-deps` apt-gets those libraries, so this step depends on Ubuntu's mirrors answering
+      # the runner - and on 11 November 2026 they did not, for twenty minutes across two attempts:
+      # ten minutes of `Temporary failure resolving 'azure.archive.ubuntu.com'` each time, after
+      # which every accessibility, privacy and link check was *skipped* and the job went red with
+      # no check having run. That is the "Start MinIO" lesson again (CLAUDE.md, Capcane): an
+      # infrastructure step that falls over is not a failing test, but it is the same colour.
+      #
+      # So: three attempts, and then the browser alone rather than nothing. The fallback is the
+      # risky half - without the system libraries Chromium can hang instead of failing, which is
+      # the worst shape a check can take - so it prints `::warning::`. If these checks ever behave
+      # strangely, that line in the log is the first thing to read.
+      - name: Install Chromium
+        run: |
+          for attempt in 1 2 3; do
+            pnpm --filter web exec playwright install --with-deps chromium && exit 0
+            echo "attempt $attempt failed"
+            sleep $((attempt * 15))
+          done
+          echo "::warning::apt stayed unreachable; installing Chromium without system libraries"
+          pnpm --filter web exec playwright install chromium
+
+      # Contrast, focus order, labels and roles on the public pages, in both colour schemes — the
+      # half of E18/S6 that keeps the other half true. `API_BASE` matches the build above so turbo
+      # restores that build rather than running a second one under a different hash.
+      - name: Accessibility
+        run: pnpm test:a11y
+        env:
+          API_BASE: http://localhost:3000
+
+      # E07/S5's acceptance, in the same browser: no public page reaches a third party, and none
+      # sets a cookie, before the reader presses anything. The map that used to call Google on
+      # scroll passed every review it went through — this is the check that would not have.
+      - name: Third-party requests and cookies
+        run: pnpm test:privacy
+        env:
+          API_BASE: http://localhost:3000
+
+      # E19/S9: every internal link on the public pages goes somewhere, fragments included. A 404
+      # nobody follows is still one Google records, a month before we would have noticed.
+      - name: Internal links
+        run: pnpm test:links
+        env:
+          API_BASE: http://localhost:3000
+
+  # The other half of E18/S6, and its own job for one reason: unlike the three checks above it
+  # needs a database, a seed and an API that answers, because a screen with no data on it is not
+  # the screen anybody uses. Postgres is here for the same reason it is in `e2e` below, and MinIO
+  # is deliberately absent — `seedInvoicePdfs` asks whether S3 is reachable and skips when it is
+  # not, and no screen this check visits reads an object.
+  a11y-auth:
+    name: Accessibility (authenticated)
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: itbridge
+          POSTGRES_PASSWORD: dev_password
+          POSTGRES_DB: itbridge_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U itbridge"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_USER: itbridge
+      DB_PASSWORD: dev_password
+      DB_NAME: itbridge_db
+      # Distinct and over sixteen characters, because `env.validation.ts` refuses to start the app
+      # otherwise — and one secret used for both tokens would make an access token spendable as a
+      # refresh token. Throwaway values for a throwaway database.
+      JWT_ACCESS_TOKEN_SECRET: ci-access-secret-for-a11y-run
+      JWT_REFRESH_TOKEN_SECRET: ci-refresh-secret-for-a11y-run
+      # Required at boot: `S3Service.onModuleInit` throws without it whether or not anything is
+      # uploaded. No credentials, so the SDK falls through to its default chain and never resolves
+      # one — which is fine, since nothing here asks it to.
+      AWS_REGION: eu-central-1
+      AWS_S3_BUCKET: itbridge-local
+      # The check serves the built site on 127.0.0.1:3124 and calls the API from there, so that
+      # exact origin has to be allowed. Without it the browser refuses every call before the API
+      # hears it, nothing appears in the API log, and the failure looks like a bad password.
+      CORS_ORIGINS: http://127.0.0.1:3124
+      API_BASE: http://localhost:3000
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      # The same path production takes, and the same one `test/global-setup.ts` takes: the schema
+      # comes from the migrations, so a missing one fails here rather than at the first query.
+      - name: Migrate
+        run: pnpm --filter api migration:run
+
+      # `pnpm seed` reads `.env` through dotenv, which loads nothing when the file is absent and
+      # says nothing about it — the job's own env is what it ends up using. `DB_HOST` is localhost,
+      # so `checkSeedTarget` allows the run and the familiar password.
+      - name: Seed
+        run: pnpm seed
+
+      # Backgrounded, then waited for: `pm2` is not here, and a job step that never returns is a
+      # job that times out at six hours.
+      - name: Start the API
+        run: |
+          node apps/api/dist/main &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:3000/health && break
+            sleep 2
+          done
+          curl -sf http://localhost:3000/health
+
+      # Three attempts and a fallback without the system libraries, for the reason written at the
+      # first copy of this step.
+      - name: Install Chromium
+        run: |
+          for attempt in 1 2 3; do
+            pnpm --filter web exec playwright install --with-deps chromium && exit 0
+            echo "attempt $attempt failed"
+            sleep $((attempt * 15))
+          done
+          echo "::warning::apt stayed unreachable; installing Chromium without system libraries"
+          pnpm --filter web exec playwright install chromium
+
+      - name: Accessibility behind the login
+        run: pnpm test:a11y:auth
 
   e2e:
     name: Integration tests

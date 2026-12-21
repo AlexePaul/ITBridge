@@ -18,20 +18,34 @@
     "format": "prettier --write .",
     "prepare": "husky",
     "test:e2e": "dotenv -e .env -- turbo run test:e2e",
-    "seed": "dotenv -e .env -- pnpm --filter api seed"
+    "test:a11y": "dotenv -e .env -- turbo run test:a11y",
+    "test:privacy": "dotenv -e .env -- turbo run test:privacy",
+    "test:links": "dotenv -e .env -- turbo run test:links",
+    "test:a11y:auth": "dotenv -e .env -- turbo run test:a11y:auth",
+    "seed": "dotenv -e .env -- pnpm --filter api seed",
+    "seed:stage": "dotenv -e .env.stage -v SEED_TARGET=stage -- pnpm --filter api seed",
+    "seed:scale": "dotenv -e .env -- pnpm --filter api seed:scale",
+    "smartbill:check": "dotenv -e .env -- pnpm --filter api smartbill:check",
+    "admin:create": "dotenv -e .env -- pnpm --filter api admin:create",
+    "secrets": "secretlint \"**/*\"",
+    "secrets:edit": "node scripts/secrets.mjs",
+    "redeploy": "bash scripts/redeploy.sh"
   },
   "devDependencies": {
+    "@secretlint/secretlint-rule-preset-recommend": "^13.0.5",
+    "dotenv-cli": "^11.0.0",
     "husky": "^9.1.7",
     "lint-staged": "^16.2.7",
     "prettier": "^3.7.4",
     "prettier-plugin-vue": "^1.1.6",
-    "turbo": "^2.10.12",
-    "dotenv-cli": "^11.0.0"
+    "secretlint": "^13.0.5",
+    "turbo": "^2.10.12"
   },
   "lint-staged": {
     "apps/api/**/*.ts": "prettier --write",
+    "apps/agent/**/*.ts": "prettier --write",
     "packages/**/*.ts": "prettier --write",
-    "apps/web/**/*.{ts,vue,css}": "prettier --write",
+    "apps/web/**/*.{ts,mjs,vue,css}": "prettier --write",
     "*.{json,md,yaml,yml}": "prettier --write"
   }
 }
