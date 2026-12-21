@@ -132,7 +132,9 @@
       </p>
       <div class="actions">
         <a :href="SCHOOL_PHONE_HREF" class="btn btn-primary tnum">{{ SCHOOL_PHONE }}</a>
-        <NuxtLink to="/cursuri" class="btn btn-ghost">Vezi cursurile</NuxtLink>
+        <NuxtLink to="/cursuri/bac-informatica" class="btn btn-ghost"
+          >Vezi pregătirea pentru BAC</NuxtLink
+        >
       </div>
     </section>
   </div>
