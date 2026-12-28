@@ -31,3 +31,15 @@ describe("the group page's roster", () => {
     expect(PAGE).not.toMatch(/occupancy\.taken - childrenInGroup\.length/);
   });
 });
+
+describe("the forms filled from a list", () => {
+  it("read the list on every visit, so an old copy is never saved back", () => {
+    for (const form of [
+      "../app/pages/admin/groups/[groupId]/edit.vue",
+      "../app/pages/admin/locations/[locationId]/edit.vue",
+    ]) {
+      const source = readFileSync(new URL(form, import.meta.url), "utf8");
+      expect(source).not.toMatch(/(groups|rooms|locations)\.length === 0/);
+    }
+  });
+});

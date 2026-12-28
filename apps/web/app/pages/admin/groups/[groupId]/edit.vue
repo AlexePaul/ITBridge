@@ -163,19 +163,15 @@ const roomOptions = computed(() => {
 onMounted(async () => {
   const groupId = route.params.groupId as string;
 
-  // The store is filled by the groups list; arriving straight on this URL has to fetch first,
-  // otherwise the page reports "Grupul nu a fost găsit" for a group that exists.
-  if (groupsStore.groups.length === 0) {
-    try {
-      await groupsApi.fetchGroups();
-    } catch (err: unknown) {
-      error(apiErrorMessage(err, "Eroare la încărcarea grupului"));
-    }
+  // Asked for on every visit: the installed app stays open for days, and a form filled from an old
+  // list saves the old values over what changed since — or offers a room deleted from the laptop.
+  try {
+    await groupsApi.fetchGroups();
+  } catch (err: unknown) {
+    error(apiErrorMessage(err, "Eroare la încărcarea grupului"));
   }
   try {
-    if (locationStore.rooms.length === 0) {
-      await Promise.all([locationsApi.fetchLocations(), roomsApi.fetchRooms()]);
-    }
+    await Promise.all([locationsApi.fetchLocations(), roomsApi.fetchRooms()]);
   } catch (err: unknown) {
     error(apiErrorMessage(err, "Eroare la încărcarea sălilor"));
   }

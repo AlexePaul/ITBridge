@@ -4,6 +4,7 @@ import { SkipThrottle } from '@nestjs/throttler';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { S3Service } from 'src/modules/storage/s3.service';
+import { runningVersion } from 'src/common/running-version';
 import { withTimeout } from './with-timeout';
 
 /**
@@ -14,7 +15,8 @@ import { withTimeout } from './with-timeout';
  * restart loop.
  *
  * `/ready` answers whether the process can actually serve traffic, so it does check dependencies.
- * Both are public: a checker has no credentials, and neither reveals anything.
+ * Both are public: a checker has no credentials, and neither reveals anything the public repository
+ * does not.
  */
 @SkipThrottle()
 @Controller()
@@ -29,8 +31,11 @@ export class HealthController {
     @Get('health')
     @HttpCode(HttpStatus.OK)
     @ApiResponse({ status: 200, description: 'The process is running' })
-    health(): { status: 'ok'; uptime: number } {
-        return { status: 'ok', uptime: Math.floor(process.uptime()) };
+    health(): { status: 'ok'; uptime: number; commit: string | null } {
+        // The commit is what the site's production build waits for (`scripts/wait-for-api.mjs` in
+        // `apps/web`). The repository is public, so its name tells a stranger nothing; it is read
+        // once at boot, so a poll still touches nothing.
+        return { status: 'ok', uptime: Math.floor(process.uptime()), commit: runningVersion().commit };
     }
 
     /**

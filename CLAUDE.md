@@ -2964,6 +2964,16 @@ porni pe un commit roșu — și apoi:
 6. workflow-ul verifică la final `/ready`, nu `/health`: `/ready` atinge Postgres și S3, deci prinde
    un proces pornit lângă o bază la care migrarea n-a ajuns.
 
+**Site-ul de producție așteaptă API-ul** (28 decembrie 2026). Vercel publica site-ul nou în două minute,
+iar API-ul ajungea la același commit în opt-douăsprezece, deci la fiecare lansare ecranele noi cereau
+rute pe care serverul nu le avea încă: „Nu am găsit ce ai cerut", ecran după ecran. Acum build-ul de
+producție se termină cu `apps/web/scripts/wait-for-api.mjs`, care întreabă `/health` până răspunde cu
+commit-ul lui (`commit`), cel mult 25 de minute, și nu pică niciodată build-ul. Trei urmări: **o rută
+ștearsă din API dispare cu un minut-două înaintea site-ului care n-o mai cere**, nu invers; o aplicație
+lăsată deschisă trece singură pe versiunea nouă la următoarea navigare (`07.new-version.client.ts`), fără
+să piardă un formular; iar un 404 al adresei, nu al unui rând, spune că aplicația se actualizează
+(`apiErrorMessage`).
+
 **O unealtă de operator din `scripts/` se scrie în Node, nu în bash** (noiembrie 2026).
 `scripts/secrets.mjs` a fost `secrets.sh` și cerea bash, AWS CLI și jq pe **același** PATH — iar pe
 Windows ăla e PATH-ul lui Git Bash, nu al shell-ului din care au fost instalate uneltele. Deci

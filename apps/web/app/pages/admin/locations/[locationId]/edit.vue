@@ -40,14 +40,12 @@ const locationId = Number(route.params.locationId);
 const location = ref<Location | null>(null);
 
 onMounted(async () => {
-  // The store is usually already filled by the dashboard layout, but a hard load straight onto
-  // this URL arrives before that finishes — so fetch rather than assume.
-  if (locationStore.locations.length === 0) {
-    try {
-      await locationsApi.fetchLocations();
-    } catch (err: unknown) {
-      error(apiErrorMessage(err, "Eroare la încărcarea locației"));
-    }
+  // Asked for on every visit, like the group's form: the layout read the list when the app opened,
+  // which can be days ago, and saving writes back every field of the form.
+  try {
+    await locationsApi.fetchLocations();
+  } catch (err: unknown) {
+    error(apiErrorMessage(err, "Eroare la încărcarea locației"));
   }
   const found = locationStore.locations.find((item) => item.id === locationId);
   if (!found) {
