@@ -11,12 +11,11 @@ plus al patrulea, pe care îl acceptă doar cine vrea:
 | [acord-lucrari.md](acord-lucrari.md)                                 | părintele, pentru fiecare copil în parte     | din „Profil", lângă bifa care îl dă; versiunea se reține pe fiecare acord (E07 S2) |
 
 **Starea: ciornă neverificată de avocat — termenii la 0.2, confidențialitatea și cookie-urile la
-0.3, acordul pentru lucrări la 0.1** (itemii 12 și 13, mai jos). Pe `release/stage` textele **sunt pagini** —
+0.3, acordul pentru lucrări la 0.1** (itemii 12 și 13, mai jos). Textele **sunt pagini**, parcate până le citește avocatul —
 `/termeni`, `/confidentialitate`, `/cookies`, `/acord-lucrari`, randate din fișierele de aici de
 `apps/web/server/api/legal/[doc].get.ts` —, iar înregistrarea cere bifa de acceptare și scrie în
-`document_acceptances` versiunea fiecărui document (E22 S4, prima jumătate). Pe `release/prod` nu
-ajung până nu trec pe la avocat și nu se umplu placeholder-ele: acolo ar fi un contract cu
-`[[CUI]]` în el.
+`document_acceptances` versiunea fiecărui document (E22 S4, prima jumătate). Nu se
+deschid până nu trec pe la avocat și nu se umplu placeholder-ele: ar fi un contract cu `[[CUI]]` în el.
 
 ## De unde vin faptele
 
@@ -43,7 +42,7 @@ ce se stochează sau ce se întâmplă are o sursă; când sursa se schimbă, se
 | cookie-urile și ce e în `localStorage`                                                                       | `tokenStore.ts`, `locationStore.ts`, `useChildSelection.ts`, `useAttendanceQueue.ts`                                                                                                            |
 | harta Google, singurul terț de pe site                                                                       | `mapEmbedUrl` în `shared/school.ts`, paginile din `pages/locatii/`                                                                                                                              |
 | harta se încarcă doar după ce cititorul apasă, iar alegerea nu se scrie nicăieri                             | `MapEmbed.vue`, `consentStore.ts`, `check-third-party.mjs` — E07 S5, livrat                                                                                                                     |
-| regiunea: Stockholm (`eu-north-1`), pentru server, bază, fișiere și backup                                   | `.env.stage.example`, E01 S4, E04 S4; `.env.example` și `ci.yml` spun `eu-central-1` doar pentru dezvoltare și CI. Producția nu există încă — de confirmat că rămâne aceeași regiune            |
+| regiunea: Stockholm (`eu-north-1`), pentru server, bază, fișiere și backup                                   | `.env.stage.example`, E01 S4, E04 S4; `.env.example` și `ci.yml` spun `eu-central-1` doar pentru dezvoltare și CI. Producția rulează pe aceeași instanță, din 28 decembrie 2026                 |
 | fără CNP, fără fotografii ale copiilor, fără date de sănătate                                                | E16 „Decizii luate", E07 „Decizii luate"; niciun câmp în entități                                                                                                                               |
 | versiunea acceptată la înregistrare e cea din capul fișierului                                               | `LEGAL_DOCUMENT_VERSIONS` în `apps/api/src/modules/auth/legal-documents.ts`, ținută egală cu prima linie boldată a fiecărui document de `legal-documents.spec.ts`                               |
 | evidența se recitește din portal; fiecare acceptare primește un email de confirmare                          | `GET /auth/documents`, secțiunea „Documentele acceptate" din `pages/user/profile.vue`, șablonul `legal-acceptance` din `template-defaults.ts`                                                   |
@@ -120,8 +119,8 @@ Lista, ca să se poată bifa:
    noapte familiile retrase de peste 12 luni se șterg prin ștergerea din E07 S4 — mai puțin cele care
    datorează bani, care rămân până la achitare. Tot atunci pleacă cererile de probă fără înscriere,
    copiile mesajelor și linkurile expirate. Numerele rămân propuneri până le confirmă școala.
-5. **E01 S4 pentru producție** — pe stage e livrat, deci regiunea și backup-ul zilnic sunt fapte; la
-   producție se confirmă că rămân aceleași, plus rotația logurilor și retenția de 30 de zile a
+5. **E01 S4 pentru producție** — livrat pe 28 decembrie 2026, în aceeași regiune; se mai confirmă
+   backup-ul zilnic, plus rotația logurilor și retenția de 30 de zile a
    backup-urilor (E04 S4).
 6. **E07 S7** — acordurile de prelucrare cu furnizorii din tabelul §5.2.
 7. ~~**`DELETE /profiles/:id` e azi în `PARENT_WRITABLE` și șterge fizic, în cascadă** — copiii,

@@ -3,7 +3,9 @@
 Starea fiecărui story, la zi. Sursa e antetul și notele de livrare din fiecare epic; aici sunt doar
 adunate într-un loc.
 
-**Ultima actualizare:** 27 septembrie 2026, pe `release/stage`. **Pregătirea testării integrale de
+**Ultima actualizare:** 28 decembrie 2026. **Platforma e în producție**, ca unealtă a biroului, iar mediul
+de stage a fost oprit ([E01](E01-infrastructura-medii.md) S4); unde rândurile de mai jos spun „pe stage",
+vorbesc despre mediul de atunci. Înainte, pe 27 septembrie: **pregătirea testării integrale de
 săptămâna viitoare.** Seara, o revizuire a tot ce se construise în ultimele două zile a găsit și a
 reparat, printre altele, anunțul facturii cu totalul în loc de rest, mesaje care plecau la adrese pe
 care nu le dovedise nimeni, o familie retrasă care primea un copil și rămânea retrasă, și un cod de
@@ -153,7 +155,7 @@ nu cod. Ce a mai rămas de făcut pentru MVP e în [Ce urmează](#ce-urmează).
 - [x] S1 · Revocarea cheii scurse
 - [x] S2 · Ștergerea infrastructurii moarte
 - [x] S3 · Docker doar pentru infrastructură
-- [~] S4 · Producție pe VPS cu PM2 — **livrat pentru stage.** `api-stage.itbridgeschool.com` rulează pe EC2 (Postgres 17 lângă el, PM2, Caddy), iar un push pe `release/stage` deployează singur prin OIDC plus SSM, fără chei AWS în GitHub și fără port deschis. Rămâne producția, care nu e o problemă de infrastructură: `release/prod` poartă API-ul de dinainte de E08
+- [~] S4 · Producție pe VPS cu PM2 — **în producție din 28 decembrie 2026.** `api.itbridgeschool.com` rulează pe EC2 (Postgres 17 lângă el, PM2, Caddy), iar un push pe `release/prod` deployează singur prin OIDC plus SSM, fără chei AWS în GitHub și fără port deschis. Mediul de stage a fost oprit. Rămâne de probat o repornire a instanței cu procesul de producție
 - [x] S5 · Vercel documentat și `API_BASE` corect
 - [x] S6 · Curățare de branch-uri
 
@@ -399,7 +401,7 @@ nu cod. Ce a mai rămas de făcut pentru MVP e în [Ce urmează](#ce-urmează).
 ### E20 · Achiziție, lecții de probă și lead management — `în lucru`
 
 - [x] S1 · Modelul de lead — `Lead` cu sursă, canal declarat, responsabil și dată de urmărire. **Patru din cele șase stări nu se scriu de la niciun ecran**: vin din programare, din catalog și din rezolvarea probei în E11, iar `UpdateLeadDto` n-are câmp `status`
-- [~] S2 · Programare la lecție de probă — `/proba` plus `GET /trial/slots` și `POST /trial/bookings`, **singurele rute publice în afară de autentificare**. Fără cont, dar cu loc real: scrie profil-coajă, copil și înscriere `TRIAL` prin `EnrollmentService`, într-o tranzacție. Grupa plină nu se oferă, iar locul luat între timp nu dă eroare, ci un lead. **Rămâne** doar aducerea paginii pe `release/prod`, care cere backend deployat (E01 S4)
+- [~] S2 · Programare la lecție de probă — `/proba` plus `GET /trial/slots` și `POST /trial/bookings`, **singurele rute publice în afară de autentificare**. Fără cont, dar cu loc real: scrie profil-coajă, copil și înscriere `TRIAL` prin `EnrollmentService`, într-o tranzacție. Grupa plină nu se oferă, iar locul luat între timp nu dă eroare, ci un lead. **Rămâne** deschiderea ei: pagina e pe `release/prod`, parcată (`apps/web/shared/parked-pages.ts`)
 - [x] S3 · Urmărire — `/admin/leads` în ordinea a cât costă pierderea unei familii, plus mesajul zilnic de la 09:00, mementoul cu o zi înainte de probă și recontactarea după neprezentare. „Probă ținută" o pune catalogul, nu o bifă; nicio cerere nu iese fără motiv scris
 - [x] S4 · Măsurarea pâlniei — fila „Pâlnia" din `/admin/rapoarte`. Cohortă după data cererii, trecere nu ocupare, mediana până la decizie lângă conversia probă→înscriere, și cererile fără loc numărate separat, fiindcă nu intră în nicio rată
 - [x] S5 · Recomandări — **redus prin decizie și livrat astfel**: 50% de fiecare parte, fără cod, fără link, fără atribuire automată — deci nici măsurare a canalului. Acordarea e **un `−  n luni  +` în profilul familiei**: fiecare apăsare pe `+` e încă o lună la 50%, `−` o ia pe ultima înapoi, iar luna o alege serverul pe ceasul școlii. A doua apăsare dă **a doua lună**, nu o reducere mai mare pe aceeași — două procente pe o lună o fac gratuită. `/admin/reduceri` rămâne pentru orice altă reducere și pentru ștergere
@@ -428,7 +430,7 @@ Niciun blocaj nu e de cod. În ordinea a cât deblochează:
 
 | Cine           | Ce                                | Ce ține în loc                                                                                                                                                                                                                                                                                                                                                                                 |
 | -------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Tu**         | Producția pe `release/prod`       | Ce mai cere **domeniul real**: pagina publică din E20 S2 și E04 S4 (proba de restaurare). Stage rulează, deci verificarea lui E18 S4, migrarea din S5 și scheduler-ul din E17 se pot face azi, pe `stage.itbridgeschool.com`                                                                                                                                                                   |
+| **Tu**         | Proba de restaurare               | E04 S4: întâi că există în S3 un dump de azi al bazei de producție, apoi el restaurat pe o bază temporară, cu durata notată — [`runbook.md`](../runbook.md), 3.13. Producția rulează, deci e singura plasă pe care n-a încercat-o nimeni                                                                                                                                                       |
 | **Tu**         | `apt install ffmpeg` pe instanță  | Jumătatea de video din E14 S3b. Un pachet, ca pinul PM2 — codul e livrat și nu se schimbă, iar restanța de videouri se desenează singură la primul tick de după. `.sb3` nu așteaptă nimic                                                                                                                                                                                                      |
 | **Tu**         | SmartBill: token, serii, TVA      | Rularea lui E16 S0 pe contul real: `pnpm smartbill:check` cu tokenul în `.env`, o serie de facturi și una de chitanțe doar ale platformei, cota TVA stabilită cu contabilul și o ciornă privită și ștearsă (`--draft`, plus `--draft --receipt`). Apoi un extras al băncii exportat ca CSV, pentru rata de potrivire din S8. Codul e gata și nu trimite nimic până atunci — implicitul e `off` |
 | **Tu**         | Datele anului școlar din ordin    | Nimic. Ecranul E12 S2 există; intervalele se tastează în `/admin/calendar` o dată pe an                                                                                                                                                                                                                                                                                                        |
@@ -442,10 +444,9 @@ Niciun blocaj nu e de cod. În ordinea a cât deblochează:
 [`docs/lansare.md`](../lansare.md), punct cu punct: bannerul, textele, legăturile, HSTS, cifra pe
 trafic real, analiza. Restul secțiunii e despre platformă.
 
-**Instanța EC2 există, și stage rulează pe ea.** Portalul părintelui, prezența și facturile sunt de
-azi lucruri pe care le poate deschide cineva, pe `stage.itbridgeschool.com` — pe date de seed, dar
-într-un browser, pe un telefon, la o adresă. Ce rămâne din E01 S4 e producția, iar aia nu se
-deblochează cu infrastructură: `release/prod` poartă API-ul de dinainte de E08.
+**Platforma rulează în producție din 28 decembrie 2026**, ca unealtă a biroului: zona de admin pe
+`app.itbridgeschool.com`, API-ul pe `api.itbridgeschool.com`. Paginile pentru familii sunt scrise și
+parcate (`apps/web/shared/parked-pages.ts`) până sunt gata textele juridice și emailurile.
 
 **În paralel:** jumătatea de componente din E18 S5 e făcută, iar bucla banilor e închisă cât se poate
 fără SmartBill — se emite (E15 S0), se vede cine n-a plătit (E16 S7) și se încasează de acolo
@@ -459,17 +460,13 @@ E11 e închis. Ce a rămas parțial din el — cerințele prealabile de modul la
 profesorilor la S7 — depinde de E10 și E09, nu de E11.
 
 **După tăietura de scop din 6 septembrie, tot ce mai stă între azi și un MVP folosibil încape în
-trei rânduri:**
+trei rânduri**, din care primul e făcut:
 
-1. **Platforma pe `release/prod`** — restul lui E01 S4. Deploy-ul există și merge, pe stage; ce
-   lipsește e decizia și munca de a duce platforma pe branch-ul de producție, fiindcă acolo stă încă
-   API-ul de dinainte de E08. Verificările care aveau nevoie doar de „undeva unde rulează" se pot
-   face de acum pe stage.
+1. **Platforma pe `release/prod`** — ✅ 28 decembrie 2026.
 2. **SmartBill** — E16. Contul există, iar tot epicul e construit și așteaptă contul real: întâi
    `pnpm smartbill:check` (doar citiri), o serie de facturi și una de chitanțe doar ale platformei,
    cota TVA de la contabil și o ciornă privită și ștearsă — apoi `SMARTBILL_MODE=live` pe producție,
-   singurul loc unde are voie (`NODE_ENV=production`; pe stage, `NODE_ENV=stage` și cel mult
-   `draft`). Nu mai e nimic de scris: rămân prima lună emisă live, potrivită la leu cu documentul
+   singurul loc unde are voie (`NODE_ENV=production`). Nu mai e nimic de scris: rămân prima lună emisă live, potrivită la leu cu documentul
    lor, și primul extras real, pentru rata de potrivire din S8.
 3. **Termenii, E22 S2** — condiția de ieșire, și singura care nu se poate cumpăra cu timp de
    programare: fără ei nu se deschide accesul familiilor. Termenele de păstrare din §7 sunt de acum

@@ -1,6 +1,6 @@
 # A doua aplicație pe aceeași instanță
 
-Ghid pentru cine pune o a doua aplicație pe instanța care rulează `api-stage.itbridgeschool.com` și
+Ghid pentru cine pune o a doua aplicație pe instanța care rulează `api.itbridgeschool.com` și
 pe aceeași stocare S3. Jumătate din el e ce trebuie să **nu** faci, fiindcă fiecare punct de mai jos
 e un loc în care un deploy al aplicației noi oprește aplicația veche fără să-și dea seama nimeni.
 
@@ -13,12 +13,12 @@ GitHub și în Parameter Store; vezi [secrete.md](secrete.md).
 
 | Ce                                                              | Unde                                                     | Cine îl deține                 |
 | --------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------ |
-| Clona ITBridge                                                  | `/srv/itbridge/stage`                                    | userul `admin`                 |
+| Clona ITBridge                                                  | `/srv/itbridge/prod`                                     | userul `admin`                 |
 | `deploy.sh`, `fetch-env.sh`, `ecosystem.config.js`, `backup.sh` | `/srv/itbridge/`                                         | nu sunt în repo                |
-| Variabilele de mediu                                            | `/etc/itbridge/stage.env` (640, `root:admin`)            | regenerat la fiecare deploy    |
-| Sursa lor                                                       | SSM Parameter Store, prefixul `/itbridge/stage/`         | —                              |
+| Variabilele de mediu                                            | `/etc/itbridge/prod.env` (640, `root:admin`)             | regenerat la fiecare deploy    |
+| Sursa lor                                                       | SSM Parameter Store, prefixul `/itbridge/prod/`          | —                              |
 | Procesul                                                        | PM2, sub `admin`, `instances: 1`, `exec_mode: fork`      | —                              |
-| Portul                                                          | **3100**, pe `127.0.0.1`                                 | —                              |
+| Portul                                                          | **3000**, pe `127.0.0.1`                                 | —                              |
 | Postgres                                                        | 17, pe aceeași mașină, `localhost`                       | —                              |
 | TLS și proxy                                                    | Caddy, configurat pe instanță                            | nu e în repo                   |
 | Acces                                                           | AWS Systems Manager; **nu există SSH și nu există chei** | —                              |
@@ -31,10 +31,10 @@ CLAUDE.md înainte să scrii prima comparație de dată.
 
 ## Cele șapte coliziuni
 
-**1. Portul.** 3100 e luat. Alege-ți altul, scrie-l în runbook-ul tău și **nu-l lăsa doar în
-`ecosystem.config.js`**: în sesiunea din 11 noiembrie 2026 portul stage-ului nu era scris nicăieri,
-singurul număr documentat era 3000 (dezvoltarea locală), iar un `curl` pe 3000 răspunde „Could not
-connect" și arată exact ca un proces căzut. A costat o oră. Caddy rutează pe hostname, deci îi
+**1. Portul.** 3000 e luat. Alege-ți altul, scrie-l în runbook-ul tău și **nu-l lăsa doar în
+`ecosystem.config.js`**: pe 11 noiembrie 2026 portul mediului de atunci, 3100, nu era scris nicăieri,
+iar un `curl` pe portul greșit răspunde „Could not connect" și arată exact ca un proces căzut. A costat
+o oră. Caddy rutează pe hostname, deci îi
 adaugi un nume și îl trimiți la `127.0.0.1:<portul tău>` — `127.0.0.1`, nu `localhost`, fiindcă
 numele se rezolvă întâi la `::1` iar aplicația ascultă pe IPv4.
 
@@ -54,8 +54,8 @@ numele se rezolvă întâi la `::1` iar aplicația ascultă pe IPv4.
 
 **3. Postgres e aceeași instanță.** Îți faci **baza ta și rolul tău**, iar rolul tău nu primește
 niciun drept pe baza ITBridge. Nu e eleganță: ITBridge are un script de seed care golește tabelele,
-iar singurul lucru care-l ține departe de o bază greșită e o regulă care compară
-`SEED_ALLOW_NON_LOCAL` cu `DB_NAME`. Un rol fără drepturi încrucișate e apărarea care nu depinde de
+iar pe instanța asta, unde baza e pe `localhost`, singurul lucru care-l oprește e
+`NODE_ENV=production` din fișierul de mediu. Un rol fără drepturi încrucișate e apărarea care nu depinde de
 corectitudinea scriptului celuilalt. Două lucruri în plus:
 
 - `max_connections` e partajat (implicit 100). Două pool-uri de TypeORM pe o instanță mică le
@@ -78,14 +78,15 @@ cheie în aplicația ta lovește bucket-ul tău. Dacă bucket-ul trebuie să fie
 documentația ta că aplicația ta poate citi datele personale ale familiilor ITBridge și tratează-o ca
 pe un sistem care le prelucrează — inclusiv în inventarul de date, dacă intri sub GDPR.
 
-**5. Secretele: prefixul tău în Parameter Store, și `fetch-env.sh` al tău.** `/itbridge/stage/` e
+**5. Secretele: prefixul tău în Parameter Store, și `fetch-env.sh` al tău.** `/itbridge/prod/` e
 luat; tu iei `/<numele-tău>/<mediu>/`. `fetch-env.sh` interoghează un **prefix**, nu o listă de
 chei, deci copia ta diferă doar prin prefix și prin fișierul pe care-l scrie
 (`/etc/<numele-tău>/<mediu>.env`, 640, `root:admin`). Nu scrie în `/etc/itbridge/` și nu citi de
 acolo. Rolul de deploy al tău primește `ssm:GetParametersByPath` **numai pe prefixul tău**.
 
 Pe laptop, editarea în masă e `pnpm secrets:edit` din ITBridge (`scripts/secrets.mjs`), care ia
-prefixul din `ITBRIDGE_SSM_PREFIX` — deci merge și pe al tău, fără să copiezi scriptul. E în Node, nu
+prefixul din `ITBRIDGE_SSM_PREFIX` — deci merge și pe al tău, fără să copiezi scriptul:
+`ITBRIDGE_SSM_PREFIX=/<numele-tău>/<mediu>/ pnpm secrets:edit prod`, cu `/` la final. E în Node, nu
 în bash, și motivul e scris în [secrete.md](secrete.md): pe Windows, bash plus AWS CLI plus jq pe
 același PATH sunt trei probleme în loc de una.
 
