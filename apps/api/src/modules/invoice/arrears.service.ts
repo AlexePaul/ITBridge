@@ -8,6 +8,7 @@ import { Payment } from 'src/entities/payment.entity';
 import { PaymentStatus } from 'src/enum/payment-status.enum';
 import { toIsoDate } from 'src/modules/class-session/class-session.dates';
 import { ArrearsBucket, bucketFor, daysOverdue, daysUntilDue, dueDateFor, outstandingOf } from './arrears.rules';
+import { isLeftoverDraft, isRehearsal, isUntoldToFamily } from './fiscal-issuing.rules';
 import { paymentReference } from './payment-reference';
 
 /** One family's unpaid invoice, as the arrears screen reads it. */
@@ -122,6 +123,8 @@ export class ArrearsService {
         const mode = smartBillMode();
         return (
             invoices
+                // A rehearsal's draft is not a debt once the invoices are real.
+                .filter((invoice) => !isLeftoverDraft(invoice.fiscalStatus, mode))
                 .map((invoice) => {
                     const { paid, announced } = receivedByInvoice.get(invoice.id) ?? NOTHING_RECEIVED;
                     const overdue = daysOverdue(invoice.dateIssued, today);
@@ -173,12 +176,25 @@ export class ArrearsService {
     }
 
     /**
-     * Invoices SmartBill has not made yet: the family has not been told of them and has no document
-     * to pay, so nobody reminds them. Usually minutes; as long as it takes for a new client.
+     * Invoices the family has not been told of, so nobody reminds them (`isUntoldToFamily`): not made
+     * by SmartBill yet, usually for minutes, or a draft.
      */
     async awaitingDocument(): Promise<Set<number>> {
-        const pending = await this.invoiceRepository.find({ where: { fiscalStatus: InvoiceFiscalStatus.PENDING } });
-        return new Set(pending.filter(awaitsDocument).map((invoice) => invoice.id));
+        return this.withFiscalState(isUntoldToFamily);
+    }
+
+    /** Invoices of a month being tried out on drafts: money is not recorded on them by itself. */
+    async rehearsals(): Promise<Set<number>> {
+        return this.withFiscalState(isRehearsal);
+    }
+
+    private async withFiscalState(test: typeof isRehearsal): Promise<Set<number>> {
+        const mode = smartBillMode();
+        const unfinished = await this.invoiceRepository.find({
+            where: { fiscalStatus: Not(InvoiceFiscalStatus.ISSUED) },
+            select: { id: true, fiscalStatus: true, monthIssued: true },
+        });
+        return new Set(unfinished.filter((invoice) => test(invoice, mode)).map((invoice) => invoice.id));
     }
 
     /**
@@ -189,8 +205,9 @@ export class ArrearsService {
      * job can log a number rather than a shrug.
      */
     async markOverdue(today: Date = new Date()): Promise<number> {
+        const mode = smartBillMode();
         const pending = await this.invoiceRepository.find({ where: { status: InvoiceStatus.PENDING } });
-        const late = pending.filter((invoice) => !awaitsDocument(invoice) && daysOverdue(invoice.dateIssued, today) > 0);
+        const late = pending.filter((invoice) => !isUntoldToFamily(invoice, mode) && daysOverdue(invoice.dateIssued, today) > 0);
         if (late.length === 0) return 0;
 
         // Still `pending` in the WHERE, not only in the read above: a payment committed between the
@@ -222,9 +239,4 @@ export class ArrearsService {
 
         return new Map(rows.map((row) => [Number(row.invoiceId), { paid: Number(row.paid), announced: Number(row.announced) }]));
     }
-}
-
-/** Only in `live` is the document SmartBill's; before that the platform's own is there from the start. */
-function awaitsDocument(invoice: Invoice): boolean {
-    return smartBillMode() === 'live' && invoice.fiscalStatus === InvoiceFiscalStatus.PENDING;
 }

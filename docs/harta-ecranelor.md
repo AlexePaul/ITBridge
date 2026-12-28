@@ -329,6 +329,7 @@ Pagina: `apps/web/app/pages/admin/invoices/[month].vue`
 | Cerere | Răspunde | Serviciile |
 | --- | --- | --- |
 | `DELETE /invoices/:id` | `InvoiceController.remove` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.deleteInvoice` în `apps/api/src/modules/invoice/invoice.service.ts` |
+| `DELETE /invoices/drafts/:month` | `InvoiceController.deleteDrafts` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.deleteDrafts` în `apps/api/src/modules/invoice/invoice.service.ts` |
 | `GET /invoices` | `InvoiceController.findInvoices` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.findInvoices` în `apps/api/src/modules/invoice/invoice.service.ts`, apoi `ArrearsService.withBalances` în `apps/api/src/modules/invoice/arrears.service.ts` |
 | `GET /invoices/fiscal-queue` | `InvoiceController.fiscalQueue` în `apps/api/src/modules/invoice/invoice.controller.ts` | `FiscalIssuingService.status` în `apps/api/src/modules/invoice/fiscal-issuing.service.ts` |
 | `POST /invoices/:id/fiscal/confirm` | `InvoiceController.confirmFiscal` în `apps/api/src/modules/invoice/invoice.controller.ts` | `FiscalIssuingService.confirmIssued` în `apps/api/src/modules/invoice/fiscal-issuing.service.ts` |

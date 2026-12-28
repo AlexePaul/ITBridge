@@ -153,6 +153,10 @@ export const useInvoiceApi = () => {
       headers: { Authorization: `Bearer ${tokenStore.accessToken}` },
     });
 
+  /** Deletes a month's drafts; `kept` counts those with payments on them. */
+  const deleteDrafts = async (month: string) =>
+    api<{ deleted: number; kept: number }>(`/invoices/drafts/${month}`, { method: "DELETE" });
+
   /**
    * The office opened WhatsApp with this invoice's message. `keepalive`, because the phone leaves
    * for WhatsApp in the same tap and the browser may freeze the page behind it.
@@ -170,6 +174,7 @@ export const useInvoiceApi = () => {
     fetchAutomation,
     setAutomation,
     deleteInvoice,
+    deleteDrafts,
     fetchFiscalQueue,
     retryFiscal,
     confirmFiscal,

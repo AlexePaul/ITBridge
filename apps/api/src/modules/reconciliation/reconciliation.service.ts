@@ -287,9 +287,12 @@ export class ReconciliationService {
 
         const left = waiting.filter((line) => !history.includes(line.id) && !fromAccounts.includes(line.id)).map(forMatching);
         const suggestions = suggestMatches(left, context);
+        // Money on a draft would keep it from being cleared with its month; a person can still say so.
+        const rehearsals = await this.arrears.rehearsals();
         for (const line of [...left].sort(byArrival)) {
             const suggestion = suggestions.get(line.id);
             if (!imported.has(line.id) || suggestion?.confidence !== 'account' || !suggestion.sure) continue;
+            if (rehearsals.has(suggestion.invoiceId)) continue;
             try {
                 await this.match(line.id, suggestion.invoiceId, userId, actor, false, true);
                 settled.recorded++;

@@ -1733,8 +1733,9 @@ primește doar gazda aplicației, deci o cerere din browser ar fi refuzată. `wh
 nimic nu trimitea mesajul: seed-ul avea chiar un exemplu în jurnalul de livrări, deci primul lucru pe
 care îl auzea o familie despre factură era mementoul de dinaintea scadenței. `InvoiceAnnouncementService`
 scrie șablonul `invoice-issued`, cu cheia `invoice-issued:<id>`. **Când „există" depinde de cine face
-documentul**: în `off` și `draft` e al platformei, deci mesajul pleacă în tranzacția emiterii; în
-`live` e al SmartBill, iar până are număr n-are nici referință de transfer, nici PDF — mesajul pleacă
+documentul**: în `off` e al platformei, deci mesajul pleacă în tranzacția emiterii; în `draft` luna
+e o repetiție, deci familia nu primește nimic, nici mementouri, nici confirmări de plată
+(`isRehearsal`; excepția e factura de probă din „Avansat", făcută tocmai ca să parcurgi tot drumul); în `live` e al SmartBill, iar până are număr n-are nici referință de transfer, nici PDF — mesajul pleacă
 când se înregistrează numărul, din coadă sau din confirmarea de mână. O lună de zero lei nu primește
 mesaj: rândul e pentru evidența școlii, iar „nimic de plată" într-un inbox pare o greșeală.
 
@@ -1816,6 +1817,15 @@ regulile pure) și `apps/api/src/modules/invoice/fiscal-issuing.*` (coada):
   jest clientul refuză oricum host-ul de producție; testele îl îndreaptă spre
   `test/fake-smartbill.ts`. Verificarea contului se face cu `pnpm smartbill:check`, care doar
   citește, sau cu `--draft`, care trimite o ciornă.
+- **De la ciorne la facturi adevărate se trece cu „Șterge ciornele lunii"**, din pagina lunii, cât
+  există ciorne (`DELETE /invoices/drafts/:month`, 28 decembrie 2026). Șterge rândurile
+  fără plăți ale repetiției: ciornele, lunile de 0 lei scrise odată cu ele și, cât modul e `draft`, ce
+  mai e în coadă — lăsate, primele sunt familii nefacturate niciodată, iar celelalte ar pleca drept
+  facturi reale cu suma de la probă. Deci se șterg **înainte** de trecerea pe `live`; „Altă sumă" și corecturile sunt ale lunii, deci rămân. O ciornă uitată după trecerea pe
+  `live` (`isLeftoverDraft`) nu e factură nicăieri: fără PDF, fără referință, deci fără WhatsApp, fără
+  restanță, iar la emitere scrie „Doar ciornă"; automatizarea ține luna pe loc și anunță biroul, altfel
+  familiile acelea n-ar fi primit niciodată factura. În SmartBill ciornele se șterg de mână, acolo:
+  API-ul lor șterge după serie și număr, iar o ciornă n-are niciunul.
 - **Emiterea nu așteaptă după SmartBill.** `POST /invoices/issue` scrie factura cu
   `fiscalStatus = pending`, iar documentul îl face `FiscalIssuingJob`, la 30 de secunde, prin
   `FiscalIssuingService`. Coada sunt coloanele `fiscal*` de pe `invoices` — nu `outbox`, unde un rând

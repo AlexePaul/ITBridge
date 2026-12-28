@@ -7,6 +7,8 @@ import { PaymentMethod } from 'src/enum/payment-method.enum';
 import { PaymentStatus } from 'src/enum/payment-status.enum';
 import { ArrearsService } from 'src/modules/invoice/arrears.service';
 import { ArrearsBucket, outstandingOf } from 'src/modules/invoice/arrears.rules';
+import { isLeftoverDraft } from 'src/modules/invoice/fiscal-issuing.rules';
+import { smartBillMode } from 'src/modules/smartbill/smartbill.config';
 import { roundToBani } from 'src/modules/invoice/pricing';
 import { toIsoDate } from 'src/modules/class-session/class-session.dates';
 import { billingMonthOf, firstDayOf, lastDayOf, monthsBetween } from './reports.rules';
@@ -134,6 +136,7 @@ export class FinanceReportService {
 
         const familiesByMonth = new Map<string, Set<number>>();
         const familiesInRange = new Set<number>();
+        const mode = smartBillMode();
         let billable = 0;
         let waived = 0;
 
@@ -145,6 +148,7 @@ export class FinanceReportService {
                 waived += 1;
                 continue;
             }
+            if (isLeftoverDraft(invoice.fiscalStatus, mode)) continue;
             billable += 1;
             const paid = paidByInvoice.get(invoice.id) ?? 0;
             row.invoiced += invoice.amount;

@@ -98,6 +98,8 @@ export interface BillableLine {
     present: boolean | null;
     /** False only for a vacation session the child neither came to nor made up that week. */
     counted: boolean;
+    /** No register yet: on the line only in an estimate (`withPlannedSessions`), never in what is billed. */
+    planned: boolean;
 }
 
 export interface BillableCount {
@@ -185,7 +187,15 @@ export function billableSessionsFor(sessions: BillableSession[], marks: Billable
             if (!covers(enrollment, session.date, present !== null)) continue;
             seen.add(session.id);
             const counted = !session.isVacation || present === true;
-            entry.lines.push({ sessionId: session.id, groupName: session.groupName, date: session.date, isVacation: session.isVacation, present, counted });
+            entry.lines.push({
+                sessionId: session.id,
+                groupName: session.groupName,
+                date: session.date,
+                isVacation: session.isVacation,
+                present,
+                counted,
+                planned: false,
+            });
             if (counted) entry.sessions += 1;
         }
         counts.set(enrollment.childId, entry);
@@ -206,6 +216,54 @@ export function billableSessionsFor(sessions: BillableSession[], marks: Billable
         entry.lines.sort((a, b) => a.date.localeCompare(b.date) || a.sessionId - b.sessionId);
     }
     return counts;
+}
+
+/**
+ * What the month would come to if every class on the timetable were held: the counts, plus each
+ * child's classes that have no register yet.
+ *
+ * **An estimate, never a bill.** The issuing screen of a month still being taught said „Fără plată" on
+ * every family, so a price, a sibling rate or a discount could not be checked before the month was
+ * over. Vacation classes stay out: they are paid by who comes, and nobody has come yet. A new object
+ * is returned, so the counts an invoice is made from cannot pick these up.
+ */
+export function withPlannedSessions(
+    counts: Map<number, BillableCount>,
+    sessions: BillableSession[],
+    marks: BillableMark[],
+    enrollments: BillableEnrollment[],
+): Map<number, BillableCount> {
+    const held = heldSessions(sessions, marks);
+    const planned = sessions.filter((session) => session.status !== ClassSessionStatus.CANCELLED && !session.isVacation && !held.has(session.id));
+
+    const estimate = new Map<number, BillableCount>();
+    for (const [childId, count] of counts) {
+        const lines = [...count.lines];
+        for (const session of planned) {
+            // The last day is already gone, as on the register; the first is still to come.
+            const expected = enrollments.some(
+                (enrollment) =>
+                    enrollment.childId === childId &&
+                    enrollment.groupId === session.groupId &&
+                    enrollment.status !== EnrollmentStatus.TRIAL &&
+                    session.date !== enrollment.endDate &&
+                    covers(enrollment, session.date, true),
+            );
+            if (!expected) continue;
+            lines.push({
+                sessionId: session.id,
+                groupName: session.groupName,
+                date: session.date,
+                isVacation: false,
+                present: null,
+                counted: true,
+                planned: true,
+            });
+        }
+        lines.sort((a, b) => a.date.localeCompare(b.date) || a.sessionId - b.sessionId);
+        estimate.set(childId, { sessions: count.sessions + lines.length - count.lines.length, lines });
+    }
+    return estimate;
 }
 
 /**

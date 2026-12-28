@@ -273,6 +273,8 @@ const MESSAGES: Record<string, string> = {
   FISCAL_NOT_RETRYABLE: "Factura nu e refuzată și nici în verificare, deci nu are ce retrimite.",
   FISCAL_NOT_UNDER_REVIEW: "Factura nu mai e în verificare — reîncarcă pagina.",
   FISCAL_NOT_CONFIGURED: "Seria de facturi SmartBill nu e configurată pe server.",
+  INVOICE_IS_A_DRAFT:
+    "E o ciornă de la probă, nu o factură. Șterge ciornele lunii, apoi emite luna.",
   FISCAL_INVOICE_NOT_ISSUED_YET:
     "Factura fiscală nu a fost emisă încă în SmartBill. Revino în câteva minute.",
   FISCAL_PDF_UNAVAILABLE:

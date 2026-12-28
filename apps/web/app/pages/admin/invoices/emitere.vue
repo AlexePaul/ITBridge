@@ -17,7 +17,8 @@
       <p v-if="!worksheet.issuedElsewhere" class="text-sm text-muted">
         Săptămânile
         <strong>{{ formatDateKey(worksheet.from) }} – {{ formatDateKey(worksheet.to) }}</strong
-        >, numărate din prezențe. Apasă pe un copil ca să vezi zilele.
+        ><template v-if="!worksheet.estimated">, numărate din prezențe</template>. Apasă pe un copil
+        ca să vezi zilele.
       </p>
 
       <!--
@@ -38,7 +39,7 @@
         color="info"
         variant="subtle"
         icon="i-lucide-calendar-clock"
-        title="Luna nu s-a terminat încă"
+        :title="worksheet.estimated ? 'Estimare, nu factură' : 'Luna nu s-a terminat încă'"
         :description="notTaughtYet"
       />
 
@@ -59,8 +60,12 @@
           <UIcon name="i-lucide-triangle-alert" class="text-warning text-xl shrink-0 mt-0.5" />
           <div class="space-y-2 min-w-0">
             <p class="font-semibold">
-              {{ countOf(worksheet.unmarked.length, "oră fără prezență", "ore fără prezență") }}: nu
-              se facturează nimănui
+              {{ countOf(worksheet.unmarked.length, "oră fără prezență", "ore fără prezență") }}:
+              {{
+                worksheet.estimated
+                  ? "sunt în estimare, dar pe factură nu intră"
+                  : "nu se facturează nimănui"
+              }}
             </p>
             <ul class="text-sm space-y-1">
               <li v-for="row in worksheet.unmarked" :key="row.sessionId">
@@ -90,6 +95,19 @@
       </UCard>
 
       <template v-else-if="!worksheet.issuedElsewhere">
+        <!-- The rehearsal's drafts: not issued, and the month cannot be until they are gone. -->
+        <UCard v-if="draftCount > 0" class="border border-warning" variant="subtle">
+          <p class="font-semibold">
+            {{ countOf(draftCount, "familie are", "familii au") }} doar o ciornă, nu factură
+          </p>
+          <p class="mt-1 text-sm text-muted">
+            Șterge ciornele, apoi emite luna. Sumele puse de tine rămân.
+          </p>
+          <UButton class="mt-3 min-h-11" :to="`/admin/invoices/${monthIssued}`">
+            Vezi ciornele
+          </UButton>
+        </UCard>
+
         <!-- The sums agreed on earlier and not set for this month: one press for all of them. -->
         <UCard v-if="missingSums.length > 0" class="border border-warning" variant="subtle">
           <p class="font-semibold">
@@ -128,7 +146,8 @@
               </div>
               <div class="text-right shrink-0">
                 <template v-if="family.alreadyInvoiced">
-                  <UBadge color="neutral" variant="subtle">Deja facturat</UBadge>
+                  <UBadge v-if="family.draft" color="warning" variant="subtle">Doar ciornă</UBadge>
+                  <UBadge v-else color="neutral" variant="subtle">Deja facturat</UBadge>
                   <p
                     v-if="family.invoicedAmount !== null"
                     class="font-bold text-lg tabular-nums mt-1"
@@ -149,6 +168,7 @@
                   <p class="text-xs text-muted mt-1">se consemnează, fără factură</p>
                 </template>
                 <template v-else>
+                  <p v-if="worksheet.estimated" class="text-xs text-muted">estimat</p>
                   <p class="font-bold text-lg tabular-nums">{{ formatLei(family.amount) }}</p>
                   <p
                     v-if="family.discounts.length > 0 && family.customAmount === null"
@@ -239,7 +259,8 @@
                       vacanță
                     </UBadge>
                     <span class="text-muted">
-                      <template v-if="line.present === true">prezent</template>
+                      <template v-if="line.planned">în orar</template>
+                      <template v-else-if="line.present === true">prezent</template>
                       <template v-else-if="line.present === false">absent</template>
                       <template v-else>nemarcat</template>
                       <template v-if="line.isVacation && !line.counted"> — nu se taxează</template>
@@ -252,7 +273,7 @@
                   blur or Enter, then the sheet reloads so the family total is the server's.
                 -->
                 <label
-                  v-if="isOpen(child.childId) && !family.alreadyInvoiced"
+                  v-if="isOpen(child.childId) && !family.alreadyInvoiced && !worksheet.estimated"
                   class="mt-2 ml-2 flex items-center gap-2 text-sm text-muted"
                 >
                   Se facturează
@@ -392,6 +413,7 @@
         <div class="flex-1">
           <p class="text-2xl font-bold tabular-nums">{{ formatLei(grandTotal) }}</p>
           <p class="text-sm text-muted">
+            <template v-if="worksheet.estimated">Estimat · </template>
             {{ countOf(billableCount, "factură", "facturi") }}
             <template v-if="waivedCount > 0"> · {{ waivedCount }} fără plată</template>
             <template v-if="skippedCount > 0"> · {{ skippedCount }} deja facturate</template>
@@ -404,6 +426,7 @@
           </p>
         </div>
         <UButton
+          v-if="!worksheet.estimated"
           size="lg"
           color="primary"
           class="justify-center"
@@ -450,6 +473,7 @@ import { formatDateKey, formatLei } from "~/composables/useAdminFormat";
 import { todayKey } from "~/composables/useAttendanceCalendar";
 import { classMoment, registerLink } from "~/composables/useToday";
 import { getWeekdayName } from "~/composables/useUtils";
+import { FIRST_PLATFORM_MONTH } from "~/composables/useAutoInvoicing";
 import { orderByGroup, primaryGroupOf } from "~/composables/useInvoiceWorksheetOrder";
 import type { InvoiceWorksheet, InvoiceWorksheetRow } from "~/types/invoice.types";
 
@@ -528,7 +552,6 @@ const previousMonth = (now: Date = new Date()): string => {
   return `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, "0")}`;
 };
 /** Everything before it was issued by hand in SmartBill; the server refuses it too. */
-const FIRST_PLATFORM_MONTH = "2027-01";
 /** `?luna=2027-01`, from „Azi" and from the automation's card. */
 const asked = useRoute().query.luna;
 const monthIssued = ref(
@@ -553,6 +576,9 @@ const monthLabel = computed(() => {
 const notTaughtYet = computed(() => {
   const sheet = worksheet.value;
   if (!sheet) return "";
+  if (sheet.estimated) {
+    return `Atât ar ieși dacă se țin toate orele din orar. Orele de vacanță nu intră până nu vine copilul. Facturile se fac din prezențe, după ${formatDateKey(sheet.to)}.`;
+  }
   const ahead = sheet.notYetHeld;
   const toHold =
     ahead === 0
@@ -767,8 +793,11 @@ const billableCount = computed(() => billable.value.filter((family) => family.am
 const waivedCount = computed(() => billable.value.filter((family) => family.amount === 0).length);
 
 const skippedCount = computed(
-  () => families.value.filter((family) => family.alreadyInvoiced).length
+  () => families.value.filter((family) => family.alreadyInvoiced && !family.draft).length
 );
+
+/** Families whose month is only a draft from before SmartBill issued for real. */
+const draftCount = computed(() => families.value.filter((family) => family.draft).length);
 
 /**
  * `keepOpen` for the reload after a correction: the person is looking at one child's sessions and
