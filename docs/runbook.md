@@ -222,7 +222,7 @@ se desface și ea, pe instanță, cât timp codul cu migrarea e încă acolo. Tr
 - **Se pierd date.** Desfacerea șterge coloanele și tabelele adăugate de migrare, cu tot ce s-a scris
   în ele de atunci. Primul pas de mai jos face un dump; fără el nu există cale înapoi.
 - **Se desface ultima migrare rulată, nu neapărat cea stricată.** Un merge în `release/prod` poate
-  aduce mai multe: verifică în `apps/api/src/migrations/` că ultima e cea pe care o vrei.
+  aduce mai multe: primul bloc le tipărește pe ultimele trei rulate, cea mai nouă întâi.
 - **Momentul e chiar înaintea merge-ului în `release/prod`**, cu PR-ul verde și gata de unit, nu
   înaintea celui în `release/stage`: până termină „Deploy", codul de pe server lucrează pe o schemă
   care nu mai e a lui.
@@ -230,13 +230,20 @@ se desface și ea, pe instanță, cât timp codul cu migrarea e încă acolo. Tr
 ```sh
 cd /srv/itbridge/prod
 set -a; . /etc/itbridge/prod.env; set +a
-PGPASSWORD="$DB_PASSWORD" pg_dump -Fc -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" "$DB_NAME" > ~/inainte-de-revert.dump
-ls -lh ~/inainte-de-revert.dump          # nu e gol? abia apoi linia următoare
+export PGHOST="$DB_HOST" PGPORT="$DB_PORT" PGUSER="$DB_USER" PGPASSWORD="$DB_PASSWORD" PGDATABASE="$DB_NAME"
+psql -c 'SELECT name FROM migrations ORDER BY id DESC LIMIT 3'
+DUMP=~/inainte-de-revert-$(date +%F-%H%M%S).dump
+pg_dump -Fc > "$DUMP" && pg_restore -l "$DUMP" > /dev/null && ls -lh "$DUMP" || echo "DUMP EȘUAT: nu continua"
+```
+
+Numai dacă dump-ul a reușit și prima migrare din listă e cea stricată, în același terminal:
+
+```sh
 pnpm --filter api migration:revert       # desface ultima migrare rulată, una singură
 ```
 
 **Rezolvat când:** ecranul merge din nou, iar rularea „Deploy" a revert-ului e verde. Dump-ul, dacă
-ai făcut unul, se șterge atunci (`rm ~/inainte-de-revert.dump`): are datele tuturor familiilor.
+ai făcut unul, se șterge atunci (`rm ~/inainte-de-revert-*.dump`): are datele tuturor familiilor.
 
 ### 3.3 Deploy-ul pică
 
@@ -334,7 +341,10 @@ e a lui. Pe instanță: `aws s3 ls s3://<bucket> --region <regiunea>` trebuie s�
   `/admin/sistem` spune care. Cu `MAIL_OUTBOX_ENABLED=false`, cum a pornit producția la lansare, e
   dinadins și nu pleacă nimic; altfel se verifică `MAIL_RESEND_API_KEY` și `MAIL_FROM` în Parameter
   Store. **Când emailurile pornesc, coada pleacă întreagă, oricât de veche**: citește întâi
-  `/admin/livrari`, fiindcă pleacă și anunțuri despre ore trecute, și linkuri expirate între timp;
+  `/admin/livrari`, fiindcă pleacă și anunțuri despre ore trecute, și linkuri expirate între timp. Din
+  ecran nu se poate opri un mesaj: dacă în coadă e ceva ce nu trebuie să plece, nu porni emailurile
+  până nu e scos. Tot înainte se repară linkurile din emailurile către birou
+  ([lansare-platforma.md](lansare-platforma.md), pasul 10);
 - **eșuat** — furnizorul a refuzat; motivul e pe rând;
 - **nelivrabil** — familia n-are adresă sau n-a confirmat-o. Se completează adresa în fișa familiei;
   rândul numește familia.
@@ -414,15 +424,18 @@ aws s3 cp s3://<bucket>/<prefix>/<fișier> /tmp/restore.dump
 # <rolul> e DB_USER din /etc/itbridge/prod.env: fără el, tabelele ar fi ale lui postgres, nu ale aplicației
 sudo -u postgres createdb -O <rolul> restore_proba
 sudo -u postgres pg_restore --no-owner --role=<rolul> -d restore_proba /tmp/restore.dump   # format custom (-Fc)
-# sau, pentru un .sql.gz: gunzip -c /tmp/restore.dump | sudo -u postgres psql restore_proba
+# sau, pentru un .sql.gz: (echo 'SET ROLE <rolul>;'; gunzip -c /tmp/restore.dump) | sudo -u postgres psql -v ON_ERROR_STOP=1 restore_proba
 ```
 
-Se verifică în `restore_proba` că tabelele au rânduri (`SELECT count(*) FROM profiles;`), apoi, doar
-dacă baza bună e pierdută, se oprește aplicația (`pm2 stop <nume>`), se restaurează la fel într-o bază
-**nouă și goală**, nu peste cea existentă, se pune numele ei la `DB_NAME` în Parameter Store
-(și la `SMARTBILL_LIVE_DB`, dacă SmartBill e pe `live`: altfel API-ul refuză să pornească) și se face un
-deploy. Durata se notează în E04 S4 — e acceptanța story-ului. După probă se șterg amândouă, fiindcă
-au datele tuturor familiilor: `sudo -u postgres dropdb restore_proba` și `rm /tmp/restore.dump`.
+Se verifică în `restore_proba` că tabelele au rânduri (`SELECT count(*) FROM profiles;`), iar durata se
+notează în E04 S4 — e acceptanța story-ului. Apoi se șterg amândouă, fiindcă au datele tuturor
+familiilor: `sudo -u postgres dropdb restore_proba` și `rm /tmp/restore.dump`.
+
+**Doar dacă baza bună e pierdută:** se oprește aplicația (`pm2 stop <nume>`), se restaurează la fel
+într-o bază **nouă și goală**, cu alt nume decât `restore_proba` și nu peste cea existentă, se pune
+numele ei la `DB_NAME` în Parameter Store (și la `SMARTBILL_LIVE_DB`, dacă SmartBill e pe `live`: altfel
+API-ul refuză să pornească) și se face un deploy. Verifică și că `backup.sh` o ia pe cea nouă: a doua zi
+dimineață, dump-ul ei trebuie să fie în S3.
 
 ### 3.14 Date proaspete pentru o testare
 
