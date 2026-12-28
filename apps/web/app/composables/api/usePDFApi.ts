@@ -48,7 +48,32 @@ export function usePDFApi() {
     }
   };
 
+  /**
+   * Hands a PDF to the person. On a phone, through the share sheet: an installed iPhone app has no
+   * downloads to put the file in, and the sheet offers both „Salvează în Fișiere" and WhatsApp.
+   */
+  const savePdf = async (blob: Blob, name: string): Promise<void> => {
+    const file = new File([blob], name, { type: "application/pdf" });
+    if (window.matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] });
+        return;
+      } catch (err: unknown) {
+        // Closed without choosing: that is an answer. Anything else falls through to a download.
+        if (err instanceof DOMException && err.name === "AbortError") return;
+      }
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    link.click();
+    // Not at once: Safari reads the address after the click returns.
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  };
+
   return {
     fetchInvoicePdf,
+    savePdf,
   };
 }

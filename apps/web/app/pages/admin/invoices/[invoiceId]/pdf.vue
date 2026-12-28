@@ -1,63 +1,50 @@
 <template>
-  <div>
-    <div class="flex items-center justify-between mb-6">
-      <div>
-        <h1 class="text-3xl font-bold">Factura PDF - {{ invoiceId }}</h1>
-        <p class="text-muted mt-1">Previzualizarea facturii</p>
-      </div>
-      <div class="flex gap-2">
-        <UButton @click="downloadPdf" :loading="isLoading" icon="i-lucide-download">
-          Descarcă
-        </UButton>
-        <UButton @click="navigateTo('/admin/invoices')" variant="outline"> Înapoi </UButton>
-      </div>
-    </div>
+  <AdminPage
+    :title="invoice ? `Factura pe ${formatMonth(invoice.monthIssued)}` : 'Factura'"
+    :subtitle="family"
+    :back-to="invoice ? `/admin/invoices/${invoice.monthIssued}` : '/admin/invoices'"
+  >
+    <template #actions>
+      <UButton v-if="pdf" icon="i-lucide-download" class="min-h-11" @click="save">
+        Descarcă
+      </UButton>
+    </template>
 
-    <div v-if="isLoading" class="flex items-center justify-center h-96">
-      <div class="text-center">
-        <p class="text-muted">Se încarcă factura...</p>
-      </div>
-    </div>
+    <p v-if="loading" class="py-12 text-center text-muted">Se încarcă factura…</p>
+    <AdminError v-else-if="loadError" :message="loadError" :on-retry="load" />
 
-    <!--
-      On the theme's error token, not raw Tailwind reds (E18/S6). `text-red-600` on `bg-red-50`
-      measured 4.36:1 and `text-red-500` less — close enough to look fine and not close enough to
-      read. `text-error` follows `--ui-error`, which S6 moved off its ramp's 500, so this line
-      moves with the rest of the admin area instead of drifting on its own.
-    -->
-    <div
-      v-else-if="error"
-      class="flex items-center justify-center h-96 bg-error/10 rounded-lg border border-error/25"
-    >
-      <div class="text-center">
-        <p class="text-error font-semibold">Eroare la încărcarea facturii</p>
-        <p class="text-error mt-2">{{ error }}</p>
-      </div>
-    </div>
-
-    <div v-else class="bg-white rounded-lg shadow-lg overflow-hidden">
-      <!-- The frame is the whole screen, so its name is what a screen reader announces on arrival.
-           Without one it says "frame", and there is nothing else on the page to say which invoice
-           this is. CI never saw it: that job has no object storage, so the PDF never loads there
-           and this element is never drawn. -->
-      <iframe
-        v-if="pdfUrl"
-        :src="pdfUrl"
-        :title="`Factura ${invoiceId}, în format PDF`"
-        class="w-full"
-        style="height: 80vh"
-        frameborder="0"
-      ></iframe>
-    </div>
-  </div>
+    <template v-else-if="invoice && pdf">
+      <UAlert
+        v-if="isTest"
+        color="warning"
+        variant="subtle"
+        title="Factură de test"
+        description="La una reală, aici și la părinte apare PDF-ul din SmartBill."
+      >
+        <template v-if="invoice.fiscalDocumentUrl" #actions>
+          <UButton
+            :to="invoice.fiscalDocumentUrl"
+            target="_blank"
+            rel="noopener"
+            variant="outline"
+            icon="i-lucide-external-link"
+            class="min-h-11"
+          >
+            Vezi ciorna în SmartBill
+          </UButton>
+        </template>
+      </UAlert>
+      <AdminPdfView :pdf="pdf" :label="`Factura familiei ${family}, în format PDF`" />
+    </template>
+  </AdminPage>
 </template>
 
 <script setup lang="ts">
 import { apiErrorMessage } from "~/composables/useApiError";
+import { useInvoiceApi } from "~/composables/api/useInvoiceApi";
 import { usePDFApi } from "~/composables/api/usePDFApi";
-
-const route = useRoute();
-const invoiceId = computed(() => route.params.invoiceId as string);
+import { formatMonth } from "~/composables/useAdminFormat";
+import type { Invoice } from "~/types/invoice.types";
 
 definePageMeta({
   layout: "dashboard" as any,
@@ -65,53 +52,44 @@ definePageMeta({
   title: "Factura PDF",
 });
 
-useHead({
-  title: computed(() => `Factura PDF - ${invoiceId.value}`),
-});
+const invoiceId = Number(useRoute().params.invoiceId);
+const { fetchInvoice } = useInvoiceApi();
+const { fetchInvoicePdf, savePdf } = usePDFApi();
 
-const pdfApi = usePDFApi();
-const isLoading = ref(true);
-const error = ref<string | null>(null);
-const pdfBlob = ref<Blob | null>(null);
-const pdfUrl = ref<string>("");
+const loading = ref(true);
+const loadError = ref<string | null>(null);
+const invoice = ref<Invoice | null>(null);
+const pdf = shallowRef<Blob | null>(null);
 
-const loadPdf = async () => {
+const family = computed(() =>
+  `${invoice.value?.parent?.firstName ?? ""} ${invoice.value?.parent?.lastName ?? ""}`.trim()
+);
+
+/**
+ * It went to SmartBill, or is going, and what came back is not SmartBill's: the API draws its own
+ * only for a draft, and answers an error for a real invoice whose document is not there yet.
+ */
+const isTest = computed(
+  () => !!invoice.value?.fiscalStatus && invoice.value.fiscalStatus !== "issued"
+);
+
+const load = async () => {
+  loading.value = true;
+  loadError.value = null;
   try {
-    isLoading.value = true;
-    error.value = null;
-    const blob = await pdfApi.fetchInvoicePdf(Number(invoiceId.value));
-    if (blob) {
-      pdfBlob.value = blob;
-      pdfUrl.value = URL.createObjectURL(blob);
-    } else {
-      error.value = "Nu s-a putut încărca factura.";
-    }
+    [invoice.value, pdf.value] = await Promise.all([
+      fetchInvoice(invoiceId),
+      fetchInvoicePdf(invoiceId),
+    ]);
   } catch (err: unknown) {
-    // `fetchInvoicePdf` throws now instead of resolving to null, and a missing PDF is a 404 with a
-    // message that says so rather than a bare 500.
-    error.value = apiErrorMessage(err, "Nu s-a putut încărca factura.");
+    loadError.value = apiErrorMessage(err, "Nu s-a putut încărca factura.");
   } finally {
-    isLoading.value = false;
+    loading.value = false;
   }
 };
 
-const downloadPdf = async () => {
-  if (pdfBlob.value) {
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(pdfBlob.value);
-    link.download = `factura-${invoiceId.value}.pdf`;
-    link.click();
-    URL.revokeObjectURL(link.href);
-  }
-};
+const save = () =>
+  pdf.value && savePdf(pdf.value, `Factura IT Bridge School ${invoice.value?.monthIssued}.pdf`);
 
-onMounted(() => {
-  loadPdf();
-});
-
-onUnmounted(() => {
-  if (pdfUrl.value) {
-    URL.revokeObjectURL(pdfUrl.value);
-  }
-});
+onMounted(load);
 </script>

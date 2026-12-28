@@ -1195,8 +1195,8 @@ când pleacă spre API.
 **Poarta autentificată pică acum și pe o eroare scrisă în consola browserului**, nu doar pe axe —
 `check-a11y-auth.mjs`. Amândouă defectele de mai sus erau vizibile exact acolo și nicăieri altundeva:
 nu se văd într-o captură de ecran, nu pică niciun test pe date și nu le vede axe. Cererile picate
-sunt excluse dinadins: job-ul ăla n-are stocare de obiecte, deci ecranul de PDF răspunde 500 acolo
-pentru totdeauna, iar un ecran rămas fără date e deja prins de verificarea de „se încarcă". **Și
+sunt excluse dinadins: job-ul ăla n-are stocare de obiecte, deci ce citește un fișier de acolo
+răspunde cu eroare pentru totdeauna, iar un ecran rămas fără date e deja prins de verificarea de „se încarcă". **Și
 citește, tot autentificat, fiecare pagină publică din sitemap** — singurul loc în care le vede
 cineva așa: celelalte trei gărzi publice vizitează anonim, deci bara de navigare de mai sus le-a
 trecut pe toate. Rulată pe build-ul de dinainte de reparație, verificarea a picat pe toate cele
@@ -2812,10 +2812,11 @@ da. Zilele dintre capete se facturează ca până acum, cu sau fără catalog, i
 rânduri — copil scos și pus la loc în aceeași zi — se facturează o dată. `membersOn` citește ziua de
 final ca plecată, ca registrul.
 
-**Emiterea nu desenează nimic; PDF-ul platformei se desenează la prima descărcare** (E15 S6). În
+**Emiterea nu desenează nimic; PDF-ul platformei se desenează la descărcare** (E15 S6). În
 `off` și `draft`, fiecare familie era un PDF desenat cu PDFKit și urcat în bucket cu tranzacția
 deschisă — 100 de familii în 8,2 s, iar o stocare picată dădea înapoi toată luna; acum emiterea e
-numai scriere în bază (0,38 s), iar `getInvoicePdf` desenează din rând și păstrează la aceeași cheie.
+numai scriere în bază (0,38 s), iar `getInvoicePdf` desenează din rând, la fiecare descărcare, și nu
+păstrează nimic.
 Cine primește desen o spune `servesLocalPdf` din `fiscal-issuing.rules.ts`, la descărcare, nu la
 emitere. Trei lucruri de ținut minte:
 
@@ -2824,8 +2825,14 @@ emitere. Trei lucruri de ținut minte:
   `dueDateFor`, aceeași din care numără restanțele.
 - **Pe document stau furnizorul și familia ca pe documentul SmartBill**: firma din setări (`SCHOOL_*`,
   cu IBAN-ul), iar familia cu numele și adresa, fără email — `supplierLines` din `pdf.service.ts`.
-- **O editare a sumei sau a datei aruncă desenul păstrat, iar ștergerea îl ia cu ea**, după commit și
-  fără ca un eșec de stocare să strice ceva: rândul e evidența, PDF-ul doar un desen al lui.
+- **La cheia din bucket stă numai PDF-ul SmartBill** (28 decembrie 2026). Desenul se păstra la aceeași
+  cheie, deci o factură emisă de-adevăratelea al cărei PDF întârzia era servită cu desenul platformei.
+- **Un desen în locul unei ciorne spune că e un test** (`isTestDocument`): banda de pe PDF, nota din
+  `/admin/invoices/:id/pdf` și `isTest` pe pagina publică. SmartBill dă PDF doar după serie și număr,
+  iar o ciornă n-are niciuna.
+- **Un PDF nu se arată într-un `<iframe>`**: iPhone-ul nu-l desenează acolo, iar aplicația instalată
+  arăta o casetă albă. `AdminPdfView` îl desenează cu pdf.js, același cod pe orice dispozitiv, iar
+  `savePdf` îl dă pe telefon prin foaia de partajare, fiindcă aplicația instalată n-are descărcări.
 - **Cheia numește rândul, nu id-ul** (`invoicePdfKey`: luna, id-ul și `Invoice.createdAt`; testarea
   din 27 septembrie 2026). Un id revine — `pnpm seed` golește tabelele, nu și bucket-ul, iar o
   restaurare din backup dă înapoi secvența —, iar factura emisă apoi cu același id găsea desenul celei
@@ -3084,7 +3091,7 @@ cel public:
 
 - **Are nevoie de bază de date, seed și un API care răspunde**, fiindcă un ecran fără date pe el nu e
   ecranul pe care îl folosește cineva. De asta e job separat în CI, cu Postgres al lui — MinIO nu,
-  `seedInvoicePdfs` întreabă dacă S3 e accesibil și sare când nu e.
+  `seedProjects` întreabă dacă S3 e accesibil și sare peste fișiere când nu e.
 - **Originea trebuie trecută în `CORS_ORIGINS`.** Scriptul servește build-ul pe `127.0.0.1:3124`, iar
   fără linia aia browserul refuză fiecare cerere înainte ca API-ul s-o audă: nu apare nimic în logul
   lui, iar simptomul arată exact ca o parolă greșită. Scriptul întreabă întâi, cu un singur OPTIONS,

@@ -1,20 +1,17 @@
 import type { Invoice } from 'src/entities/invoice.entity';
 
 /**
- * Where an invoice's PDF lives in the bucket — whoever made it.
+ * Where SmartBill's PDF of an invoice is kept in the bucket.
  *
  * On its own so the fiscal queue can use it without importing `InvoiceService`, which imports the
- * queue. Since E16/S2 the object at this key is the platform's own PDF in `off` and `draft`, and
- * SmartBill's fiscal one in `live`: everything that reads "the invoice's PDF" — the download, the
- * privacy export, the erasure — keeps reading it here without having to know which.
+ * queue. Only the fiscal document is written here: the platform's own drawing is made on every
+ * download and never kept, so it can never be served where SmartBill's belongs.
  *
  * **The key names the row, not the id** (QA of 27 September 2026). An id comes back: `pnpm seed`
  * empties the tables and not the bucket, a restore from backup rewinds the sequence, and the next
- * invoice issued with that id found the drawing of the one before it — Horia Barbu downloaded his
+ * invoice issued with that id found the document of the one before it — Horia Barbu downloaded his
  * August invoice and read Florin Marin's name, address and amount. The row's `createdAt` goes in
- * the key, so a recycled id is a key nothing has written yet, and the document is drawn from the
- * row it belongs to. An edit keeps `createdAt`, so the key a drawing was kept under is still the one
- * the edit drops.
+ * the key, so a recycled id is a key nothing has written yet.
  */
 export function invoicePdfKey(invoice: Pick<Invoice, 'id' | 'monthIssued' | 'createdAt'>): string {
     const born = new Date(invoice.createdAt).getTime();

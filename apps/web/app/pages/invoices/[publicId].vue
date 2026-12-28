@@ -6,6 +6,10 @@
       <template v-if="invoice">
         <h1 class="page-title">Factura pe {{ formatMonth(invoice.monthIssued) }}</h1>
 
+        <p v-if="invoice.isTest" class="body-text test-note">
+          <strong>Factură de test.</strong> Nu trebuie plătită.
+        </p>
+
         <p class="lede">
           <template v-if="invoice.outstanding <= 0"> Factura este achitată. Vă mulțumim! </template>
           <template v-else>
@@ -122,6 +126,10 @@ useSeo({
 </script>
 
 <style scoped>
+.test-note {
+  margin-top: var(--rhythm-1);
+}
+
 .pdf-failed {
   margin-top: var(--rhythm-1);
 }

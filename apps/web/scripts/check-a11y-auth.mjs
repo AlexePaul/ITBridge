@@ -461,8 +461,8 @@ async function signedInProblemsOn(context, base, path) {
 /**
  * A request that failed is not this check's business.
  *
- * This job has no object storage — `seedInvoicePdfs` asks and skips — so the invoice PDF screen
- * answers 500 here and will keep doing so, and a machine behind a proxy fails whatever it is not
+ * This job has no object storage — `seedProjects` asks and skips the files — so whatever reads a
+ * stored file answers an error here and will keep doing so, and a machine behind a proxy fails whatever it is not
  * allowed to reach. Neither says anything about the code. What is left is the screen's own
  * JavaScript: an exception, a Vue warning about hydration, a component refusing its props — the
  * things that are true on every machine and only visible here.
