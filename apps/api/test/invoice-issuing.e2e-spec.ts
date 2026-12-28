@@ -423,7 +423,7 @@ describe('Issuing invoices from the registers (e2e)', () => {
         /** The issue's own write, made on the connection that holds the month. */
         const invoiceTheFamily = async (runner: Runner) => {
             await runner.query(
-                `INSERT INTO "invoices" ("amount", "dateIssued", "monthIssued", "status", "parent_id") VALUES (87.5, '2026-11-01', '2026-10', 'pending', $1)`,
+                `INSERT INTO "invoices" ("publicId", "amount", "dateIssued", "monthIssued", "status", "parent_id") VALUES (gen_random_uuid(), 87.5, '2026-11-01', '2026-10', 'pending', $1)`,
                 [await ownProfileId(app, parent)],
             );
         };

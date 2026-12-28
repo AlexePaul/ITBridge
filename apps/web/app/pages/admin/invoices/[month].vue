@@ -32,6 +32,10 @@
 
       <p v-if="actionError" class="mb-4 text-sm text-error" role="alert">{{ actionError }}</p>
 
+      <p v-if="whatsappProgress" class="mb-4 text-sm font-medium" role="status">
+        {{ whatsappProgress }}
+      </p>
+
       <!-- One card per family: a seven-column table hid its buttons off the side of a phone. -->
       <ul class="space-y-2">
         <li
@@ -50,9 +54,36 @@
               <p class="mt-0.5 text-sm text-muted tabular-nums">
                 nr. {{ invoice.id }} · emisă {{ formatDate(invoice.dateIssued) }}
               </p>
+              <p
+                v-if="invoice.whatsappOpenedAt"
+                class="mt-0.5 flex items-center gap-1 text-sm text-success"
+              >
+                <UIcon name="i-lucide-check" class="size-4" />
+                WhatsApp deschis {{ formatDate(invoice.whatsappOpenedAt) }}
+              </p>
+              <p v-else-if="missingNumber(invoice)" class="mt-0.5 text-sm text-warning">
+                Fără număr de telefon.
+                <NuxtLink :to="`/admin/profiles/${invoice.parent?.id}`" class="underline">
+                  Adaugă-l
+                </NuxtLink>
+              </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <p class="mr-2 text-lg font-bold tabular-nums">{{ formatLei(invoice.amount) }}</p>
+              <UButton
+                v-if="whatsappFor(invoice)"
+                :to="whatsappFor(invoice)!"
+                target="_blank"
+                rel="noopener"
+                color="success"
+                :variant="invoice.whatsappOpenedAt ? 'ghost' : 'solid'"
+                icon="i-lucide-message-circle"
+                class="min-h-11"
+                :aria-label="`Trimite pe WhatsApp factura familiei ${familyName(invoice)}`"
+                @click="markOpened(invoice)"
+              >
+                WhatsApp
+              </UButton>
               <!-- A free month is a 0-lei row with nothing to print (E15/S6): no button that can
                    only lead to "there is no invoice". -->
               <UButton
@@ -181,6 +212,9 @@
 <script setup lang="ts">
 import { formatLei, formatMonth } from "~/composables/useAdminFormat";
 import { useInvoiceApi } from "~/composables/api/useInvoiceApi";
+import { invoiceWhatsappLink } from "~/composables/useInvoiceMessage";
+import { useNotifications } from "~/composables/useNotifications";
+import { whatsappLink } from "~/composables/useWhatsappLink";
 import { apiErrorMessage } from "~/composables/useApiError";
 import type { FiscalQueueStatus, Invoice } from "~/types/invoice.types";
 import {
@@ -205,6 +239,33 @@ const month = computed(() => route.params.month as string);
 const filteredInvoices = computed(() =>
   invoices.value.filter((inv) => inv.monthIssued === month.value)
 );
+
+const siteUrl = useRuntimeConfig().public.siteUrl as string;
+const whatsappFor = (invoice: Invoice) => invoiceWhatsappLink(invoice, siteUrl);
+
+/** Ready to send, and nobody to send it to. */
+const missingNumber = (invoice: Invoice) =>
+  invoice.status !== "waived" && !whatsappLink(invoice.contactPhone);
+
+/** "Opened", never "sent": the platform cannot see what happens inside WhatsApp. */
+const whatsappProgress = computed(() => {
+  const sendable = filteredInvoices.value.filter((invoice) => whatsappFor(invoice));
+  if (sendable.length === 0) return "";
+  const opened = sendable.filter((invoice) => invoice.whatsappOpenedAt).length;
+  return `WhatsApp deschis la ${opened} din ${sendable.length}`;
+});
+
+const { error: notifyError } = useNotifications();
+const markOpened = async (invoice: Invoice) => {
+  const before = invoice.whatsappOpenedAt;
+  invoice.whatsappOpenedAt = new Date().toISOString();
+  try {
+    await invoiceApi.markWhatsappOpened(invoice.id);
+  } catch (err: unknown) {
+    invoice.whatsappOpenedAt = before;
+    notifyError(apiErrorMessage(err, "Nu am putut bifa factura ca deschisă în WhatsApp."));
+  }
+};
 
 const totalAmount = computed(() =>
   filteredInvoices.value.reduce((sum, inv) => sum + inv.amount, 0)
@@ -351,7 +412,10 @@ const load = async () => {
     // This month's invoices only: the whole history was 6.9 MB at three years, for about thirty
     // rows (review of 26 September 2026).
     await invoiceApi.fetchInvoices({ monthIssued: month.value });
-    invoices.value = (await invoiceApi.getInvoices()) || [];
+    // Those still to send first. Sorted once, on load, so a card never moves under a finger.
+    invoices.value = [...invoiceApi.getInvoices()].sort(
+      (a, b) => Number(!!a.whatsappOpenedAt) - Number(!!b.whatsappOpenedAt)
+    );
     // Beside the list, never instead of it: a queue status that could not be read leaves the
     // invoices on screen, each with its own state.
     fiscalQueue.value = await invoiceApi.fetchFiscalQueue(month.value).catch(() => null);

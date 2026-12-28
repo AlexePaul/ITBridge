@@ -589,6 +589,8 @@ export const DATA_INVENTORY: Record<string, EntityInventory> = {
         linkedVia: 'parent',
         columns: {
             id: { personal: false, why: 'identifier' },
+            publicId: { personal: false, why: 'identifier', note: 'UUID pentru linkul facturii, trimis familiei; nu conține nimic despre ea.' },
+            whatsappOpenedAt: { personal: false, why: 'state', note: 'Când a deschis biroul WhatsApp cu mesajul facturii.' },
             amount: {
                 personal: true,
                 about: 'parent',

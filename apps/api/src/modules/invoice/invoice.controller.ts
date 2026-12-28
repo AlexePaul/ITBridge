@@ -30,6 +30,7 @@ import { SessionCountOverrideDto } from './dto/sessionCountOverride.dto';
 import { ArrearsService } from './arrears.service';
 import { withPaymentReference } from './payment-reference';
 import { invoiceForParent } from './invoice-for-parent';
+import { familyContact } from 'src/modules/mail/family-contact';
 import { transferDetails, type TransferDetails } from './school-identity';
 import { smartBillMode } from 'src/modules/smartbill/smartbill.config';
 
@@ -95,7 +96,9 @@ export class InvoiceController {
         const invoices = await this.arrearsService.withBalances(await this.invoiceService.findInvoices(filter, req.user.role, req.user.sub));
         // The reference first, from the row as it is; then a parent's copy without the fiscal queue.
         const withReference = invoices.map((invoice) => withPaymentReference(invoice, mode));
-        return req.user.role === Role.ADMIN ? withReference : withReference.map(invoiceForParent);
+        if (req.user.role !== Role.ADMIN) return withReference.map(invoiceForParent);
+        // Who the month's message goes to, so the office can write to each family from the list.
+        return withReference.map((invoice) => ({ ...invoice, contactPhone: familyContact(invoice.parent).phone }));
     }
 
     /**
@@ -274,6 +277,16 @@ export class InvoiceController {
     @ApiResponse({ status: 204, description: 'Invoice deleted' })
     async remove(@Param('id', ParseIntPipe) id: number, @Request() req: AuthenticatedRequest) {
         await this.invoiceService.deleteInvoice(id, actorFrom(req));
+    }
+
+    @Post('/:id/whatsapp')
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
+    @ApiBearerAuth()
+    @HttpCode(204)
+    @ApiOperation({ summary: "Notes that WhatsApp was opened with the invoice's message" })
+    async whatsappOpened(@Param('id', ParseIntPipe) id: number) {
+        await this.invoiceService.markWhatsappOpened(id);
     }
 
     /**

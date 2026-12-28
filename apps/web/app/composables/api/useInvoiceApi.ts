@@ -142,11 +142,19 @@ export const useInvoiceApi = () => {
       headers: { Authorization: `Bearer ${tokenStore.accessToken}` },
     });
 
+  /**
+   * The office opened WhatsApp with this invoice's message. `keepalive`, because the phone leaves
+   * for WhatsApp in the same tap and the browser may freeze the page behind it.
+   */
+  const markWhatsappOpened = async (invoiceId: number) =>
+    api<void>(`/invoices/${invoiceId}/whatsapp`, { method: "POST", keepalive: true });
+
   /** One invoice with a typed amount, for trying the whole way out. Refused once SmartBill is live. */
   const issueTestInvoice = async (parentId: number, amount: number) =>
     api<Invoice>("/invoices/test", { method: "POST", body: { parentId, amount } });
 
   return {
+    markWhatsappOpened,
     issueTestInvoice,
     fetchAutomation,
     setAutomation,

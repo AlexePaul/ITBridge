@@ -12,6 +12,7 @@ export type {
   IssueInvoicesResult,
   SessionCountOverrideDto,
   PaymentDetails,
+  PublicInvoice,
 } from "@itbridge/types";
 
 import type { Invoice, InvoiceFiscalStatus, SmartBillMode } from "@itbridge/types";

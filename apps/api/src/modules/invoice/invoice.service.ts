@@ -353,6 +353,12 @@ export class InvoiceService {
         return updated;
     }
 
+    /** The tick beside a family in the month's list. The last time counts, and nothing else follows from it. */
+    async markWhatsappOpened(id: number): Promise<void> {
+        const written = await this.invoiceRepository.update({ id }, { whatsappOpenedAt: new Date() });
+        if (!written.affected) throw new NotFoundException('Invoice not found');
+    }
+
     async deleteInvoice(id: number, actor: Actor) {
         const invoice = await this.invoiceRepository.findOne({ where: { id }, relations: ['parent', 'parent.user'] });
 

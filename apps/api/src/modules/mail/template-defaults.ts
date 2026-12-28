@@ -544,9 +544,9 @@ export const TEMPLATE_DEFAULTS: readonly TemplateDefinition[] = [
             },
             {
                 name: 'portalNote',
-                description: 'Propoziția dinaintea linkului: portalul, pentru o familie cu cont; pentru una fără cont, cum cere factura',
+                description: 'Propoziția dinaintea linkului',
             },
-            { name: 'portalUrl', description: 'Pagina de plăți din portal, unde se descarcă factura; pentru o familie fără cont, pagina de contact' },
+            { name: 'portalUrl', description: 'Pagina facturii: PDF-ul și datele de plată, fără cont' },
             { name: 'officeEmail', description: 'Adresa biroului' },
         ],
         sampleData: {
@@ -556,8 +556,8 @@ export const TEMPLATE_DEFAULTS: readonly TemplateDefinition[] = [
             dueOn: '15 aprilie',
             paymentInstructions:
                 'Poți plăti în numerar, la școală, sau prin transfer bancar în contul RO49 AAAA 1B31 0075 9384 0000, Banca Exemplu, beneficiar IT Bridge School SRL; la detaliile plății scrie factura ITB 0042.',
-            portalNote: 'Factura se descarcă din portal, unde vezi și plățile înregistrate:',
-            portalUrl: 'https://itbridgeschool.com/user/payments',
+            portalNote: 'Factura în PDF și datele de plată:',
+            portalUrl: 'https://itbridgeschool.com/invoices/3f2a9c1d-7b1e-4c58-9a36-0d5e8f1b2c47',
             officeEmail: 'office@itbridgeschool.com',
         },
         subject: 'Factura pe {{month}}',

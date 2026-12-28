@@ -1,0 +1,136 @@
+<template>
+  <div class="page">
+    <section class="section-lead">
+      <span class="kicker">IT Bridge School</span>
+
+      <template v-if="invoice">
+        <h1 class="page-title">Factura pe {{ formatMonth(invoice.monthIssued) }}</h1>
+
+        <p class="lede">
+          <template v-if="invoice.outstanding <= 0"> Factura este achitată. Vă mulțumim! </template>
+          <template v-else>
+            De plată: <strong>{{ formatLei(invoice.outstanding) }}</strong
+            >, până pe {{ formatDateKey(invoice.dueOn) }}.
+          </template>
+        </p>
+        <p class="body-text">
+          Pe numele {{ invoice.billedTo }}, emisă pe {{ formatDateKey(invoice.dateIssued) }}.
+          <template v-if="invoice.paid > 0 && invoice.outstanding > 0">
+            Ați plătit deja {{ formatLei(invoice.paid) }} din {{ formatLei(invoice.amount) }}.
+          </template>
+        </p>
+
+        <div v-if="invoice.outstanding > 0" class="card pay">
+          <h2>Plata prin transfer bancar</h2>
+          <p v-if="!invoice.paymentReference">
+            Factura se pregătește. Reveniți pe această pagină în câteva minute pentru datele de
+            plată.
+          </p>
+          <dl v-else-if="invoice.transfer">
+            <CopyField
+              label="IBAN"
+              :value="invoice.transfer.iban"
+              :copy-value="invoice.transfer.iban.replace(/\s/g, '')"
+            />
+            <CopyField label="Beneficiar" :value="invoice.transfer.beneficiary" />
+            <CopyField label="Detaliile plății" :value="invoice.paymentReference" />
+          </dl>
+          <p v-else>
+            Pentru datele de plată, sunați-ne la
+            <a :href="SCHOOL_PHONE_HREF" class="link">{{ SCHOOL_PHONE }}</a
+            >.
+          </p>
+          <p v-if="invoice.paymentReference && invoice.transfer" class="hint">
+            Scrieți detaliile plății exact așa, ca să știm că ați plătit.
+          </p>
+        </div>
+
+        <p v-if="invoice.paymentReference" class="actions">
+          <a :href="pdfUrl(publicId)" class="btn btn-primary pdf">Descarcă factura (PDF)</a>
+        </p>
+      </template>
+
+      <template v-else-if="missing">
+        <h1 class="page-title">Nu găsim factura</h1>
+        <p class="lede">
+          Linkul nu este complet sau factura a fost înlocuită. Deschideți-l din nou din mesaj sau
+          sunați-ne la <a :href="SCHOOL_PHONE_HREF" class="link">{{ SCHOOL_PHONE }}</a
+          >.
+        </p>
+      </template>
+
+      <template v-else>
+        <h1 class="page-title">Nu putem deschide factura acum</h1>
+        <p class="lede">
+          Încercați din nou peste câteva minute sau sunați-ne la
+          <a :href="SCHOOL_PHONE_HREF" class="link">{{ SCHOOL_PHONE }}</a
+          >.
+        </p>
+      </template>
+    </section>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { usePublicInvoiceApi } from "~/composables/api/usePublicInvoiceApi";
+import { formatDateKey, formatLei, formatMonth } from "~/composables/useAdminFormat";
+import { useSeo } from "~/composables/useSeo";
+import { SCHOOL_PHONE, SCHOOL_PHONE_HREF } from "#shared/school";
+
+/**
+ * One invoice, for the family that got its link on WhatsApp. No account.
+ *
+ * **Read on the server**, unlike every other screen with a family's data: the API answers the
+ * office's host, not the public site's, so a request from the browser would be refused by CORS.
+ *
+ * The title and description name nobody and no sum, because WhatsApp prints them in the chat.
+ */
+definePageMeta({ layout: "default" as any });
+
+const route = useRoute();
+const publicId = String(route.params.publicId);
+const { fetchInvoice, pdfUrl } = usePublicInvoiceApi();
+
+const { data: invoice, error } = await useAsyncData(`public-invoice-${publicId}`, () =>
+  fetchInvoice(publicId)
+);
+
+const missing = computed(() => error.value?.statusCode === 404);
+
+if (import.meta.server && error.value) {
+  const event = useRequestEvent();
+  if (event) setResponseStatus(event, missing.value ? 404 : 503);
+}
+
+useSeo({
+  title: "Factura ta de la IT Bridge School",
+  description: "Factura în PDF și datele pentru plata prin transfer bancar.",
+  path: `/invoices/${publicId}`,
+  noindex: true,
+});
+</script>
+
+<style scoped>
+.pay {
+  max-width: 560px;
+  margin-top: var(--rhythm-1);
+}
+
+.pay h2 {
+  font-size: 18px;
+  margin: 0;
+}
+
+.pay dl,
+.pay p {
+  margin: 0;
+}
+
+.hint {
+  font-size: 14px;
+}
+
+.pdf {
+  min-height: 44px;
+}
+</style>

@@ -5,7 +5,7 @@ import { Profile } from 'src/entities/profile.entity';
 import { MailTemplateService } from 'src/modules/mail/mail-template.service';
 import { OutboxService } from 'src/modules/mail/outbox.service';
 import { officeAddress } from 'src/modules/mail/office-address';
-import { paymentsUrl } from 'src/modules/auth/portal-urls';
+import { invoiceUrl } from 'src/modules/auth/portal-urls';
 import { toIsoDate } from 'src/modules/class-session/class-session.dates';
 import { smartBillMode } from 'src/modules/smartbill/smartbill.config';
 import { dueDateFor, outstandingOf } from './arrears.rules';
@@ -13,13 +13,13 @@ import { formatLeiRo, romanianDay, romanianMonth } from './money-words';
 import { paymentReference } from './payment-reference';
 import { paymentInstructions, transferDetails } from './school-identity';
 import { familyContact } from 'src/modules/mail/family-contact';
-import { familyAccount, familyLink } from 'src/modules/mail/portal-line';
+import { familyAccount } from 'src/modules/mail/portal-line';
 import { PaymentStatus } from 'src/enum/payment-status.enum';
 
 /** One email per invoice, ever: the key carries nothing but the id, as a receipt's does. */
 export const INVOICE_ISSUED_DEDUPE_PREFIX = 'invoice-issued:';
 
-export type AnnouncedInvoice = Pick<Invoice, 'id' | 'amount' | 'monthIssued' | 'dateIssued' | 'fiscalSeries' | 'fiscalNumber' | 'fiscalStatus'> & {
+export type AnnouncedInvoice = Pick<Invoice, 'id' | 'publicId' | 'amount' | 'monthIssued' | 'dateIssued' | 'fiscalSeries' | 'fiscalNumber' | 'fiscalStatus'> & {
     parent: Pick<Profile, 'id' | 'firstName' | 'email'> & Partial<Pick<Profile, 'secondFirstName' | 'secondEmail' | 'messagesToSecond'>>;
 };
 
@@ -74,13 +74,9 @@ export class InvoiceAnnouncementService {
             amount: formatLeiRo(outstanding),
             dueOn: romanianDay(toIsoDate(dueDateFor(invoice.dateIssued))),
             paymentInstructions: paymentInstructions(transferDetails(), reference?.text ?? null),
-            // The portal for a family that can sign in; one the office typed in has no account, and
-            // a suspended one cannot use it, so both are told to ask for the PDF (QA of 27 September).
-            ...familyLink(
-                account.canSignIn,
-                { note: 'Factura se descarcă din portal, unde vezi și plățile înregistrate:', url: paymentsUrl() },
-                'Dacă vrei factura în PDF, scrie-ne și ți-o trimitem:',
-            ),
+            // The invoice's own page, which needs no account: the PDF and the account to pay into.
+            portalNote: 'Factura în PDF și datele de plată:',
+            portalUrl: invoiceUrl(invoice.publicId),
             officeEmail: officeAddress(),
         });
 

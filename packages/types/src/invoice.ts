@@ -26,6 +26,12 @@ export type SmartBillMode = 'off' | 'draft' | 'live';
 
 export interface Invoice {
     id: number;
+    /** The invoice's address on the public site: `/invoices/<publicId>`, readable without an account. */
+    publicId: string;
+    /** When the office last opened WhatsApp with this invoice's message. Opened, not sent. */
+    whatsappOpenedAt: ISODateTime | null;
+    /** The number of the parent who gets the family's messages. On `GET /invoices`, for an admin. */
+    contactPhone?: string | null;
     /** `decimal` in Postgres, exposed as a `number` through a transformer on the column. */
     amount: number;
     dateIssued: ISODate;
@@ -228,6 +234,7 @@ export type ArrearsBucket = 'due_soon' | 'overdue' | 'over_30' | 'over_60';
  */
 export interface ArrearsRow {
     invoiceId: number;
+    publicId: string;
     parentId: number;
     parentName: string;
     email: string | null;
@@ -317,4 +324,21 @@ export interface AutoInvoicingStatus {
     families: number;
     total: number;
     unmarked: { sessionId: number; groupName: string; date: ISODate; startTime: TimeOfDay }[];
+}
+
+/** `GET /public-invoices/:publicId` — one invoice, for whoever holds its link. */
+export interface PublicInvoice {
+    /** The name on the invoice. */
+    billedTo: string;
+    monthIssued: BillingMonth;
+    dateIssued: ISODate;
+    /** The last day to pay without being late. */
+    dueOn: ISODate;
+    amount: number;
+    paid: number;
+    outstanding: number;
+    /** What to write in the transfer's details. `null` until the fiscal document exists, and with it the PDF. */
+    paymentReference: string | null;
+    /** `null` until the school's account is configured. */
+    transfer: PaymentDetails['transfer'];
 }

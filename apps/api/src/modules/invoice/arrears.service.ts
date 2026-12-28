@@ -11,6 +11,8 @@ import { ArrearsBucket, bucketFor, daysOverdue, daysUntilDue, dueDateFor, outsta
 /** One family's unpaid invoice, as the arrears screen reads it. */
 export interface ArrearsRow {
     invoiceId: number;
+    /** The invoice's link, for the reminder: `/invoices/<publicId>`. */
+    publicId: string;
     parentId: number;
     parentName: string;
     /** Who hears about the money, by first name; `email` and `phone` are theirs (`familyContact`). */
@@ -122,6 +124,7 @@ export class ArrearsService {
                     const contact = familyContact(invoice.parent);
                     return {
                         invoiceId: invoice.id,
+                        publicId: invoice.publicId,
                         parentId: invoice.parent.id,
                         parentName: `${invoice.parent.firstName} ${invoice.parent.lastName}`,
                         contactName: contact.firstName,

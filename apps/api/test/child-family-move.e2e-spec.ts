@@ -76,7 +76,7 @@ describe('Moving a child to another family (e2e)', () => {
         const child = await childIn(family, 'Maria');
         // A row, the way issuing writes one: the refusal is about the row existing, not its sum.
         await dataSource.query(
-            `INSERT INTO invoices (amount, "dateIssued", "monthIssued", status, parent_id) VALUES (350, '2026-03-02', '2026-03', 'pending', $1)`,
+            `INSERT INTO invoices ("publicId", amount, "dateIssued", "monthIssued", status, parent_id) VALUES (gen_random_uuid(), 350, '2026-03-02', '2026-03', 'pending', $1)`,
             [family],
         );
 

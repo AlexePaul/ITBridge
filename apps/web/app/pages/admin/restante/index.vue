@@ -107,6 +107,7 @@
 </template>
 
 <script setup lang="ts">
+import { invoicePageUrl } from "~/composables/useInvoiceMessage";
 import { countOf } from "~/composables/useRomanianCount";
 import { whatsappLink } from "~/composables/useWhatsappLink";
 import { nameMatches, useListWindow } from "~/composables/useListWindow";
@@ -132,6 +133,7 @@ definePageMeta({
 });
 
 const invoiceApi = useInvoiceApi();
+const siteUrl = useRuntimeConfig().public.siteUrl as string;
 
 const loading = ref(true);
 const loadError = ref("");
@@ -150,7 +152,8 @@ const bandsLine = computed(() =>
 /** Typed for the office, who reads it over and presses send. */
 const reminderText = (row: ArrearsRow) =>
   `Bună ziua! Factura pe ${formatMonth(row.monthIssued)} mai are de achitat ${formatLei(row.outstanding)}, ` +
-  `cu termen pe ${formatDateKey(row.dueOn)}. Vă mulțumim, IT Bridge School`;
+  `cu termen pe ${formatDateKey(row.dueOn)}. Factura și datele de plată: ` +
+  invoicePageUrl(siteUrl, row.publicId);
 
 const totalOutstanding = computed(
   () => Math.round(rows.value.reduce((sum, row) => sum + row.outstanding, 0) * 100) / 100

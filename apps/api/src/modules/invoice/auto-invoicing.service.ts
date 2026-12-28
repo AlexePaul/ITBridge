@@ -182,8 +182,8 @@ export class AutoInvoicingService {
         const total = issued.reduce((sum, invoice) => sum + Number(invoice.amount), 0);
         await this.push.notifyOffice({
             title: `Facturile pe ${romanianMonth(found.month)} au plecat`,
-            body: `${countOf(issued.length, 'factură', 'facturi')}, ${formatLeiRo(total)}.`,
-            url: '/admin/invoices',
+            body: `${countOf(issued.length, 'factură', 'facturi')}, ${formatLeiRo(total)}. Apasă ca să le trimiți pe WhatsApp.`,
+            url: `/admin/invoices/${found.month}`,
             tag: `auto-invoicing:${found.month}`,
         });
     }
