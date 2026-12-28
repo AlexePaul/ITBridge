@@ -12,13 +12,14 @@ import { addDays, parseIsoDate, toIsoDate } from 'src/modules/class-session/clas
 import { Role } from 'src/enum/role.enum';
 import { setIssuingClock } from 'src/modules/invoice/issuing-clock';
 import { RecordingLogger } from 'src/modules/error-report/recording-logger';
+import { PARKED_ROUTES_TOKEN } from 'src/common/parked-routes';
 import { JSON_BODY_LIMIT } from 'src/config/bootstrap-options';
 
 /**
  * Boots the real application, with guards, routing and Postgres — only S3 and PDF generation are
  * replaced, because they leave the process and have nothing to verify here.
  */
-export async function createTestApp(options: { realStorage?: boolean; throttling?: boolean } = {}): Promise<{
+export async function createTestApp(options: { realStorage?: boolean; throttling?: boolean; parked?: boolean } = {}): Promise<{
     app: INestApplication<App>;
     dataSource: DataSource;
 }> {
@@ -29,6 +30,10 @@ export async function createTestApp(options: { realStorage?: boolean; throttling
     // them against MinIO. Everywhere else they are stubbed: they leave the process, and no other
     // test is about them.
     const builder = Test.createTestingModule({ imports: [AppModule] });
+
+    // Registration and trial booking are parked in what is deployed, and still have to work the day
+    // they open: the suites run with them open. The one about the parking keeps the real list.
+    if (!options.parked) builder.overrideProvider(PARKED_ROUTES_TOKEN).useValue([]);
 
     // The suites issue months like October 2026 from registers they write — months the machine's
     // clock has not reached — and a month is only issued once it has been taught (E15 S9). Moved
