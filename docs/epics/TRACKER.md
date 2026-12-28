@@ -41,7 +41,7 @@ ea un job de noapte o șterge prin aceeași ștergere pe care o poate cere famil
 datorează bani. Tot atunci pleacă cererile de probă fără înscriere, copiile mesajelor de peste un an
 și linkurile expirate. Numărul rămâne propunere până îl confirmă școala, într-o singură constantă. Cu
 câteva ore înainte, **E15 S6**: emiterea lunii nu mai desenează câte un PDF per familie cu tranzacția
-deschisă — 100 de familii în 0,38 s, față de 8,2 s —, iar PDF-ul se desenează la prima descărcare, cu
+deschisă — 100 de familii în 0,38 s, față de 8,2 s —, iar PDF-ul platformei se desenează la descărcare, cu
 data emiterii și reducerile în cuvinte. În aceeași zi, **SmartBill s-a deblocat — contul
 există —, iar E16 e construit întreg, cât se poate fără contul real.** Faptul care a dat forma
 lucrului e al lor: **SmartBill nu are sandbox**, deci orice factură de test ar fi fost una reală. S0

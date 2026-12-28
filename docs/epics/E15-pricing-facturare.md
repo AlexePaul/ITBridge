@@ -384,6 +384,9 @@ platformei se desenează din rând **la prima descărcare** și se păstrează l
   PDF-ul e exact ce a folosit suma. O lună care are nevoie de altă reducere are nevoie de factura
   corectată, sau ștearsă și emisă din nou — iar una fiscală, de o stornare în SmartBill.
 
+**Schimbat pe 28 decembrie 2026:** desenul se face la fiecare descărcare și nu se mai păstrează; la
+`invoicePdfKey` stă numai PDF-ul SmartBill. Paragraful următor descrie forma dinainte.
+
 O editare a sumei sau a datei aruncă desenul păstrat, iar ștergerea facturii îl ia cu ea — după
 commit, și fără ca un eșec de stocare să strice editarea: rândul e evidența, PDF-ul doar un desen al
 lui. În `live` nimic din toate astea nu se aplică: documentul e al SmartBill (S7), iar o factură încă

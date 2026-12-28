@@ -6,6 +6,10 @@
       <template v-if="invoice">
         <h1 class="page-title">Factura pe {{ formatMonth(invoice.monthIssued) }}</h1>
 
+        <p v-if="invoice.isTest" class="body-text test-note">
+          <strong>Factură de test.</strong> Nu trebuie plătită.
+        </p>
+
         <p class="lede">
           <template v-if="invoice.outstanding <= 0"> Factura este achitată. Vă mulțumim! </template>
           <template v-else>
@@ -57,6 +61,13 @@
             >Descarcă factura (PDF)</a
           >
         </p>
+        <div v-if="invoice.paymentReference" ref="previewSpot" class="preview">
+          <PdfView
+            v-if="pdf"
+            :pdf="pdf"
+            :label="`Factura pe ${formatMonth(invoice.monthIssued)}, în format PDF`"
+          />
+        </div>
       </template>
 
       <template v-else-if="missing">
@@ -98,7 +109,7 @@ definePageMeta({ layout: "default" as any });
 
 const route = useRoute();
 const publicId = String(route.params.publicId);
-const { fetchInvoice } = usePublicInvoiceApi();
+const { fetchInvoice, fetchPdf } = usePublicInvoiceApi();
 
 const { data: invoice, error } = await useAsyncData(`public-invoice-${publicId}`, () =>
   fetchInvoice(publicId)
@@ -113,6 +124,29 @@ if (import.meta.server && error.value) {
   if (event) setResponseStatus(event, missing.value ? 404 : 503);
 }
 
+/**
+ * The preview, asked for only when the reader gets near it: the sum and the IBAN come first, and the
+ * drawing code is heavy on a phone's data. Extra to the page: when it fails nothing is drawn, and
+ * the download button above still says why.
+ */
+const previewSpot = ref<HTMLElement | null>(null);
+const pdf = shallowRef<Blob | null>(null);
+let nearPreview: IntersectionObserver | null = null;
+
+onMounted(() => {
+  if (!previewSpot.value || typeof IntersectionObserver === "undefined") return;
+  nearPreview = new IntersectionObserver(
+    async (entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      nearPreview?.disconnect();
+      pdf.value = await fetchPdf(publicId).catch(() => null);
+    },
+    { rootMargin: "200px" }
+  );
+  nearPreview.observe(previewSpot.value);
+});
+onBeforeUnmount(() => nearPreview?.disconnect());
+
 useSeo({
   title: "Factura dumneavoastră de la IT Bridge School",
   description: "Factura în PDF și datele pentru plata prin transfer bancar.",
@@ -122,6 +156,10 @@ useSeo({
 </script>
 
 <style scoped>
+.test-note {
+  margin-top: var(--rhythm-1);
+}
+
 .pdf-failed {
   margin-top: var(--rhythm-1);
 }
@@ -143,6 +181,11 @@ useSeo({
 
 .hint {
   font-size: 14px;
+}
+
+.preview {
+  max-width: 800px;
+  margin-top: var(--rhythm-1);
 }
 
 .pdf {

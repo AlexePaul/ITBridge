@@ -324,8 +324,8 @@ security group-ul instanței — Let's Encrypt are nevoie de 80 ca să verifice.
 
 ### 3.7 Stocarea (S3)
 
-**Ce vezi:** PDF-ul facturii sau fișierul unei lucrări nu se descarcă; `/ready` spune că stocarea nu
-răspunde (`objectStorage`). **Emiterea facturilor nu depinde de S3** — PDF-ul se desenează la prima descărcare —, deci
+**Ce vezi:** PDF-ul unei facturi SmartBill sau fișierul unei lucrări nu se descarcă; `/ready` spune că stocarea nu
+răspunde (`objectStorage`). **Emiterea facturilor nu depinde de S3**, iar PDF-ul platformei se desenează fără el, deci
 luna se poate emite oricum.
 
 Accesul e **rolul instanței** (IAM), fără chei. Se verifică: rolul e încă atașat instanței (EC2 →
