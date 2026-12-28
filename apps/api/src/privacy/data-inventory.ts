@@ -275,6 +275,15 @@ export const DATA_INVENTORY: Record<string, EntityInventory> = {
                 retention: 'account',
                 readableBy: ['admin', 'parent'],
             },
+            smartBillClient: {
+                personal: true,
+                about: 'parent',
+                category: 'contact',
+                purpose: 'Numele și adresa cu care familia e client în SmartBill, ca factura să se emită pe el.',
+                basis: 'contract',
+                retention: 'account',
+                readableBy: ['admin', 'parent'],
+            },
             marketingOptIn: {
                 personal: true,
                 about: 'parent',

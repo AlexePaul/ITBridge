@@ -2262,8 +2262,16 @@ regulile pure) și `apps/api/src/modules/invoice/fiscal-issuing.*` (coada):
   îl citesc fără să știe cine l-a făcut. Documentul poartă **o singură linie, la suma calculată de
   platformă**, cu reducerile în mențiuni — liniile de reducere ale SmartBill au capcane (o valoare
   pozitivă _crește_ totalul, o linie fără `numberOfItems` e ignorată cu 200), iar potrivirea la leu
-  e promisiunea din E15 S7. Din familie pleacă numele și adresa, atât, iar `sendEmail` e fals:
+  e promisiunea din E15 S7. Din familie pleacă datele clientului din SmartBill (mai jos), atât, iar `sendEmail` e fals:
   familia aude de la platformă, prin coadă.
+- **Factura pleacă pe un client care există deja în SmartBill** (28 decembrie 2026). Platforma nu creează
+  clienți: biroul îi adaugă acolo și spune aici că sunt (`Profile.smartBillClient`, `PUT
+/smartbill-clients/:parentId`, sau toți odată, dintr-un tabel copiat din SmartBill). API-ul lor n-are
+  id de client pe factură, deci se trimit exact numele și adresa lui. Fără client, factura familiei
+  așteaptă în coadă, iar restul pleacă; părinții ăștia apar pe Azi, în „Facturi" și în anunțul de dinaintea
+  emiterii. În București localitatea e `Sector 1`…`Sector 6`, altfel e-Factura refuză. Altă persoană pe
+  factură înseamnă alt client, deci schimbarea numelui părintelui golește legătura. Cât așteaptă,
+  familia nu primește mementouri, iar când e legată factura ia data zilei, ca termenul să curgă de atunci.
 - **Extrasul bancar se potrivește cu propuneri, niciodată singur** (E16 S8,
   `apps/api/src/modules/reconciliation/`). CSV-ul băncii se citește după cuvintele din capul de
   tabel, nu după o bancă anume — preambul, `;` sau `,`, credit și debit sau o sumă cu semn,

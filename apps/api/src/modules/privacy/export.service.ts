@@ -226,6 +226,14 @@ export class ExportService {
                               primesteMesajele: profile.messagesToSecond,
                           }
                         : null,
+                clientSmartBill: profile.smartBillClient
+                    ? {
+                          nume: profile.smartBillClient.name,
+                          adresa: profile.smartBillClient.address,
+                          localitate: profile.smartBillClient.city,
+                          judet: profile.smartBillClient.county,
+                      }
+                    : null,
                 acceptaComunicariComerciale: profile.marketingOptIn,
                 // E04/S5: the day the school recorded that the family left, from which its data's
                 // term runs (E22/S3) — a fact about the family the family is entitled to see.

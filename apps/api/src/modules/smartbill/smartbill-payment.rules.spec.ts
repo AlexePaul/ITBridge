@@ -65,10 +65,13 @@ describe('SmartBill payment rules', () => {
 
     describe('draftReceiptPayload', () => {
         it('is a draft receipt that stands alone, for the check script', () => {
-            const payload = draftReceiptPayload({ amount: 175, date: '2026-11-05', client: { name: 'TEST', address: null } }, config);
+            const payload = draftReceiptPayload(
+                { amount: 175, date: '2026-11-05', client: { name: 'TEST', address: 'Str. Exemplu 1', city: 'Sector 1', county: 'Bucuresti' } },
+                config,
+            );
 
             expect(payload).toMatchObject({ type: 'Chitanta', isDraft: true, isCash: true, seriesName: 'CH', value: 175 });
-            expect(payload.client).toEqual({ name: 'TEST', country: 'Romania', isTaxPayer: false, saveToDb: false });
+            expect(payload.client).toMatchObject({ name: 'TEST', city: 'Sector 1', county: 'Bucuresti', saveToDb: false });
             expect(payload).not.toHaveProperty('invoicesList');
         });
     });

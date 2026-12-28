@@ -26,8 +26,8 @@ Trei lucruri de citit înainte de tabele:
 
 ## Pe scurt
 
-- **39 tabele**, cu **333 coloane** clasificate — toate, fiindcă garda cere o clasificare, nu o listă.
-- **144 coloane sunt date personale**, în **29 tabele**.
+- **39 tabele**, cu **334 coloane** clasificate — toate, fiindcă garda cere o clasificare, nu o listă.
+- **145 coloane sunt date personale**, în **29 tabele**.
 - Restul de **189** sunt identificatori, marcaje de timp, orarul școlii sau mecanică internă; motivul e scris la fiecare.
 
 ## Datele personale, câmp cu câmp
@@ -58,6 +58,7 @@ Trei lucruri de citit înainte de tabele:
 | `profiles.secondEmail` | Părinte | Date de contact | Adresa celuilalt părinte, folosită de birou. Platforma nu îi scrie singură. | Executarea contractului | Cât ține contul familiei (termenul: E22 S3) | Admin, Familia respectivă |
 | `profiles.secondRelation` | Părinte | Identitate | Ce e celălalt părinte pentru copii. | Executarea contractului | Cât ține contul familiei (termenul: E22 S3) | Admin, Familia respectivă |
 | `profiles.messagesToSecond` | Părinte | Date de contact | Care dintre părinți primește mesajele școlii. | Executarea contractului | Cât ține contul familiei (termenul: E22 S3) | Admin, Familia respectivă |
+| `profiles.smartBillClient` | Părinte | Date de contact | Numele și adresa cu care familia e client în SmartBill, ca factura să se emită pe el. | Executarea contractului | Cât ține contul familiei (termenul: E22 S3) | Admin, Familia respectivă |
 | `profiles.marketingOptIn` | Părinte | Urme de utilizare | Dacă familia a acceptat comunicările comerciale. | Consimțământ | Cât ține contul familiei (termenul: E22 S3) | Admin, Familia respectivă |
 | `profiles.unsubscribeToken` | Părinte | Credențiale | Recunoaște familia în linkul de dezabonare dintr-un mesaj promoțional (E17 S4). | Obligație legală | Cât ține contul familiei (termenul: E22 S3) | Admin |
 | `profiles.erasureRequestedAt` | Părinte | Urme de utilizare | Ziua în care familia a cerut ștergerea contului; de la ea curge termenul de 30 de zile. | Obligație legală | Cât ține contul familiei (termenul: E22 S3) | Admin, Familia respectivă |

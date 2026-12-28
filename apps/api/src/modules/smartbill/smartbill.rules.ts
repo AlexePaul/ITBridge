@@ -1,4 +1,5 @@
 import { formatLeiRo, romanianMonth } from 'src/modules/invoice/money-words';
+import type { SmartBillClient } from 'src/entities/profile.entity';
 import type { SmartBillConfig } from './smartbill.config';
 
 /**
@@ -12,7 +13,10 @@ import type { SmartBillConfig } from './smartbill.config';
 export interface SmartBillCustomer {
     name: string;
     country: string;
-    address?: string;
+    address: string;
+    /** `Sector N` in Bucharest; without it e-Factura fails in SPV. */
+    city: string;
+    county: string;
     isTaxPayer: boolean;
     saveToDb: boolean;
 }
@@ -224,7 +228,8 @@ export interface FiscalInvoiceInput {
     /** `YYYY-MM-DD`, seven days on — the term `arrears.rules.ts` holds every family to. */
     dueDate: string;
     monthIssued: string;
-    client: { name: string; address: string | null };
+    /** The client as SmartBill has it; the platform's own spelling of a family never goes out. */
+    client: SmartBillClient;
     /** Already applied to `amount`; listed so the document says why the number is what it is. */
     discounts: { name: string; type: 'fixed' | 'percent'; value: number }[];
 }
@@ -281,7 +286,9 @@ export function invoicePayload(input: FiscalInvoiceInput, config: SmartBillConfi
         client: {
             name: input.client.name,
             country: 'Romania',
-            ...(input.client.address ? { address: input.client.address } : {}),
+            address: input.client.address,
+            city: input.client.city,
+            county: input.client.county,
             isTaxPayer: false,
             saveToDb: false,
         },

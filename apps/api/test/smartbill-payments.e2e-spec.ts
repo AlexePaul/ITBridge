@@ -2,7 +2,18 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createClassSession, createRoom, createTestApp, groupBody, ownProfileId, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import {
+    createClassSession,
+    createRoom,
+    createTestApp,
+    groupBody,
+    linkSmartBillClient,
+    ownProfileId,
+    promoteToAdmin,
+    registerUser,
+    TestUser,
+    truncateAll,
+} from './helpers';
 import { FAKE_CREDENTIALS, FakeSmartBill } from './fake-smartbill';
 import { FiscalIssuingService } from 'src/modules/invoice/fiscal-issuing.service';
 import { PaymentFiscalService } from 'src/modules/payment/payment-fiscal.service';
@@ -48,6 +59,7 @@ describe('Recording payments in SmartBill (e2e)', () => {
         const group = await request(app.getHttpServer()).post('/groups').set('Authorization', admin.auth).send(groupBody(roomId)).expect(201);
         const sessions = await Promise.all(MONDAYS.map((date) => createClassSession(dataSource, group.body.id as number, { date })));
         parent = await registerUser(app, 'familia1');
+        await linkSmartBillClient(app, admin, await ownProfileId(app, parent));
         const child = await request(app.getHttpServer())
             .post('/children')
             .set('Authorization', parent.auth)

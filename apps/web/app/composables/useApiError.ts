@@ -285,6 +285,10 @@ const MESSAGES: Record<string, string> = {
 
   // The review of 25 September 2026: an invoice's payments are not deleted along with it, and a
   // month made free cannot keep money against it.
+  SMARTBILL_CLIENT_NEEDS_SECTOR:
+    "Pentru București scrie sectorul la localitate, de exemplu „Sector 6”. Fără el, ANAF refuză factura.",
+  SMARTBILL_CLIENTS_NOT_READ:
+    "Nu am găsit clienții în text. Copiază tot tabelul din Excel, cu rândul de titluri: „Client” și „Adresa”.",
   INVOICE_HAS_PAYMENTS:
     "Factura are plăți înregistrate pe ea. Ca s-o ștergi, șterge întâi plățile; ca s-o treci la 0 lei, stornează sau șterge plățile încasate.",
 

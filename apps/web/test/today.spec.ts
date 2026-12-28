@@ -29,7 +29,7 @@ const auto = (over: Partial<AutoInvoicingStatus> = {}): AutoInvoicingStatus => (
 });
 
 describe("what „Azi” asks for", () => {
-  const nothing = { automation: auto(), openErrors: 0, absencesToPlace: 0 };
+  const nothing = { automation: auto(), openErrors: 0, absencesToPlace: 0, clientsToAdd: 0 };
 
   it("is nothing on a quiet day", () => {
     expect(todoRows(quiet, nothing)).toEqual([]);
@@ -41,6 +41,7 @@ describe("what „Azi” asks for", () => {
       automation: auto({ enabled: false, state: "ready" }),
       openErrors: 1,
       absencesToPlace: 2,
+      clientsToAdd: 0,
     });
     expect(rows.map((row) => row.key)).toEqual(["invoices", "absences", "arrears", "errors"]);
     expect(rows[2]!.note).toBe("de la 2 familii, 1 de sunat");

@@ -202,6 +202,14 @@ export async function ownProfileId(app: INestApplication<App>, user: TestUser): 
     return profiles[0].id;
 }
 
+/** What a family's SmartBill client looks like in the suites that issue. */
+export const SMARTBILL_CLIENT = { name: 'Test Familia', address: 'Str. Exemplu 1', city: 'Sector 6', county: 'Bucuresti' };
+
+/** Says the family's client is in SmartBill: its invoices wait in the queue without one. */
+export async function linkSmartBillClient(app: INestApplication<App>, admin: TestUser, parentId: number): Promise<void> {
+    await request(app.getHttpServer()).put(`/smartbill-clients/${parentId}`).set('Authorization', admin.auth).send(SMARTBILL_CLIENT).expect(200);
+}
+
 /** Opens both gates on an account, the way the migration grandfathers in accounts that predate them. */
 export async function activateAccount(dataSource: DataSource, userId: number): Promise<void> {
     await dataSource.query(`UPDATE users SET "emailConfirmedAt" = now(), "approvalStatus" = 'APPROVED', "approvalDecidedAt" = now() WHERE id = $1`, [userId]);
