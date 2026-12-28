@@ -18,9 +18,6 @@ import { MailTemplate } from './mail-template.entity';
 import { AbsenceNotice } from './absence-notice.entity';
 import { FamilyMonthAmount } from './family-month-amount.entity';
 import { SessionCountOverride } from './session-count-override.entity';
-import { EmailConfirmation } from './email-confirmation.entity';
-import { PasswordReset } from './password-reset.entity';
-import { AccountClaim } from './account-claim.entity';
 import { Enrollment } from './enrollment.entity';
 import { WaitlistEntry } from './waitlist-entry.entity';
 import { NonTeachingPeriod } from './non-teaching-period.entity';
@@ -32,7 +29,6 @@ import { UnassignedFile } from './unassigned-file.entity';
 import { AgentStatus } from './agent-status.entity';
 import { Announcement } from './announcement.entity';
 import { Lead } from './lead.entity';
-import { DocumentAcceptance } from './document-acceptance.entity';
 import { BankStatementLine } from './bank-statement-line.entity';
 import { PublicationConsent } from './publication-consent.entity';
 import { ErrorReport } from './error-report.entity';
@@ -61,9 +57,6 @@ import { BillingSettings } from './billing-settings.entity';
             AbsenceNotice,
             FamilyMonthAmount,
             SessionCountOverride,
-            EmailConfirmation,
-            PasswordReset,
-            AccountClaim,
             Enrollment,
             WaitlistEntry,
             NonTeachingPeriod,
@@ -75,7 +68,6 @@ import { BillingSettings } from './billing-settings.entity';
             AgentStatus,
             Announcement,
             Lead,
-            DocumentAcceptance,
             BankStatementLine,
             PublicationConsent,
             ErrorReport,

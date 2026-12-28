@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createTestApp, ownProfileId, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import { createAdmin, createFamily, createTestApp, TestUser, truncateAll } from './helpers';
 import { DEFAULT_CACHE_CONTROL, SECURITY_HEADERS } from 'src/common/security-headers.middleware';
 
 /**
@@ -29,7 +29,7 @@ describe('Security headers (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin.headers'));
+        admin = await createAdmin(app, 'admin.headers');
     });
 
     afterAll(async () => {
@@ -55,11 +55,11 @@ describe('Security headers (e2e)', () => {
 
     /** The default gives way to a handler that asks for caching — the one that does is the thumbnail. */
     it("lets a handler set its own caching: the thumbnail's", async () => {
-        const parent = await registerUser(app, 'parinte.headers');
+        const parent = await createFamily(app, 'parinte.headers');
         const child = await request(app.getHttpServer())
             .post('/children')
             .set('Authorization', admin.auth)
-            .send({ parentId: await ownProfileId(app, parent), firstName: 'Andrei', lastName: 'Pop', birthDate: '2015-05-05' })
+            .send({ parentId: parent.profileId, firstName: 'Andrei', lastName: 'Pop', birthDate: '2015-05-05' })
             .expect(201);
         const project = await request(app.getHttpServer())
             .post('/projects/ingest')

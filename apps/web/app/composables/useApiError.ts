@@ -116,17 +116,8 @@ const MESSAGES: Record<string, string> = {
   CHILD_FAMILY_CHANGED:
     "Copilul a fost mutat între timp în altă familie. Reîncarcă pagina și verifică unde e acum.",
   SESSION_NOT_FOUND: "Sesiunea nu mai e activă — probabil s-a închis deja. Reîncarcă lista.",
-  ACCOUNT_SUSPENDED_ROLE_CHANGE:
-    "Contul e suspendat. Ridică întâi suspendarea din pagina familiei, apoi schimbă rolul.",
 
-  // Terms §5–6: a family adds and corrects its children from Profil, and removes only a row the
-  // school has no record of. Only a parent reaches the last two, so they are written for one: the
-  // next step is the office's.
   BIRTH_DATE_IN_FUTURE: "Data nașterii nu poate fi după ziua de azi.",
-  CHILD_HAS_ENROLMENTS:
-    "Copilul a fost înscris la școală, deci îl scoatem noi din evidență. Scrie-ne sau sună-ne.",
-  CHILD_ON_WAITLIST:
-    "Copilul e pe lista de așteptare a unei grupe. Ca să-l scoatem, scrie-ne sau sună-ne.",
 
   // E08. "Există deja o înregistrare cu aceste date" is true of all of these and useful for none:
   // an admin who has just double-booked a room needs to know that is what happened.
@@ -165,35 +156,9 @@ const MESSAGES: Record<string, string> = {
   // filters them out - but without an entry here the admin gets the English sentence from the API.
   GROUP_INACTIVE: "Grupa este inactivă. Reactiveaz-o înainte să îi generezi orarul.",
 
-  // E11/S2. Registration collides on two things, and one shared "există deja o înregistrare cu
-  // aceste date" left a parent whose email was taken changing their username.
-  USERNAME_TAKEN: "Există deja un cont cu acest nume de utilizator. Alege altul.",
-  EMAIL_TAKEN: "Există deja un cont cu această adresă de email.",
-
-  // A family's contact details, typed by the office or by the family. "Altei familii", not "unui
-  // cont": the holder is often a family the office entered from a phone call, with no account.
+  // A family's contact details, typed by the office.
   PROFILE_EMAIL_TAKEN: "Adresa de email este deja trecută la altă familie.",
   PROFILE_PHONE_TAKEN: "Numărul de telefon este deja trecut la altă familie.",
-
-  // The confirmation link. Three separate cases, because what the reader should do differs in each:
-  // ask for a new link, nothing at all, or check they copied the whole address.
-  CONFIRMATION_TOKEN_INVALID:
-    "Linkul de confirmare nu este valid. Verifică dacă l-ai copiat întreg.",
-  CONFIRMATION_TOKEN_USED: "Linkul a fost deja folosit — adresa ta este confirmată.",
-  CONFIRMATION_TOKEN_EXPIRED: "Linkul de confirmare a expirat. Cere unul nou din contul tău.",
-  CONFIRMATION_TOKEN_SUPERSEDED:
-    "Adresa de email s-a schimbat între timp, iar linkul acesta confirma adresa veche. Caută în inbox linkul trimis la adresa nouă.",
-  EMAIL_ALREADY_CONFIRMED: "Adresa ta de email este deja confirmată.",
-  NO_EMAIL_ON_FILE: "Contul nu are o adresă de email pe care să trimitem confirmarea.",
-
-  PARENT_PROFILE_INCOMPLETE:
-    "Profilul familiei este incomplet. Completează telefonul, adresa și contactul de urgență din pagina de profil.",
-  PARENT_ACCOUNT_NOT_ACTIVE:
-    "Contul părintelui nu este activ. Trebuie confirmat prin email și aprobat înainte de înscriere.",
-  ACCOUNT_ALREADY_APPROVED: "Contul este deja aprobat.",
-  // Approval, refusal and — terms §14 — suspension: an admin's access is its role.
-  NOT_A_PARENT_ACCOUNT:
-    "Doar conturile de părinte se aprobă, se resping sau se suspendă de aici. Accesul unui admin se schimbă din rolul lui.",
 
   // E11/S1 and S3. `GROUP_FULL` arrives with its own sentence from the server, naming the numbers,
   // so it is deliberately absent here — the generic line would be a downgrade.
@@ -218,7 +183,6 @@ const MESSAGES: Record<string, string> = {
   // E14. Every one of these is something an admin or a parent can actually hit, and the shared
   // "există deja o înregistrare" or "nu ai dreptul" would be true of all of them and useful for
   // none — a teacher whose export was refused needs to know it was the file type, not the rules.
-  PROJECT_NOT_YOURS: "Documentul aparține altei familii.",
   PROJECT_EMPTY: "Un proiect are nevoie de cel puțin un fișier sau un link.",
   PROJECT_ALREADY_ASSIGNED: "Documentul este deja al acelui copil.",
   PROJECT_CHANGED: "Documentul s-a schimbat între timp. Reîncarcă pagina și încearcă din nou.",
@@ -325,25 +289,6 @@ const MESSAGES: Record<string, string> = {
   // E12/S4, review of 26 September 2026: the register says the child came to the class after all.
   CHILD_ATTENDED_CLASS:
     "Copilul a fost marcat prezent la ora pe care o anunțase ca pierdută, deci nu mai are ce recupera. Dacă marcajul e greșit, corectează întâi catalogul orei.",
-
-  // E11 S2, review of 26 September 2026: the link that lets a family the office typed in create its
-  // own account. One sentence for every way the link can be dead, as for the reset link.
-  CLAIM_TOKEN_INVALID:
-    "Linkul nu mai este valabil: a expirat, a fost folosit deja sau între timp a plecat unul mai nou. Înregistrează-te din nou cu aceeași adresă și îți trimitem altul.",
-  PROFILE_HAS_ACCOUNT: "Familia are deja un cont, deci nu mai are nevoie de link.",
-  // Review of 26 September 2026: an account created from the claim link waits for approval.
-  PROFILE_HAS_PENDING_ACCOUNT:
-    "Familia are deja un cont creat din link, care așteaptă aprobarea. Aprobă-l sau respinge-l întâi.",
-  ACCOUNT_AWAITS_FAMILY:
-    "Contul așteaptă ca școala să-l lege de familia pentru care a fost creat, deci nu primește altă familie.",
-  CLAIMED_FAMILY_CHANGED:
-    "Familia pentru care a fost creat contul s-a schimbat între timp (altă adresă, un cont legat sau o ștergere). Respinge contul și trimite familiei un link nou.",
-  PROFILE_HAS_NO_EMAIL:
-    "Familia nu are o adresă de email în fișă. Completează adresa, apoi trimite linkul.",
-  // Terms §14: the sign-in says the account is suspended once the password is right — a family told
-  // „parolă greșită" would go on retyping it. The reason is in the email the suspension sent.
-  ACCOUNT_SUSPENDED:
-    "Contul tău e suspendat, deci nu te poți autentifica. Ți-am scris pe email de ce; dacă nu ești de acord, scrie-ne. Înscrierea copilului nu se schimbă.",
 };
 
 /**

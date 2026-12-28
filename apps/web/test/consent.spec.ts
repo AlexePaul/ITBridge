@@ -22,19 +22,11 @@ const record = (overrides: Partial<NonNullable<PurposeConsent["inForce"]>> = {})
 });
 
 describe("consentSummary", () => {
-  it("says when, how and under which text a consent in force was given", () => {
+  it("says when a consent in force was given", () => {
     const given = record();
 
     expect(consentSummary({ ...base, inForce: given, history: [given] })).toBe(
-      "Acord dat pe 1 sept. 2026, din portal · versiunea 0.1"
-    );
-  });
-
-  it("names the office when the office wrote it down", () => {
-    const given = record({ grantedVia: "office" });
-
-    expect(consentSummary({ ...base, inForce: given, history: [given] })).toContain(
-      "consemnat de birou"
+      "Acord dat pe 1 sept. 2026."
     );
   });
 
@@ -42,7 +34,7 @@ describe("consentSummary", () => {
     const withdrawn = record({ revokedAt: "2026-09-20T12:00:00.000Z", revokedVia: "portal" });
 
     expect(consentSummary({ ...base, history: [withdrawn] })).toBe(
-      "Acord retras pe 20 sept. 2026, din portal. Nu folosim lucrările."
+      "Acord retras pe 20 sept. 2026. Nu folosim lucrările."
     );
     expect(consentSummary(base)).toBe("Fără acord. Nu folosim lucrările.");
   });

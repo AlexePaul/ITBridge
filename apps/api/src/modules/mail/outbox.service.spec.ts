@@ -451,10 +451,10 @@ describe('OutboxService', () => {
             return values;
         };
 
-        it('queues normally when there is a confirmed address', async () => {
+        it('queues normally when there is an address', async () => {
             const values = captureInsert();
 
-            await service.queueOrRecord({ email: 'ana@example.com', confirmed: true }, { subject: 'S', bodyText: 'B' });
+            await service.queueOrRecord({ email: 'ana@example.com' }, { subject: 'S', bodyText: 'B' });
 
             expect(values[0]).toMatchObject({ to: 'ana@example.com' });
             // The ordinary path names no status, so the column default decides — one place saying
@@ -479,25 +479,6 @@ describe('OutboxService', () => {
             await service.queueOrRecord({ email: undefined }, { subject: 'S', bodyText: 'B' });
             // A fake address here would be indistinguishable from a real one that bounced.
             expect(values[0].to).toBe('');
-        });
-
-        it('distinguishes an unconfirmed address, and keeps it', async () => {
-            const values = captureInsert();
-
-            await service.queueOrRecord({ email: 'ana@example.com', confirmed: false }, { subject: 'S', bodyText: 'B' });
-
-            // Two reasons, not one: this needs the link sent again, the other needs a phone call.
-            expect(values[0]).toMatchObject({
-                status: OutboxStatus.UNDELIVERABLE,
-                undeliverableReason: 'unconfirmed_address',
-                to: 'ana@example.com',
-            });
-        });
-
-        it('treats an unstated confirmation as fine — most callers know nothing about it', async () => {
-            const values = captureInsert();
-            await service.queueOrRecord({ email: 'ana@example.com' }, { subject: 'S', bodyText: 'B' });
-            expect(values[0]).not.toHaveProperty('undeliverableReason');
         });
     });
 });

@@ -4,7 +4,7 @@ import type { Invoice, SmartBillMode } from './invoice';
 /**
  * How money reaches the school — E16/S1. Mirrors `PaymentMethod` in
  * `apps/api/src/enum/payment-method.enum.ts`. A closed list of two, because the school collects
- * exactly two ways; card-in-portal was cut from the MVP by decision (E16 S4).
+ * exactly two ways; card payment was cut from the MVP by decision (E16 S4).
  *
  * A union of literals, not an enum — this package is CommonJS and ships no runtime values; the
  * Romanian labels live next to the screens, in `apps/web/app/types/payment.types.ts`.

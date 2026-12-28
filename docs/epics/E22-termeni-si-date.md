@@ -1,5 +1,7 @@
 # E22 · Termeni, confidențialitate și ciclul de viață al datelor
 
+> **Conturile de părinte și portalul lor au fost șterse pe 28 decembrie 2026, din cod și din bază**: ce scrie mai jos despre înregistrare, aprobare, portal sau `/user/…` e istorie.
+
 **Status:** în lucru · **Pistă:** Fundație · **Depinde de:** toate · **Blochează:** —
 
 ## De ce e ultimul

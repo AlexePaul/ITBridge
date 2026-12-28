@@ -83,7 +83,7 @@ export const useApi = () => {
       // Only with something to refresh with. A visitor with no session at all used to be sent
       // through `/auth/refresh` with `refreshToken: null`, and the 400 that came back — the
       // validator's own English, „refreshToken should not be empty" — replaced the 401 the screen
-      // could have explained, on the page a parent reaches from the school's email (`/files/…`).
+      // could have explained.
       if (status === 401 && tokenStore.refreshToken) {
         try {
           await ensureRefreshed();

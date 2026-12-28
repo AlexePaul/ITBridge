@@ -6,7 +6,6 @@ import { ClassSession } from 'src/entities/class-session.entity';
 import { Group } from 'src/entities/group.entity';
 import { Room } from 'src/entities/room.entity';
 import { ClassSessionStatus } from 'src/enum/class-session-status.enum';
-import { Role } from 'src/enum/role.enum';
 import { CancelClassSessionDto } from './dto/cancelClassSession.dto';
 import { MoveClassSessionDto } from './dto/moveClassSession.dto';
 import { FilterClassSessionDto } from './dto/filterClassSession.dto';
@@ -131,7 +130,7 @@ export class ClassSessionService {
      * you". Without the narrowing this endpoint hands any authenticated parent the schedule of
      * every group in the school, which is when and where other people's children are on a Tuesday.
      */
-    async findSessions(filters: FilterClassSessionDto, role: Role, userId: number): Promise<ClassSessionListItem[]> {
+    async findSessions(filters: FilterClassSessionDto): Promise<ClassSessionListItem[]> {
         this.assertInterval(filters.dateFrom, filters.dateTo);
 
         const qb = this.classSessionRepository
@@ -144,22 +143,6 @@ export class ClassSessionService {
             .loadRelationCountAndMap('session.attendanceCount', 'session.attendances')
             .orderBy('session.date', 'ASC')
             .addOrderBy('session.startTime', 'ASC');
-
-        if (role !== Role.ADMIN) {
-            // Session → group → the children enrolled in it → their profile → the account. Three
-            // joins rather than the usual one because a session has no parent of its own; the group
-            // is what a family is attached to.
-            //
-            // `leftJoin`, not `leftJoinAndSelect`: the children select no columns, so the fan-out
-            // over a group of ten adds ten identical raw rows per session and `getMany` folds them
-            // back into one entity by id. Selecting them would both ship the roster of every group
-            // to a parent and make the fold impossible.
-            //
-            // `andWhere` throughout, never `where` — a `where` further down this method would drop
-            // this restriction silently and give the parent the whole school back.
-            qb.leftJoin('group.children', 'child').leftJoin('child.parent', 'parent').leftJoin('parent.user', 'user');
-            qb.andWhere('user.id = :userId', { userId });
-        }
 
         if (filters.groupId !== undefined) {
             qb.andWhere('group.id = :groupId', { groupId: filters.groupId });

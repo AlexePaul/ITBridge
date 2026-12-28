@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createClassSession, createTestApp, groupBody, promoteToAdmin, registerUser, truncateAll, TestUser } from './helpers';
+import { createAdmin, createClassSession, createTestApp, groupBody, TestUser, truncateAll } from './helpers';
 
 /**
  * E08. The school teaches at two addresses, and until now the platform had no way to say so — the
@@ -16,7 +16,6 @@ describe('Locations, rooms and the timetable (e2e)', () => {
     let app: INestApplication<App>;
     let dataSource: DataSource;
     let admin: TestUser;
-    let parent: TestUser;
 
     const drumulTaberei = {
         name: 'Drumul Taberei',
@@ -50,8 +49,7 @@ describe('Locations, rooms and the timetable (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin'));
-        parent = await registerUser(app, 'ana');
+        admin = await createAdmin(app, 'admin');
     });
 
     const createLocation = (body: Record<string, unknown>) => request(app.getHttpServer()).post('/locations').set('Authorization', admin.auth).send(body);
@@ -90,9 +88,9 @@ describe('Locations, rooms and the timetable (e2e)', () => {
             await createLocation({ ...drumulTaberei, slug: 'Drumul Taberei' }).expect(400);
         });
 
-        it('lets a parent read the locations, because that is where their child goes', async () => {
+        it('lists the locations', async () => {
             await createLocation(drumulTaberei).expect(201);
-            const res = await request(app.getHttpServer()).get('/locations').set('Authorization', parent.auth).expect(200);
+            const res = await request(app.getHttpServer()).get('/locations').set('Authorization', admin.auth).expect(200);
             expect(res.body).toHaveLength(1);
         });
 

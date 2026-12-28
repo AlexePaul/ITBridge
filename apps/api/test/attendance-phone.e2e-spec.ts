@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createClassSession, createRoom, createTestApp, groupBody, ownProfileId, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import { createAdmin, createClassSession, createFamily, createRoom, createTestApp, groupBody, TestFamily, TestUser, truncateAll } from './helpers';
 
 /**
  * The tap-to-mark endpoints, against a real database — E12/S6.
@@ -16,7 +16,7 @@ describe('Tap-to-mark attendance (e2e)', () => {
     let dataSource: DataSource;
 
     let admin: TestUser;
-    let parent: TestUser;
+    let parent: TestFamily;
     let childId: number;
     let groupId: number;
     let sessionId: number;
@@ -38,13 +38,13 @@ describe('Tap-to-mark attendance (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin.tap'));
-        parent = await registerUser(app, 'parinte.tap');
+        admin = await createAdmin(app, 'admin.tap');
+        parent = await createFamily(app, 'parinte.tap');
 
-        const profileId = await ownProfileId(app, parent);
+        const profileId = parent.profileId;
         const child = await request(app.getHttpServer())
             .post('/children')
-            .set('Authorization', parent.auth)
+            .set('Authorization', admin.auth)
             .send({ firstName: 'Ana', lastName: 'Pop', birthDate: '2016-01-01', parentId: profileId })
             .expect(201);
         childId = child.body.id as number;
@@ -80,14 +80,6 @@ describe('Tap-to-mark attendance (e2e)', () => {
             const cancelled = await createClassSession(dataSource, groupId, { date: '2026-03-16', status: 'cancelled' });
             await put(true, cancelled).expect(400);
         });
-
-        it('is closed to parents', async () => {
-            await request(app.getHttpServer())
-                .put(`/attendance/session/${sessionId}/child/${childId}`)
-                .set('Authorization', parent.auth)
-                .send({ present: true })
-                .expect(403);
-        });
     });
 
     describe('the register', () => {
@@ -98,7 +90,7 @@ describe('Tap-to-mark attendance (e2e)', () => {
 
             expect(res.body.session).toMatchObject({ groupId, groupName: 'Scratch Începători' });
             expect(res.body.entries).toHaveLength(1);
-            // The phone the tel: button dials. Registration normalizes to +40…, so the register
+            // The phone the tel: button dials. The profile form's DTO normalizes to +40…, so the register
             // answers the normalized form.
             expect(res.body.entries[0]).toMatchObject({ childId, firstName: 'Ana', present: false });
             expect(typeof res.body.entries[0].parentPhone).toBe('string');
@@ -143,10 +135,6 @@ describe('Tap-to-mark attendance (e2e)', () => {
             const res = await request(app.getHttpServer()).get(`/attendance/session/${trialSession}/register`).set('Authorization', admin.auth).expect(200);
             expect(res.body.entries).toEqual([expect.objectContaining({ firstName: 'Matei', parentPhone: '+40722333444', trial: true })]);
         });
-
-        it('is closed to parents — it carries other families’ phones', async () => {
-            await request(app.getHttpServer()).get(`/attendance/session/${sessionId}/register`).set('Authorization', parent.auth).expect(403);
-        });
     });
 
     /**
@@ -156,11 +144,11 @@ describe('Tap-to-mark attendance (e2e)', () => {
      */
     describe("the group on the class's day", () => {
         const familyWithChild = async (username: string, firstName: string) => {
-            const family = await registerUser(app, username);
-            const profileId = await ownProfileId(app, family);
+            const family = await createFamily(app, username);
+            const profileId = family.profileId;
             const child = await request(app.getHttpServer())
                 .post('/children')
-                .set('Authorization', family.auth)
+                .set('Authorization', admin.auth)
                 .send({ firstName, lastName: 'Test', birthDate: '2016-01-01', parentId: profileId })
                 .expect(201);
             return { family, childId: child.body.id as number };
@@ -203,7 +191,7 @@ describe('Tap-to-mark attendance (e2e)', () => {
             expect((await registerOf(lastWeek)).entries.map((entry) => entry.firstName)).toEqual(['Vechi']);
             await bulk(lastWeek, [veteranId]).expect(201);
 
-            const seen = await request(app.getHttpServer()).get(`/attendance/child/${newcomer.childId}`).set('Authorization', newcomer.family.auth).expect(200);
+            const seen = await request(app.getHttpServer()).get(`/attendance/child/${newcomer.childId}`).set('Authorization', admin.auth).expect(200);
             expect(seen.body).toHaveLength(0);
         });
 

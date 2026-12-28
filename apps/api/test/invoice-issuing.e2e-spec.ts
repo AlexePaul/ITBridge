@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createClassSession, createRoom, createTestApp, groupBody, ownProfileId, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import { createAdmin, createClassSession, createFamily, createRoom, createTestApp, groupBody, TestFamily, TestUser, truncateAll } from './helpers';
 import { schoolToday } from 'src/modules/enrollment/enrollment.service';
 import { setFirstPlatformMonth, setIssuingClock } from 'src/modules/invoice/issuing-clock';
 
@@ -20,7 +20,7 @@ describe('Issuing invoices from the registers (e2e)', () => {
     let app: INestApplication<App>;
     let dataSource: DataSource;
     let admin: TestUser;
-    let parent: TestUser;
+    let parent: TestFamily;
     let groupId: number;
 
     const MONDAYS = ['2026-10-05', '2026-10-12', '2026-10-19', '2026-10-26'];
@@ -30,8 +30,8 @@ describe('Issuing invoices from the registers (e2e)', () => {
         childSeq.n += 1;
         const res = await request(app.getHttpServer())
             .post('/children')
-            .set('Authorization', parent.auth)
-            .send({ parentId: await ownProfileId(app, parent), firstName: `Copil${childSeq.n}`, lastName: 'Test', birthDate: '2016-05-04' })
+            .set('Authorization', admin.auth)
+            .send({ parentId: parent.profileId, firstName: `Copil${childSeq.n}`, lastName: 'Test', birthDate: '2016-05-04' })
             .expect(201);
         const childId = res.body.id as number;
         await request(app.getHttpServer())
@@ -60,8 +60,8 @@ describe('Issuing invoices from the registers (e2e)', () => {
     beforeEach(async () => {
         await truncateAll(dataSource);
         childSeq.n = 0;
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin'));
-        parent = await registerUser(app, 'ana');
+        admin = await createAdmin(app, 'admin');
+        parent = await createFamily(app, 'ana');
         const roomId = await createRoom(app, admin);
         const group = await request(app.getHttpServer()).post('/groups').set('Authorization', admin.auth).send(groupBody(roomId)).expect(201);
         groupId = group.body.id as number;
@@ -101,7 +101,7 @@ describe('Issuing invoices from the registers (e2e)', () => {
             const childId = await makeChild();
             const sessions = await october();
             for (const session of sessions) await mark(session, childId, true);
-            const parentId = await ownProfileId(app, parent);
+            const parentId = parent.profileId;
             await request(app.getHttpServer())
                 .post('/discounts')
                 .set('Authorization', admin.auth)
@@ -146,7 +146,6 @@ describe('Issuing invoices from the registers (e2e)', () => {
             expect(months.body).toEqual(['2026-10']);
             expect(october2026.body).toHaveLength(1);
             expect(november2026.body).toHaveLength(0);
-            await request(app.getHttpServer()).get('/invoices/months').set('Authorization', parent.auth).expect(403);
         });
 
         it('lists the sessions of the month with no register, first', async () => {
@@ -163,8 +162,8 @@ describe('Issuing invoices from the registers (e2e)', () => {
         it('leaves out a family with no enrolment in the month, and a trial', async () => {
             await request(app.getHttpServer())
                 .post('/children')
-                .set('Authorization', parent.auth)
-                .send({ parentId: await ownProfileId(app, parent), firstName: 'Nerepartizat', lastName: 'Test', birthDate: '2016-05-04' })
+                .set('Authorization', admin.auth)
+                .send({ parentId: parent.profileId, firstName: 'Nerepartizat', lastName: 'Test', birthDate: '2016-05-04' })
                 .expect(201);
             await makeChild({ status: 'TRIAL' });
             await october();
@@ -424,7 +423,7 @@ describe('Issuing invoices from the registers (e2e)', () => {
         const invoiceTheFamily = async (runner: Runner) => {
             await runner.query(
                 `INSERT INTO "invoices" ("publicId", "amount", "dateIssued", "monthIssued", "status", "parent_id") VALUES (gen_random_uuid(), 87.5, '2026-11-01', '2026-10', 'pending', $1)`,
-                [await ownProfileId(app, parent)],
+                [parent.profileId],
             );
         };
 
@@ -455,7 +454,7 @@ describe('Issuing invoices from the registers (e2e)', () => {
             const pending = request(app.getHttpServer())
                 .post('/discounts')
                 .set('Authorization', admin.auth)
-                .send({ name: 'Frate', value: 50, monthIssued: '2026-10', parentId: await ownProfileId(app, parent) })
+                .send({ name: 'Frate', value: 50, monthIssued: '2026-10', parentId: parent.profileId })
                 .then((res) => res);
             await blockedOrDone(pending);
             await invoiceTheFamily(runner);
@@ -533,7 +532,7 @@ describe('Issuing invoices from the registers (e2e)', () => {
         it('is recorded as a row, not skipped', async () => {
             await makeChild();
             await october();
-            const parentId = await ownProfileId(app, parent);
+            const parentId = parent.profileId;
 
             const res = await issue().expect(201);
 
@@ -560,7 +559,7 @@ describe('Issuing invoices from the registers (e2e)', () => {
 
         it('still blocks a second invoice for that month', async () => {
             await makeChild();
-            const parentId = await ownProfileId(app, parent);
+            const parentId = parent.profileId;
             await issue().expect(201);
 
             const second = await issue().expect(201);
@@ -571,18 +570,18 @@ describe('Issuing invoices from the registers (e2e)', () => {
     describe('running the screen twice', () => {
         it('skips the families already invoiced and issues only the new one', async () => {
             const firstChild = await makeChild();
-            const parentId = await ownProfileId(app, parent);
+            const parentId = parent.profileId;
             const [first, second] = await october();
             await mark(first, firstChild, true);
             await mark(second, firstChild, true);
             await issue().expect(201);
 
             // A second family enrols mid-month. The whole month must not fail because of it.
-            const other = await registerUser(app, 'bogdan');
-            const otherProfileId = await ownProfileId(app, other);
+            const other = await createFamily(app, 'bogdan');
+            const otherProfileId = other.profileId;
             const otherChild = await request(app.getHttpServer())
                 .post('/children')
-                .set('Authorization', other.auth)
+                .set('Authorization', admin.auth)
                 .send({ parentId: otherProfileId, firstName: 'Nou', lastName: 'Venit', birthDate: '2016-05-04' })
                 .expect(201);
             await request(app.getHttpServer())
@@ -646,8 +645,8 @@ describe('Issuing invoices from the registers (e2e)', () => {
             const invoiceId = (issued.body.issued as { id: number }[])[0].id;
 
             const [message] = await told();
-            const own = await request(app.getHttpServer()).get('/invoices').set('Authorization', parent.auth).expect(200);
-            const one = await request(app.getHttpServer()).get(`/invoices/${invoiceId}`).set('Authorization', parent.auth).expect(200);
+            const own = await request(app.getHttpServer()).get('/invoices').set('Authorization', admin.auth).expect(200);
+            const one = await request(app.getHttpServer()).get(`/invoices/${invoiceId}`).set('Authorization', admin.auth).expect(200);
             expect(own.body[0].paymentReference).toBe(`factura nr. ${invoiceId}`);
             expect(one.body.paymentReference).toBe(`factura nr. ${invoiceId}`);
             expect(message.bodyText).toContain(`la detaliile plății scrie ${own.body[0].paymentReference as string}.`);
@@ -662,41 +661,12 @@ describe('Issuing invoices from the registers (e2e)', () => {
             expect(issued.body.waived).toHaveLength(1);
             expect(await told()).toHaveLength(0);
         });
-
-        /** Never a placeholder account: until both halves are set, the portal sends the family to the office. */
-        it("gives the portal the school's account only once it is configured", async () => {
-            const none = await request(app.getHttpServer()).get('/invoices/payment-details').set('Authorization', parent.auth).expect(200);
-            expect(none.body).toEqual({ transfer: null });
-
-            process.env.SCHOOL_LEGAL_NAME = 'IT Bridge School SRL';
-            process.env.SCHOOL_IBAN = EXAMPLE_IBAN;
-            process.env.SCHOOL_BANK = 'Banca Exemplu';
-            const set = await request(app.getHttpServer()).get('/invoices/payment-details').set('Authorization', parent.auth).expect(200);
-            expect(set.body).toEqual({ transfer: { beneficiary: 'IT Bridge School SRL', iban: 'RO49 AAAA 1B31 0075 9384 0000', bank: 'Banca Exemplu' } });
-        });
-
-        it("lists the family's own discounts, and nobody else's", async () => {
-            const own = await ownProfileId(app, parent);
-            const other = await registerUser(app, 'bogdan');
-            const discount = (parentId: number, name: string) =>
-                request(app.getHttpServer())
-                    .post('/discounts')
-                    .set('Authorization', admin.auth)
-                    .send({ parentId, name, type: 'percent', value: 50, monthIssued: '2026-12', description: 'nota biroului' })
-                    .expect(201);
-            await discount(own, 'Recomandare');
-            await discount(await ownProfileId(app, other), 'Frate');
-
-            const mine = await request(app.getHttpServer()).get('/discounts/family').set('Authorization', parent.auth).expect(200);
-
-            expect(mine.body).toEqual([{ id: expect.any(Number), name: 'Recomandare', type: 'percent', value: 50, monthIssued: '2026-12' }]);
-        });
     });
 
     describe('validation and authorization', () => {
         it('refuses a request that still sends session counts — the number is not the client’s to state', async () => {
             const childId = await makeChild();
-            const parentId = await ownProfileId(app, parent);
+            const parentId = parent.profileId;
 
             await request(app.getHttpServer())
                 .post('/invoices/issue')
@@ -706,12 +676,11 @@ describe('Issuing invoices from the registers (e2e)', () => {
         });
 
         it('issues a test invoice on the month before the platform, once, and lets it be deleted', async () => {
-            const parentId = await ownProfileId(app, parent);
+            const parentId = parent.profileId;
             const post = (body: object) => request(app.getHttpServer()).post('/invoices/test').set('Authorization', admin.auth).send(body);
             const made = await post({ parentId, amount: 120.5 }).expect(201);
             expect(made.body).toMatchObject({ monthIssued: '2026-12', amount: 120.5, status: 'pending' });
             expect((await post({ parentId, amount: 90 }).expect(409)).body.code).toBe('TEST_INVOICE_EXISTS');
-            await request(app.getHttpServer()).post('/invoices/test').set('Authorization', parent.auth).send({ parentId, amount: 90 }).expect(403);
 
             await request(app.getHttpServer())
                 .delete(`/invoices/${made.body.id as number}`)
@@ -768,17 +737,6 @@ describe('Issuing invoices from the registers (e2e)', () => {
             } finally {
                 setIssuingClock(() => new Date('2031-01-15T10:00:00Z'));
             }
-        });
-
-        it('refuses a parent', async () => {
-            await makeChild();
-
-            await request(app.getHttpServer()).get('/invoices/worksheet?monthIssued=2026-10').set('Authorization', parent.auth).expect(403);
-            await request(app.getHttpServer())
-                .post('/invoices/issue')
-                .set('Authorization', parent.auth)
-                .send({ monthIssued: '2026-10', dateIssued: '2026-11-01' })
-                .expect(403);
         });
     });
 });

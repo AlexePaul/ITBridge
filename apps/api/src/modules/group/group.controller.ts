@@ -25,7 +25,8 @@ export class GroupController {
 
     @Get()
     @ApiBearerAuth()
-    @UseGuards(AuthGuard)
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
     @ApiResponse({ status: 200, description: 'Groups retrieved successfully' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     async getGroups() {

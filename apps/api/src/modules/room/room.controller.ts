@@ -26,7 +26,8 @@ export class RoomController {
 
     @Get()
     @ApiBearerAuth()
-    @UseGuards(AuthGuard)
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
     @ApiResponse({ status: 200, description: 'Rooms retrieved successfully' })
     async getRooms(@Query() filters: FilterRoomDto) {
         return this.roomService.findRooms(filters);
@@ -34,7 +35,8 @@ export class RoomController {
 
     @Get(':id')
     @ApiBearerAuth()
-    @UseGuards(AuthGuard)
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
     @ApiResponse({ status: 200, description: 'Room retrieved successfully' })
     @ApiResponse({ status: 404, description: 'Room not found' })
     async getRoomById(@Param('id', ParseIntPipe) id: number) {

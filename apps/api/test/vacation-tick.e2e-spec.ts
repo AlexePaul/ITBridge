@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createClassSession, createRoom, createTestApp, groupBody, ownProfileId, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import { createAdmin, createClassSession, createFamily, createRoom, createTestApp, groupBody, TestFamily, TestUser, truncateAll } from './helpers';
 
 /**
  * The vacation tick — E12/S8, against a real database.
@@ -15,11 +15,11 @@ describe('The vacation tick on a session (e2e)', () => {
     let app: INestApplication<App>;
     let dataSource: DataSource;
     let admin: TestUser;
-    let parent: TestUser;
+    let parent: TestFamily;
     let groupId: number;
 
-    const tick = (sessionId: number, isVacation: boolean, user: TestUser = admin) =>
-        request(app.getHttpServer()).put(`/class-sessions/${sessionId}/vacation`).set('Authorization', user.auth).send({ isVacation });
+    const tick = (sessionId: number, isVacation: boolean) =>
+        request(app.getHttpServer()).put(`/class-sessions/${sessionId}/vacation`).set('Authorization', admin.auth).send({ isVacation });
 
     beforeAll(async () => {
         ({ app, dataSource } = await createTestApp());
@@ -27,8 +27,8 @@ describe('The vacation tick on a session (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin.vacanta'));
-        parent = await registerUser(app, 'parinte.vacanta');
+        admin = await createAdmin(app, 'admin.vacanta');
+        parent = await createFamily(app, 'parinte.vacanta');
         const roomId = await createRoom(app, admin, { slug: 'vac-loc', name: 'Vacanță' });
         const group = await request(app.getHttpServer()).post('/groups').set('Authorization', admin.auth).send(groupBody(roomId)).expect(201);
         groupId = group.body.id as number;
@@ -68,10 +68,10 @@ describe('The vacation tick on a session (e2e)', () => {
 
     it('freezes once the teaching month is invoiced — the tick would change what a family paid', async () => {
         // Enrol a child and mark the session, so the month has something to invoice.
-        const profileId = await ownProfileId(app, parent);
+        const profileId = parent.profileId;
         const child = await request(app.getHttpServer())
             .post('/children')
-            .set('Authorization', parent.auth)
+            .set('Authorization', admin.auth)
             .send({ firstName: 'Ana', lastName: 'Pop', birthDate: '2016-01-01', parentId: profileId })
             .expect(201);
         await request(app.getHttpServer())
@@ -96,10 +96,5 @@ describe('The vacation tick on a session (e2e)', () => {
 
         const res = await tick(sessionId, false).expect(409);
         expect(res.body.code).toBe('MONTH_ALREADY_INVOICED');
-    });
-
-    it('is the office’s to put, not a family’s', async () => {
-        const sessionId = await createClassSession(dataSource, groupId, { date: '2027-12-27' });
-        await tick(sessionId, true, parent).expect(403);
     });
 });

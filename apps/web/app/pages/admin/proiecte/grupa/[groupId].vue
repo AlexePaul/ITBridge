@@ -67,9 +67,7 @@
                 {{ project.child.firstName }} {{ project.child.lastName }} ·
                 {{ project.capturedOn }} · {{ PROJECT_SOURCE_LABELS[project.source] }}
               </p>
-              <p class="text-xs text-muted truncate">
-                {{ fileSummary(project) }}
-              </p>
+              <ProjectFiles :project="project" />
             </div>
             <div class="flex flex-col gap-1 shrink-0">
               <UButton size="xs" variant="ghost" @click="openReassign(project)">Alt copil</UButton>
@@ -97,6 +95,7 @@
                 {{ project.child.firstName }} · trimis la
                 <span class="font-mono">{{ project.sentToEmail || "—" }}</span>
               </p>
+              <ProjectFiles :project="project" />
             </div>
             <UButton size="xs" variant="ghost" @click="openReassign(project)">Alt copil</UButton>
           </div>
@@ -286,14 +285,6 @@ const childOptions = computed(() =>
     .filter((child) => child.group?.id === groupId)
     .map((child) => ({ label: `${child.firstName} ${child.lastName}`, value: child.id }))
 );
-
-function fileSummary(project: Project): string {
-  const files = project.versions
-    .flatMap((version) => version.files)
-    .map((file) => file.originalName);
-  const links = project.links.map((link) => link.label);
-  return [...files, ...links].join(", ") || "fără fișiere";
-}
 
 function toggle(id: number) {
   const next = new Set(selected.value);

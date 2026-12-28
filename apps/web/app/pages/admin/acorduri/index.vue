@@ -18,8 +18,8 @@
         <UIcon name="i-lucide-image-off" class="text-3xl text-muted" />
         <p class="font-medium">Deocamdată nicio familie n-a dat acordul.</p>
         <p class="text-muted text-sm">
-          Fără acord, lucrarea unui copil nu apare nicăieri în afara portalului familiei lui.
-          Familia îl dă din portal; unul semnat pe hârtie îl consemnezi din pagina familiei.
+          Fără acord, lucrarea unui copil nu apare pe site sau în rețelele sociale. Acordul semnat
+          pe hârtie îl consemnezi din pagina familiei.
         </p>
       </div>
     </UCard>
@@ -36,8 +36,8 @@
             </UBadge>
           </div>
           <p class="text-sm text-muted">
-            Acord din {{ onDay(row.grantedAt) }}, {{ CHANNEL_LABELS[row.grantedVia] }} · versiunea
-            {{ row.textVersion }} · {{ row.family.firstName }} {{ row.family.lastName }}
+            Acord din {{ onDay(row.grantedAt) }} · {{ row.family.firstName }}
+            {{ row.family.lastName }}
           </p>
           <p class="text-sm">
             Lângă lucrare: <strong>{{ creditLine(row.child, today) }}</strong>
@@ -67,8 +67,7 @@
 
     <p class="text-xs text-muted">
       Lângă o lucrare apar cel mult prenumele, inițiala și vârsta — nimic altceva, și niciodată o
-      fotografie a copilului. Când o familie retrage acordul, primești un email cu ce trebuie scos.
-      <NuxtLink to="/acord-lucrari" class="underline">Textul acordului</NuxtLink>
+      fotografie a copilului.
     </p>
   </AdminPage>
 </template>
@@ -81,7 +80,6 @@ import { formatDateKey } from "~/composables/useAdminFormat";
 import { dayKey } from "~/composables/useUtils";
 import { todayKey } from "~/composables/useAttendanceCalendar";
 import { creditLine } from "~/composables/useConsent";
-import { CHANNEL_LABELS } from "~/types/consent.types";
 import type { ConsentInForce } from "~/types/consent.types";
 
 /**

@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createClassSession, createTestApp, enrolInNewGroup, holdSessions, ownProfileId, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import { createAdmin, createClassSession, createFamily, createTestApp, enrolInNewGroup, holdSessions, TestFamily, TestUser, truncateAll } from './helpers';
 import { AutoInvoicingService } from 'src/modules/invoice/auto-invoicing.service';
 import { setIssuingClock } from 'src/modules/invoice/issuing-clock';
 import { PushService, type PushMessage } from 'src/modules/push/push.service';
@@ -17,7 +17,7 @@ describe('Automatic invoices (e2e)', () => {
     let app: INestApplication<App>;
     let dataSource: DataSource;
     let admin: TestUser;
-    let parent: TestUser;
+    let parent: TestFamily;
     let childId: number;
     let groupId: number;
     let automation: AutoInvoicingService;
@@ -55,12 +55,12 @@ describe('Automatic invoices (e2e)', () => {
         await truncateAll(dataSource);
         pushed = [];
         morning('2027-11-01');
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin'));
-        parent = await registerUser(app, 'ana');
+        admin = await createAdmin(app, 'admin');
+        parent = await createFamily(app, 'ana');
         const child = await request(app.getHttpServer())
             .post('/children')
-            .set('Authorization', parent.auth)
-            .send({ parentId: await ownProfileId(app, parent), firstName: 'Mara', lastName: 'Test', birthDate: '2016-05-04' })
+            .set('Authorization', admin.auth)
+            .send({ parentId: parent.profileId, firstName: 'Mara', lastName: 'Test', birthDate: '2016-05-04' })
             .expect(201);
         childId = child.body.id as number;
         groupId = await enrolInNewGroup(app, admin, [childId], {}, { startDate: '2027-09-01' });
@@ -80,7 +80,7 @@ describe('Automatic invoices (e2e)', () => {
     });
 
     it('issues the sum typed for a family, and asks about it the month after', async () => {
-        const parentId = await ownProfileId(app, parent);
+        const parentId = parent.profileId;
         const set = (monthIssued: string, amount: number, user = admin) =>
             request(app.getHttpServer()).put('/invoices/amounts').set('Authorization', user.auth).send({ monthIssued, parentId, amount });
         const sheet = async (month: string) =>
@@ -91,7 +91,6 @@ describe('Automatic invoices (e2e)', () => {
         await run('2027-11-01');
 
         // Announced at 350, changed the same day: what leaves tomorrow is what the office typed.
-        await set('2027-10', 300, parent).expect(403);
         await set('2027-10', 280.5).expect(200);
         await set('2027-10', 300).expect(200);
         expect(await sheet('2027-10')).toMatchObject({ amount: 300, customAmount: 300, calculatedAmount: 350 });
@@ -207,10 +206,5 @@ describe('Automatic invoices (e2e)', () => {
         expect(await run('2027-01-06')).toBeNull();
         expect(await invoices()).toHaveLength(0);
         expect((await status()).body).toMatchObject({ month: '2027-01', state: 'teaching', issuesOn: '2027-02-02' });
-    });
-
-    it('is the office’s to turn on', async () => {
-        await turn(true, {}, parent).expect(403);
-        await request(app.getHttpServer()).get('/invoices/automation').set('Authorization', parent.auth).expect(403);
     });
 });

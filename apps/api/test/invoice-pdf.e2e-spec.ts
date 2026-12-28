@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createTestApp, enrolInNewGroup, promoteToAdmin, registerUser, truncateAll, TestUser } from './helpers';
+import { createAdmin, createTestApp, enrolInNewGroup, TestUser, truncateAll } from './helpers';
 import { S3Service } from 'src/modules/storage/s3.service';
 import { PdfService } from 'src/modules/invoice/pdf.service';
 import { invoicePdfKey } from 'src/modules/invoice/invoice-pdf-key';
@@ -31,7 +31,7 @@ describe('Invoice PDF, against real object storage (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin'));
+        admin = await createAdmin(app, 'admin');
 
         const profile = await request(app.getHttpServer())
             .post('/profiles')

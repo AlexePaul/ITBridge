@@ -82,11 +82,7 @@ export class AttendanceController {
     /**
      * Recording that a child will miss a class — E12/S3, and **the office does it**.
      *
-     * It used to be the parent's, from a button in the portal, and the guard was deliberately open
-     * with the row-level check left to the service. The school changed the shape of the thing:
-     * families ring, message or email, and somebody here writes it down along with the reason. The
-     * button is gone from `/user/absente`, and leaving the endpoint reachable would have made the
-     * rule true only of the screen — which is the same as not being true.
+     * Families ring, message or email, and somebody here writes it down along with the reason.
      */
     @Post('absences')
     @ApiBearerAuth()
@@ -98,7 +94,7 @@ export class AttendanceController {
     @ApiResponse({ status: 404, description: 'No such child, or no such session' })
     @ApiResponse({ status: 409, description: 'CLASS_SESSION_CANCELLED or ATTENDANCE_ALREADY_MARKED' })
     async announceAbsence(@Body() dto: AnnounceAbsenceDto, @Request() req: AuthenticatedRequest) {
-        return this.absenceNoticeService.announce(dto, req.user.role, req.user.sub);
+        return this.absenceNoticeService.announce(dto, req.user.sub);
     }
 
     /**
@@ -110,17 +106,18 @@ export class AttendanceController {
      */
     @Get('absences')
     @ApiBearerAuth()
-    @UseGuards(AuthGuard)
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
     @ApiResponse({
         status: 200,
         description: 'Announced absences whose class, or whose move, is on or after `from` (default: the school’s today), soonest first',
     })
     @ApiResponse({ status: 400, description: '`from` is not a YYYY-MM-DD date' })
-    async upcomingAbsences(@Query() query: UpcomingAbsencesQueryDto, @Request() req: AuthenticatedRequest) {
+    async upcomingAbsences(@Query() query: UpcomingAbsencesQueryDto) {
         // The school's day, as a date: the list is about days, and the server's clock is not the
         // school's.
         const from = query.from ? toIsoDate(parseIsoDate(query.from)) : schoolDay(new Date());
-        return this.absenceNoticeService.upcoming(req.user.role, req.user.sub, from);
+        return this.absenceNoticeService.upcoming(from);
     }
 
     /**
@@ -135,8 +132,8 @@ export class AttendanceController {
     @Roles(Role.ADMIN)
     @ApiResponse({ status: 200, description: 'Notice withdrawn' })
     @ApiResponse({ status: 403, description: 'Only the office records absences' })
-    async withdrawAbsence(@Param('id', ParseIntPipe) id: number, @Request() req: AuthenticatedRequest) {
-        return this.absenceNoticeService.withdraw(id, req.user.role, req.user.sub);
+    async withdrawAbsence(@Param('id', ParseIntPipe) id: number) {
+        return this.absenceNoticeService.withdraw(id);
     }
 
     /**
@@ -197,12 +194,13 @@ export class AttendanceController {
 
     @Get('child/:childId')
     @ApiBearerAuth()
-    @UseGuards(AuthGuard)
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
     @ApiResponse({ status: 200, description: 'Attendance records retrieved successfully' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden' })
-    async getAttendanceByChild(@Param('childId', ParseIntPipe) childId: number, @Request() req: AuthenticatedRequest) {
-        return this.attendanceService.getAttendanceByChild(childId, req.user.role, req.user.sub);
+    async getAttendanceByChild(@Param('childId', ParseIntPipe) childId: number) {
+        return this.attendanceService.getAttendanceByChild(childId);
     }
 
     @Patch(':attendanceId')

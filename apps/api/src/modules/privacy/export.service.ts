@@ -14,20 +14,14 @@ import { FamilyMonthAmount } from 'src/entities/family-month-amount.entity';
 import { SessionCountOverride } from 'src/entities/session-count-override.entity';
 import { Project } from 'src/entities/project.entity';
 import { Lead } from 'src/entities/lead.entity';
-import { leadsOfFamily, messagesOfFamily, vouchedAddresses } from './family-rows';
+import { leadsOfFamily, messagesOfFamily } from './family-rows';
 import { sameAddress } from 'src/common/same-address';
 import { ProjectStatus } from 'src/enum/project-status.enum';
 import { OutboxMessage } from 'src/entities/outbox-message.entity';
-import { Session } from 'src/entities/session.entity';
-import { DocumentAcceptance } from 'src/entities/document-acceptance.entity';
-import { EmailConfirmation } from 'src/entities/email-confirmation.entity';
-import { PasswordReset } from 'src/entities/password-reset.entity';
-import { AccountClaim } from 'src/entities/account-claim.entity';
 import { BankStatementLine } from 'src/entities/bank-statement-line.entity';
 import { PublicationConsent } from 'src/entities/publication-consent.entity';
 import type { ExportedPayment, FamilyExport } from './export.types';
 import { exportLabel } from './export-labels';
-import { waitingAccountOf } from 'src/modules/auth/claimant';
 
 /**
  * Everything the school holds about one family, in one document — E07 S4, the access right.
@@ -39,22 +33,8 @@ import { waitingAccountOf } from 'src/modules/auth/claimant';
  * normalised tables — and `export.spec.ts` closes the gap the hand-writing opens: it fails if the
  * inventory names a table this service does not read.
  *
- * Two things deliberately absent:
- *
- * - **Nothing about other families.** A class session tells you when the group met; it is the
+ * Deliberately absent: **Nothing about other families.** A class session tells you when the group met; it is the
  *   school's timetable, and it is included. Who else sat in the room is not.
- * - **No credential ever leaves.** Password and token hashes are personal data, and they are in the
- *   inventory as such — but handing them back is handing back a thing whose only use is to be
- *   guessed against. What a family gets is that a session exists, when it started and from what
- *   device, which is the fact they might actually want.
- *
- * **One caveat, and it is the data model's rather than this service's.** A trial booked from the
- * public form writes a *shell* `Profile` with no account (E20/S2, deliberately: those columns are
- * unique and a public form must not write into a real family's row). If that family later
- * registers, `register` writes a second `Profile`, and joining the two is an admin's job at
- * enrolment. Until they are joined, `GET /privacy/export` — which starts from the account — cannot
- * see the lead, because as far as the database is concerned it belongs to somebody else. That is
- * what the admin route is for: the office can export the shell profile by id.
  */
 @Injectable()
 export class ExportService {
@@ -73,11 +53,6 @@ export class ExportService {
         @InjectRepository(Project) private readonly projects: Repository<Project>,
         @InjectRepository(Lead) private readonly leads: Repository<Lead>,
         @InjectRepository(OutboxMessage) private readonly outbox: Repository<OutboxMessage>,
-        @InjectRepository(Session) private readonly sessions: Repository<Session>,
-        @InjectRepository(DocumentAcceptance) private readonly acceptances: Repository<DocumentAcceptance>,
-        @InjectRepository(EmailConfirmation) private readonly confirmations: Repository<EmailConfirmation>,
-        @InjectRepository(PasswordReset) private readonly passwordResets: Repository<PasswordReset>,
-        @InjectRepository(AccountClaim) private readonly accountClaims: Repository<AccountClaim>,
         @InjectRepository(BankStatementLine) private readonly statementLines: Repository<BankStatementLine>,
         @InjectRepository(PublicationConsent) private readonly consents: Repository<PublicationConsent>,
     ) {}
@@ -85,7 +60,6 @@ export class ExportService {
     /** Which tables this service reads. `export.spec.ts` compares it with the inventory. */
     static readonly COVERS = [
         'Profile',
-        'User',
         'Child',
         'Enrollment',
         'WaitlistEntry',
@@ -103,16 +77,11 @@ export class ExportService {
         'ProjectLink',
         'Lead',
         'OutboxMessage',
-        'Session',
-        'EmailConfirmation',
-        'PasswordReset',
-        'AccountClaim',
-        'DocumentAcceptance',
         'PublicationConsent',
     ] as const;
 
     async forProfile(profileId: number): Promise<FamilyExport> {
-        const profile = await this.profiles.findOne({ where: { id: profileId }, relations: { user: true } });
+        const profile = await this.profiles.findOne({ where: { id: profileId } });
         if (!profile) throw new NotFoundException('Profile not found');
 
         const children = await this.children.find({
@@ -171,34 +140,12 @@ export class ExportService {
         const discounts = await this.discounts.find({ where: { parent: { id: profileId } }, order: { id: 'ASC' } });
         // Not `{ profile: { id } }` alone: a lead an admin typed in from a phone call has no link
         // to either the family or the child, so the family's first contact with the school would be
-        // missing from the copy of "everything we hold about you". See `leadsOfFamily` — and, for why
-        // the address has to be one the family vouched for rather than one it typed,
-        // `vouchedAddresses`: this document is everything the school holds, so an unproven match
-        // is somebody else's child.
+        // missing from the copy of "everything we hold about you". See `leadsOfFamily`.
         const leads = await this.leads.find({ where: leadsOfFamily(profile), order: { id: 'ASC' } });
-        const vouched = vouchedAddresses(profile);
 
         // The messages written to the family — by the link where the queue has one, and by the
-        // vouched address for the rows it does not (`messagesOfFamily`).
+        // address for the rows it does not (`messagesOfFamily`).
         const messages = await this.outbox.find({ where: messagesOfFamily(profile), order: { id: 'ASC' } });
-
-        // The family's account, attached or — created from a claim link — still waiting for the
-        // office to attach it: either way it is the family's, and this is everything held about it.
-        // Only one still waiting: a refused one may have been a stranger's, who claimed a mistyped
-        // address (`claimant.ts`), and its username, note and sessions are not the family's data
-        // (review of 27 September 2026).
-        const account = profile.user ?? (await waitingAccountOf(this.accountClaims.manager, profileId, true));
-        const userId = account?.id;
-        const [sessions, acceptances, confirmations, resets] = userId
-            ? await Promise.all([
-                  this.sessions.find({ where: { user: { id: userId } }, order: { id: 'ASC' } }),
-                  this.acceptances.find({ where: { user: { id: userId } }, order: { id: 'ASC' } }),
-                  this.confirmations.find({ where: { user: { id: userId } }, order: { id: 'ASC' } }),
-                  this.passwordResets.find({ where: { user: { id: userId } }, order: { id: 'ASC' } }),
-              ])
-            : [[], [], [], []];
-        // The claim links hang off the profile, not an account: they exist before there is one.
-        const claims = await this.accountClaims.find({ where: { profile: { id: profileId } }, order: { id: 'ASC' } });
 
         return {
             generatedAt: new Date().toISOString(),
@@ -239,19 +186,6 @@ export class ExportService {
                 // term runs (E22/S3) — a fact about the family the family is entitled to see.
                 retrasaLa: profile.withdrawnAt ? String(profile.withdrawnAt).slice(0, 10) : null,
             },
-            cont: account
-                ? {
-                      utilizator: account.username,
-                      rol: exportLabel('role', account.role),
-                      creatLa: account.createdAt?.toISOString() ?? null,
-                      emailConfirmatLa: account.emailConfirmedAt?.toISOString() ?? null,
-                      stareAprobare: exportLabel('approval', account.approvalStatus),
-                      deciziaLa: account.approvalDecidedAt?.toISOString() ?? null,
-                      motivRespingere: account.rejectionReason ?? null,
-                      suspendatLa: account.suspendedAt?.toISOString() ?? null,
-                      motivSuspendare: account.suspensionReason ?? null,
-                  }
-                : null,
             copii: children.map((child) => ({
                 nume: `${child.firstName} ${child.lastName}`.trim(),
                 dataNasterii: toDay(child.birthDate),
@@ -320,7 +254,7 @@ export class ExportService {
                         trimisLa: row.sentAt?.toISOString() ?? null,
                         // The address it went to, when that is one of this family's. A document sent to
                         // one family and then moved to this child (E14 S7) was sent to somebody else.
-                        trimisLaAdresa: row.sentToEmail && sameAddress(row.sentToEmail, vouched.email) ? row.sentToEmail : null,
+                        trimisLaAdresa: row.sentToEmail && sameAddress(row.sentToEmail, profile.email) ? row.sentToEmail : null,
                         fisiere: (row.versions ?? []).flatMap((version) => (version.files ?? []).map((file) => file.originalName)),
                         legaturi: (row.links ?? []).map((link) => ({ eticheta: link.label, adresa: link.url })),
                     })),
@@ -395,38 +329,6 @@ export class ExportService {
                 subiect: message.subject,
                 trimisLa: message.sentAt?.toISOString() ?? null,
                 stare: exportLabel('message', message.status),
-            })),
-            autentificari: sessions.map((session) => ({
-                inceputa: session.createdAt?.toISOString() ?? null,
-                expiraLa: session.expiresAt?.toISOString() ?? null,
-                revocataLa: session.revokedAt?.toISOString() ?? null,
-                dispozitiv: session.userAgent ?? null,
-            })),
-            confirmariDeEmail: confirmations.map((confirmation) => ({
-                adresa: confirmation.email,
-                trimisLa: confirmation.createdAt?.toISOString() ?? null,
-                deschisLa: confirmation.consumedAt?.toISOString() ?? null,
-            })),
-            // The token itself is not here, and not because it is awkward to fetch: the row holds
-            // only a hash, and a link that has been used or has expired opens nothing anyway. What
-            // the family gets is the fact — somebody asked to reset this account on this day, to
-            // this address — which is the part they might not recognise.
-            resetariDeParola: resets.map((reset) => ({
-                adresa: reset.email,
-                cerutLa: reset.createdAt?.toISOString() ?? null,
-                folositLa: reset.consumedAt?.toISOString() ?? null,
-            })),
-            // As with the resets: the fact, not the token — a link to create an account on this
-            // family was sent on this day, to this address, and whether an account came of it.
-            linkuriDeCont: claims.map((claim) => ({
-                adresa: claim.email,
-                trimisLa: claim.createdAt?.toISOString() ?? null,
-                folositLa: claim.usedAt?.toISOString() ?? null,
-            })),
-            documenteAcceptate: acceptances.map((acceptance) => ({
-                document: exportLabel('document', acceptance.document),
-                versiune: acceptance.version,
-                acceptatLa: acceptance.acceptedAt?.toISOString() ?? null,
             })),
         };
     }

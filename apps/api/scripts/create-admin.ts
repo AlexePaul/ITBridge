@@ -2,7 +2,8 @@ import '../src/load-env';
 import * as readline from 'readline';
 import { DataSource } from 'typeorm';
 import { dataSourceOptions } from '../src/data-source';
-import { ADMIN_MIN_PASSWORD_LENGTH, adminAccountProblems, createOrResetAdmin } from '../src/modules/user/admin-account';
+import { MIN_PASSWORD_LENGTH } from '../src/modules/auth/password.service';
+import { adminAccountProblems, createOrResetAdmin } from '../src/modules/user/admin-account';
 
 /**
  * The school's admin accounts, from a terminal on the backend's host — `admin-account.ts` says why.
@@ -49,7 +50,7 @@ async function passwordFor(): Promise<{ password: string; confirmation?: string 
     if (!process.stdin.isTTY) {
         throw new Error('No terminal to ask for the password in: set ADMIN_PASSWORD for this one command, or run it in a terminal.');
     }
-    const password = await ask(`Parola (cel puțin ${ADMIN_MIN_PASSWORD_LENGTH} caractere): `, true);
+    const password = await ask(`Parola (cel puțin ${MIN_PASSWORD_LENGTH} caractere): `, true);
     const confirmation = await ask('Parola, încă o dată: ', true);
     return { password, confirmation };
 }

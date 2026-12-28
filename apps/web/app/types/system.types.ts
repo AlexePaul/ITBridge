@@ -27,7 +27,7 @@ export const SYSTEM_NOTE_TEXT: Record<
 > = {
   SITE_URL_MISSING: (status) => ({
     title: "Linkurile din emailuri duc la site-ul public",
-    detail: `SITE_URL nu e setat, deci linkurile de confirmare, de resetare a parolei și de cont duc la ${status.siteUrl}, nu la mediul ăsta. Pune SITE_URL cu adresa lui (runbook, 3.8).`,
+    detail: `SITE_URL nu e setat, deci linkurile din emailuri, ca pagina unei facturi, duc la ${status.siteUrl}, nu la mediul ăsta. Pune SITE_URL cu adresa lui (runbook, 3.8).`,
   }),
   SITE_URL_LOCAL: (status) => ({
     title: "Linkurile din emailuri duc la un calculator local",
@@ -51,7 +51,7 @@ export const SYSTEM_NOTE_TEXT: Record<
   TRANSFER_DETAILS_MISSING: () => ({
     title: "Contul pentru transfer nu e setat",
     detail:
-      "Fără SCHOOL_LEGAL_NAME și SCHOOL_IBAN, portalul și emailul facturii trimit familia la birou pentru plată, în loc să tipărească un cont (docs/lansare-platforma.md).",
+      "Fără SCHOOL_LEGAL_NAME și SCHOOL_IBAN, emailul facturii trimite familia la birou pentru plată, în loc să tipărească un cont (docs/lansare-platforma.md).",
   }),
   STORAGE_UNREACHABLE: (status) => ({
     title: "Stocarea nu răspunde",

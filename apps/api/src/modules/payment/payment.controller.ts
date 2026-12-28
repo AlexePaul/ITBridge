@@ -31,10 +31,11 @@ export class PaymentController {
     }
 
     @Get()
-    @UseGuards(AuthGuard)
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
     @ApiBearerAuth()
-    async findPayments(@Query() filter: FilterPaymentDto, @Request() req: AuthenticatedRequest) {
-        return this.paymentService.findPayments(filter, req.user.role, req.user.sub);
+    async findPayments(@Query() filter: FilterPaymentDto) {
+        return this.paymentService.findPayments(filter);
     }
 
     /**
@@ -71,10 +72,11 @@ export class PaymentController {
     }
 
     @Get('/:id')
-    @UseGuards(AuthGuard)
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
     @ApiBearerAuth()
-    async findOne(@Param('id', ParseIntPipe) id: number, @Request() req: AuthenticatedRequest) {
-        return this.paymentService.findOne(id, req.user.role, req.user.sub);
+    async findOne(@Param('id', ParseIntPipe) id: number) {
+        return this.paymentService.findOne(id);
     }
 
     @Put('/:id')

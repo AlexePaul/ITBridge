@@ -23,8 +23,6 @@ export interface ErrorOccurrence {
     /** The commit the API ran when it happened; `null` on occurrences older than 27 September 2026. */
     commit: string | null;
     username: string | null;
-    profileId: number | null;
-    familyName: string | null;
 }
 
 export interface ErrorReport {

@@ -9,7 +9,6 @@ import { ProjectController } from './project.controller';
 import { AgentController } from './agent.controller';
 import { ProjectService } from './project.service';
 import { ProjectDeliveryService } from './project-delivery.service';
-import { ProjectArchiveService } from './project-archive.service';
 import { AgentService } from './agent.service';
 import { ThumbnailService } from './thumbnail.service';
 import { ProjectThumbnailJob } from './project-thumbnail.job';
@@ -32,7 +31,7 @@ import { ProjectThumbnailJob } from './project-thumbnail.job';
 @Module({
     imports: [EntitiesModule, JwtModule.register({}), MailModule, StorageModule],
     controllers: [ProjectController, AgentController],
-    providers: [ProjectService, ProjectDeliveryService, ProjectArchiveService, AgentService, ThumbnailService, ProjectThumbnailJob, AuthGuard, RolesGuard],
+    providers: [ProjectService, ProjectDeliveryService, AgentService, ThumbnailService, ProjectThumbnailJob, AuthGuard, RolesGuard],
     exports: [ProjectService],
 })
 export class ProjectModule {}

@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createTestApp, enrolInNewGroup, promoteToAdmin, registerUser, truncateAll, TestUser } from './helpers';
+import { createAdmin, createTestApp, enrolInNewGroup, TestUser, truncateAll } from './helpers';
 
 /**
  * Cover for E05/S2. Errors used to leave the API in whatever shape Nest, TypeORM or a `throw` in a
@@ -24,7 +24,7 @@ describe('Error shape (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin'));
+        admin = await createAdmin(app, 'admin');
     });
 
     const shape = ['statusCode', 'code', 'message', 'requestId', 'path', 'timestamp'];

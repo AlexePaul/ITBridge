@@ -1,6 +1,5 @@
 export type {
   Profile,
-  ProfileAccount,
   ProfileSummary,
   SmartBillClient,
   FamilyWithoutClient,

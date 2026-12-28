@@ -59,7 +59,7 @@ export interface SystemStatus {
         officeAddress: string;
     };
     smartBillMode: 'off' | 'draft' | 'live';
-    /** `SCHOOL_LEGAL_NAME` and `SCHOOL_IBAN` are both set, so the portal can say where a transfer goes. */
+    /** `SCHOOL_LEGAL_NAME` and `SCHOOL_IBAN` are both set, so the invoice email can say where a transfer goes. */
     transferDetails: boolean;
     storage: { bucket: string | null; reachable: boolean };
     swagger: boolean;

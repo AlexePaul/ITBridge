@@ -3,15 +3,15 @@ import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import {
+    createAdmin,
+    createFamily,
     createRoom,
     createTestApp,
     enrolChild,
     groupBody,
     holdSessions,
-    ownProfileId,
-    promoteToAdmin,
-    registerUser,
     teachingMondays,
+    TestFamily,
     TestUser,
     truncateAll,
 } from './helpers';
@@ -29,8 +29,8 @@ describe('Reports (e2e)', () => {
     let dataSource: DataSource;
 
     let admin: TestUser;
-    let parentA: TestUser;
-    let parentB: TestUser;
+    let parentA: TestFamily;
+    let parentB: TestFamily;
     let profileA: number;
     let profileB: number;
     let childA: number;
@@ -40,10 +40,10 @@ describe('Reports (e2e)', () => {
 
     const http = () => request(app.getHttpServer());
 
-    const newChild = async (parent: TestUser, profileId: number, firstName: string) => {
+    const newChild = async (parent: TestFamily, profileId: number, firstName: string) => {
         const child = await http()
             .post('/children')
-            .set('Authorization', parent.auth)
+            .set('Authorization', admin.auth)
             .send({ firstName, lastName: 'Test', birthDate: '2016-01-01', parentId: profileId })
             .expect(201);
         return child.body.id as number;
@@ -59,11 +59,11 @@ describe('Reports (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin.rapoarte'));
-        parentA = await registerUser(app, 'familia.a');
-        parentB = await registerUser(app, 'familia.b');
-        profileA = await ownProfileId(app, parentA);
-        profileB = await ownProfileId(app, parentB);
+        admin = await createAdmin(app, 'admin.rapoarte');
+        parentA = await createFamily(app, 'familia.a');
+        parentB = await createFamily(app, 'familia.b');
+        profileA = parentA.profileId;
+        profileB = parentB.profileId;
         childA = await newChild(parentA, profileA, 'Ana');
         childB1 = await newChild(parentB, profileB, 'Bogdan');
         childB2 = await newChild(parentB, profileB, 'Bianca');
@@ -78,8 +78,6 @@ describe('Reports (e2e)', () => {
 
     describe('access', () => {
         it('is for admins only', async () => {
-            await http().get('/reports/finance').set('Authorization', parentA.auth).expect(403);
-            await http().get('/reports/occupancy').set('Authorization', parentA.auth).expect(403);
             await http().get('/reports/finance').expect(401);
         });
 
@@ -219,8 +217,8 @@ describe('Reports (e2e)', () => {
     describe('occupancy', () => {
         it('agrees with the occupancy endpoint, trials included, and prices the empty seats', async () => {
             // A fourth child on trial: a seat on a chair (D7), so the report must count them too.
-            const parentC = await registerUser(app, 'familia.c');
-            const profileC = await ownProfileId(app, parentC);
+            const parentC = await createFamily(app, 'familia.c');
+            const profileC = parentC.profileId;
             const childC = await newChild(parentC, profileC, 'Costin');
             await http().post('/enrollments').set('Authorization', admin.auth).send({ childId: childC, groupId, status: 'TRIAL' }).expect(201);
 

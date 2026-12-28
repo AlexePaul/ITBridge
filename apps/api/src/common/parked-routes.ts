@@ -6,17 +6,12 @@ import type { Request } from 'express';
  * `PARKED_PAGES` in `apps/web/shared/parked-pages.ts`.
  *
  * The platform launches as an office tool, so the pages that call these are not built. The routes
- * still answered anybody who called them directly: a registration fills the approvals queue and
- * mails whatever address was typed, and a trial booking takes a real seat in a real group.
+ * still answered anybody who called them directly, and a trial booking takes a real seat in a real
+ * group.
  *
  * Opening one is deleting its line here, together with its page's line in `parked-pages.ts`.
- *
- * `AuthController.claim` and the other links are not listed: they need a token only the platform
- * can have mailed. `forgotPassword` needs none, and writes nothing for an address with no account.
  */
 export const PARKED_ROUTES: readonly string[] = [
-    // `/auth/register`: a parent making an account.
-    'AuthController.register',
     // `/proba`: the classes on offer, and booking one as a family nobody has spoken to.
     'TrialController.slots',
     'TrialController.book',

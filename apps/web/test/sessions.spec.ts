@@ -4,14 +4,13 @@ import { createPinia, setActivePinia } from "pinia";
 import { deviceLabel, orderSessions } from "~/composables/useSessions";
 
 /**
- * Terms §4.4/§4.5 and privacy §8 promise, in the portal, a list of the open sessions by browser and
- * „Deconectează-te de pe toate dispozitivele". The API had both; nothing in the portal called them
- * (review of 26 September 2026).
+ * „Parola și dispozitivele": the open sessions of an account by browser, closed one at a time or all
+ * at once.
  */
-const PROFILE = readFileSync(new URL("../app/pages/user/profile.vue", import.meta.url), "utf8");
+const PAGE = readFileSync(new URL("../app/pages/admin/cont/index.vue", import.meta.url), "utf8");
 
-describe("the sessions a family can see", () => {
-  it("names each by browser and system, as the terms say, not by its raw description", () => {
+describe("the open sessions", () => {
+  it("names each by browser and system not by its raw description", () => {
     expect(
       deviceLabel(
         "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Mobile Safari/537.36"
@@ -57,11 +56,11 @@ describe("the sessions a family can see", () => {
     expect(ordered.map((session) => session.id)).toEqual([2, 3, 1]);
   });
 
-  it("is on the profile page, with the way out of every device", () => {
-    expect(PROFILE).toMatch(/Sesiuni active/);
-    expect(PROFILE).toMatch(/Deconectează-te de pe toate dispozitivele/);
-    expect(PROFILE).toMatch(/authApi\.logoutEverywhere\(\)/);
-    expect(PROFILE).toMatch(/sesiunea aceasta/);
+  it("is on the account page, with the way out of every device", () => {
+    expect(PAGE).toMatch(/Unde ești autentificat/);
+    expect(PAGE).toMatch(/Deconectează toate dispozitivele/);
+    expect(PAGE).toMatch(/authApi\.logoutEverywhere\(\)/);
+    expect(PAGE).toMatch(/Dispozitivul acesta/);
   });
 });
 

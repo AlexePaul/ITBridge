@@ -151,7 +151,7 @@ useHead(() => ({
   titleTemplate: "%s | IT Bridge School",
 }));
 
-// The portal is behind a login; nothing in it belongs in a search index.
+// These screens are behind a login; nothing in them belongs in a search index.
 useSeoMeta({ robots: "noindex, nofollow" });
 
 /*
