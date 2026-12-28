@@ -2,16 +2,16 @@
 
 Pași concreți pentru situațiile previzibile, scriși pentru cineva care n-a scris codul
 ([E06](epics/E06-observabilitate-operare.md) S5). Fiecare secțiune începe cu ce vezi și se termină
-cu cum știi că s-a rezolvat. Comenzile sunt pentru **stage** (`api-stage.itbridgeschool.com`); pentru
-producție, după lansare, se înlocuiește `stage` cu `prod` peste tot.
+cu cum știi că s-a rezolvat. Comenzile sunt pentru **producție**, singurul mediu care rulează:
+API-ul pe `api.itbridgeschool.com`, aplicația biroului pe `app.itbridgeschool.com`, site-ul public pe
+`itbridgeschool.com`.
 
-**Din decembrie 2026, „Deploy" pornește numai la un push pe `release/prod`.** Un merge în
-`release/stage` nu mai schimbă nimic pe server, deci unde pașii de mai jos spun că ajunge pe stage
-după merge, drumul e acum un merge în `release/prod`.
+**„Deploy" pornește numai la un push pe `release/prod`.** `release/stage` e branch-ul unde se adună
+munca; un merge acolo rulează verificările și nu schimbă nimic pe server. Mediul de stage
+(`api-stage`, `stage.itbridgeschool.com`) a fost oprit în decembrie 2026.
 
-**Starea de azi, ca să nu cauți ce nu există:** în producție rulează doar site-ul public, pe Vercel.
-Platforma (portalul, zona de admin, API-ul) rulează pe stage — vezi CLAUDE.md, „Cele două
-branch-uri".
+**Pe aceeași instanță rulează și altă aplicație**, sub același user PM2. Comenzile `pm2` de mai jos se
+dau cu numele procesului; un `pm2 restart all`, `stop all` sau `delete all` o oprește și pe ea.
 
 ## Pe scurt: ce vezi → unde te uiți
 
@@ -31,7 +31,7 @@ branch-uri".
 | Site-ul public nu se încarcă                                    | [3.10](#310-site-ul-vercel)                    |
 | Cineva nu se poate autentifica                                  | [3.11](#311-conturi)                           |
 | Lucrările copiilor nu mai apar din birou                        | [3.12](#312-agentul-din-birou)                 |
-| Vrei stage cu date proaspete, de la zero, înaintea unei testări | [3.14](#314-stage-cu-date-proaspete)           |
+| Vrei date proaspete, de la zero, înaintea unei testări          | [3.14](#314-date-proaspete-pentru-o-testare)   |
 | Datele sunt greșite și trebuie corectate                        | [4. Corectarea datelor](#4-corectarea-datelor) |
 
 ## 1. Unde te uiți întâi
@@ -45,15 +45,15 @@ branch-uri".
    commit rulează API-ul, mediul, adresa din linkurile emailurilor, dacă pleacă emailurile, SmartBill,
    contul pentru transfer, stocarea și migrările nerulate, cu problemele sus și cu locul în care se
    repară fiecare. Deschide-o după fiecare deploy — commit-ul de acolo trebuie să fie ultimul de pe
-   `release/stage` — și după fiecare schimbare în Parameter Store: un `NODE_ENV` sau un `SITE_URL`
+   `release/prod` — și după fiecare schimbare în Parameter Store: un `NODE_ENV` sau un `SITE_URL`
    greșit apare aici, nu în primul email. Dacă scrie că API-ul nu știe din ce commit rulează, git nu
    i-a răspuns din directorul aplicației (lipsește, sau checkout-ul e al altui utilizator decât
    `admin`); restul paginii e la fel de adevărat.
 3. **Tabloul de bord** (`/admin/dashboard`) — mesaje nelivrate, cataloage nefăcute, conturi în
    așteptare.
-4. **GitHub → Actions → „Deploy"** — ultima rulare pe `release/stage`: verde înseamnă că e pe
+4. **GitHub → Actions → „Deploy"** — ultima rulare pe `release/prod`: verde înseamnă că e pe
    server exact ce e pe branch.
-5. **`https://api-stage.itbridgeschool.com/ready`** — `{"status":"ready","checks":{"database":"ok","objectStorage":"ok"}}`
+5. **`https://api.itbridgeschool.com/ready`** — `{"status":"ready","checks":{"database":"ok","objectStorage":"ok"}}`
    înseamnă că API-ul, baza și stocarea răspund. `/health` spune doar că procesul trăiește.
 
 ### Cum ajungi pe instanță
@@ -70,12 +70,12 @@ Aplicația rulează ca `admin`, adică exact userul cu care intri, deci comenzil
 ```sh
 pm2 ls                                   # procesele și numele lor; coloana „status" trebuie să fie „online"
 pm2 logs <nume> --lines 200 --nostream   # ultimele 200 de linii, fără să rămână deschis
-curl -fsS http://127.0.0.1:3100/ready    # portul e `PORT` din /etc/itbridge/stage.env
+curl -fsS http://127.0.0.1:3000/ready    # portul e `PORT` din /etc/itbridge/prod.env
 ```
 
-Portul e singurul număr de aici care nu se ghicește: cel din tabelul de la începutul lui
-CLAUDE.md, 3000, e portul de dezvoltare locală, iar pe stage aplicația ascultă pe **3100**.
-Un `curl` pe 3000 răspunde „Could not connect" și arată exact ca o aplicație căzută.
+Procesul se cheamă `itbridge-api-prod`; el e `<nume>` în comenzile de mai jos. Dacă `curl` răspunde
+„Could not connect", citește întâi `PORT` din fișierul de mediu: un port greșit arată exact ca o
+aplicație căzută.
 
 Până în noiembrie 2026 aplicația rula ca un user dedicat, `deploy`, iar fiecare comandă de pe
 instanță începea cu `sudo -iu deploy`. Dacă dai peste forma aia într-un text mai vechi, vorbește
@@ -85,9 +85,9 @@ Ce e unde pe instanță (nimic din lista asta nu e în repo):
 
 | Ce                                                                     | Unde                                                                   |
 | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Clona repo-ului pe care rulează mediul                                 | `/srv/itbridge/stage`                                                  |
+| Clona repo-ului pe care rulează mediul                                 | `/srv/itbridge/prod`                                                   |
 | Scripturile de deploy, de mediu și de backup; configurația PM2         | `/srv/itbridge/{deploy.sh,fetch-env.sh,backup.sh,ecosystem.config.js}` |
-| Variabilele de mediu, regenerate din Parameter Store la fiecare deploy | `/etc/itbridge/stage.env` (640, `root:admin`)                          |
+| Variabilele de mediu, regenerate din Parameter Store la fiecare deploy | `/etc/itbridge/prod.env` (640, `root:admin`)                           |
 | Postgres 17 și Caddy                                                   | servicii `systemd` pe aceeași mașină                                   |
 
 ## 2. Un bug
@@ -148,9 +148,13 @@ nu există: un fișier editat pe instanță dispare la următorul deploy.
    pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e
    ```
 
-6. **PR în `release/stage`**, pe un branch nou. CI-ul rulează aceleași verificări plus cele de
-   accesibilitate; după merge, „Deploy" pune schimbarea pe stage în vreo zece minute.
-7. **Verifică pe stage** — întâi că `/admin/sistem` arată commit-ul merge-ului tău, apoi pașii din
+6. **PR în `release/stage`**, pe un branch nou, unit cu squash. CI-ul rulează aceleași verificări plus
+   cele de accesibilitate; pe server nu se schimbă încă nimic.
+7. **PR din `release/stage` în `release/prod`**, unit cu **„Create a merge commit"**, nu cu squash.
+   Merge-ul pornește „Deploy", care durează vreo douăzeci de minute, cu tot cu verificări. Duce în
+   producție tot ce s-a adunat pe `release/stage`, nu doar reparația ta: citește întâi lista de
+   commituri din PR.
+8. **Verifică în producție** — întâi că `/admin/sistem` arată commit-ul merge-ului tău, apoi pașii din
    aparițiile erorii —, și **„Marchează rezolvată"** pe `/admin/erori`. Dacă eroarea revine, apare un
    rând nou — e o veste, nu același rând —, iar commit-ul de lângă fiecare apariție spune dacă a
    revenit pe codul cu reparația sau pe cel dinainte.
@@ -174,7 +178,7 @@ care să i-l ceri.
 
 **Ce vezi:** portalul se încarcă, dar Acasă spune „Nu am putut încărca portalul. Încearcă din nou."
 (ecranele de admin: „Nu am putut încărca…" lângă butonul „Încearcă din nou"), iar
-`https://api-stage.itbridgeschool.com/health` nu răspunde sau răspunde 502.
+`https://api.itbridgeschool.com/health` nu răspunde sau răspunde 502.
 
 1. GitHub → Actions → ultima rulare „Deploy". Dacă e roșie la pasul de pe instanță, mergi la
    [3.3](#33-deploy-ul-pică).
@@ -182,8 +186,8 @@ care să i-l ceri.
 3. `pm2 logs <nume> --lines 200 --nostream`. Cele mai dese cauze, în ordine:
    - **Refuzul de pornire:** o linie cu numele unei variabile (`JWT_…`, `AWS_S3_BUCKET`, `SCHOOL_IBAN`,
      `NODE_ENV`…). Variabila se corectează în **Parameter Store** (AWS → Systems Manager → Parameter
-     Store), apoi se reia deploy-ul (GitHub → rularea „Deploy" → Re-run jobs). Pe stage,
-     **`NODE_ENV` trebuie să fie `stage`**, niciodată `production`.
+     Store), apoi se reia deploy-ul (GitHub → rularea „Deploy" → Re-run jobs).
+     **`NODE_ENV` trebuie să fie `production`.**
    - **Baza nu răspunde:** `ECONNREFUSED 127.0.0.1:5432` → [3.4](#34-baza-de-date).
    - **Discul e plin:** `ENOSPC` → [3.5](#35-discul-e-plin).
 4. Pornirea de mână, după ce ai corectat cauza: `pm2 restart <nume>`, apoi `/ready` din nou.
@@ -192,7 +196,7 @@ care să i-l ceri.
 
 ### 3.2 Un deploy a stricat ceva
 
-**Ce vezi:** după un merge în `release/stage`, un ecran care mergea nu mai merge.
+**Ce vezi:** după un merge în `release/prod`, un ecran care mergea nu mai merge.
 
 Revenirea e un commit, nu o comandă pe server: `deploy.sh` pune pe instanță capul branch-ului, deci
 o rulare veche reluată ar pune tot codul de acum.
@@ -204,7 +208,10 @@ git revert <sha-ul commitului din PR>     # PR-urile se unesc squash, deci e un 
 git push -u origin revert-<ce-anume>
 ```
 
-Apoi PR în `release/stage` și merge după CI. „Deploy" pune pe stage versiunea de dinainte.
+Apoi PR în `release/stage`, merge după CI, și un PR din `release/stage` în `release/prod`, cu commit de
+merge: „Deploy" pune pe server codul fără schimbarea stricată. Dacă pe `release/stage` s-a adunat între
+timp și altceva, care nu e gata, pornește branch-ul din `origin/release/prod`, fă PR-ul direct acolo,
+apoi adu `release/prod` înapoi în `release/stage` printr-un merge.
 
 **Dacă PR-ul stricat avea o migrare** (un fișier nou în `apps/api/src/migrations/`), revert-ul
 scoate fișierul, dar nu și schimbarea din bază. Aproape întotdeauna nu contează — o coloană nouă e
@@ -212,12 +219,12 @@ ignorată de codul vechi. Dacă migrarea a șters sau a redenumit ceva de care c
 **înainte** de merge-ul revert-ului, pe instanță, cât timp codul cu migrarea e încă acolo:
 
 ```sh
-cd /srv/itbridge/stage
-set -a; . /etc/itbridge/stage.env; set +a
+cd /srv/itbridge/prod
+set -a; . /etc/itbridge/prod.env; set +a
 pnpm --filter api migration:revert       # desface ultima migrare rulată, una singură
 ```
 
-**Rezolvat când:** ecranul merge din nou pe stage, iar rularea „Deploy" a revert-ului e verde.
+**Rezolvat când:** ecranul merge din nou, iar rularea „Deploy" a revert-ului e verde.
 
 ### 3.3 Deploy-ul pică
 
@@ -244,10 +251,10 @@ branch. Două căi, în ordinea asta:
 
 - GitHub → Actions → rularea → **Re-run failed jobs**: reia doar jobul `deploy`, fiindcă `verify`
   e deja verde, și lasă urma în același loc în care o caută oricine altcineva.
-- `pnpm redeploy stage`, de pe laptop: trimite exact cele două comenzi ale workflow-ului, prin
-  SSM, și verifică `/ready` la final. Cere `ITBRIDGE_INSTANCE_ID_STAGE` și credențiale AWS. Sare
+- `pnpm redeploy prod`, de pe laptop: trimite exact cele două comenzi ale workflow-ului, prin
+  SSM, și verifică `/ready` la final. Cere `ITBRIDGE_INSTANCE_ID_PROD` și credențiale AWS. Sare
   peste CI — de aia citește verificările commitului și se oprește pe una roșie — iar ce deployează
-  e capul lui `origin/release/stage`, ca orice deploy, nu ce ai în arborele de lucru.
+  e capul lui `origin/release/prod`, ca orice deploy, nu ce ai în arborele de lucru.
 
 ### 3.4 Baza de date
 
@@ -311,21 +318,20 @@ e a lui. Pe instanță: `aws s3 ls s3://<bucket> --region <regiunea>` trebuie s�
 „n-a ajuns":
 
 - **blocat** (coada nu s-a mișcat de 15 minute) — cheia de trimitere lipsește sau dispecerul e oprit.
-  **Pe stage e dinadins:** `MAIL_OUTBOX_ENABLED=false`, nu pleacă nimic. În producție se verifică
-  `MAIL_RESEND_API_KEY` și `MAIL_FROM` în Parameter Store; când apar, coada pleacă singură, întreagă;
+  `/admin/sistem` spune care. Cu `MAIL_OUTBOX_ENABLED=false`, cum a pornit producția la lansare, e
+  dinadins și nu pleacă nimic; altfel se verifică `MAIL_RESEND_API_KEY` și `MAIL_FROM` în Parameter Store; când apar, coada pleacă singură, întreagă;
 - **eșuat** — furnizorul a refuzat; motivul e pe rând;
 - **nelivrabil** — familia n-are adresă sau n-a confirmat-o. Se completează adresa în fișa familiei;
   rândul numește familia.
 
 **Linkurile din mesaje duc pe alt domeniu.** API-ul le construiește din `SITE_URL`; nesetată, cade
-pe `https://itbridgeschool.com`, care e corect în producție și greșit pe stage — acolo site-ul public
-n-are paginile de confirmare, de resetare sau de cont. Pe stage, `SITE_URL=https://stage.itbridgeschool.com`
-în Parameter Store, apoi un deploy (sau `fetch-env.sh` și `pm2 reload`). Mesajele scrise înainte
-rămân cu linkul vechi; se cere unul nou (retrimite confirmarea, „Ți-ai uitat parola?" din nou).
+pe `https://itbridgeschool.com`. Se corectează în Parameter Store, apoi un deploy. Mesajele scrise
+înainte rămân cu linkul vechi; se cere unul nou (retrimite confirmarea, „Ți-ai uitat parola?" din nou).
 
 ### 3.9 SmartBill
 
-Implicitul e `SMARTBILL_MODE=off`: nu se trimite nimic la SmartBill. Pe stage, cel mult `draft`.
+Implicitul e `SMARTBILL_MODE=off`: nu se trimite nimic la SmartBill. `draft` trimite
+ciorne, fără număr fiscal; `live` emite facturi reale. Modul de azi e în `/admin/sistem`.
 
 - **O factură „în verificare"** (`review`): un răspuns s-a pierdut și seria s-a mișcat. Se deschide
   SmartBill Cloud, se caută factura; apoi, în Facturi → luna → rândul facturii: dacă e acolo,
@@ -349,8 +355,8 @@ verde, dar site-ul e stricat, deploy-ul de dinainte se readuce cu **„Instant R
   de dezvoltare din `data-source.ts` și nu găsește contul:
 
   ```sh
-  cd /srv/itbridge/stage
-  set -a; . /etc/itbridge/stage.env; set +a
+  cd /srv/itbridge/prod
+  set -a; . /etc/itbridge/prod.env; set +a
   pnpm --filter api admin:create --username <nume> --reset-password
   ```
 
@@ -396,36 +402,21 @@ Se verifică în `restore_proba` că tabelele au rânduri (`SELECT count(*) FROM
 dacă baza bună e pierdută, se oprește aplicația (`pm2 stop <nume>`), se restaurează la fel în baza
 din `DB_NAME` și se repornește. Durata se notează în E04 S4 — e acceptanța story-ului.
 
-### 3.14 Stage cu date proaspete
+### 3.14 Date proaspete pentru o testare
 
-**Când:** înaintea unei testări de la cap la coadă ([plan-de-testare.md](plan-de-testare.md)), sau
-când datele de pe stage au ajuns într-o stare din care nu mai înveți nimic. **Numai pe stage**: seed-ul
-**golește toate tabelele** și scrie datele de dezvoltare — ce a tastat cineva pe stage dispare. În
-producție refuză oricum.
-
-Se rulează **pe instanță**, fiindcă Postgres stă lângă API și nu se vede din afară:
+**Când:** înaintea unei testări de la cap la coadă ([plan-de-testare.md](plan-de-testare.md)), sau când
+baza locală a ajuns într-o stare din care nu mai înveți nimic. **Numai pe laptop**: seed-ul **golește
+toate tabelele** și scrie datele de dezvoltare. În producție refuză, oricât de explicit i s-ar cere.
 
 ```sh
-cd /srv/itbridge/stage
-set -a; . /etc/itbridge/stage.env; set +a
-read -rs -p "Parola conturilor de pe stage: " SEED_PASSWORD; echo; export SEED_PASSWORD
-pm2 stop <nume>        # ca joburile să nu scrie în timp ce baza se golește
+docker compose up -d
+pnpm --filter api migration:run
 pnpm seed              # sau SEED_TODAY=2026-10-05 pnpm seed, ca „azi" să fie ziua testării
-pm2 start <nume>
+pnpm dev               # http://localhost:3001, admin / parola123
 ```
 
-Două lucruri pe care seed-ul le refuză, dinadins:
-
-- **`NODE_ENV=production`**: refuză orice, oricât de local ar fi host-ul. Dacă vezi refuzul pe stage,
-  `NODE_ENV` din Parameter Store e încă `production` și trebuie pus `stage` — vezi CLAUDE.md,
-  „Infrastructură — stare reală". Tot `stage` e ce oprește stage-ul să emită facturi SmartBill reale.
-- **Fără `SEED_PASSWORD`**, sub `NODE_ENV=stage`: host-ul e `localhost`, dar stage-ul e public, iar
-  parola implicită, `parola123`, e scrisă în repo. `read -rs` o cere fără s-o arate și fără s-o lase în
-  istoricul shell-ului; seed-ul nu o tipărește înapoi.
-
-**Cum știi că a mers:** seed-ul tipărește la final ce a scris, iar pe `stage.itbridgeschool.com` te
-autentifici ca `admin` cu parola aleasă. Sesiunile vechi s-au închis toate — seed-ul golește și
-tabela lor —, deci oricine era autentificat se autentifică din nou.
+**Cum știi că a mers:** seed-ul tipărește la final ce a scris. Sesiunile vechi s-au închis toate — seed-ul
+golește și tabela lor —, deci te autentifici din nou.
 
 ## 4. Corectarea datelor
 
@@ -452,7 +443,7 @@ schimbat), mesajele către familii, recalcularea stării facturii, oferirea locu
 câmpurile derivate — `Child.group`, de exemplu, are un singur scriitor, `EnrollmentService`. Deci:
 
 ```sh
-set -a; . /etc/itbridge/stage.env; set +a
+set -a; . /etc/itbridge/prod.env; set +a
 export PGHOST="$DB_HOST" PGPORT="$DB_PORT" PGUSER="$DB_USER" PGPASSWORD="$DB_PASSWORD" PGDATABASE="$DB_NAME"
 pg_dump -Fc > ~/inainte-de-corectura.dump
 psql
@@ -476,6 +467,6 @@ COMMIT;   -- sau ROLLBACK; dacă verificarea arată altceva
 ## 5. Ce nu e în repo
 
 `ecosystem.config.js`, `deploy.sh`, `fetch-env.sh` și `backup.sh` stau pe instanță, în
-`/srv/itbridge/`, iar valorile de mediu în Parameter Store (stage și producție separat) și în Vercel
-(site-ul). Lista completă și cum se schimbă fiecare secret sunt în [secrete.md](secrete.md); pașii
-producției, în [lansare-platforma.md](lansare-platforma.md).
+`/srv/itbridge/`, iar valorile de mediu în Parameter Store și în Vercel
+(site-ul). Lista completă și cum se schimbă fiecare secret sunt în [secrete.md](secrete.md); ce
+mai rămâne din lansare, în [lansare-platforma.md](lansare-platforma.md).

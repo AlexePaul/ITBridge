@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 //
-// Read, edit and write back one environment's secrets in SSM Parameter Store.
+// Read, edit and write back production's secrets in SSM Parameter Store.
 //
 // Runs on a laptop, with an AWS profile that may write the prefix - never on the instance, which
 // has a read-only instance role. The console can do this too, but one parameter per screen and a
 // click to decrypt each: for thirty variables that is the reason this exists.
 //
-//   pnpm secrets:edit stage
+//   pnpm secrets:edit prod
+//
+// Production is the only environment since stage was retired in December 2026. It is still typed out,
+// so that nobody opens live secrets by running a bare command.
 //
 // This was a bash script until November 2026, and the port is the whole point. It needed bash, the
 // AWS CLI and jq all on one PATH, which on Windows means Git Bash's PATH rather than the shell the
@@ -28,8 +31,8 @@ import os from "node:os";
 import path from "node:path";
 
 const ENV = process.argv[2];
-if (ENV !== "prod" && ENV !== "stage") {
-  console.error("usage: pnpm secrets:edit prod|stage");
+if (ENV !== "prod") {
+  console.error("usage: pnpm secrets:edit prod");
   process.exit(64);
 }
 

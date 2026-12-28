@@ -8,14 +8,13 @@ de git, iar CI rulează aceeași comandă la fiecare PR.
 
 **Un secret stă într-un singur loc, iar locul depinde de cine îl citește:**
 
-| Cine citește             | Unde stă                                             | Cum ajunge acolo                                                                                       |
-| ------------------------ | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| API-ul de pe stage (EC2) | **SSM Parameter Store**                              | `fetch-env.sh` regenerează `/etc/itbridge/stage.env` la fiecare deploy (640, `root:admin`)             |
-| API-ul de producție      | **SSM Parameter Store**, separat de stage            | la fel, în `/etc/itbridge/prod.env`; lista valorilor e în [lansare-platforma.md](lansare-platforma.md) |
-| Site-ul (Vercel)         | **Environment Variables** din proiectul Vercel       | la următorul build; pe Production **și** pe Preview                                                    |
-| GitHub Actions           | nimic secret                                         | un rol AWS de o oră, prin OIDC; în GitHub stau doar ARN-ul rolului și id-ul instanței                  |
-| Agentul din birou        | fișierul de configurare de pe calculatorul din birou | vezi [apps/agent/README.md](../apps/agent/README.md)                                                   |
-| Un laptop                | `.env` de la rădăcină                                | copiat din `.env.example`, care are **valori goale** la fiecare secret                                 |
+| Cine citește      | Unde stă                                             | Cum ajunge acolo                                                                                                                                             |
+| ----------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| API-ul (EC2)      | **SSM Parameter Store**                              | `fetch-env.sh` regenerează `/etc/itbridge/prod.env` la fiecare deploy (640, `root:admin`); lista valorilor e în [lansare-platforma.md](lansare-platforma.md) |
+| Site-ul (Vercel)  | **Environment Variables** din proiectul Vercel       | la următorul build; pe Production **și** pe Preview                                                                                                          |
+| GitHub Actions    | nimic secret                                         | un rol AWS de o oră, prin OIDC; în GitHub stau doar ARN-ul rolului și id-ul instanței                                                                        |
+| Agentul din birou | fișierul de configurare de pe calculatorul din birou | vezi [apps/agent/README.md](../apps/agent/README.md)                                                                                                         |
+| Un laptop         | `.env` de la rădăcină                                | copiat din `.env.example`, care are **valori goale** la fiecare secret                                                                                       |
 
 `.env.example` păstrează doar două feluri de valori: cele care nu sunt secrete (porturi, adrese
 locale) și credențialele de unică folosință ale Postgres-ului și MinIO-ului din `docker-compose.yml`
@@ -38,7 +37,7 @@ value", care cere `kms:Decrypt`; dacă butonul dă AccessDenied, lipsește drept
 schimbările de secrete fără să fi configurat nimic, iar el e primul loc de căutat când ceva s-a
 stricat după o editare.
 
-**Pentru mai multe deodată**, `pnpm secrets:edit stage` (`scripts/secrets.mjs`): scoate tot prefixul
+**Pentru mai multe deodată**, `pnpm secrets:edit prod` (`scripts/secrets.mjs`): scoate tot prefixul
 într-un fișier, îl deschide în `$EDITOR`, și scrie înapoi doar ce s-a schimbat, păstrând tipul
 fiecărui parametru. O cheie nouă intră ca `SecureString` — dacă vrei un `String`, cum e un URL
 public, creeaz-o o dată din consolă și editorul îi păstrează tipul. O cheie ștearsă din fișier e
@@ -56,11 +55,11 @@ operator în `scripts/`, scrie-o în Node din același motiv.
 
 **Nimic din asta nu ajunge la aplicație singur.** `fetch-env.sh` citește Parameter Store în deploy,
 nu la rulare, deci un secret schimbat are efect la următorul deploy — GitHub → Actions → „Deploy" →
-Re-run jobs, sau, pe instanță, `sudo /srv/itbridge/fetch-env.sh stage` urmat de
-`pm2 reload itbridge-api-stage --update-env`. Scriptul o spune la final, fiindcă e pasul pe care îl
+Re-run jobs, sau, pe instanță, `sudo /srv/itbridge/fetch-env.sh prod` urmat de
+`pm2 reload itbridge-api-prod --update-env`. Scriptul o spune la final, fiindcă e pasul pe care îl
 uită toată lumea o dată.
 
-**Prefixul se confirmă, nu se presupune.** Implicitul scriptului e `/itbridge/<mediu>/`, schimbabil
+**Prefixul se confirmă, nu se presupune.** Implicitul scriptului e `/itbridge/prod/`, schimbabil
 prin `ITBRIDGE_SSM_PREFIX`. Ce e de fapt în cont se vede cu
 `aws ssm describe-parameters --query 'Parameters[].Name'`, care nu întoarce nicio valoare.
 
@@ -108,9 +107,8 @@ Până atunci agentul nu poate urca, iar fișierele așteaptă pe partajare — 
 într-un terminal, fără ecou; variabila e doar pentru o comandă rulată fără terminal, pusă pe linia ei
 și atât — nu în Parameter Store, nu într-un `.env`.
 
-**`SEED_PASSWORD`** — doar pentru `pnpm seed:stage`, în `.env.stage` de pe laptopul celui care îl
-rulează; nu ajunge niciodată pe instanță. E parola contului de admin pe care seed-ul îl scrie pe
-stage.
+**`SEED_PASSWORD`** — parola conturilor scrise de seed pe orice bază care nu e a laptopului. Azi nu
+există o astfel de bază, deci nu e setată nicăieri; producția refuză seed-ul oricum.
 
 ## Dacă a scăpat unul
 

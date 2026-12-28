@@ -1,6 +1,6 @@
 # A doua aplicație pe aceeași instanță
 
-Ghid pentru cine pune o a doua aplicație pe instanța care rulează `api-stage.itbridgeschool.com` și
+Ghid pentru cine pune o a doua aplicație pe instanța care rulează `api.itbridgeschool.com` și
 pe aceeași stocare S3. Jumătate din el e ce trebuie să **nu** faci, fiindcă fiecare punct de mai jos
 e un loc în care un deploy al aplicației noi oprește aplicația veche fără să-și dea seama nimeni.
 
@@ -13,12 +13,12 @@ GitHub și în Parameter Store; vezi [secrete.md](secrete.md).
 
 | Ce                                                              | Unde                                                     | Cine îl deține                 |
 | --------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------ |
-| Clona ITBridge                                                  | `/srv/itbridge/stage`                                    | userul `admin`                 |
+| Clona ITBridge                                                  | `/srv/itbridge/prod`                                     | userul `admin`                 |
 | `deploy.sh`, `fetch-env.sh`, `ecosystem.config.js`, `backup.sh` | `/srv/itbridge/`                                         | nu sunt în repo                |
-| Variabilele de mediu                                            | `/etc/itbridge/stage.env` (640, `root:admin`)            | regenerat la fiecare deploy    |
-| Sursa lor                                                       | SSM Parameter Store, prefixul `/itbridge/stage/`         | —                              |
+| Variabilele de mediu                                            | `/etc/itbridge/prod.env` (640, `root:admin`)             | regenerat la fiecare deploy    |
+| Sursa lor                                                       | SSM Parameter Store, prefixul `/itbridge/prod/`          | —                              |
 | Procesul                                                        | PM2, sub `admin`, `instances: 1`, `exec_mode: fork`      | —                              |
-| Portul                                                          | **3100**, pe `127.0.0.1`                                 | —                              |
+| Portul                                                          | **3000**, pe `127.0.0.1`                                 | —                              |
 | Postgres                                                        | 17, pe aceeași mașină, `localhost`                       | —                              |
 | TLS și proxy                                                    | Caddy, configurat pe instanță                            | nu e în repo                   |
 | Acces                                                           | AWS Systems Manager; **nu există SSH și nu există chei** | —                              |
@@ -31,10 +31,10 @@ CLAUDE.md înainte să scrii prima comparație de dată.
 
 ## Cele șapte coliziuni
 
-**1. Portul.** 3100 e luat. Alege-ți altul, scrie-l în runbook-ul tău și **nu-l lăsa doar în
-`ecosystem.config.js`**: în sesiunea din 11 noiembrie 2026 portul stage-ului nu era scris nicăieri,
-singurul număr documentat era 3000 (dezvoltarea locală), iar un `curl` pe 3000 răspunde „Could not
-connect" și arată exact ca un proces căzut. A costat o oră. Caddy rutează pe hostname, deci îi
+**1. Portul.** 3000 e luat. Alege-ți altul, scrie-l în runbook-ul tău și **nu-l lăsa doar în
+`ecosystem.config.js`**: pe 11 noiembrie 2026 portul mediului de atunci, 3100, nu era scris nicăieri,
+iar un `curl` pe portul greșit răspunde „Could not connect" și arată exact ca un proces căzut. A costat
+o oră. Caddy rutează pe hostname, deci îi
 adaugi un nume și îl trimiți la `127.0.0.1:<portul tău>` — `127.0.0.1`, nu `localhost`, fiindcă
 numele se rezolvă întâi la `::1` iar aplicația ascultă pe IPv4.
 
@@ -78,7 +78,7 @@ cheie în aplicația ta lovește bucket-ul tău. Dacă bucket-ul trebuie să fie
 documentația ta că aplicația ta poate citi datele personale ale familiilor ITBridge și tratează-o ca
 pe un sistem care le prelucrează — inclusiv în inventarul de date, dacă intri sub GDPR.
 
-**5. Secretele: prefixul tău în Parameter Store, și `fetch-env.sh` al tău.** `/itbridge/stage/` e
+**5. Secretele: prefixul tău în Parameter Store, și `fetch-env.sh` al tău.** `/itbridge/prod/` e
 luat; tu iei `/<numele-tău>/<mediu>/`. `fetch-env.sh` interoghează un **prefix**, nu o listă de
 chei, deci copia ta diferă doar prin prefix și prin fișierul pe care-l scrie
 (`/etc/<numele-tău>/<mediu>.env`, 640, `root:admin`). Nu scrie în `/etc/itbridge/` și nu citi de

@@ -1,6 +1,6 @@
 # E01 · Curățenie infrastructură și medii de rulare
 
-**Status:** în lucru — stage rulează · **Pistă:** Fundație · **Depinde de:** — · **Blochează:** ce cere producție
+**Status:** în lucru — producția rulează · **Pistă:** Fundație · **Depinde de:** — · **Blochează:** —
 
 ## Problemă
 
@@ -93,7 +93,7 @@ stocat și niciun port deschis.
 **Verificat:** `docker compose up -d` pornește doar Postgres, `healthy` în 6 secunde. Backend-ul
 pornit cu `node dist/main.js` se conectează pe `localhost:5432` și mapează toate rutele.
 
-### S4 · Producție pe VPS cu PM2 — ✅ livrat pentru stage
+### S4 · Producție pe VPS cu PM2 — ✅ în producție
 
 Un VPS cu Node LTS, pnpm și PM2. Backend-ul rulează sub PM2 cu fișier de ecosistem versionat în
 repo: nume de proces, mod cluster dacă are sens, restart pe crash, rotație de loguri, variabile de
@@ -106,15 +106,17 @@ build eșuat să lase versiunea veche în funcțiune.
 
 **Acceptanță:** un deploy cu build stricat nu întrerupe serviciul. `GET /health` public răspunde 200. Repornirea VPS-ului readuce aplicația singură, prin `pm2 startup` plus `pm2 save`.
 
-**Stare: livrat pentru `release/stage`.** `api-stage.itbridgeschool.com` rulează pe o instanță EC2
+**Stare: în producție din 28 decembrie 2026.** `api.itbridgeschool.com` rulează pe o instanță EC2
 în `eu-north-1`: Postgres 17 pe aceeași mașină, PM2 pentru proces, Caddy pentru TLS și proxy invers.
-`GET /health` și `GET /ready` există. Producția n-are încă backend, și nu din lipsă de infrastructură
-— vezi mai jos.
+`GET /health` și `GET /ready` există. A fost livrat întâi, în toamnă, pentru un mediu de stage pe
+aceeași instanță, `api-stage.itbridgeschool.com`; **școala ține un singur backend**, deci acela a fost
+oprit la lansare.
 
-**Deploy-ul e un push pe `release/stage`.** `deploy.yml` cheamă `ci.yml` prin `workflow_call`, deci
+**Deploy-ul e un push pe `release/prod`, și numai acolo**; `release/stage` rămâne branch-ul unde se
+adună munca. `deploy.yml` cheamă `ci.yml` prin `workflow_call`, deci
 verificările și deploy-ul sunt o singură rulare și nimic nu pleacă pe un commit roșu. Apoi:
 un token OIDC schimbat pe un rol AWS de o oră, comanda trimisă prin SSM, `fetch-env.sh` ca root ca
-să regenereze `/etc/itbridge/stage.env` din Parameter Store, `deploy.sh` ca `deploy` pentru install,
+să regenereze `/etc/itbridge/prod.env` din Parameter Store, `deploy.sh` ca `admin` pentru install,
 build, migrări și `pm2 reload`, iar la final workflow-ul cere `/ready`.
 
 Cinci decizii care nu se citesc din cod:
@@ -122,7 +124,7 @@ Cinci decizii care nu se citesc din cod:
 - **Nicio cheie AWS în GitHub.** Rolul se asumă prin OIDC, cu trust policy limitat la
   `refs/heads/release/*`; în secrete stau doar ARN-ul rolului și id-ul instanței. SSM înseamnă că
   instanța n-are niciun port deschis pentru deploy și că nu există cheie SSH care să se scurgă.
-- **`fetch-env.sh` ca root, `deploy.sh` ca `deploy`.** SSM rulează comenzile ca root; un
+- **`fetch-env.sh` ca root, `deploy.sh` ca `admin`** (până în noiembrie 2026, ca un user `deploy`). SSM rulează comenzile ca root; un
   `node_modules` al lui root sau un al doilea daemon PM2 ar strica fiecare deploy de după, în timp
   ce ăsta ar raporta succes. `/etc/itbridge` e 750, deci scrisul fișierului de mediu chiar cere root.
 - **`deploy.sh` se oprește dacă build-ul n-a produs `apps/api/dist/main.js`.** `nest-cli.json` are
@@ -138,30 +140,21 @@ Cinci decizii care nu se citesc din cod:
   ajuns — singurul eșec care altfel ar trecut drept succes.
 
 **Configurația nu e în repo și nu e în GitHub**, ci în SSM Parameter Store, de unde ajunge pe
-instanță ca `/etc/itbridge/<env>.env` (640, `root:admin`), regenerat la fiecare deploy. Din același
+instanță ca `/etc/itbridge/prod.env` (640, `root:admin`), regenerat la fiecare deploy. Din același
 motiv, `ecosystem.config.js`, `deploy.sh`, `fetch-env.sh` și `backup.sh` stau în `/srv/itbridge/` pe
 instanță, nu în arborele ăsta.
 
-**Schimbat în decembrie 2026: un singur backend, deployat numai din `release/prod`**, pe instanța pe
-care a rulat stage-ul. `release/stage` nu mai pornește niciun deploy; paragrafele de aici descriu cum a
-fost livrat întâi.
+**Rămâne deschis**, tot în afara repo-ului: backup-ul restaurat măcar o dată
+([E04](E04-migrari-date.md), S4), o repornire a instanței care să readucă singură procesul de producție
+— probată pe stage, nu și de la lansare —, și fixarea explicită a scheduler-ului dacă instanța capătă
+vreodată un al doilea proces al API-ului. **Verificarea mediului înainte de `pm2 reload`** e a patra:
+acceptanța de mai sus ține pentru un build stricat, dar o configurație greșită refuză la pornire, după ce
+procesul vechi a fost oprit — mediul de stage a stat așa după #281. Linia de pus în `deploy.sh` e în
+[lansare-platforma.md](../lansare-platforma.md), pasul 6.
 
-**Rămâne deschis: producția.** `deploy.yml` ascultă și de `release/prod`, dar deploy-ul de acolo
-așteaptă variabila `PROD_API_DEPLOY=enabled`, iar pe `release/prod` nu există încă niciun
-`deploy.yml` — branch-ul ăla poartă API-ul de dinainte de E08, zece module față de douăzeci și patru,
-deci un deploy de acolo ar publica altă aplicație, mai veche, nu o versiune timpurie a ăsteia. Deblocarea nu e o
-sarcină de infrastructură: e decizia de a duce platforma pe `release/prod`. Mai rămân, tot în afara
-repo-ului, backup-ul restaurat măcar o dată ([E04](E04-migrari-date.md), S4), fixarea explicită a
-scheduler-ului dacă instanța capătă vreodată un al doilea proces, și **verificarea mediului înainte
-de `pm2 reload`**: acceptanța de mai sus ține pentru un build stricat, dar nu și pentru o
-configurație greșită — refuzul la pornire vine după ce procesul vechi a fost oprit, iar stage-ul a
-stat așa după #281. Linia de pus în `deploy.sh` e în [lansare-platforma.md](../lansare-platforma.md),
-pasul 6.
-
-**Verificat:** patru deploy-uri consecutive din `deploy.yml`, fiecare terminat cu `/ready` verde pe
-`api-stage.itbridgeschool.com`. Primul, pe commit-ul care a introdus workflow-ul, a picat la
-asumarea rolului — trust policy-ul nu fusese încă pus pe rol. O repornire a instanței readuce
-aplicația prin `pm2 startup` plus `pm2 save`.
+**Verificat:** primul deploy de pe `release/prod`, pe 28 decembrie 2026, terminat cu `/ready` verde pe
+`api.itbridgeschool.com`. Înaintea lui, același workflow a deployat stage-ul din septembrie: primul, pe
+commit-ul care l-a introdus, a picat la asumarea rolului — trust policy-ul nu fusese încă pus pe rol.
 
 ### S5 · Vercel documentat și `API_BASE` corect
 
@@ -185,10 +178,9 @@ Două lucruri care au ieșit la iveală pe drum:
 - **`AWS_REGION` e obligatorie la boot.** `S3Service.onModuleInit` aruncă fără ea și aplicația
   nu pornește, chiar dacă nu atingi nicio factură. E acum în `.env.example` și în CLAUDE.md.
 
-**Verificat capăt-la-capăt pe stage**, odată cu S4: `stage.itbridgeschool.com` (Vercel, de pe
-`release/stage`) vorbește cu `api-stage.itbridgeschool.com`, cu `API_BASE` setat în Vercel. Pe
-`itbridgeschool.com` verificarea rămâne imposibilă cât timp producția n-are backend — nu din cauza
-configurației Vercel, care e aceeași.
+**Verificat în producție**, odată cu lansarea din 28 decembrie 2026: `app.itbridgeschool.com` (Vercel, de
+pe `release/prod`) vorbește cu `api.itbridgeschool.com`, cu `API_BASE` setat în Vercel. Înainte fusese
+verificat la fel pe mediul de stage.
 
 **Verificat local:** `nuxt build` trece, `API_BASE` ajunge corect în `runtimeConfig.public.apiBase`
 al bundle-ului, iar build-ul servit răspunde 200 cu `apiBase` pointat spre backend.
@@ -237,7 +229,9 @@ devine obligatoriu, nu opțional, exact din motivul ăsta.
 **Rescrierea istoricului rupe clonele existente.** Repo-ul are un singur autor real, deci impactul
 e mic, dar trebuie anunțat înainte.
 
-**`api.itbridgeschool.com` arată spre o mașină care nu mai e a noastră.** Descoperit pe 1 septembrie
+**`api.itbridgeschool.com` arăta spre o mașină care nu mai era a noastră — rezolvat la lansare**:
+recordul arată acum spre instanța școlii, iar API-ul răspunde acolo. Cum a fost, fiindcă tiparul se
+repetă cu orice record rămas după un mediu oprit. Descoperit pe 1 septembrie
 2026, pornind de la un 404 raportat de Search Console. Faptele verificate: există un record **A**
 către `51.20.70.79`, care e un IP **EC2** (AWS, zona nordică); nu răspunde nimic acolo, nici pe 80
 nici pe 443; Google a primit totuși **404** de la el pe 1 iulie 2026, deci la un moment dat ceva a

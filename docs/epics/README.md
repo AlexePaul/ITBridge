@@ -24,17 +24,16 @@ spatele fiecărui ecran.
 
 ## Stare curentă
 
-Frontend pe Vercel — `itbridgeschool.com` din `release/prod`, `stage.itbridgeschool.com` din
-`release/stage`. Backendul rulează pe EC2, dar **numai pentru stage**:
-`api-stage.itbridgeschool.com`, cu deploy automat la fiecare push pe `release/stage`
-([E01](E01-infrastructura-medii.md) S4). Producția n-are backend, și nu din lipsă de instanță —
-`release/prod` poartă API-ul de dinainte de E08, deci acolo nu e nimic de deployat încă.
+Platforma e în producție din 28 decembrie 2026, din `release/prod`: site-ul public pe
+`itbridgeschool.com` și aplicația biroului pe `app.itbridgeschool.com`, pe Vercel, iar API-ul pe
+`api.itbridgeschool.com`, pe EC2 ([E01](E01-infrastructura-medii.md) S4). E singurul mediu: cel de
+stage a fost oprit, iar `release/stage` e branch-ul unde se adună munca. Unde epicurile spun „rulează pe
+stage", vorbesc despre toamna lui 2026.
 
-Pragul s-a mutat, deci: ce avea nevoie doar de „undeva unde rulează" se poate face acum, pe stage —
-[E18](E18-frontend-portal.md) S4 și S5, și [E14](E14-proiecte-elevi.md) S5, galeria părintelui; S3b
-de acolo e livrat și nu mai așteaptă decât pachetul ffmpeg pe instanță. Ce mai cere domeniul real
-rămâne blocat: backupul restaurat din [E04](E04-migrari-date.md) S4, vitrina publică din E14 S6 și
-pagina `/proba` din [E20](E20-palnie-inscriere.md) S2. Agentul din E14 are de acum unde să se conecteze.
+Ce mai rămâne nu e infrastructură: backupul restaurat o dată din [E04](E04-migrari-date.md) S4, pachetul
+ffmpeg pe instanță pentru miniaturile video din [E14](E14-proiecte-elevi.md) S3b, și deschiderea către
+familii — `/proba`, înregistrarea și textele juridice sunt parcate. Agentul din E14 are unde să se
+conecteze.
 Locația e dimensiune de primă clasă din [E08](E08-multi-locatie.md).
 
 Curățenia de infrastructură din E01 a intrat: aplicația nu mai rulează în Docker, `docker-compose.yml`
@@ -96,8 +95,7 @@ nicio prezență se adună într-un singur email către adresa școlii, iar în 
 marcat nu pleacă nimic. `apps/api` nu putea trimite nimic până atunci — Resend era doar în ruta
 Nitro a formularului de contact, care rulează pe Vercel și nu vede baza de date. Deci s-au construit
 `MailService` și tabelul `outbox`, cât a cerut jobul; **scheduler-ul rulează de la
-[E01](E01-infrastructura-medii.md) S4, dar deocamdată doar pe stage**, unde nu există cheie de
-trimitere — mesajele se scriu, nu pleacă.
+[E01](E01-infrastructura-medii.md) S4**; cât timp trimiterea e oprită, mesajele se scriu, nu pleacă.
 
 Tot aici s-au reparat două bug-uri mai vechi decât branch-ul, amândouă în calendarul părintelui.
 Prezența stătea într-un cookie: măsurat pe API-ul real, șapte ședințe înseamnă 11,7 KB de JSON și
@@ -296,8 +294,8 @@ scrie de la început că acele criterii de acceptanță rămân deschise până 
 ele să fie planificată, nu descoperită.
 
 Un lucru a atârnat de val 4 până la deploy: scheduler-ul din E17 S3 n-avea unde să ruleze continuu
-fără instanța din [E01](E01-infrastructura-medii.md) S4. Rulează acum, pe stage, într-un singur
-proces PM2 — coada se golește, dar fără cheie de trimitere, deci mesajele rămân în tabel.
+fără instanța din [E01](E01-infrastructura-medii.md) S4. Rulează acum, în producție, într-un singur
+proces PM2.
 
 **Val 4 — bani și livrare.** E15, E16, restul lui E17 (S4–S9) și E14. Aici se schimbă modelul de
 business, deci trebuie să existe deja plasa de siguranță din E03. [E16](E16-plati-fiscal.md) S6 și
@@ -355,7 +353,7 @@ acum singur, prin `TimetableHorizonJob`. Ce a ținut S5 și S7 pe loc — [E17](
 story rămas. Din S1 există `MailService` în `apps/api`, cu cheia și expeditorul lui, separate de ale
 formularului public; din S3, tabelul `outbox`, scrierea în tranzacția apelantului și scheduler-ul cu
 `FOR UPDATE SKIP LOCKED` și pauză crescătoare. **Scheduler-ul rulează de la
-[E01](E01-infrastructura-medii.md) S4, dar numai pe stage**, fixat pe un singur proces prin
+[E01](E01-infrastructura-medii.md) S4**, fixat pe un singur proces prin
 `instances: 1` și `exec_mode: 'fork'` în fișierul de ecosistem de pe instanță.
 
 Peste ele s-au livrat: șabloanele (S2), cu implicitele în cod și editările în bază; preferința de
@@ -371,11 +369,10 @@ există deja peste tot. Pragul la care se redeschide e scris în epic: când o f
 obicei mai mult de un mesaj pe zi. **Nu e muncă disponibilă; e o ușă închisă cu motiv.**
 
 Singurul destinatar de până acum e tot adresa școlii: **niciun mesaj nu a plecat încă spre un
-părinte** — pe stage nu există cheie de trimitere, deliberat.
+părinte**.
 
 [E01](E01-infrastructura-medii.md) și [E04](E04-migrari-date.md) sunt `în lucru`. La E01, S4 e
-livrat pentru stage și rămâne producția — **care nu mai e o problemă de infrastructură**, ci faptul
-că `release/prod` poartă API-ul de dinainte de E08. S6, curățarea de branch-uri, e făcută. La E04,
+în producție și rămâne de probat o repornire a instanței. S6, curățarea de branch-uri, e făcută. La E04,
 S2 s-a închis odată cu deploy-ul, care rulează migrările între build și `pm2 reload`; S4 are
 dump-urile zilnice, dar îi lipsește proba de restaurare, care e chiar acceptanța lui; S5 (retenția)
 așteaptă răspunsul contabilului despre cât se păstrează facturile.
@@ -384,8 +381,8 @@ așteaptă răspunsul contabilului despre cât se păstrează facturile.
 ce a rămas nu seamănă: la E18 e cod, la E19 nu e:
 
 - La **E18** sunt gata S1 (sistemul de design), S2 (`@nuxt/image` e instalat și cele patru locuri cu
-  imagini trec prin `<NuxtPicture>`), S3 (cele șapte pagini publice), S4 (portalul părintelui, pe un
-  API care rulează pe `stage.itbridgeschool.com`), S6 (accesibilitatea în CI — două porți, una pe
+  imagini trec prin `<NuxtPicture>`), S3 (cele șapte pagini publice), S4 (portalul părintelui, verificat pe
+  mediul de stage de atunci), S6 (accesibilitatea în CI — două porți, una pe
   paginile publice din sitemap și una pe toate ecranele din spatele autentificării) și S7
   (interfața profesorului, care fără rol separat e o vedere din zona de admin, nu o zonă a ei).
   **Rămâne S5**, uniformizarea zonei de admin, din care s-a livrat prima felie: nu mai sunt 25 de
@@ -396,7 +393,7 @@ ce a rămas nu seamănă: la E18 e cod, la E19 nu e:
   per adresă. Pentru căutările locale contează mai mult decât orice a rămas în repo.
 
 Ordinea firească era [E01](E01-infrastructura-medii.md) S4 înaintea verificării lui E18 S4 — un
-portal fără API nu se poate termina. Condiția s-a îndeplinit odată cu deploy-ul de stage, iar S4 s-a
+portal fără API nu se poate termina. Condiția s-a îndeplinit odată cu primul deploy, iar S4 s-a
 închis după aceea. Din story-urile rămase, **singurul care e muncă de scris azi e E18 S5** — restul
 uniformizării de admin. Restul așteaptă un om sau o hotărâre, nu un commit: proba de restaurare din
 [E04](E04-migrari-date.md) S4, retenția facturilor din S5, profilurile Google Business din
@@ -451,8 +448,8 @@ Consemnate aici ca să nu fie relitigate în fiecare epic. Fiecare e detaliată,
 | S3 pentru fișiere, fără chei statice | IAM instance role în loc de `AWS_ACCESS_KEY_ID`.                                                                                              | [E07](E07-securitate-gdpr.md)       |
 | Frontend pe Vercel                   | Rămâne.                                                                                                                                       | [E01](E01-infrastructura-medii.md)  |
 | pnpm workspaces plus Turborepo       | Lockfile unic. `pnpm dev` pornește ambele; `dev:api` și `dev:web` separat.                                                                    | [E02](E02-monorepo-tooling.md)      |
-| Fără date de producție de păstrat    | Baza se reconstruiește de la zero. Simplifică mult E04, E11 și E12.                                                                           | [E04](E04-migrari-date.md)          |
-| Joburi de fundal                     | Tabel outbox în Postgres, cu scheduler în procesul API. Fără Redis, fără BullMQ. Rulează pe stage de la E01 S4, într-un singur proces.        | [E17](E17-comunicare-notificari.md) |
+| Fără date de producție de păstrat    | Până la lansarea din 28 decembrie 2026. De atunci există o bază de producție, iar migrările rulează peste ea.                                 | [E04](E04-migrari-date.md)          |
+| Joburi de fundal                     | Tabel outbox în Postgres, cu scheduler în procesul API. Fără Redis, fără BullMQ. Rulează în producție de la E01 S4, într-un singur proces.    | [E17](E17-comunicare-notificari.md) |
 | O sală per locație, 10 locuri        | Valoare implicită, nu regulă: numărul de locuri, numele și starea fiecărei săli se editează din `/admin/locations`, fără migrare și fără cod. | [E08](E08-multi-locatie.md)         |
 
 ### Model de business

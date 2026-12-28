@@ -11,13 +11,13 @@ Pentru context de arhitectură și capcane, vezi [CLAUDE.md](CLAUDE.md). Pentru 
 
 Monorepo pnpm, orchestrat cu Turborepo.
 
-| Workspace                        | Ce e                                           | Port local | Producție                                                 |
-| -------------------------------- | ---------------------------------------------- | ---------- | --------------------------------------------------------- |
-| [apps/api](apps/api)             | NestJS 11, TypeORM, JWT, PDFKit, S3, sharp     | 3000       | EC2 — `api-stage.itbridgeschool.com`; producția, încă nu  |
-| [apps/web](apps/web)             | Nuxt 4, @nuxt/ui 4, Pinia, Tailwind            | 3001       | Vercel — `itbridgeschool.com`, `stage.itbridgeschool.com` |
-| [apps/agent](apps/agent)         | Agentul de încărcare: Node 22, fără dependențe | —          | un calculator Windows din biroul școlii                   |
-| [packages/types](packages/types) | Contractul API partajat de cele trei           | —          | —                                                         |
-| Postgres 17                      | `docker-compose.yml`                           | 5432       | pe instanța de backend                                    |
+| Workspace                        | Ce e                                           | Port local | Producție                                               |
+| -------------------------------- | ---------------------------------------------- | ---------- | ------------------------------------------------------- |
+| [apps/api](apps/api)             | NestJS 11, TypeORM, JWT, PDFKit, S3, sharp     | 3000       | EC2 — `api.itbridgeschool.com`                          |
+| [apps/web](apps/web)             | Nuxt 4, @nuxt/ui 4, Pinia, Tailwind            | 3001       | Vercel — `itbridgeschool.com`, `app.itbridgeschool.com` |
+| [apps/agent](apps/agent)         | Agentul de încărcare: Node 22, fără dependențe | —          | un calculator Windows din biroul școlii                 |
+| [packages/types](packages/types) | Contractul API partajat de cele trei           | —          | —                                                       |
+| Postgres 17                      | `docker-compose.yml`                           | 5432       | pe instanța de backend                                  |
 
 **Aplicația nu rulează în Docker.** Nici local, nici în producție. Docker e folosit exclusiv
 pentru infrastructura locală, adică Postgres și MinIO.
@@ -129,18 +129,19 @@ Variabilele de mediu, toate în `turbo.json` la `globalEnv`:
 | `SITE_URL`       | **nesetată**         | Domeniul din care se construiesc canonical, `og:url`, `sitemap.xml`, `robots.txt` și `@id`-urile din JSON-LD. Nesetată, `nuxt.config.ts` cade pe domeniul real. O valoare de localhost aici scoate tot site-ul din index. Se setează doar dacă se schimbă domeniul. |
 
 **Backend, pe EC2.** O singură instanță în `eu-north-1`, cu Postgres 17 pe aceeași mașină, PM2
-pentru proces și Caddy pentru TLS. Producția e la
-`api.itbridgeschool.com`; până e pregătită instanța, pe ea rulează ultima versiune de stage.
+pentru proces și Caddy pentru TLS. Răspunde la `api.itbridgeschool.com` și e singurul backend al
+școlii: un mediu de stage nu mai există din decembrie 2026.
 
-**Deploy-ul e un push pe `release/prod`**, și numai acolo; `release/stage` nu mai deployează API-ul. `.github/workflows/deploy.yml` cheamă `ci.yml` prin
+**Deploy-ul e un push pe `release/prod`**, și numai acolo. Munca se adună prin PR-uri în
+`release/stage`, care nu deployează nimic, și trece în producție printr-un merge. `.github/workflows/deploy.yml` cheamă `ci.yml` prin
 `workflow_call`, deci verificările și deploy-ul sunt o singură rulare și nimic nu pleacă pe un commit
 roșu. Nicio cheie AWS nu e stocată în GitHub: workflow-ul schimbă un token OIDC pe un rol de o oră și
 trimite comanda prin SSM, deci instanța n-are niciun port deschis pentru deploy și nu există cheie
 SSH. Pe instanță, `fetch-env.sh` regenerează `/etc/itbridge/prod.env` din SSM Parameter Store, apoi
 `deploy.sh` construiește, rulează migrările și dă `pm2 reload`. La final, workflow-ul cere `/ready`.
 
-Jobul de deploy așteaptă variabila de repository `PROD_API_DEPLOY=enabled`, pusă după ce instanța e
-pregătită — vezi [docs/lansare-platforma.md](docs/lansare-platforma.md), pasul 6.
+Jobul de deploy cere variabila de repository `PROD_API_DEPLOY=enabled`; scoasă, un push rulează doar
+verificările — vezi [docs/lansare-platforma.md](docs/lansare-platforma.md), pasul 6.
 
 Scripturile de pe instanță (`ecosystem.config.js`, `deploy.sh`, `fetch-env.sh`, `backup.sh`) stau în
 `/srv/itbridge/`, nu în repo.
@@ -148,9 +149,9 @@ Scripturile de pe instanță (`ecosystem.config.js`, `deploy.sh`, `fetch-env.sh`
 Consecința pentru site: **partea publică funcționează întreagă și fără backend.** Cele șapte pagini
 publice vechi, cele șase de sub `/cursuri/`, formularul de contact (care merge prin Resend, dintr-o
 rută Nitro de pe Vercel), `robots.txt`,
-`sitemap.xml`, `llms.txt` și datele structurate nu ating `API_BASE`. De asta `itbridgeschool.com` stă
-în producție deși API-ul de producție nu există. Ce depinde de backend — portalul părintelui și zona
-de admin — se verifică pe `stage.itbridgeschool.com`. Vezi „Stare cunoscută” mai jos.
+`sitemap.xml`, `llms.txt` și datele structurate nu ating `API_BASE`, deci un API căzut nu ia site-ul cu
+el. Zona de admin stă pe `app.itbridgeschool.com` (`APP_HOST`); portalul părintelui așteaptă deschiderea
+către familii. Ce depinde de backend se verifică înainte de merge local, pe date de seed. Vezi „Stare cunoscută” mai jos.
 
 ## Schema bazei de date
 
@@ -177,32 +178,20 @@ săptămânal, unsprezece părinți (unii fără cont, ca fluxul de legare ulter
 paisprezece copii (inclusiv o familie cu trei, ca bug-ul de preț să fie reproductibil de mână),
 prezențe pe două luni în urmă și facturi în toate stările. Șterge tot înainte, deci e idempotent.
 
-### Seed pe staging
+### Seed în afara laptopului
 
-Aceeași comandă poate popula și baza de staging, ca ecranele să aibă ce arăta la testare:
-
-```bash
-cp .env.stage.example .env.stage   # completează-l; e gitignorat
-pnpm seed:stage
-```
-
-Nu e aceeași treabă ca seed-ul local, și seed-ul refuză să se poarte ca și cum ar fi. Două
-condiții, amândouă refuzuri, nu avertismente:
+Producția nu se populează niciodată: seed-ul **șterge tot** înainte să scrie și refuză
+`NODE_ENV=production` fără nicio excepție. Pe orice altă bază care nu e a laptopului cere două lucruri,
+amândouă refuzuri, nu avertismente:
 
 - **`SEED_ALLOW_NON_LOCAL` numește baza de date**, nu spune „da". Un `=1` ar rămâne în fișierul de
-  mediu al staging-ului pentru totdeauna, iar de acolo încolo autorizează orice scrie `DB_NAME` luna
-  viitoare — inclusiv o bază de producție nimerită dintr-o greșeală de tastare.
+  mediu pentru totdeauna, iar de acolo încolo autorizează orice scrie `DB_NAME` luna viitoare.
 - **`SEED_PASSWORD` e obligatorie.** Local, parola e `parola123`, scrisă în repo și în README-ul
   ăsta; pe un host la care ajunge oricine știe numele, aia e un cont de admin publicat. Nu există
   implicit, iar seed-ul **nu o afișează înapoi** — ar ajunge în logul care a capturat rularea.
 
-Și o a treia, care te apără de tine: `pnpm seed:stage` **refuză o bază locală**. `dotenv -e
-.env.stage` nu dă eroare când fișierul lipsește — încarcă nimic —, iar aplicația cade atunci pe
-`localhost`, deci comanda ți-ar șterge baza de dezvoltare în timp ce te uiți la staging să se umple.
-Dacă vezi refuzul ăsta, `.env.stage` lipsește sau e pe jumătate completat.
-
-Restul e la fel: șterge tot înainte, deci nu e aditiv și nu se poate anula — ce a tastat cineva în
-staging dispare. Fără S3 configurat, facturile rămân fără PDF și atât; seed-ul spune ce a sărit.
+`pnpm seed:stage` și `.env.stage.example` au rămas din mediul de stage, oprit în decembrie 2026, și nu
+mai au ce popula.
 
 ## Testare
 
@@ -237,9 +226,9 @@ declarate în `PUBLIC_PAGES`, fotografiile, SEO și datele structurate — e fă
 producție așa cum e ([E18](docs/epics/E18-frontend-portal.md) S1 și S3,
 [E19](docs/epics/E19-seo-geo.md) S1, S2, S3 și S7). Ce **nu** e făcut, și e explicit muncă viitoare:
 
-- **Cablarea la backend, în producție.** Pe stage e cablată: `stage.itbridgeschool.com` vorbește cu
-  `api-stage.itbridgeschool.com`, pe date de seed. Pe `itbridgeschool.com` nu, fiindcă acolo nu
-  rulează niciun API — paginile de după login există și compilează, dar datele nu vin de nicăieri.
+- **Deschiderea către familii.** Platforma a intrat în producție pe 28 decembrie 2026 ca unealtă a
+  biroului: înregistrarea, paginile de cont ale unui părinte, `/proba` și textele juridice sunt scrise,
+  dar parcate (`apps/web/shared/parked-pages.ts`) și răspund 404.
 - **Zona de admin.** Ecranele n-au fost rescrise pe noul sistem de design; jumătatea de componente
   a lui E18 S5 e făcută, iar din migrarea propriu-zisă (S5b) e făcută prima felie — meniul grupat și
   trei ecrane. Restul rămâne.
@@ -247,9 +236,8 @@ producție așa cum e ([E18](docs/epics/E18-frontend-portal.md) S1 și S3,
   paginile publice, în ambele teme; ce e după login a fost verificat doar manual.
 
 **Portalul părintelui a fost rescris** pe sistemul de design (E18 S4): cinci ecrane plus cele trei de
-intrare în cont, pe un layout propriu, cu comutatorul de copil care se păstrează între pagini. De la
-[E01](docs/epics/E01-infrastructura-medii.md) S4 se poate și **umbla** pe el, pe stage — dar tot pe
-date de seed: nicio familie reală n-a folosit încă nimic din platformă.
+intrare în cont, pe un layout propriu, cu comutatorul de copil care se păstrează între pagini. Se poate
+umbla pe el local, pe date de seed; în producție, familiile n-au încă pe unde să-și facă cont.
 
 Niciun `it.failing` nu mai e viu în repo: bug-urile de preț pe care le documentau sunt reparate și
 testele au devenit teste de regresie. Regula, și sursa de adevăr pentru orice discuție despre
