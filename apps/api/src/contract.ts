@@ -43,6 +43,7 @@ import type { Location } from './entities/location.entity';
 import type { Room } from './entities/room.entity';
 import type { Attendance } from './entities/attendance.entity';
 import type { ClassSession } from './entities/class-session.entity';
+import type { ClassAnnouncement } from './modules/class-session/class-announcement.service';
 import type { RescheduleWindowsResult } from './modules/class-session/reschedule.service';
 import type { Invoice, InvoiceFiscalStatus } from './entities/invoice.entity';
 import type { AutoInvoicingStatus } from './modules/invoice/auto-invoicing.service';
@@ -184,6 +185,7 @@ type _WeekdayBack = Check<Weekday, Wire.Weekday>;
 // `extends` holds between them however identical the values are.
 type _AttendanceType = Check<Wire.AttendanceType, `${AttendanceType}`>;
 type _AttendanceTypeBack = Check<`${AttendanceType}`, Wire.AttendanceType>;
+type _ClassAnnouncement = Check<Wire.ClassAnnouncement, Serialized<ClassAnnouncement>>;
 type _ClassSessionStatus = Check<Wire.ClassSessionStatus, `${ClassSessionStatus}`>;
 type _ClassSessionStatusBack = Check<`${ClassSessionStatus}`, Wire.ClassSessionStatus>;
 type _Role = Check<Wire.Role, Role>;

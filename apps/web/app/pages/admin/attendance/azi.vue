@@ -586,11 +586,8 @@ const cancelClass = async () => {
   try {
     await classSessionsApi.cancelSession(session.id, { reason });
     cancelOpen.value = false;
-    success(
-      "Ora a fost anulată.",
-      "Părinții cu email sunt anunțați. Celorlalți scrie-le pe WhatsApp."
-    );
-    await navigateTo("/admin/dashboard");
+    success("Ora a fost anulată");
+    await navigateTo(`/admin/orar/anunta/${session.id}`);
   } catch (err: unknown) {
     error(apiErrorMessage(err, "Nu am putut anula ora."));
   } finally {

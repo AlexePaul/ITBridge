@@ -433,6 +433,14 @@ Pagina: `apps/web/app/pages/admin/orar/index.vue`
 | `PUT /class-sessions/:id/reinstate` | `ClassSessionController.reinstateSession` în `apps/api/src/modules/class-session/class-session.controller.ts` | `ClassSessionService.reinstateSession` în `apps/api/src/modules/class-session/class-session.service.ts` |
 | `PUT /class-sessions/:id/vacation` | `ClassSessionController.setVacation` în `apps/api/src/modules/class-session/class-session.controller.ts` | `ClassSessionService.setVacation` în `apps/api/src/modules/class-session/class-session.service.ts` |
 
+### `/admin/orar/anunta/:id` — Anunță pe WhatsApp
+
+Pagina: `apps/web/app/pages/admin/orar/anunta/[id].vue`
+
+| Cerere | Răspunde | Serviciile |
+| --- | --- | --- |
+| `GET /class-sessions/:id/announcement` | `ClassSessionController.announcement` în `apps/api/src/modules/class-session/class-session.controller.ts` | `ClassAnnouncementService.latestFor` în `apps/api/src/modules/class-session/class-announcement.service.ts` |
+
 ### `/admin/payments` — Gestionarea Plăților
 
 Pagina: `apps/web/app/pages/admin/payments/index.vue`
