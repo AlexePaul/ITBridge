@@ -3,7 +3,7 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "build": "nuxt build",
+    "build": "nuxt build && node scripts/wait-for-api.mjs",
     "dev": "nuxt dev --port 3001",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
@@ -27,6 +27,7 @@
     "@pinia/nuxt": "^0.11.3",
     "markdown-it": "^14.3.1",
     "nuxt": "^4.2.2",
+    "pdfjs-dist": "^6.5.438",
     "pinia": "^3.0.4",
     "vue": "^3.5.26",
     "vue-router": "^4.6.4",

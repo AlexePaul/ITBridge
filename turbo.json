@@ -71,7 +71,11 @@
       // Vercel preset, which writes there instead of to `.output`. Left undeclared, a cache hit
       // restores nothing at that path while turbo replays the build log as if it had — and the
       // deploy then fails with "No Output Directory found", having seemingly just built fine.
-      "outputs": ["dist/**", ".output/**", ".vercel/output/**"]
+      "outputs": ["dist/**", ".output/**", ".vercel/output/**"],
+      // Which commit the site's production build waits for the API to run (`wait-for-api.mjs`).
+      // Passed through rather than declared in `globalEnv`: there it would be part of every task's
+      // hash, and each commit would miss the whole cache.
+      "passThroughEnv": ["VERCEL_GIT_COMMIT_SHA"]
     },
     "typecheck": {
       "dependsOn": ["^build"]

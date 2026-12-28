@@ -66,7 +66,7 @@ export function fiscalStateAtIssue(
 /**
  * Whether an invoice's document is the platform's own PDF, drawn from the row — E15/S6.
  *
- * Asked at download time, not at issue: the PDF is drawn on the first download and kept, so issuing
+ * Asked at download time, not at issue: the PDF is drawn on every download, so issuing
  * a month is database work only. The answer follows what issuing used to decide once and for all:
  *
  *  - no fiscal state, or a draft — the platform's document, since there is no other;
@@ -80,4 +80,14 @@ export function servesLocalPdf(fiscalStatus: InvoiceFiscalStatus | null, mode: S
     if (fiscalStatus === null || fiscalStatus === InvoiceFiscalStatus.DRAFT) return true;
     if (FISCAL_DOCUMENT_MAY_EXIST.includes(fiscalStatus)) return false;
     return mode !== 'live';
+}
+
+/**
+ * Whether the platform's drawing only stands in for a SmartBill document: the invoice went to
+ * SmartBill, or is on its way there, as a draft. SmartBill's API gives a PDF only by series and
+ * number, and a draft has neither, so the drawing is all there is and says it is a test.
+ */
+export function isTestDocument(fiscalStatus: InvoiceFiscalStatus | null, mode: SmartBillMode): boolean {
+    if (fiscalStatus === InvoiceFiscalStatus.DRAFT) return true;
+    return fiscalStatus !== null && mode === 'draft' && servesLocalPdf(fiscalStatus, mode);
 }

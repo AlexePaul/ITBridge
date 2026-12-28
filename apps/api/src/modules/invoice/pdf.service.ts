@@ -7,11 +7,16 @@ import { Discount } from 'src/entities/discount.entity';
 import { Invoice } from 'src/entities/invoice.entity';
 import { describeDiscount } from 'src/modules/smartbill/smartbill.rules';
 import { toIsoDate } from 'src/modules/class-session/class-session.dates';
+import { smartBillMode } from 'src/modules/smartbill/smartbill.config';
+import { isTestDocument } from './fiscal-issuing.rules';
 import { discountsInInvoice } from './invoice-discounts';
 import { PAYMENT_TERM_DAYS, dueDateFor } from './arrears.rules';
 import { romanianMonth } from './money-words';
 import { officeAddress } from 'src/modules/mail/office-address';
 import { formatIban, schoolIdentity, type SchoolIdentity } from './school-identity';
+
+/** Printed on the drawing that stands in for a SmartBill draft (`isTestDocument`). */
+const TEST_DOCUMENT_NOTE = 'CIORNĂ DE TEST. Nu este o factură. Factura reală vine din SmartBill.';
 
 /** One line on the invoice table. There is one: the month, at the amount the family owes. */
 interface InvoiceLine {
@@ -27,7 +32,7 @@ export class PdfService {
     constructor(@InjectRepository(Discount) private discountRepository: Repository<Discount>) {}
 
     /**
-     * The platform's own invoice document — drawn on its first download since E15/S6, so everything
+     * The platform's own invoice document — drawn when it is downloaded since E15/S6, so everything
      * printed comes from the row and never from the moment of drawing.
      *
      * **Shaped like SmartBill's**, the document it stands in for until `live` (E15/S7): one line, at
@@ -86,6 +91,14 @@ export class PdfService {
                 doc.text(line, 200, 50 + index * 15, { align: 'right' });
             });
             doc.moveDown();
+
+            // In the gap between the header and the title, across the page: the first thing read on a
+            // document that is not the invoice.
+            if (isTestDocument(invoice.fiscalStatus, smartBillMode())) {
+                doc.rect(50, 125, 500, 26).fill('#fbe3c0');
+                doc.fillColor('#7a3b00').font('Roboto-Bold').fontSize(10).text(TEST_DOCUMENT_NOTE, 50, 132, { width: 500, align: 'center' });
+                doc.font('Roboto');
+            }
 
             // Customer Information
             doc.fillColor('#444444').fontSize(20).text('Factură', 50, 160);

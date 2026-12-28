@@ -269,7 +269,7 @@ indexul e acolo pentru doi admini care apasă în aceeași secundă.
 **Proba ocupă un loc, dar nu se facturează.** Orice număr de „locuri ocupate" e `TRIAL` plus
 `ACTIVE`, niciodată doar al doilea — un copil la probă stă pe un scaun, la un calculator, în aceeași
 sală (D7). Numără-le prin `EnrollmentService.occupancyOf`, nu din lungimea listei de copii afișate:
-lista nu conține probele, deci un număr calculat din ea spune că o grupă plină mai are loc.
+lista poate fi mai veche decât locurile, iar diferența dintre ele se citea drept „1 probă programată".
 
 **Iar un loc oferit listei de așteptare nu e liber** (revizuirea din 25 septembrie 2026). Cele 48 de
 ore în care familia are de răspuns, niciun număr nu-l vedea: formularul public îl vindea ca probă,
@@ -1196,8 +1196,8 @@ când pleacă spre API.
 **Poarta autentificată pică acum și pe o eroare scrisă în consola browserului**, nu doar pe axe —
 `check-a11y-auth.mjs`. Amândouă defectele de mai sus erau vizibile exact acolo și nicăieri altundeva:
 nu se văd într-o captură de ecran, nu pică niciun test pe date și nu le vede axe. Cererile picate
-sunt excluse dinadins: job-ul ăla n-are stocare de obiecte, deci ecranul de PDF răspunde 500 acolo
-pentru totdeauna, iar un ecran rămas fără date e deja prins de verificarea de „se încarcă". **Și
+sunt excluse dinadins: job-ul ăla n-are stocare de obiecte, deci ce citește un fișier de acolo
+răspunde cu eroare pentru totdeauna, iar un ecran rămas fără date e deja prins de verificarea de „se încarcă". **Și
 citește, tot autentificat, fiecare pagină publică din sitemap** — singurul loc în care le vede
 cineva așa: celelalte trei gărzi publice vizitează anonim, deci bara de navigare de mai sus le-a
 trecut pe toate. Rulată pe build-ul de dinainte de reparație, verificarea a picat pe toate cele
@@ -2813,10 +2813,11 @@ da. Zilele dintre capete se facturează ca până acum, cu sau fără catalog, i
 rânduri — copil scos și pus la loc în aceeași zi — se facturează o dată. `membersOn` citește ziua de
 final ca plecată, ca registrul.
 
-**Emiterea nu desenează nimic; PDF-ul platformei se desenează la prima descărcare** (E15 S6). În
+**Emiterea nu desenează nimic; PDF-ul platformei se desenează la descărcare** (E15 S6). În
 `off` și `draft`, fiecare familie era un PDF desenat cu PDFKit și urcat în bucket cu tranzacția
 deschisă — 100 de familii în 8,2 s, iar o stocare picată dădea înapoi toată luna; acum emiterea e
-numai scriere în bază (0,38 s), iar `getInvoicePdf` desenează din rând și păstrează la aceeași cheie.
+numai scriere în bază (0,38 s), iar `getInvoicePdf` desenează din rând, la fiecare descărcare, și nu
+păstrează nimic.
 Cine primește desen o spune `servesLocalPdf` din `fiscal-issuing.rules.ts`, la descărcare, nu la
 emitere. Trei lucruri de ținut minte:
 
@@ -2825,8 +2826,15 @@ emitere. Trei lucruri de ținut minte:
   `dueDateFor`, aceeași din care numără restanțele.
 - **Pe document stau furnizorul și familia ca pe documentul SmartBill**: firma din setări (`SCHOOL_*`,
   cu IBAN-ul), iar familia cu numele și adresa, fără email — `supplierLines` din `pdf.service.ts`.
-- **O editare a sumei sau a datei aruncă desenul păstrat, iar ștergerea îl ia cu ea**, după commit și
-  fără ca un eșec de stocare să strice ceva: rândul e evidența, PDF-ul doar un desen al lui.
+- **La cheia din bucket stă numai PDF-ul SmartBill** (28 decembrie 2026). Desenul se păstra la aceeași
+  cheie, deci o factură emisă de-adevăratelea al cărei PDF întârzia era servită cu desenul platformei.
+- **Un desen în locul unei ciorne spune că e un test** (`isTestDocument`): banda de pe PDF, nota din
+  `/admin/invoices/:id/pdf` și `isTest` pe pagina publică. SmartBill dă PDF doar după serie și număr,
+  iar o ciornă n-are niciuna.
+- **Un PDF nu se arată într-un `<iframe>`**: iPhone-ul nu-l desenează acolo, iar aplicația instalată
+  arăta o casetă albă. `PdfView` îl desenează cu pdf.js, același cod pe orice dispozitiv, și pe pagina
+  publică a facturii, unde se cere abia când cititorul ajunge la el; iar
+  `savePdf` îl dă pe telefon prin foaia de partajare, fiindcă aplicația instalată n-are descărcări.
 - **Cheia numește rândul, nu id-ul** (`invoicePdfKey`: luna, id-ul și `Invoice.createdAt`; testarea
   din 27 septembrie 2026). Un id revine — `pnpm seed` golește tabelele, nu și bucket-ul, iar o
   restaurare din backup dă înapoi secvența —, iar factura emisă apoi cu același id găsea desenul celei
@@ -2975,6 +2983,16 @@ porni pe un commit roșu — și apoi:
 6. workflow-ul verifică la final `/ready`, nu `/health`: `/ready` atinge Postgres și S3, deci prinde
    un proces pornit lângă o bază la care migrarea n-a ajuns.
 
+**Site-ul de producție așteaptă API-ul** (28 decembrie 2026). Vercel publica site-ul nou în două minute,
+iar API-ul ajungea la același commit în opt-douăsprezece, deci la fiecare lansare ecranele noi cereau
+rute pe care serverul nu le avea încă: „Nu am găsit ce ai cerut", ecran după ecran. Acum build-ul de
+producție se termină cu `apps/web/scripts/wait-for-api.mjs`, care întreabă `/health` până răspunde cu
+commit-ul lui (`commit`), cel mult 25 de minute, și nu pică niciodată build-ul. Trei urmări: **o rută
+ștearsă din API dispare cu un minut-două înaintea site-ului care n-o mai cere**, nu invers; o aplicație
+lăsată deschisă trece singură pe versiunea nouă la următoarea navigare (`07.new-version.client.ts`), fără
+să piardă un formular; iar un 404 al adresei, nu al unui rând, spune că aplicația se actualizează
+(`apiErrorMessage`).
+
 **O unealtă de operator din `scripts/` se scrie în Node, nu în bash** (noiembrie 2026).
 `scripts/secrets.mjs` a fost `secrets.sh` și cerea bash, AWS CLI și jq pe **același** PATH — iar pe
 Windows ăla e PATH-ul lui Git Bash, nu al shell-ului din care au fost instalate uneltele. Deci
@@ -3019,6 +3037,11 @@ deploy-ul și lasă versiunea veche să servească, ca verificarea lui `dist/mai
 **`ecosystem.config.js`, `deploy.sh`, `fetch-env.sh` și `backup.sh` nu sunt în repo.** Stau în
 `/srv/itbridge/` pe instanță. Dacă le cauți aici și nu le găsești, acolo sunt. Backup-ul e un
 `pg_dump` zilnic la 03:15 către S3.
+
+**Că backup-ul se restaurează o verifică `scripts/check-backup.sh`, în fiecare dimineață**, prin
+workflow-ul „Backup check": ia cel mai nou dump din S3, îl restaurează într-o bază temporară, o compară
+cu producția și o șterge, iar la eșec deschide un issue. GitHub rulează un `schedule` numai de pe
+`release/prod`. Scriptul nu tipărește nimic despre date: logurile sunt publice.
 
 `docker-compose.yml` conține Postgres și MinIO — infrastructura, și numai ea. Aplicația rulează
 direct pe Node, local și în producție. Nu adăuga servicii de aplicație acolo.
@@ -3085,7 +3108,7 @@ cel public:
 
 - **Are nevoie de bază de date, seed și un API care răspunde**, fiindcă un ecran fără date pe el nu e
   ecranul pe care îl folosește cineva. De asta e job separat în CI, cu Postgres al lui — MinIO nu,
-  `seedInvoicePdfs` întreabă dacă S3 e accesibil și sare când nu e.
+  `seedProjects` întreabă dacă S3 e accesibil și sare peste fișiere când nu e.
 - **Originea trebuie trecută în `CORS_ORIGINS`.** Scriptul servește build-ul pe `127.0.0.1:3124`, iar
   fără linia aia browserul refuză fiecare cerere înainte ca API-ul s-o audă: nu apare nimic în logul
   lui, iar simptomul arată exact ca o parolă greșită. Scriptul întreabă întâi, cu un singur OPTIONS,

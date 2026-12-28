@@ -24,6 +24,8 @@ describe('Health and rate limiting (e2e)', () => {
     describe('/health', () => {
         it('answers without a token', async () => {
             const res = await request(app.getHttpServer()).get('/health').expect(200);
+            // The site's production build waits for this value (`apps/web/scripts/wait-for-api.mjs`).
+            expect(res.body).toHaveProperty('commit');
 
             expect(res.body.status).toBe('ok');
         });

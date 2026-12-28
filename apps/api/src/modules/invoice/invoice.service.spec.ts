@@ -314,7 +314,7 @@ describe('InvoiceService', () => {
         });
 
         // E15/S6: a hundred parents used to be a hundred renders and uploads inside one open
-        // transaction. The document is drawn on its first download instead.
+        // transaction. The document is drawn when it is downloaded instead.
         it('draws no PDF and touches no storage while issuing', async () => {
             setUpHappyPath();
             const pdf = (service as unknown as { pdfService: { generateInvoicePdf: jest.Mock } }).pdfService;
@@ -1043,7 +1043,7 @@ describe('InvoiceService', () => {
         });
 
         // E15/S6: issuing is database work only, in every mode. The platform's PDF is drawn on its
-        // first download; SmartBill's document is the queue's.
+        // download; SmartBill's document is the queue's.
         it("queues nothing in 'off', and draws nothing while issuing", async () => {
             const result = await service.issueFromSessions(october, ACTOR);
 
@@ -1052,7 +1052,7 @@ describe('InvoiceService', () => {
             expect(s3.putObject).not.toHaveBeenCalled();
         });
 
-        it("queues the invoice in 'draft', drawing nothing yet — the first download does", async () => {
+        it("queues the invoice in 'draft', drawing nothing yet — the download does", async () => {
             process.env.SMARTBILL_MODE = 'draft';
 
             const result = await service.issueFromSessions(october, ACTOR);
@@ -1134,7 +1134,7 @@ describe('InvoiceService', () => {
             await service.deleteInvoice(1, ACTOR);
 
             expect(transactionManager.delete).toHaveBeenCalledWith(Invoice, 1);
-            // E15/S6: the kept drawing goes with its row.
+            // A drawing an older version kept goes with its row.
             expect(s3.deleteObject).toHaveBeenCalledWith(PDF_KEY);
         });
 
@@ -1164,10 +1164,10 @@ describe('InvoiceService', () => {
     });
 
     /**
-     * E15/S6 — the platform's PDF is drawn from the row on its first download and kept, and a kept
-     * drawing of figures the row no longer holds is dropped.
+     * E15/S6 — the platform's PDF is drawn from the row on every download and never kept: kept, it
+     * sat where SmartBill's belongs and was served in its place.
      */
-    describe('the platform PDF, drawn on first download', () => {
+    describe('the platform PDF', () => {
         const invoice = {
             id: 1,
             amount: 350,
@@ -1175,68 +1175,38 @@ describe('InvoiceService', () => {
             dateIssued: '2026-11-01',
             monthIssued: '2026-10',
             createdAt: CREATED_AT,
-            fiscalStatus: null,
+            fiscalStatus: null as InvoiceFiscalStatus | null,
         };
         let pdf: { generateInvoicePdf: jest.Mock };
 
         beforeEach(() => {
             pdf = (service as unknown as { pdfService: { generateInvoicePdf: jest.Mock } }).pdfService;
             pdf.generateInvoicePdf.mockResolvedValue(Buffer.from('%PDF drawn'));
-            s3.downloadFile.mockRejectedValue(new ObjectNotFoundError(PDF_KEY));
+            // Whatever an older version left in the bucket.
+            s3.downloadFile.mockResolvedValue(Buffer.from('%PDF kept'));
         });
 
         afterEach(() => {
             delete process.env.SMARTBILL_MODE;
         });
 
-        it('draws it, keeps it, and hands it over', async () => {
-            invoiceRepo.createQueryBuilder!.mockReturnValue(createMockQueryBuilder({ one: { ...invoice } }));
-
-            await expect(service.getInvoicePdf(1, Role.ADMIN, 42)).resolves.toEqual(Buffer.from('%PDF drawn'));
-            expect(pdf.generateInvoicePdf).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }));
-            expect(s3.putObject).toHaveBeenCalledWith({ key: PDF_KEY, body: Buffer.from('%PDF drawn'), contentType: 'application/pdf' });
-        });
-
-        it('hands over the drawing even when keeping it fails — the row is the record', async () => {
-            invoiceRepo.createQueryBuilder!.mockReturnValue(createMockQueryBuilder({ one: { ...invoice } }));
-            s3.putObject.mockRejectedValue(new Error('storage down'));
-
-            await expect(service.getInvoicePdf(1, Role.ADMIN, 42)).resolves.toEqual(Buffer.from('%PDF drawn'));
-        });
-
-        it('serves the kept one without drawing again', async () => {
-            invoiceRepo.createQueryBuilder!.mockReturnValue(createMockQueryBuilder({ one: { ...invoice } }));
-            s3.downloadFile.mockResolvedValue(Buffer.from('%PDF kept'));
-
-            await expect(service.getInvoicePdf(1, Role.ADMIN, 42)).resolves.toEqual(Buffer.from('%PDF kept'));
-            expect(pdf.generateInvoicePdf).not.toHaveBeenCalled();
-        });
-
-        // Before E15/S6 the family had a PDF from the moment of issue in `draft`; it still does.
-        it("draws one for an invoice still on its way to SmartBill in 'draft'", async () => {
+        it.each([null, InvoiceFiscalStatus.DRAFT, InvoiceFiscalStatus.PENDING])('is drawn from the row and not kept (%s)', async (fiscalStatus) => {
             process.env.SMARTBILL_MODE = 'draft';
+            invoiceRepo.createQueryBuilder!.mockReturnValue(createMockQueryBuilder({ one: { ...invoice, fiscalStatus } }));
+
+            await expect(service.getInvoicePdf(1, Role.ADMIN, 42)).resolves.toEqual(Buffer.from('%PDF drawn'));
+            expect(s3.downloadFile).not.toHaveBeenCalled();
+            expect(s3.putObject).not.toHaveBeenCalled();
+        });
+
+        it('never stands in for a fiscal one that is on its way', async () => {
+            process.env.SMARTBILL_MODE = 'live';
             invoiceRepo.createQueryBuilder!.mockReturnValue(createMockQueryBuilder({ one: { ...invoice, fiscalStatus: InvoiceFiscalStatus.PENDING } }));
 
-            await expect(service.getInvoicePdf(1, Role.ADMIN, 42)).resolves.toEqual(Buffer.from('%PDF drawn'));
-        });
-
-        it('drops the kept drawing when the amount or the date changes', async () => {
-            invoiceRepo.findOne!.mockResolvedValue({ ...invoice });
-            transactionManager.findOne.mockResolvedValue({ id: 1, fiscalStatus: null });
-
-            await service.updateInvoice(1, { amount: 300 }, ACTOR);
-            await service.updateInvoice(1, { dateIssued: '2026-11-03' }, ACTOR);
-
-            expect(s3.deleteObject).toHaveBeenCalledTimes(2);
-            expect(s3.deleteObject).toHaveBeenCalledWith(PDF_KEY);
-        });
-
-        it('keeps it when nothing printed moves', async () => {
-            invoiceRepo.findOne!.mockResolvedValue({ ...invoice });
-
-            await service.updateInvoice(1, {}, ACTOR);
-
-            expect(s3.deleteObject).not.toHaveBeenCalled();
+            await expect(service.getInvoicePdf(1, Role.ADMIN, 42)).rejects.toMatchObject({
+                response: expect.objectContaining({ error: 'FISCAL_INVOICE_NOT_ISSUED_YET' }),
+            });
+            expect(pdf.generateInvoicePdf).not.toHaveBeenCalled();
         });
     });
 

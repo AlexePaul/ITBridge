@@ -134,7 +134,7 @@ jobs:
   # The other half of E18/S6, and its own job for one reason: unlike the three checks above it
   # needs a database, a seed and an API that answers, because a screen with no data on it is not
   # the screen anybody uses. Postgres is here for the same reason it is in `e2e` below, and MinIO
-  # is deliberately absent — `seedInvoicePdfs` asks whether S3 is reachable and skips when it is
+  # is deliberately absent — `seedProjects` asks whether S3 is reachable and skips when it is
   # not, and no screen this check visits reads an object.
   a11y-auth:
     name: Accessibility (authenticated)
