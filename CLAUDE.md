@@ -2945,11 +2945,15 @@ porni pe un commit roșu — și apoi:
    raporta succes. Ce contează e că **nu e root**, nu numele: până în noiembrie 2026 era un user
    dedicat, `deploy`, mutat ca `pm2 ls` să meargă gol în shell-ul pe care îl are cineva care
    depanează. Un text mai vechi care spune `sudo -iu deploy` vorbește despre asta.
-4. `deploy.sh` face `install`, `build`, **se oprește dacă n-a ieșit `apps/api/dist/main.js`** —
+4. între ele, **copia de siguranță**: `scripts/backup-before-deploy.sh`, trimis odată cu comanda, face un
+   `pg_dump` pe instanță, în `/var/backups/itbridge/` (14 zile), îl citește înapoi întreg și verifică
+   fiecare tabelă. Dacă nu iese, lanțul se oprește și nicio migrare nu rulează. Nu e `backup.sh`: acela
+   sare peste un dump gol fără eroare, deci codul lui de ieșire nu dovedește nimic.
+5. `deploy.sh` face `install`, `build`, **se oprește dacă n-a ieșit `apps/api/dist/main.js`** —
    `deleteOutDir` golește `dist/` la început, deci un build întrerupt lasă procesul viu servind din
    memorie și rupe abia la următoarea repornire —, rulează `migration:run`, apoi `pm2 reload`, și
    așteaptă ca procesul să răspundă pe `/health`.
-5. workflow-ul verifică la final `/ready`, nu `/health`: `/ready` atinge Postgres și S3, deci prinde
+6. workflow-ul verifică la final `/ready`, nu `/health`: `/ready` atinge Postgres și S3, deci prinde
    un proces pornit lângă o bază la care migrarea n-a ajuns.
 
 **O unealtă de operator din `scripts/` se scrie în Node, nu în bash** (noiembrie 2026).
@@ -2966,7 +2970,7 @@ sunt secrete: o valoare cu ghilimele, spații sau `;` ajunge ca ea însăși, ve
 **Aceiași pași se pot rula de pe laptop, cu `pnpm redeploy prod`** (`scripts/redeploy.sh`), pentru
 un deploy de reluat după ce cauza a fost reparată pe instanță — alternativa pe care o caută toată
 lumea e un commit gol, într-un branch al cărui istoric e evidența a ce s-a deployat. Trimite exact
-cele două comenzi ale workflow-ului, ca aceiași doi utilizatori. Două lucruri **nu** le face, și
+cele trei comenzi ale workflow-ului, ca aceiași doi utilizatori. Două lucruri **nu** le face, și
 amândouă sunt scrise în capul scriptului: nu deployează arborele tău de lucru, fiindcă `deploy.sh`
 face `git reset --hard origin/<branch>` ca la orice deploy, și nu rulează verificările — citește
 starea lor pe commit și se oprește pe una roșie, dar aia e o amintire că poarta e scoasă, nu poarta
