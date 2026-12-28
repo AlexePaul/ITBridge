@@ -4,6 +4,31 @@ import type { ApprovalStatus } from './user';
 
 export type ParentRelation = 'mother' | 'father' | 'other';
 
+/** The client a family is invoiced as, exactly as SmartBill has it. */
+export interface SmartBillClient {
+    name: string;
+    address: string;
+    /** `Sector 1`…`Sector 6` in Bucharest: e-Factura refuses the city alone. */
+    city: string;
+    county: string;
+}
+
+/** A family about to be invoiced, or already invoiced and waiting, with no SmartBill client. */
+export interface FamilyWithoutClient {
+    parentId: number;
+    name: string;
+    /** What the platform knows, to start the form from. */
+    suggested: SmartBillClient;
+}
+
+/** What a list pasted from SmartBill did. */
+export interface PastedClientsResult {
+    read: number;
+    linked: number;
+    /** Clients no family took, to choose from by hand. */
+    left: SmartBillClient[];
+}
+
 /**
  * Contact fields are nullable in `profile.entity.ts`. An admin can create a profile with nothing but
  * a first and last name, and `GET /users/without-profile` serves the later account linking.
@@ -33,6 +58,8 @@ export interface ProfileSummary {
     secondRelation?: ParentRelation | null;
     /** The second parent gets the school's messages; the main one stays the name on them. */
     messagesToSecond?: boolean;
+    /** `null` until the office links the family to its client in SmartBill. */
+    smartBillClient?: SmartBillClient | null;
     /**
      * Whether the family agreed to hear from the school beyond their own business — E17/S4.
      *

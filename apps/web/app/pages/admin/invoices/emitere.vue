@@ -13,6 +13,7 @@
     <div v-else-if="loading" class="py-12 text-center text-muted">Se încarcă…</div>
 
     <template v-else-if="worksheet">
+      <AdminSmartBillClients v-if="!worksheet.issuedElsewhere" />
       <p v-if="!worksheet.issuedElsewhere" class="text-sm text-muted">
         Săptămânile
         <strong>{{ formatDateKey(worksheet.from) }} – {{ formatDateKey(worksheet.to) }}</strong

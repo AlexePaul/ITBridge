@@ -23,6 +23,8 @@ export interface FamilyExport {
             relatie: string | null;
             primesteMesajele: boolean;
         } | null;
+        /** Cum apare familia pe facturile din SmartBill. */
+        clientSmartBill: { nume: string; adresa: string; localitate: string; judet: string } | null;
         acceptaComunicariComerciale: boolean;
         retrasaLa: string | null;
     };

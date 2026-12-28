@@ -236,6 +236,7 @@ Pagina: `apps/web/app/pages/admin/dashboard.vue`
 | `GET /invoices/automation` | `InvoiceController.automationStatus` în `apps/api/src/modules/invoice/invoice.controller.ts` | `AutoInvoicingService.status` în `apps/api/src/modules/invoice/auto-invoicing.service.ts` |
 | `GET /overview` | `OverviewController.overview` în `apps/api/src/modules/dashboard/overview.controller.ts` | `OverviewService.build` în `apps/api/src/modules/dashboard/overview.service.ts` |
 | `GET /push/key` | `PushController.key` în `apps/api/src/modules/push/push.controller.ts` | `PushService.publicKey` în `apps/api/src/modules/push/push.service.ts` |
+| `GET /smartbill-clients/missing` | `SmartBillClientController.missing` în `apps/api/src/modules/invoice/smartbill-client.controller.ts` | `SmartBillClientService.missing` în `apps/api/src/modules/invoice/smartbill-client.service.ts` |
 | `POST /push/subscribe` | `PushController.subscribe` în `apps/api/src/modules/push/push.controller.ts` | `PushService.subscribe` în `apps/api/src/modules/push/push.service.ts` |
 | `POST /push/unsubscribe` | `PushController.unsubscribe` în `apps/api/src/modules/push/push.controller.ts` | `PushService.unsubscribe` în `apps/api/src/modules/push/push.service.ts` |
 
@@ -329,7 +330,10 @@ Pagina: `apps/web/app/pages/admin/invoices/index.vue`
 | `GET /invoices/automation` | `InvoiceController.automationStatus` în `apps/api/src/modules/invoice/invoice.controller.ts` | `AutoInvoicingService.status` în `apps/api/src/modules/invoice/auto-invoicing.service.ts` |
 | `GET /invoices/months` | `InvoiceController.issuedMonths` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.issuedMonths` în `apps/api/src/modules/invoice/invoice.service.ts` |
 | `GET /reports/finance` | `ReportsController.financeReport` în `apps/api/src/modules/dashboard/reports.controller.ts` | `FinanceReportService.build` în `apps/api/src/modules/dashboard/finance-report.service.ts` |
+| `GET /smartbill-clients/missing` | `SmartBillClientController.missing` în `apps/api/src/modules/invoice/smartbill-client.controller.ts` | `SmartBillClientService.missing` în `apps/api/src/modules/invoice/smartbill-client.service.ts` |
+| `POST /smartbill-clients/paste` | `SmartBillClientController.paste` în `apps/api/src/modules/invoice/smartbill-client.controller.ts` | `SmartBillClientService.paste` în `apps/api/src/modules/invoice/smartbill-client.service.ts` |
 | `PUT /invoices/automation` | `InvoiceController.setAutomation` în `apps/api/src/modules/invoice/invoice.controller.ts` | `AutoInvoicingService.setEnabled` în `apps/api/src/modules/invoice/auto-invoicing.service.ts` |
+| `PUT /smartbill-clients/:parentId` | `SmartBillClientController.link` în `apps/api/src/modules/invoice/smartbill-client.controller.ts` | `SmartBillClientService.link` în `apps/api/src/modules/invoice/smartbill-client.service.ts` |
 
 ### `/admin/invoices/:invoiceId/pdf` — Factura PDF
 
@@ -360,9 +364,12 @@ Pagina: `apps/web/app/pages/admin/invoices/emitere.vue`
 | `DELETE /invoices/amounts/:monthIssued/:parentId` | `InvoiceController.clearAmount` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.setFamilyMonthAmount` în `apps/api/src/modules/invoice/invoice.service.ts` |
 | `DELETE /invoices/overrides/:monthIssued/:childId` | `InvoiceController.clearOverride` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.clearSessionCountOverride` în `apps/api/src/modules/invoice/invoice.service.ts` |
 | `GET /invoices/worksheet` | `InvoiceController.worksheet` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.getWorksheet` în `apps/api/src/modules/invoice/invoice.service.ts` |
+| `GET /smartbill-clients/missing` | `SmartBillClientController.missing` în `apps/api/src/modules/invoice/smartbill-client.controller.ts` | `SmartBillClientService.missing` în `apps/api/src/modules/invoice/smartbill-client.service.ts` |
 | `POST /invoices/issue` | `InvoiceController.issueFromSessions` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.issueFromSessions` în `apps/api/src/modules/invoice/invoice.service.ts` |
+| `POST /smartbill-clients/paste` | `SmartBillClientController.paste` în `apps/api/src/modules/invoice/smartbill-client.controller.ts` | `SmartBillClientService.paste` în `apps/api/src/modules/invoice/smartbill-client.service.ts` |
 | `PUT /invoices/amounts` | `InvoiceController.setAmount` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.setFamilyMonthAmount` în `apps/api/src/modules/invoice/invoice.service.ts` |
 | `PUT /invoices/overrides` | `InvoiceController.setOverride` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.setSessionCountOverride` în `apps/api/src/modules/invoice/invoice.service.ts` |
+| `PUT /smartbill-clients/:parentId` | `SmartBillClientController.link` în `apps/api/src/modules/invoice/smartbill-client.controller.ts` | `SmartBillClientService.link` în `apps/api/src/modules/invoice/smartbill-client.service.ts` |
 
 ### `/admin/leads` — Cereri și probe
 
@@ -488,6 +495,7 @@ Pagina: `apps/web/app/pages/admin/profiles/[profileId]/index.vue`
 | `POST /users/:id/reactivate` | `UserController.reactivateAccount` în `apps/api/src/modules/user/user.controller.ts` | `AccountSuspensionService.reactivate` în `apps/api/src/modules/user/account-suspension.service.ts` |
 | `POST /users/:id/suspend` | `UserController.suspendAccount` în `apps/api/src/modules/user/user.controller.ts` | `AccountSuspensionService.suspend` în `apps/api/src/modules/user/account-suspension.service.ts` |
 | `PUT /privacy/consents/:childId/:purpose` | `ConsentController.grant` în `apps/api/src/modules/privacy/consent.controller.ts` | `PublicationConsentService.grant` în `apps/api/src/modules/privacy/publication-consent.service.ts` |
+| `PUT /smartbill-clients/:parentId` | `SmartBillClientController.link` în `apps/api/src/modules/invoice/smartbill-client.controller.ts` | `SmartBillClientService.link` în `apps/api/src/modules/invoice/smartbill-client.service.ts` |
 
 ### `/admin/profiles/:profileId/children/new` — Copil nou
 

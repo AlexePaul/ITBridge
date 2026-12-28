@@ -47,6 +47,7 @@ import type { Invoice, InvoiceFiscalStatus } from './entities/invoice.entity';
 import type { AutoInvoicingStatus } from './modules/invoice/auto-invoicing.service';
 import type { SmartBillMode } from './modules/smartbill/smartbill.config';
 import type { FiscalQueueStatus } from './modules/invoice/fiscal-issuing.service';
+import type { FamilyWithoutClient, PastedClientsResult } from './modules/invoice/smartbill-client.service';
 import type { FiscalDivergenceReport } from './modules/invoice/fiscal-divergence.service';
 import type { DivergenceReason } from './modules/invoice/fiscal-divergence.rules';
 import type { StatementImportResult, StatementLinesPage } from './modules/reconciliation/reconciliation.service';
@@ -113,8 +114,14 @@ type _ProfileEmergency = Check<
     Pick<Serialized<Profile>, 'emergencyContactName' | 'emergencyContactRelation' | 'emergencyContactPhone'>
 >;
 type _ProfileSecondParent = Check<
-    Pick<Wire.ProfileSummary, 'relation' | 'secondFirstName' | 'secondLastName' | 'secondPhone' | 'secondEmail' | 'secondRelation' | 'messagesToSecond'>,
-    Pick<Serialized<Profile>, 'relation' | 'secondFirstName' | 'secondLastName' | 'secondPhone' | 'secondEmail' | 'secondRelation' | 'messagesToSecond'>
+    Pick<
+        Wire.ProfileSummary,
+        'relation' | 'secondFirstName' | 'secondLastName' | 'secondPhone' | 'secondEmail' | 'secondRelation' | 'messagesToSecond' | 'smartBillClient'
+    >,
+    Pick<
+        Serialized<Profile>,
+        'relation' | 'secondFirstName' | 'secondLastName' | 'secondPhone' | 'secondEmail' | 'secondRelation' | 'messagesToSecond' | 'smartBillClient'
+    >
 >;
 type _Child = Check<Pick<Wire.Child, 'id' | 'firstName' | 'lastName' | 'birthDate'>, Pick<Serialized<Child>, 'id' | 'firstName' | 'lastName' | 'birthDate'>>;
 type _Group = Check<Omit<Wire.Group, never>, Omit<Serialized<Group>, 'children'>>;
@@ -227,6 +234,8 @@ type _InvoiceFiscalStatusBack = Check<`${InvoiceFiscalStatus}`, Wire.InvoiceFisc
 type _AutoInvoicingStatus = Check<Wire.AutoInvoicingStatus, Serialized<AutoInvoicingStatus>>;
 type _SmartBillMode = Check<Wire.SmartBillMode, SmartBillMode>;
 type _SmartBillModeBack = Check<SmartBillMode, Wire.SmartBillMode>;
+type _FamilyWithoutClient = Check<Wire.FamilyWithoutClient, Serialized<FamilyWithoutClient>>;
+type _PastedClientsResult = Check<Wire.PastedClientsResult, Serialized<PastedClientsResult>>;
 type _FiscalQueueStatus = Check<Wire.FiscalQueueStatus, Serialized<FiscalQueueStatus>>;
 type _DivergenceReason = Check<Wire.DivergenceReason, DivergenceReason>;
 type _DivergenceReasonBack = Check<DivergenceReason, Wire.DivergenceReason>;

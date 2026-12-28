@@ -9,6 +9,7 @@ import { Role } from 'src/enum/role.enum';
 import { FilterProfileDto } from './dto/filterProfile.dto';
 import { DataSource, Repository } from 'typeorm';
 import { UpdateProfileDto } from './dto/updateProfile.dto';
+import { samePerson } from 'src/common/person-name';
 import { applyDefined } from 'src/common/apply-defined';
 import { AuditService, type Actor } from 'src/modules/audit/audit.service';
 import { AuditAction } from 'src/enum/audit-action.enum';
@@ -222,6 +223,12 @@ export class ProfileService {
         const addressChanged = movesTheAddress(profile, updateProfileDto);
 
         applyDefined(profile, updateProfileDto);
+        // Another person on the invoice is another client in SmartBill: the office links it again.
+        const invoicedMoved = moved.includes('firstName') || moved.includes('lastName');
+        if (invoicedMoved && profile.smartBillClient && !samePerson(profile.smartBillClient.name, `${profile.lastName} ${profile.firstName}`)) {
+            profile.smartBillClient = null;
+            moved.push('smartBillClient');
+        }
         const updatedProfile = await this.dataSource.transaction(async (manager) => {
             // The account relation is not the edit's to write. `save` writes back a relation it was
             // handed, so a family read without an account, saved after an approval attached the

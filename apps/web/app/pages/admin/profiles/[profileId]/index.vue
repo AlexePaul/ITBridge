@@ -117,7 +117,7 @@
         <p v-else class="text-muted">Familia nu are încă niciun copil.</p>
       </UCard>
 
-      <AdminAdvanced hint="Recomandare, plecare, acorduri, factură de probă, datele familiei">
+      <AdminAdvanced hint="Recomandare, plecare, acorduri, clientul din SmartBill, datele familiei">
         <div class="-my-6 divide-y divide-default">
           <section v-if="profile.account" class="space-y-3 py-6">
             <h2 class="font-semibold">Cont</h2>
@@ -420,6 +420,26 @@
               </div>
             </div>
           </section>
+          <section v-if="!profile.erasedAt" class="space-y-3 py-6">
+            <h2 class="font-semibold">Client în SmartBill</h2>
+            <p v-if="profile.smartBillClient">
+              {{ profile.smartBillClient.name }}
+              <span class="block text-sm text-muted">
+                {{ profile.smartBillClient.address }}, {{ profile.smartBillClient.city }},
+                {{ profile.smartBillClient.county }}
+              </span>
+            </p>
+            <p v-else class="text-muted">Niciunul încă. Facturile familiei așteaptă până îl pui.</p>
+            <UButton variant="subtle" class="min-h-11" @click="clientOpen = true">
+              {{ profile.smartBillClient ? "Schimbă" : "Pune clientul" }}
+            </UButton>
+            <AdminSmartBillClientModal
+              v-model:open="clientOpen"
+              :parent-id="profile.id"
+              :initial="invoicedAs(profile)"
+              @saved="(client) => (profile = { ...profile!, smartBillClient: client })"
+            />
+          </section>
           <AdminTestInvoice v-if="!profile.erasedAt" :parent-id="profile.id" />
           <section class="py-6">
             <UButton
@@ -519,7 +539,7 @@ import type { ArrearsRow } from "~/types/arrears.types";
 import { todayKey } from "~/composables/useAttendanceCalendar";
 import { RETENTION_HOLD_LABELS } from "~/types/retention.types";
 import type { RetentionRow, RetentionTerms } from "~/types/retention.types";
-import type { Profile } from "~/types/profile.types";
+import type { Profile, SmartBillClient } from "~/types/profile.types";
 import { formatTime, getWeekdayName } from "~/composables/useUtils";
 import { consentFor, consentSummary } from "~/composables/useConsent";
 import { PURPOSE_LABELS } from "~/types/consent.types";
@@ -543,6 +563,14 @@ const groupMoment = (group: Group) =>
 const invoiceApi = useInvoiceApi();
 const owed = ref<ArrearsRow[]>([]);
 const paymentOpen = ref(false);
+const clientOpen = ref(false);
+const invoicedAs = (family: Profile): SmartBillClient =>
+  family.smartBillClient ?? {
+    name: `${family.lastName} ${family.firstName}`,
+    address: family.address ?? "",
+    city: "",
+    county: "",
+  };
 const paymentRow = ref<ArrearsRow | null>(null);
 
 const loadOwed = async () => {

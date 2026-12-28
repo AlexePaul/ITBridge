@@ -22,6 +22,7 @@ describe('erasedProfileFields', () => {
             secondEmail: null,
             secondRelation: null,
             messagesToSecond: false,
+            smartBillClient: null,
             marketingOptIn: false,
             unsubscribeToken: expect.any(String),
             erasedAt: now,

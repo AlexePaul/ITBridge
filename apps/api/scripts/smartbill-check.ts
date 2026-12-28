@@ -46,6 +46,7 @@ async function draftInputFor(invoiceId: number): Promise<FiscalInvoiceInput> {
     try {
         const invoice = await dataSource.getRepository(Invoice).findOne({ where: { id: invoiceId }, relations: { parent: true } });
         if (!invoice?.parent) throw new Error(`Invoice ${invoiceId} not found, or it has no family attached`);
+        if (!invoice.parent.smartBillClient) throw new Error(`The family of invoice ${invoiceId} is not linked to a SmartBill client yet`);
         const discounts = await dataSource.getRepository(Discount).find({ where: { parent: { id: invoice.parent.id }, monthIssued: invoice.monthIssued } });
         return {
             invoiceId: invoice.id,
@@ -53,7 +54,7 @@ async function draftInputFor(invoiceId: number): Promise<FiscalInvoiceInput> {
             issueDate: toIsoDate(invoice.dateIssued),
             dueDate: toIsoDate(dueDateFor(invoice.dateIssued)),
             monthIssued: invoice.monthIssued,
-            client: { name: `${invoice.parent.lastName} ${invoice.parent.firstName}`.trim(), address: invoice.parent.address?.trim() || null },
+            client: invoice.parent.smartBillClient,
             discounts: discounts.map((discount) => ({ name: discount.name, type: discount.type, value: discount.value })),
         };
     } finally {
@@ -70,7 +71,7 @@ function syntheticInput(): FiscalInvoiceInput {
         issueDate: today,
         dueDate: toIsoDate(dueDateFor(today)),
         monthIssued: today.slice(0, 7),
-        client: { name: 'TEST ITBridge — ciornă de verificare, se șterge', address: 'Adresă de test' },
+        client: { name: 'TEST ITBridge — ciornă de verificare, se șterge', address: 'Adresă de test', city: 'Sector 1', county: 'Bucuresti' },
         discounts: [{ name: 'Recomandare', type: 'percent', value: 50 }],
     };
 }
@@ -171,7 +172,11 @@ async function main(): Promise<number> {
         }
         // Always a draft, like the invoice below: "Chitanta ciorna", no number until finalised by hand.
         const receipt = draftReceiptPayload(
-            { amount: 175, date: toIsoDate(new Date()), client: { name: 'TEST ITBridge — ciornă de verificare, se șterge', address: 'Adresă de test' } },
+            {
+                amount: 175,
+                date: toIsoDate(new Date()),
+                client: { name: 'TEST ITBridge — ciornă de verificare, se șterge', address: 'Adresă de test', city: 'Sector 1', county: 'Bucuresti' },
+            },
             config,
         );
         try {

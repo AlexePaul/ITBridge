@@ -3,7 +3,19 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createClassSession, createRoom, createTestApp, groupBody, ownProfileId, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import {
+    createClassSession,
+    createRoom,
+    createTestApp,
+    groupBody,
+    linkSmartBillClient,
+    ownProfileId,
+    promoteToAdmin,
+    registerUser,
+    SMARTBILL_CLIENT,
+    TestUser,
+    truncateAll,
+} from './helpers';
 import { FAKE_CREDENTIALS, FakeSmartBill } from './fake-smartbill';
 import { FiscalIssuingService } from 'src/modules/invoice/fiscal-issuing.service';
 import { SmartBillService } from 'src/modules/smartbill/smartbill.service';
@@ -11,6 +23,7 @@ import * as smartBillSettings from 'src/modules/smartbill/smartbill.config';
 import { ObjectNotFoundError, S3Service } from 'src/modules/storage/s3.service';
 import { PdfService } from 'src/modules/invoice/pdf.service';
 import { invoicePdfKey } from 'src/modules/invoice/invoice-pdf-key';
+import { Profile } from 'src/entities/profile.entity';
 import { Discount } from 'src/entities/discount.entity';
 import { FamilyMonthAmount } from 'src/entities/family-month-amount.entity';
 import { DiscountType } from 'src/enum/discount-type.enum';
@@ -50,6 +63,7 @@ describe('Issuing invoices through SmartBill (e2e)', () => {
     const family = async (groupId: number, sessionIds: number[]): Promise<void> => {
         familySeq.n += 1;
         const parent = await registerUser(app, `familia${familySeq.n}`);
+        await linkSmartBillClient(app, admin, await ownProfileId(app, parent));
         const child = await request(app.getHttpServer())
             .post('/children')
             .set('Authorization', parent.auth)
@@ -182,7 +196,7 @@ describe('Issuing invoices through SmartBill (e2e)', () => {
             expect(await announced()).toHaveLength(1);
         });
 
-        it('sends the amount the platform computed, the name and the address — and no e-mail or phone', async () => {
+        it('sends the amount the platform computed, the client as SmartBill has it — and no e-mail or phone', async () => {
             const [invoice] = await issueOctober();
             await fiscal.drain();
 
@@ -190,12 +204,27 @@ describe('Issuing invoices through SmartBill (e2e)', () => {
             expect(payload.isDraft).toBe(false);
             expect(payload.products[0].price).toBe(invoice.amount);
             expect(payload.client).toEqual({
-                name: 'Test familia1',
+                ...SMARTBILL_CLIENT,
                 country: 'Romania',
-                address: 'Str. Exemplu 1, București',
                 isTaxPayer: false,
                 saveToDb: false,
             });
+        });
+
+        it('holds only the invoice of a family with no SmartBill client, and sends it once there is one', async () => {
+            const [first, second] = await issueOctober(2);
+            const { parent } = await dataSource.getRepository(Invoice).findOneOrFail({ where: { id: first.id }, relations: { parent: true } });
+            await dataSource.getRepository(Profile).update(parent.id, { smartBillClient: null });
+
+            expect(await fiscal.drain()).toMatchObject({ issued: 1, refused: 0, stoppedBy: null });
+            expect(await reload(first.id)).toMatchObject({ fiscalStatus: InvoiceFiscalStatus.PENDING, fiscalAttempts: 0 });
+            expect((await reload(second.id)).fiscalStatus).toBe(InvoiceFiscalStatus.ISSUED);
+            const missing = await request(app.getHttpServer()).get('/smartbill-clients/missing').set('Authorization', admin.auth).expect(200);
+            expect(missing.body).toEqual([expect.objectContaining({ parentId: parent.id, name: 'Test familia1' })]);
+
+            await linkSmartBillClient(app, admin, parent.id);
+            await fiscal.drain();
+            expect((await reload(first.id)).fiscalStatus).toBe(InvoiceFiscalStatus.ISSUED);
         });
 
         it('mentions a discount only when the sum came from it, not when the office typed the sum', async () => {

@@ -8,6 +8,14 @@ import { Discount } from './discount.entity';
 export const PARENT_RELATIONS = ['mother', 'father', 'other'] as const;
 export type ParentRelation = (typeof PARENT_RELATIONS)[number];
 
+/** A client as SmartBill has it. `city` is `Sector 1`…`Sector 6` in Bucharest, as e-Factura asks. */
+export interface SmartBillClient {
+    name: string;
+    address: string;
+    city: string;
+    county: string;
+}
+
 @Entity('profiles')
 export class Profile {
     @PrimaryGeneratedColumn('increment')
@@ -96,6 +104,13 @@ export class Profile {
      */
     @Column({ type: 'boolean', default: false })
     messagesToSecond: boolean;
+
+    /**
+     * The client this family is invoiced as, copied from SmartBill. Null until the office says the
+     * client exists there: the platform never creates one, and the family's invoices wait for it.
+     */
+    @Column({ type: 'jsonb', nullable: true })
+    smartBillClient?: SmartBillClient | null;
 
     @OneToMany(() => Child, (child) => child.parent)
     children: Child[];

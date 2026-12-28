@@ -32,6 +32,8 @@ import { InvoiceAnnouncementService } from './invoice-announcement.service';
 import { PushModule } from 'src/modules/push/push.module';
 import { BillingSettings } from 'src/entities/billing-settings.entity';
 import { AutoInvoicingService } from './auto-invoicing.service';
+import { SmartBillClientController } from './smartbill-client.controller';
+import { SmartBillClientService } from './smartbill-client.service';
 import { AutoInvoicingJob } from './auto-invoicing.job';
 
 @Module({
@@ -75,7 +77,7 @@ import { AutoInvoicingJob } from './auto-invoicing.job';
         // The office's phones hear what the automation is about to do, and what holds it.
         PushModule,
     ],
-    controllers: [InvoiceController],
+    controllers: [InvoiceController, SmartBillClientController],
     providers: [
         InvoiceService,
         BillableSessionsService,
@@ -90,6 +92,7 @@ import { AutoInvoicingJob } from './auto-invoicing.job';
         // Terms §11.2: the family hears when a month's invoice is there — at issue, or when the fiscal
         // number arrives in `live`.
         InvoiceAnnouncementService,
+        SmartBillClientService,
         AutoInvoicingService,
         AutoInvoicingJob,
         AuthGuard,
