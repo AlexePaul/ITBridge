@@ -50,6 +50,19 @@ describe('SmartBillService', () => {
         expect(init.headers.authorization).toBe(`Basic ${Buffer.from('office@example.com:secret-token').toString('base64')}`);
     });
 
+    // The status is not known from the answer seen on the real account, only its sentence.
+    it.each([200, 400, 403, 500])('reads "not a VAT payer" as an account with no rates, on HTTP %i', async (status) => {
+        fetchMock.mockResolvedValue(respond(status, { errorText: 'Firma este neplatitoare de tva.' }));
+
+        await expect(service.taxes()).resolves.toEqual([]);
+    });
+
+    it('still throws on any other refusal of the rates', async () => {
+        fetchMock.mockResolvedValue(respond(400, { errorText: 'Firma nu a fost gasita.' }));
+
+        await expect(service.taxes()).rejects.toMatchObject({ kind: 'refused' });
+    });
+
     it("reads the platform's series and its next number, and fails early on a series the account lacks", async () => {
         fetchMock.mockResolvedValue(respond(200, { errorText: '', list: [{ name: 'ITB', nextNumber: 41, type: 'f' }] }));
         await expect(service.nextInvoiceNumber()).resolves.toBe(41);
