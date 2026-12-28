@@ -4,13 +4,19 @@
       <dt>{{ label }}</dt>
       <dd>{{ value }}</dd>
     </div>
-    <button type="button" class="btn btn-secondary" :aria-label="`Copiază: ${label}`" @click="copy">
+    <button
+      type="button"
+      class="btn btn-secondary"
+      :aria-label="`${copied ? 'Copiat' : 'Copiază'}: ${label}`"
+      @click="copy"
+    >
       {{ copied ? "Copiat" : "Copiază" }}
     </button>
     <p class="copy-status" role="status">
       <template v-if="failed"
-        >Nu am putut copia. Ține apăsat pe text și copiază-l de acolo.</template
+        >Nu am putut copia. Țineți apăsat pe text și copiați-l de acolo.</template
       >
+      <span v-else-if="copied" class="sr-only">Copiat: {{ label }}</span>
     </p>
   </div>
 </template>

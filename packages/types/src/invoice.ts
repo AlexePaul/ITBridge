@@ -234,7 +234,8 @@ export type ArrearsBucket = 'due_soon' | 'overdue' | 'over_30' | 'over_60';
  */
 export interface ArrearsRow {
     invoiceId: number;
-    publicId: string;
+    /** The invoice's public page; `null` while there is no document to pay by. */
+    publicId: string | null;
     parentId: number;
     parentName: string;
     email: string | null;

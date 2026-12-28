@@ -7,12 +7,15 @@ import { Payment } from 'src/entities/payment.entity';
 import { PaymentStatus } from 'src/enum/payment-status.enum';
 import { toIsoDate } from 'src/modules/class-session/class-session.dates';
 import { ArrearsBucket, bucketFor, daysOverdue, daysUntilDue, dueDateFor, outstandingOf } from './arrears.rules';
+import { smartBillMode } from 'src/modules/smartbill/smartbill.config';
+import { paymentReference } from './payment-reference';
 
 /** One family's unpaid invoice, as the arrears screen reads it. */
 export interface ArrearsRow {
     invoiceId: number;
     /** The invoice's link, for the reminder: `/invoices/<publicId>`. */
-    publicId: string;
+    /** The invoice's public page; `null` while there is no document to pay by. */
+    publicId: string | null;
     parentId: number;
     parentName: string;
     /** Who hears about the money, by first name; `email` and `phone` are theirs (`familyContact`). */
@@ -116,6 +119,7 @@ export class ArrearsService {
     }
 
     private rowsFor(invoices: Invoice[], receivedByInvoice: Map<number, Received>, today: Date): ArrearsRow[] {
+        const mode = smartBillMode();
         return (
             invoices
                 .map((invoice) => {
@@ -124,7 +128,8 @@ export class ArrearsService {
                     const contact = familyContact(invoice.parent);
                     return {
                         invoiceId: invoice.id,
-                        publicId: invoice.publicId,
+                        // Only once the page has something to pay by: SmartBill's document may still be on its way.
+                        publicId: paymentReference(invoice, mode) ? invoice.publicId : null,
                         parentId: invoice.parent.id,
                         parentName: `${invoice.parent.firstName} ${invoice.parent.lastName}`,
                         contactName: contact.firstName,

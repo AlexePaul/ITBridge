@@ -23,8 +23,9 @@
         <div v-if="invoice.outstanding > 0" class="card pay">
           <h2>Plata prin transfer bancar</h2>
           <p v-if="!invoice.paymentReference">
-            Factura se pregătește. Reveniți pe această pagină în câteva minute pentru datele de
-            plată.
+            Factura se pregătește. Datele de plată apar aici imediat ce este gata. Pentru întrebări,
+            sunați-ne la <a :href="SCHOOL_PHONE_HREF" class="link">{{ SCHOOL_PHONE }}</a
+            >.
           </p>
           <dl v-else-if="invoice.transfer">
             <CopyField
@@ -45,8 +46,16 @@
           </p>
         </div>
 
+        <p v-if="pdfFailed" class="body-text" role="alert">
+          Factura nu poate fi descărcată acum. Încercați din nou peste câteva minute sau sunați-ne
+          la
+          <a :href="SCHOOL_PHONE_HREF" class="link">{{ SCHOOL_PHONE }}</a
+          >.
+        </p>
         <p v-if="invoice.paymentReference" class="actions">
-          <a :href="pdfUrl(publicId)" class="btn btn-primary pdf">Descarcă factura (PDF)</a>
+          <a :href="`/invoices/${publicId}/pdf`" class="btn btn-primary pdf"
+            >Descarcă factura (PDF)</a
+          >
         </p>
       </template>
 
@@ -89,12 +98,14 @@ definePageMeta({ layout: "default" as any });
 
 const route = useRoute();
 const publicId = String(route.params.publicId);
-const { fetchInvoice, pdfUrl } = usePublicInvoiceApi();
+const { fetchInvoice } = usePublicInvoiceApi();
 
 const { data: invoice, error } = await useAsyncData(`public-invoice-${publicId}`, () =>
   fetchInvoice(publicId)
 );
 
+/** Where the download route sends back a family whose PDF could not be fetched. */
+const pdfFailed = computed(() => route.query.pdf === "indisponibil");
 const missing = computed(() => error.value?.statusCode === 404);
 
 if (import.meta.server && error.value) {
@@ -103,7 +114,7 @@ if (import.meta.server && error.value) {
 }
 
 useSeo({
-  title: "Factura ta de la IT Bridge School",
+  title: "Factura dumneavoastră de la IT Bridge School",
   description: "Factura în PDF și datele pentru plata prin transfer bancar.",
   path: `/invoices/${publicId}`,
   noindex: true,

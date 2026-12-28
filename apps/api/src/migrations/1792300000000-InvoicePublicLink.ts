@@ -1,8 +1,8 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 /** The invoice's public address, given to the rows that exist too, and when its WhatsApp message was opened. */
-export class InvoicePublicLink1792200000000 implements MigrationInterface {
-    name = 'InvoicePublicLink1792200000000';
+export class InvoicePublicLink1792300000000 implements MigrationInterface {
+    name = 'InvoicePublicLink1792300000000';
 
     public async up(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`ALTER TABLE "invoices" ADD "publicId" uuid, ADD "whatsappOpenedAt" TIMESTAMP WITH TIME ZONE`);

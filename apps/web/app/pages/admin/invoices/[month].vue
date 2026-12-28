@@ -54,12 +54,18 @@
               <p class="mt-0.5 text-sm text-muted tabular-nums">
                 nr. {{ invoice.id }} · emisă {{ formatDate(invoice.dateIssued) }}
               </p>
+              <p v-if="otherReceiver(invoice)" class="mt-0.5 text-sm text-muted">
+                Mesajul merge la {{ otherReceiver(invoice) }}
+              </p>
               <p
                 v-if="invoice.whatsappOpenedAt"
                 class="mt-0.5 flex items-center gap-1 text-sm text-success"
               >
                 <UIcon name="i-lucide-check" class="size-4" />
                 WhatsApp deschis {{ formatDate(invoice.whatsappOpenedAt) }}
+              </p>
+              <p v-else-if="onItsWay(invoice)" class="mt-0.5 text-sm text-muted">
+                Se pregătește în SmartBill. Butonul de WhatsApp apare singur.
               </p>
               <p v-else-if="missingNumber(invoice)" class="mt-0.5 text-sm text-warning">
                 Fără număr de telefon.
@@ -247,22 +253,43 @@ const whatsappFor = (invoice: Invoice) => invoiceWhatsappLink(invoice, siteUrl);
 const missingNumber = (invoice: Invoice) =>
   invoice.status !== "waived" && !whatsappLink(invoice.contactPhone);
 
+/** SmartBill numbers a month's invoices over a few minutes; there is nothing to send until then. */
+const onItsWay = (invoice: Invoice) =>
+  invoice.status !== "waived" &&
+  !invoice.paymentReference &&
+  (invoice.fiscalStatus === "pending" || invoice.fiscalStatus === "uncertain");
+
+/** The other parent, when the number the chat opens is theirs and not the billed parent's. */
+const otherReceiver = (invoice: Invoice) => {
+  const family = invoice.parent;
+  if (!family?.messagesToSecond || !family.secondFirstName || !family.secondPhone) return "";
+  return `${family.secondFirstName} ${family.secondLastName ?? ""}`.trim();
+};
+
 /** "Opened", never "sent": the platform cannot see what happens inside WhatsApp. */
 const whatsappProgress = computed(() => {
-  const sendable = filteredInvoices.value.filter((invoice) => whatsappFor(invoice));
-  if (sendable.length === 0) return "";
-  const opened = sendable.filter((invoice) => invoice.whatsappOpenedAt).length;
-  return `WhatsApp deschis la ${opened} din ${sendable.length}`;
+  const billed = filteredInvoices.value.filter((invoice) => invoice.status !== "waived");
+  if (billed.length === 0) return "";
+  const opened = billed.filter((invoice) => invoice.whatsappOpenedAt).length;
+  const unreachable = billed.filter(missingNumber).length;
+  return (
+    `WhatsApp deschis la ${opened} din ${billed.length}` +
+    (unreachable > 0 ? ` · ${unreachable} fără număr de telefon` : "")
+  );
 });
 
 const { error: notifyError } = useNotifications();
 const markOpened = async (invoice: Invoice) => {
   const before = invoice.whatsappOpenedAt;
-  invoice.whatsappOpenedAt = new Date().toISOString();
+  const tick = (openedAt: string | null) => {
+    const row = invoices.value.find((candidate) => candidate.id === invoice.id);
+    if (row) row.whatsappOpenedAt = openedAt;
+  };
+  tick(new Date().toISOString());
   try {
     await invoiceApi.markWhatsappOpened(invoice.id);
   } catch (err: unknown) {
-    invoice.whatsappOpenedAt = before;
+    tick(before);
     notifyError(apiErrorMessage(err, "Nu am putut bifa factura ca deschisă în WhatsApp."));
   }
 };
@@ -426,5 +453,30 @@ const load = async () => {
   }
 };
 
-onMounted(load);
+/**
+ * While SmartBill is still numbering, the rows are read again quietly: same cards, same order, no
+ * spinner. A failed read says nothing; the next one follows in fifteen seconds.
+ */
+const refreshNumbers = async () => {
+  if (loading.value || !filteredInvoices.value.some(onItsWay)) return;
+  try {
+    await invoiceApi.fetchInvoices({ monthIssued: month.value });
+    const fresh = new Map(invoiceApi.getInvoices().map((invoice) => [invoice.id, invoice]));
+    invoices.value = invoices.value.map((invoice) => {
+      const read = fresh.get(invoice.id);
+      if (!read) return invoice;
+      return { ...read, whatsappOpenedAt: read.whatsappOpenedAt ?? invoice.whatsappOpenedAt };
+    });
+    fiscalQueue.value = await invoiceApi.fetchFiscalQueue(month.value);
+  } catch {
+    // The list on screen is still true as of the last read.
+  }
+};
+
+let timer: ReturnType<typeof setInterval> | undefined;
+onMounted(() => {
+  void load();
+  timer = setInterval(() => void refreshNumbers(), 15_000);
+});
+onUnmounted(() => clearInterval(timer));
 </script>

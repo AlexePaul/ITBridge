@@ -152,8 +152,8 @@ const bandsLine = computed(() =>
 /** Typed for the office, who reads it over and presses send. */
 const reminderText = (row: ArrearsRow) =>
   `Bună ziua! Factura pe ${formatMonth(row.monthIssued)} mai are de achitat ${formatLei(row.outstanding)}, ` +
-  `cu termen pe ${formatDateKey(row.dueOn)}. Factura și datele de plată: ` +
-  invoicePageUrl(siteUrl, row.publicId);
+  `cu termen pe ${formatDateKey(row.dueOn)}.` +
+  (row.publicId ? ` Factura și datele de plată: ${invoicePageUrl(siteUrl, row.publicId)}` : "");
 
 const totalOutstanding = computed(
   () => Math.round(rows.value.reduce((sum, row) => sum + row.outstanding, 0) * 100) / 100
