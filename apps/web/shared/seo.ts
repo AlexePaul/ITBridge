@@ -287,6 +287,8 @@ const SUBJECT_PAGES: PageSeo[] = [
     summary:
       "C++ la 13–19 ani: ce probleme rezolvă elevii la fiecare nivel, de ce C++ și nu Python, BAC.",
     priority: 0.8,
+    // The exam is taken in C/C++ or Pascal; the lede said C++ alone.
+    updated: "2026-12-28",
   },
   {
     path: "/cursuri/bac-informatica",
@@ -305,8 +307,9 @@ const SUBJECT_PAGES: PageSeo[] = [
       "Meditații pentru BAC la informatică: cum arată o ședință, cine predă, la ce nivel, la " +
       "ambele locații sau online.",
     priority: 0.8,
-    // One-to-one at a price by the session, a group only when one forms.
-    updated: "2026-12-10",
+    // One-to-one at a price by the session, a group only when one forms. The
+    // <h1> opens with "Pregătire", the word the December queries start with.
+    updated: "2026-12-28",
   },
 ];
 
@@ -338,7 +341,7 @@ const GUIDE_PAGES: PageSeo[] = [
       "Ce poate învăța un copil la 6, 9, 11 și 13 ani, și cum îți dai seama că e pregătit pentru " +
       "programare.",
     priority: 0.6,
-    updated: "2026-12-10",
+    updated: "2026-12-28",
   },
   {
     path: "/ghid/scratch-python-sau-cpp",
@@ -349,7 +352,7 @@ const GUIDE_PAGES: PageSeo[] = [
     summary:
       "Cele trei limbaje comparate pe vârste și scopuri, și de ce școala merge de la Scratch la C++.",
     priority: 0.6,
-    updated: "2026-12-10",
+    updated: "2026-12-28",
   },
   {
     path: "/ghid/cum-alegi-curs-programare-copii",
@@ -373,7 +376,7 @@ const GUIDE_PAGES: PageSeo[] = [
       "Cine dă proba de informatică la Bacalaureat, ce cer cele trei subiecte și cum se " +
       "pregătește un elev.",
     priority: 0.6,
-    updated: "2026-12-10",
+    updated: "2026-12-28",
   },
 ];
 
