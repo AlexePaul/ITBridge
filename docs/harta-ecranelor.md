@@ -319,6 +319,7 @@ Pagina: `apps/web/app/pages/admin/invoices/[invoiceId]/pdf.vue`
 
 | Cerere | Răspunde | Serviciile |
 | --- | --- | --- |
+| `GET /invoices/:id` | `InvoiceController.findOne` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.findOne` în `apps/api/src/modules/invoice/invoice.service.ts`, apoi `ArrearsService.withBalances` în `apps/api/src/modules/invoice/arrears.service.ts` |
 | `GET /invoices/:id/pdf` | `InvoiceController.getInvoicePdf` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.getInvoicePdf` în `apps/api/src/modules/invoice/invoice.service.ts` |
 
 ### `/admin/invoices/:month` — Facturi pe Lună
@@ -814,7 +815,6 @@ pe un ecran.
 - `GET /audit` — `AuditController.find`
 - `GET /groups/:id` — `GroupController.getGroupById`
 - `GET /health` — `HealthController.health`
-- `GET /invoices/:id` — `InvoiceController.findOne`
 - `GET /leads/:id` — `LeadController.findOne`
 - `GET /leads/undecided` — `LeadController.undecided`
 - `GET /locations/:id` — `LocationController.getLocationById`

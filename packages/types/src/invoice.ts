@@ -346,4 +346,6 @@ export interface PublicInvoice {
         iban: string;
         bank: string | null;
     } | null;
+    /** Sent to SmartBill as a draft: the page and its PDF are a test, not an invoice. */
+    isTest: boolean;
 }

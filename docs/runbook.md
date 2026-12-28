@@ -323,8 +323,8 @@ security group-ul instanței — Let's Encrypt are nevoie de 80 ca să verifice.
 
 ### 3.7 Stocarea (S3)
 
-**Ce vezi:** PDF-ul facturii sau fișierul unei lucrări nu se descarcă; `/ready` spune că stocarea nu
-răspunde (`objectStorage`). **Emiterea facturilor nu depinde de S3** — PDF-ul se desenează la prima descărcare —, deci
+**Ce vezi:** PDF-ul unei facturi SmartBill sau fișierul unei lucrări nu se descarcă; `/ready` spune că stocarea nu
+răspunde (`objectStorage`). **Emiterea facturilor nu depinde de S3**, iar PDF-ul platformei se desenează fără el, deci
 luna se poate emite oricum.
 
 Accesul e **rolul instanței** (IAM), fără chei. Se verifică: rolul e încă atașat instanței (EC2 →
@@ -372,6 +372,11 @@ Detaliile sunt în CLAUDE.md, „Factura fiscală e a SmartBill".
 Vercel → proiectul → **Deployments**. Dacă ultimul deploy e roșu, logul lui spune de ce; dacă e
 verde, dar site-ul e stricat, deploy-ul de dinainte se readuce cu **„Instant Rollback"** (meniul
 „…" al deploy-ului bun) — fără niciun commit. Apoi se repară în cod, ca în secțiunea 2.
+
+**Un deploy de producție care stă „Building" zece-douăsprezece minute e normal**: site-ul așteaptă
+ca API-ul să ruleze același commit și abia apoi se publică (`apps/web/scripts/wait-for-api.mjs`).
+Ultimele rânduri din log spun ce așteaptă. După 25 de minute se publică oricum — atunci uită-te la
+rularea Deploy din GitHub Actions, fiindcă API-ul n-a ajuns la commit-ul acela.
 
 ### 3.11 Conturi
 

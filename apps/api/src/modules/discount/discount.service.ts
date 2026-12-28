@@ -303,7 +303,7 @@ export class DiscountService {
      * again, so a discount added, edited or deleted afterwards changed nothing the family would be
      * charged — silently, which reads as the opposite. The same freeze as the per-child correction
      * (`assertMonthOpenFor`) and the vacation tick (E12/S8), and for the same reason. It is also what
-     * lets the platform's PDF read the discounts when it is drawn, on the first download: what it
+     * lets the platform's PDF read the discounts when it is drawn, on download: what it
      * reads is what the amount was computed from. A month that needs a different discount needs its
      * invoice corrected, or deleted and issued again — or, once it is fiscal, a storno in SmartBill.
      */

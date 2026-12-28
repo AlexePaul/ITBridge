@@ -35,6 +35,8 @@ export const useInvoiceApi = () => {
     invoices.value = fetchedInvoices;
   };
 
+  const fetchInvoice = async (invoiceId: number) => api<Invoice>(`/invoices/${invoiceId}`);
+
   /** The billing months that have invoices, oldest first — what the overview needs, and nothing else. */
   const fetchIssuedMonths = async () =>
     api<string[]>("/invoices/months", {
@@ -179,6 +181,7 @@ export const useInvoiceApi = () => {
     clearSessionCountOverride,
     getInvoices,
     fetchInvoices,
+    fetchInvoice,
     fetchIssuedMonths,
   };
 };

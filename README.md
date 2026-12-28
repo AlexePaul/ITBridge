@@ -111,7 +111,7 @@ frontend-ul, cade `web`; dacă modifici entitatea fără contractul, cade `api`.
 | Root Directory   | `apps/web`                       |
 | Framework Preset | Nuxt.js                          |
 | Install Command  | `pnpm install --frozen-lockfile` |
-| Build Command    | implicit (`nuxt build`)          |
+| Build Command    | implicit (scriptul `build`)      |
 
 > **La merge-ul acestui monorepo, Root Directory trebuie schimbat din `it-bridge-frontend` în
 > `apps/web`, în același timp.** Altfel deploy-ul de producție cade. Vercel detectează singur pnpm

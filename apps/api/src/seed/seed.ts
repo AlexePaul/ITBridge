@@ -23,7 +23,6 @@ import { Enrollment } from '../entities/enrollment.entity';
 import { WaitlistEntry } from '../entities/waitlist-entry.entity';
 import { EnrollmentStatus } from '../enum/enrollment-status.enum';
 import { WaitlistStatus } from '../enum/waitlist-status.enum';
-import { PdfService } from '../modules/invoice/pdf.service';
 import sharp from 'sharp';
 import { S3Service } from '../modules/storage/s3.service';
 import { Project } from '../entities/project.entity';
@@ -34,7 +33,6 @@ import { ProjectStatus } from '../enum/project-status.enum';
 import { ProjectSource } from '../enum/project-source.enum';
 import { ThumbnailService } from '../modules/project/thumbnail.service';
 import { hashContent, ingestionKey, projectFileKey, projectThumbnailKey } from '../modules/project/project.keys';
-import { invoicePdfKey } from '../modules/invoice/invoice.service';
 import { Weekday } from '../enum/weekday.enum';
 import { AttendanceType } from '../enum/attendance-type.enum';
 import { ClassSessionStatus } from '../enum/class-session-status.enum';
@@ -1045,40 +1043,6 @@ async function seedCommunication(dataSource: DataSource, ctx: CommunicationConte
 }
 
 /**
- * Renders and uploads a PDF for every seeded invoice, so the download button on the admin invoice
- * screen works on a freshly seeded database.
- *
- * The seed writes invoices straight through the repository rather than through `InvoiceService`,
- * so nothing ever produced their PDFs — all thirty rows answered the download endpoint with an
- * error. Best-effort on purpose: object storage is not required to seed, and a developer without
- * MinIO running should still get a usable database, just without the PDFs.
- */
-export async function seedInvoicePdfs(dataSource: DataSource): Promise<{ uploaded: number; skipped: string | null }> {
-    const s3 = new S3Service();
-    try {
-        s3.onModuleInit();
-    } catch (error) {
-        return { uploaded: 0, skipped: error instanceof Error ? error.message : String(error) };
-    }
-    if (!(await s3.isReachable())) {
-        return { uploaded: 0, skipped: 'object storage not reachable' };
-    }
-
-    const pdfService = new PdfService(dataSource.getRepository(Discount));
-    const invoices = await dataSource.getRepository(Invoice).find({ relations: ['parent'] });
-
-    let uploaded = 0;
-    for (const invoice of invoices) {
-        // A waived month has no document by design, and `GET /invoices/:id/pdf` says so.
-        if (invoice.status === InvoiceStatus.WAIVED) continue;
-        const buffer = await pdfService.generateInvoicePdf(invoice);
-        await s3.putObject({ key: invoicePdfKey(invoice), body: buffer, contentType: 'application/pdf' });
-        uploaded++;
-    }
-    return { uploaded, skipped: null };
-}
-
-/**
  * A handful of projects, so the E14 screens are not empty on a fresh database.
  *
  * Three shapes, because they are the three an admin has to be able to tell apart: something waiting
@@ -1172,7 +1136,6 @@ async function main(): Promise<void> {
     await AppDataSource.initialize();
     try {
         await seed(AppDataSource);
-        const pdfs = await seedInvoicePdfs(AppDataSource);
         const projects = await seedProjects(AppDataSource);
         const counts = await Promise.all(
             AppDataSource.entityMetadatas.map(async (m) => {
@@ -1182,7 +1145,6 @@ async function main(): Promise<void> {
         );
         console.log(`Seed complete (as of ${SEED_TODAY.toISOString().slice(0, 10)}).`);
         console.log(counts.join('\n'));
-        console.log(pdfs.skipped ? `invoice PDFs: skipped (${pdfs.skipped})` : `invoice PDFs: ${pdfs.uploaded} uploaded`);
         console.log(
             projects.skipped ? `projects: ${projects.projects} created, files skipped (${projects.skipped})` : `projects: ${projects.projects} created`,
         );

@@ -28,6 +28,17 @@ export function apiErrorCode(err: unknown): string | undefined {
   return apiErrorBody(err).code;
 }
 
+/**
+ * A 404 for the address itself, not for a record: Nest answers „Cannot GET /…" when no route
+ * matches. The screen and the API are then from two releases, which lasts a few minutes around a
+ * deploy. „Nu am găsit ce ai cerut" sent the reader looking for a record that was never missing.
+ */
+const isMissingRoute = (body: ApiErrorBody) =>
+  body.code === "NOT_FOUND" && /^Cannot [A-Z]+ \//.test(body.message ?? "");
+
+const UPDATING =
+  "Aplicația tocmai se actualizează. Încearcă din nou peste câteva minute; dacă mesajul rămâne, închide aplicația și deschide-o din nou.";
+
 /** Romanian wording for the codes a parent or an admin can actually hit. */
 const MESSAGES: Record<string, string> = {
   VALIDATION_FAILED: "Datele trimise nu sunt valide.",
@@ -322,6 +333,7 @@ export function apiErrorMessage(
       body.requestId
     );
   }
+  if (isMissingRoute(body)) return UPDATING;
   if (body.code && MESSAGES[body.code]) {
     return MESSAGES[body.code] as string;
   }

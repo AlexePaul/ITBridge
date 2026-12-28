@@ -6,6 +6,7 @@ import { toIsoDate } from 'src/modules/class-session/class-session.dates';
 import { smartBillMode } from 'src/modules/smartbill/smartbill.config';
 import { dueDateFor } from './arrears.rules';
 import { ArrearsService } from './arrears.service';
+import { isTestDocument } from './fiscal-issuing.rules';
 import { InvoiceService } from './invoice.service';
 import { paymentReference } from './payment-reference';
 import { transferDetails, type TransferDetails } from './school-identity';
@@ -22,6 +23,8 @@ export interface PublicInvoice {
     /** What to write in the transfer's details. `null` while SmartBill's document is on its way, and then there is no PDF either. */
     paymentReference: string | null;
     transfer: TransferDetails | null;
+    /** Sent to SmartBill as a draft: the page and its PDF are a test, not an invoice. */
+    isTest: boolean;
 }
 
 /**
@@ -50,6 +53,7 @@ export class PublicInvoiceService {
             outstanding: invoice.outstanding,
             paymentReference: paymentReference(invoice, smartBillMode())?.text ?? null,
             transfer: transferDetails(),
+            isTest: isTestDocument(invoice.fiscalStatus, smartBillMode()),
         };
     }
 

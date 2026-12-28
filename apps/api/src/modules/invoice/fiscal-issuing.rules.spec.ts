@@ -1,5 +1,5 @@
 import { InvoiceFiscalStatus } from 'src/entities/invoice.entity';
-import { fiscalBackoffFrom, fiscalStateAtIssue, servesLocalPdf } from './fiscal-issuing.rules';
+import { fiscalBackoffFrom, fiscalStateAtIssue, isTestDocument, servesLocalPdf } from './fiscal-issuing.rules';
 
 describe('fiscal issuing rules', () => {
     const now = new Date('2026-11-01T09:00:00Z');
@@ -17,6 +17,20 @@ describe('fiscal issuing rules', () => {
 
         it("leaves everything out in 'off' — the invoice was never meant for SmartBill", () => {
             expect(fiscalStateAtIssue(175, 'off', now)).toEqual({ fiscalStatus: null, fiscalNextAttemptAt: null });
+        });
+    });
+
+    describe('isTestDocument', () => {
+        it('is a drawing that stands in for a draft, sent or on its way', () => {
+            expect(isTestDocument(InvoiceFiscalStatus.DRAFT, 'draft')).toBe(true);
+            expect(isTestDocument(InvoiceFiscalStatus.PENDING, 'draft')).toBe(true);
+            expect(isTestDocument(InvoiceFiscalStatus.DRAFT, 'live')).toBe(true);
+        });
+
+        it("is neither SmartBill's document nor the platform's own invoice", () => {
+            expect(isTestDocument(InvoiceFiscalStatus.ISSUED, 'live')).toBe(false);
+            expect(isTestDocument(InvoiceFiscalStatus.PENDING, 'live')).toBe(false);
+            expect(isTestDocument(null, 'off')).toBe(false);
         });
     });
 

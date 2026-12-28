@@ -177,7 +177,7 @@ export class InvoiceService {
      *
      * **No PDF is drawn here** — E15/S6. It used to be, one per parent, uploaded while the transaction
      * was open: a hundred families held it for eight seconds, and a storage outage failed the month.
-     * The document is drawn from the row on its first download (`getInvoicePdf`), so issuing is
+     * The document is drawn from the row when it is downloaded (`getInvoicePdf`), so issuing is
      * database work only and storage has no say in whether a month exists.
      */
     async createInvoice(createInvoiceDto: CreateInvoiceDto, actor: Actor) {
@@ -344,13 +344,6 @@ export class InvoiceService {
                 Object.assign(invoice, { fiscalStatus: derived.fiscalStatus, fiscalNextAttemptAt: derived.fiscalNextAttemptAt });
             return invoice;
         });
-
-        // The amount and the date are printed on the platform's PDF, so a kept drawing of the old
-        // ones would go on telling the family what the row no longer says. The next download draws
-        // the current row. Only the platform's document: a fiscal one refused the edit above.
-        if (changes.amount !== undefined || changes.dateIssued !== undefined) {
-            await this.forgetLocalPdf(updated);
-        }
         return updated;
     }
 
@@ -382,9 +375,13 @@ export class InvoiceService {
             await manager.delete(Invoice, id);
             await this.recordInvoice(invoice, AuditAction.DELETED, actor, manager);
         });
-        // The drawing goes with its row: left behind, it would be a document for an invoice that no
-        // longer exists, which nothing would ever read or clear.
-        await this.forgetLocalPdf(invoice);
+        // Drawings were kept until 28 December 2026, and once the row is gone nothing can name the
+        // key. Best effort: the invoice is already deleted.
+        try {
+            await this.s3Service.deleteObject(invoicePdfKey(invoice));
+        } catch (error: unknown) {
+            this.logger.warn(`Invoice ${invoice.id}: could not drop its kept PDF (${error instanceof Error ? error.message : String(error)}).`);
+        }
     }
 
     /** Whether any payment — or any in `statuses` — is recorded against the invoice. */
@@ -447,29 +444,13 @@ export class InvoiceService {
             throw new NotFoundException({ message: 'Luna aceasta a fost consemnată fără plată, deci nu are factură', error: 'INVOICE_WAIVED_HAS_NO_PDF' });
         }
 
-        try {
-            return await this.s3Service.downloadFile(invoicePdfKey(invoice));
-        } catch (error: unknown) {
-            if (!(error instanceof ObjectNotFoundError)) throw error;
+        // The platform's own document, drawn from the row each time and never kept: a kept drawing sat
+        // at the key SmartBill's PDF belongs at, and was served in its place while that was missing.
+        if (servesLocalPdf(invoice.fiscalStatus, smartBillMode())) {
+            return this.pdfService.generateInvoicePdf(invoice);
+        }
 
-            // Issued in SmartBill and not kept yet — the fetch right after issuing is best effort.
-            // Fetched now, kept, and handed over: the family's download is the fiscal document.
-            if (invoice.fiscalStatus === InvoiceFiscalStatus.ISSUED && invoice.fiscalSeries && invoice.fiscalNumber) {
-                const pdf = await this.fiscal.storeFiscalPdf(invoice, invoice.fiscalSeries, invoice.fiscalNumber);
-                if (pdf) return pdf;
-                throw new ServiceUnavailableException({
-                    message: `SmartBill did not hand over the PDF of ${invoice.fiscalSeries} ${invoice.fiscalNumber}; try again shortly.`,
-                    error: 'FISCAL_PDF_UNAVAILABLE',
-                });
-            }
-
-            // The platform's own document: drawn from the row now, on its first download — E15/S6.
-            // Issuing no longer draws anything, and a row written straight to the database (every
-            // one `pnpm seed` creates) gets its PDF the same way instead of a 404.
-            if (servesLocalPdf(invoice.fiscalStatus, smartBillMode())) {
-                return this.drawLocalPdf(invoice);
-            }
-
+        if (invoice.fiscalStatus !== InvoiceFiscalStatus.ISSUED || !invoice.fiscalSeries || !invoice.fiscalNumber) {
             // Queued for SmartBill in `live`: there is no document until SmartBill issues one, and
             // saying so beats a generic "not generated".
             throw new NotFoundException({
@@ -477,40 +458,20 @@ export class InvoiceService {
                 error: 'FISCAL_INVOICE_NOT_ISSUED_YET',
             });
         }
-    }
 
-    /**
-     * Draws the platform's PDF for an invoice and keeps it for the next download — E15/S6.
-     *
-     * Kept, not required to be kept: the row is the record and the PDF a drawing of it, so a storage
-     * hiccup on the way back costs the next download a render, never this one its document. Two
-     * downloads racing both draw and both put the same key, which is harmless.
-     */
-    private async drawLocalPdf(invoice: Invoice): Promise<Buffer> {
-        const pdf = await this.pdfService.generateInvoicePdf(invoice);
         try {
-            await this.s3Service.putObject({ key: invoicePdfKey(invoice), body: pdf, contentType: 'application/pdf' });
+            return await this.s3Service.downloadFile(invoicePdfKey(invoice));
         } catch (error: unknown) {
-            this.logger.warn(
-                `Invoice ${invoice.id}: drew its PDF but could not keep it (${error instanceof Error ? error.message : String(error)}); the next download draws it again.`,
-            );
-        }
-        return pdf;
-    }
+            if (!(error instanceof ObjectNotFoundError)) throw error;
 
-    /**
-     * Drops the kept drawing of an invoice whose printed fields changed, or which is gone — E15/S6.
-     *
-     * After the commit, never inside it: storage has no rollback, and a PDF deleted for an edit that
-     * then rolled back would only cost a redraw, while the other order could leave the old figures
-     * standing. Best effort for the same reason `drawLocalPdf` is: what is left behind is a stale
-     * drawing, which is logged, not a wrong record.
-     */
-    private async forgetLocalPdf(invoice: Pick<Invoice, 'id' | 'monthIssued' | 'createdAt'>): Promise<void> {
-        try {
-            await this.s3Service.deleteObject(invoicePdfKey(invoice));
-        } catch (error: unknown) {
-            this.logger.warn(`Invoice ${invoice.id}: could not drop its kept PDF (${error instanceof Error ? error.message : String(error)}).`);
+            // Not kept yet: the fetch right after issuing is best effort. Fetched now, kept, and
+            // handed over, so the family's download is the fiscal document.
+            const pdf = await this.fiscal.storeFiscalPdf(invoice, invoice.fiscalSeries, invoice.fiscalNumber);
+            if (pdf) return pdf;
+            throw new ServiceUnavailableException({
+                message: `SmartBill did not hand over the PDF of ${invoice.fiscalSeries} ${invoice.fiscalNumber}; try again shortly.`,
+                error: 'FISCAL_PDF_UNAVAILABLE',
+            });
         }
     }
 
@@ -681,7 +642,7 @@ export class InvoiceService {
      * after somebody enrols mid-month.
      *
      * Database work only — E15/S6. The fiscal document is the queue's (E16/S2), and the platform's
-     * own PDF is drawn on its first download, so a hundred families are a hundred inserts rather
+     * own PDF is drawn when it is downloaded, so a hundred families are a hundred inserts rather
      * than a hundred renders and uploads inside one open transaction.
      *
      * The amount is the same one the worksheet showed, computed by the same code from the same
