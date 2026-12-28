@@ -326,14 +326,37 @@ async function signOutByKeyboard(context, base) {
  * line to read when one of them turns up. It fails nothing by itself: a file that arrived on the
  * second attempt is a screen that works. On the context, not the page: the service worker makes
  * most of these requests, and only its own carries the real reason.
+ *
+ * Returns how many the browser itself cancelled so far (`net::ERR_ABORTED`).
  */
 function noteLostScripts(context) {
+  let cancelled = 0;
   context.on("requestfailed", (request) => {
     if (!new URL(request.url()).pathname.startsWith("/_nuxt/")) return;
-    console.log(
-      `      lost ${request.url()}: ${request.failure()?.errorText ?? "no reason given"}`
-    );
+    const reason = request.failure()?.errorText ?? "no reason given";
+    if (reason === "net::ERR_ABORTED") cancelled++;
+    console.log(`      lost ${request.url()}: ${reason}`);
   });
+  return () => cancelled;
+}
+
+/**
+ * Runs a check, and once more when it found problems on a page whose build file the browser had
+ * cancelled. That happens between one tab closing and the next opening, about once in a thousand
+ * page loads, and it stopped production deploys on trees that had already passed. A file that is
+ * missing or broken answers with a status, never `ERR_ABORTED`, so it is not looked at again; and
+ * whatever the second look finds is reported.
+ */
+async function againIfCancelled(cancelledSoFar, check) {
+  const before = cancelledSoFar();
+  const outcome = await check().catch((error) => ({ error }));
+  const clean = Array.isArray(outcome) && outcome.length === 0;
+  if (!clean && cancelledSoFar() > before) {
+    console.log("      the browser cancelled that file, so the screen is opened once more");
+    return check();
+  }
+  if (!Array.isArray(outcome)) throw outcome.error;
+  return outcome;
 }
 
 async function violationsOn(context, base, path, { keyboard = false } = {}) {
@@ -653,7 +676,7 @@ async function main() {
 
     for (const colorScheme of ["light", "dark"]) {
       const context = await browser.newContext({ colorScheme, reducedMotion: "reduce" });
-      noteLostScripts(context);
+      const cancelledSoFar = noteLostScripts(context);
       // The keyboard is checked once, in the light pass: what it reaches and in what order does
       // not change with the palette, and a walk of every screen is the slowest thing here.
       const keyboard = colorScheme === "light";
@@ -667,7 +690,12 @@ async function main() {
       for (const { route, path } of visitable) {
         // The route, not the resolved path: `/admin/children/[childId]/edit` is the thing that
         // failed, and the id it happened to be checked with is noise in a diff.
-        report(`${route} (${colorScheme})`, await violationsOn(context, base, path, { keyboard }));
+        report(
+          `${route} (${colorScheme})`,
+          await againIfCancelled(cancelledSoFar, () =>
+            violationsOn(context, base, path, { keyboard })
+          )
+        );
       }
       // Once, not per scheme: what differs for a signed-in reader of a public page is who they
       // are, not the palette — and the public job already reads every page in both.
@@ -675,7 +703,10 @@ async function main() {
         const paths = await publicPaths(base);
         publicPagesRead = paths.length;
         for (const path of paths) {
-          report(`${path} (public, signed in)`, await signedInProblemsOn(context, base, path));
+          report(
+            `${path} (public, signed in)`,
+            await againIfCancelled(cancelledSoFar, () => signedInProblemsOn(context, base, path))
+          );
         }
         report("sign-out (keyboard only)", await signOutByKeyboard(context, base));
       }
