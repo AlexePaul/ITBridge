@@ -35,7 +35,11 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
-const isAsset = (url) => url.pathname.startsWith("/_nuxt/") || url.pathname.startsWith("/_fonts/");
+// `builds/` is the exception among the build files: `latest.json` has no hash, it names the version
+// now published, and a kept copy would answer that forever with an old one.
+const isAsset = (url) =>
+  (url.pathname.startsWith("/_nuxt/") && !url.pathname.startsWith("/_nuxt/builds/")) ||
+  url.pathname.startsWith("/_fonts/");
 
 const isShell = (request, url) =>
   request.mode === "navigate" && (url.pathname === "/admin" || url.pathname.startsWith("/admin/"));

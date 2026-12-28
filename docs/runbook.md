@@ -374,6 +374,11 @@ Vercel → proiectul → **Deployments**. Dacă ultimul deploy e roșu, logul lu
 verde, dar site-ul e stricat, deploy-ul de dinainte se readuce cu **„Instant Rollback"** (meniul
 „…" al deploy-ului bun) — fără niciun commit. Apoi se repară în cod, ca în secțiunea 2.
 
+**Un deploy de producție care stă „Building" zece-douăsprezece minute e normal**: site-ul așteaptă
+ca API-ul să ruleze același commit și abia apoi se publică (`apps/web/scripts/wait-for-api.mjs`).
+Ultimele rânduri din log spun ce așteaptă. După 25 de minute se publică oricum — atunci uită-te la
+rularea Deploy din GitHub Actions, fiindcă API-ul n-a ajuns la commit-ul acela.
+
 ### 3.11 Conturi
 
 - **Un admin și-a uitat parola:** pe instanță, cu mediul încărcat — fără el, comanda cade pe baza
