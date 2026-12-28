@@ -36,9 +36,11 @@ const draw = async () => {
       import("pdfjs-dist/legacy/build/pdf.mjs"),
       import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker"),
     ]);
+    // Read first: nothing may be awaited between the worker and its error listener below.
+    const data = new Uint8Array(await props.pdf.arrayBuffer());
     const port = new Worker();
     const worker = PDFWorker.create({ port });
-    const task = getDocument({ data: new Uint8Array(await props.pdf.arrayBuffer()), worker });
+    const task = getDocument({ data, worker });
     release = () => {
       release = null;
       // The worker goes last: pdf.js waits for its answer before it lets the fonts go. A worker that
