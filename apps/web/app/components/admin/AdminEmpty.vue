@@ -1,5 +1,5 @@
 <template>
-  <UCard v-if="!bare" variant="subtle" class="border">
+  <UCard v-if="!bare" variant="subtle">
     <div class="py-8 text-center space-y-2">
       <UIcon :name="icon" class="text-3xl text-muted" />
       <p class="font-medium">{{ title }}</p>

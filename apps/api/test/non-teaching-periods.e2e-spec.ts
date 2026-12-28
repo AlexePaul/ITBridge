@@ -257,18 +257,25 @@ describe('Non-teaching periods (e2e)', () => {
     });
 
     describe('removing a period', () => {
-        it('leaves the classes it cancelled cancelled', async () => {
+        it('puts back the coming classes it cancelled, and no other', async () => {
             const inside = await createClassSession(dataSource, groupId, { date: FIRST_MONDAY });
-            const created = await addPeriod({ name: 'Vacanță', startDate: FIRST_MONDAY, endDate: FIRST_MONDAY }).expect(201);
-
+            const ill = await createClassSession(dataSource, groupId, { date: SECOND_MONDAY });
             await request(app.getHttpServer())
+                .put(`/class-sessions/${ill}/cancel`)
+                .set('Authorization', admin.auth)
+                .send({ reason: 'Profesorul e bolnav' })
+                .expect(200);
+            const created = await addPeriod({ name: 'Vacanță', startDate: FIRST_MONDAY, endDate: SECOND_MONDAY }).expect(201);
+
+            const removed = await request(app.getHttpServer())
                 .delete(`/class-sessions/non-teaching/${created.body.period.id as number}`)
                 .set('Authorization', admin.auth)
                 .expect(200);
 
-            // Reinstating automatically would be a guess: this and "the teacher was ill" are
-            // indistinguishable afterwards, and the school may have rescheduled around both.
-            expect((await statusOf(inside)).status).toBe('cancelled');
+            // The period leaves its own note on what it cancels, so a teacher who was ill is not it.
+            expect(removed.body.restored).toBe(1);
+            expect(await statusOf(inside)).toEqual({ status: 'scheduled', notes: null });
+            expect((await statusOf(ill)).status).toBe('cancelled');
         });
 
         it('404s on an interval that is not there', async () => {

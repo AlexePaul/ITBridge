@@ -36,6 +36,8 @@ import { BankStatementLine } from './bank-statement-line.entity';
 import { PublicationConsent } from './publication-consent.entity';
 import { ErrorReport } from './error-report.entity';
 import { ErrorReference } from './error-reference.entity';
+import { PushSubscription } from './push-subscription.entity';
+import { BillingSettings } from './billing-settings.entity';
 
 @Module({
     imports: [
@@ -76,6 +78,8 @@ import { ErrorReference } from './error-reference.entity';
             PublicationConsent,
             ErrorReport,
             ErrorReference,
+            PushSubscription,
+            BillingSettings,
         ]),
     ],
     exports: [TypeOrmModule],

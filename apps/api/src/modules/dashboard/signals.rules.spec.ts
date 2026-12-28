@@ -133,7 +133,7 @@ describe('signals rules', () => {
             expect(families).toEqual([{ parentId: 1, invoices: 2, outstanding: 700, oldestDaysOverdue: 45 }]);
         });
 
-        it('does not count an invoice still inside its fourteen days', () => {
+        it('does not count an invoice still inside its seven days', () => {
             const families = familiesInArrears([
                 { parentId: 1, daysOverdue: 45, outstanding: 350 },
                 { parentId: 1, daysOverdue: 0, outstanding: 350 },

@@ -186,6 +186,8 @@ export interface InvoiceWorksheet {
      * school's today. The button reads this rather than working the calendar out a second time.
      */
     issuable: boolean;
+    /** From before the platform billed: that month's invoices were issued by hand in SmartBill. */
+    issuedElsewhere: boolean;
     /** Sessions that have started and have no register. One still ahead is counted in `notYetHeld`. */
     unmarked: InvoiceWorksheetUnmarked[];
     /**
@@ -229,6 +231,8 @@ export interface ArrearsRow {
     parentId: number;
     parentName: string;
     email: string | null;
+    /** The parent who gets the messages about the family's money; `email` and `phone` are theirs. */
+    contactName: string;
     /** Carried because chasing a payment is a phone call, not a second screen. */
     phone: string | null;
     monthIssued: BillingMonth;
@@ -295,4 +299,22 @@ export interface PaymentDetails {
         iban: string;
         bank: string | null;
     } | null;
+}
+
+/**
+ * Whether the month's invoices leave by themselves, and where the next month stands.
+ *
+ * `teaching`: nothing to issue yet. `held`: a class has no register, listed in `unmarked`.
+ * `ready`: everything is in, and the office has not been told yet (or the switch is off).
+ * `announced`: the office was told, and `issuesOn` is the morning they leave.
+ */
+export interface AutoInvoicingStatus {
+    enabled: boolean;
+    smartBillMode: SmartBillMode;
+    month: BillingMonth;
+    state: 'teaching' | 'held' | 'ready' | 'announced';
+    issuesOn: ISODate | null;
+    families: number;
+    total: number;
+    unmarked: { sessionId: number; groupName: string; date: ISODate; startTime: TimeOfDay }[];
 }

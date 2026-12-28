@@ -1,5 +1,5 @@
 <template>
-  <UCard class="border">
+  <UCard>
     <UTable
       :data="rows"
       :columns="tableColumns"
@@ -187,9 +187,17 @@ const rowLabels = computed(() => {
 const tableColumns = computed<TableColumn<T>[]>(() => {
   const defs: TableColumn<T>[] = props.columns.map((column, index) => ({
     id: column.key,
-    // Only when there is an overlay to escape; an unconditional `relative` would change stacking
+    // `relative` only when there is an overlay to escape; unconditional, it would change stacking
     // on every table for the benefit of the ones that do not have one.
-    ...(column.interactive && props.to ? { meta: { class: { td: "relative z-10" } } } : {}),
+    meta: {
+      class: {
+        th: column.wideOnly ? "max-md:hidden" : "",
+        td: [
+          column.wideOnly ? "max-md:hidden" : "",
+          column.interactive && props.to ? "relative z-10" : "",
+        ].join(" "),
+      },
+    },
     header: () => {
       const label =
         column.type === "money" || column.align === "right"

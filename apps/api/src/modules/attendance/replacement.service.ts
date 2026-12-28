@@ -1,3 +1,4 @@
+import { familyContact } from 'src/modules/mail/family-contact';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Like, Repository } from 'typeorm';
@@ -332,8 +333,9 @@ export class ReplacementService {
         if (!parent) return;
 
         const account = await familyAccount(manager, parent.id);
+        const contact = familyContact(parent);
         const mail = await this.mailTemplates.render('absence-replacement', {
-            firstName: parent.firstName,
+            firstName: contact.firstName,
             childName: notice.child.firstName,
             missed: `${romanianDayAndDate(notice.classSession.date)}, ora ${notice.classSession.startTime.slice(0, 5)}`,
             replacement: replacementPlaceText(replacement),
@@ -344,7 +346,7 @@ export class ReplacementService {
         const prefix = `${REPLACEMENT_DEDUPE_PREFIX}${notice.id}:`;
         const earlier = await manager.getRepository(OutboxMessage).count({ where: { dedupeKey: Like(`${prefix}%`) } });
         await this.outbox.queueOrRecord(
-            { email: parent.email ?? null, confirmed: account.addressProven },
+            { email: contact.email, confirmed: account.addressProven },
             {
                 subject: mail.subject,
                 bodyText: mail.bodyText,

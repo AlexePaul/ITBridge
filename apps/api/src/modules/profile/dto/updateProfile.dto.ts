@@ -1,14 +1,15 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsBoolean, IsEmail, IsOptional, IsPhoneNumber, IsString, Length } from 'class-validator';
+import { IsBoolean, IsEmail, IsOptional, IsPhoneNumber, IsString, Length, IsIn } from 'class-validator';
 import { EmptyToUndefined } from 'src/common/empty-to-undefined';
 import { NormalizePhone } from 'src/common/romanian-phone';
+import { PARENT_RELATIONS, type ParentRelation } from 'src/entities/profile.entity';
 
 export class UpdateProfileDto {
     @ApiProperty({ example: 'user@example.com', required: false })
     @EmptyToUndefined()
     @IsOptional()
     @IsEmail({}, { message: 'Adresa de email nu pare validă' })
-    email?: string;
+    email?: string | null;
 
     /** `'RO'`, so the local `07xxxxxxxx` form is accepted alongside `+407xxxxxxxx`. */
     @ApiProperty({ example: '0712345678', required: false })
@@ -17,7 +18,7 @@ export class UpdateProfileDto {
     @IsOptional()
     @IsString()
     @IsPhoneNumber('RO', { message: 'Numărul de telefon nu pare valid' })
-    phone?: string;
+    phone?: string | null;
 
     @ApiProperty({ example: 'John' })
     @EmptyToUndefined()
@@ -38,7 +39,7 @@ export class UpdateProfileDto {
     @IsOptional()
     @IsString()
     @Length(1, 255, { message: 'Adresa are cel mult 255 de caractere' })
-    address?: string;
+    address?: string | null;
 
     /**
      * Whether the family wants to hear from the school about anything beyond their own business —
@@ -87,4 +88,54 @@ export class UpdateProfileDto {
     @IsString()
     @IsPhoneNumber('RO', { message: 'Numărul persoanei de contact nu pare valid' })
     emergencyContactPhone?: string;
+
+    /** What the main contact is to the children. */
+    @ApiProperty({ enum: PARENT_RELATIONS, required: false })
+    @EmptyToUndefined()
+    @IsOptional()
+    @IsIn(PARENT_RELATIONS, { message: 'Alege mama, tata sau altcineva' })
+    relation?: ParentRelation | null;
+
+    /*
+     * The other parent, all of it optional. `null` clears a field on an update: an emptied box
+     * reaches the pipe as "" and is read as "not sent", so clearing has to be said explicitly.
+     */
+    @ApiProperty({ example: 'Mihai', required: false })
+    @EmptyToUndefined()
+    @IsOptional()
+    @IsString()
+    @Length(1, 100, { message: 'Prenumele celuilalt părinte are cel mult 100 de caractere' })
+    secondFirstName?: string | null;
+
+    @ApiProperty({ example: 'Popescu', required: false })
+    @EmptyToUndefined()
+    @IsOptional()
+    @IsString()
+    @Length(1, 100, { message: 'Numele celuilalt părinte are cel mult 100 de caractere' })
+    secondLastName?: string | null;
+
+    @ApiProperty({ example: '0723456789', required: false })
+    @EmptyToUndefined()
+    @NormalizePhone()
+    @IsOptional()
+    @IsString()
+    @IsPhoneNumber('RO', { message: 'Numărul celuilalt părinte nu pare valid' })
+    secondPhone?: string | null;
+
+    @ApiProperty({ example: 'user@example.com', required: false })
+    @EmptyToUndefined()
+    @IsOptional()
+    @IsEmail({}, { message: 'Adresa de email a celuilalt părinte nu pare validă' })
+    secondEmail?: string | null;
+
+    @ApiProperty({ enum: PARENT_RELATIONS, required: false })
+    @EmptyToUndefined()
+    @IsOptional()
+    @IsIn(PARENT_RELATIONS, { message: 'Alege mama, tata sau altcineva' })
+    secondRelation?: ParentRelation | null;
+
+    @ApiProperty({ required: false, description: 'The second parent gets the school’s messages' })
+    @IsOptional()
+    @IsBoolean()
+    messagesToSecond?: boolean;
 }

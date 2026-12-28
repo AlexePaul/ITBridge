@@ -1,5 +1,5 @@
 <template>
-  <div class="w-full mx-auto px-4 py-6 space-y-6" :class="widthClass">
+  <div class="w-full mx-auto space-y-6 sm:px-4 sm:py-2" :class="widthClass">
     <div class="flex flex-wrap items-start justify-between gap-4">
       <div class="min-w-0">
         <h1 class="text-3xl font-bold">{{ title }}</h1>

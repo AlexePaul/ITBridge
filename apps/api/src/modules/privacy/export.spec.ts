@@ -33,6 +33,7 @@ describe('the export covers what the inventory says exists', () => {
         // E06 S1. A record of the platform failing, which names the account that met the error by
         // id — the same thing the request log's line does for every request, and the export reads
         // neither: both are the server's logs, kept thirty days (note §3.9 and §7), not the family's.
+        PushSubscription: "an admin's browser; a family is never sent notifications",
         ErrorReport: "the platform's own log, kept thirty days like the server's",
     };
 

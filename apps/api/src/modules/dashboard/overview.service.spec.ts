@@ -26,7 +26,7 @@ describe('OverviewService', () => {
     let userRepo: MockRepository;
     /** The mail module owns how many messages never arrived; the overview only asks. */
     let deliveries: { health: jest.Mock };
-    let classSessions: { findSessions: jest.Mock; findUnmarkedSessions: jest.Mock };
+    let classSessions: { findSessions: jest.Mock; findUnmarkedSessions: jest.Mock; findUnfinishedRegisters: jest.Mock };
     let enrollments: { occupancyOf: jest.Mock; withoutContract: jest.Mock };
     let arrears: { list: jest.Mock };
     /** The lead module owns who needs a call; the overview counts what it is handed. */
@@ -51,7 +51,11 @@ describe('OverviewService', () => {
         deliveries = {
             health: jest.fn().mockResolvedValue({ failed: 0, undeliverable: 0, stuck: 0, stuckAfterMinutes: STUCK_AFTER_MINUTES }),
         };
-        classSessions = { findSessions: jest.fn().mockResolvedValue([]), findUnmarkedSessions: jest.fn().mockResolvedValue([]) };
+        classSessions = {
+            findSessions: jest.fn().mockResolvedValue([]),
+            findUnmarkedSessions: jest.fn().mockResolvedValue([]),
+            findUnfinishedRegisters: jest.fn().mockResolvedValue([]),
+        };
         enrollments = { occupancyOf: jest.fn(), withoutContract: jest.fn().mockResolvedValue([]) };
         arrears = { list: jest.fn().mockResolvedValue([]) };
         leads = { followUp: jest.fn().mockResolvedValue({ undecided: [], noSeats: [], stale: [], due: [], toCall: 0, unassigned: 0 }) };

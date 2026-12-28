@@ -1,7 +1,8 @@
 <template>
   <AdminPage
     title="Anunțuri"
-    subtitle="Un mesaj către o grupă, o locație sau toată școala. Un email nu se poate retrage, deci nimic nu pleacă fără previzualizare și confirmare."
+    back-to="/admin/setari"
+    subtitle="Un email către o grupă, o locație sau toată școala. Îl vezi înainte să plece."
     width="xl"
   >
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -95,7 +96,7 @@
         />
 
         <template v-else>
-          <UCard variant="subtle" class="border">
+          <UCard variant="subtle">
             <p class="text-xs text-muted mb-2">{{ preview.audienceLabel }}</p>
             <p class="text-2xl font-semibold tabular-nums">
               {{ countOf(preview.recipients.deliverable, "familie", "familii") }}
@@ -115,12 +116,12 @@
             </ul>
           </UCard>
 
-          <UCard variant="subtle" class="border">
+          <UCard variant="subtle">
             <p class="text-xs text-muted mb-1">Subiect</p>
             <p class="font-medium">{{ preview.subject }}</p>
           </UCard>
 
-          <UCard variant="subtle" class="border">
+          <UCard variant="subtle">
             <p class="text-xs text-muted mb-2">Așa îl vede o familie</p>
             <!-- Sandboxed: the content is the admin's own words, but there is no reason to let a
                  pasted snippet run anything here. -->

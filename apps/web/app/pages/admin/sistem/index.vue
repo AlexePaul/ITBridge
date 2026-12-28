@@ -1,7 +1,8 @@
 <template>
   <AdminPage
     title="Starea platformei"
-    subtitle="Cum e configurat serverul, citit chiar de pe el: din ce commit rulează, adresa din linkurile emailurilor, emailurile, SmartBill, contul pentru transfer, stocarea și schema bazei. Deschide pagina după fiecare deploy, după fiecare schimbare în Parameter Store și înaintea unei zile de testare."
+    back-to="/admin/setari"
+    subtitle="Cum e configurat serverul acum."
   >
     <template #actions>
       <UButton
@@ -61,8 +62,8 @@
           (runbook, 1).
         </p>
         <p class="text-xs text-muted">
-          După un push pe release/stage, deploy-ul durează în jur de zece minute. Dacă și după aceea
-          aici e commit-ul vechi, deploy-ul s-a oprit: GitHub → Actions → Deploy.
+          După un merge în release/prod, deploy-ul durează zece-cincisprezece minute. Dacă și după
+          aceea aici e commit-ul vechi, deploy-ul s-a oprit: GitHub → Actions → Deploy.
         </p>
       </section>
 

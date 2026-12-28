@@ -62,7 +62,7 @@ describe('InvoiceAnnouncementService', () => {
 
         expect(render).toHaveBeenCalledWith(
             'invoice-issued',
-            expect.objectContaining({ firstName: 'Ana', month: 'octombrie', amount: '350 lei', dueOn: '16 noiembrie' }),
+            expect.objectContaining({ firstName: 'Ana', month: 'octombrie', amount: '350 lei', dueOn: '9 noiembrie' }),
         );
         expect(queueOrRecord).toHaveBeenCalledWith(
             { email: 'ana@example.com', confirmed: true },

@@ -210,6 +210,18 @@ export class ExportService {
                           telefon: profile.emergencyContactPhone ?? null,
                       }
                     : null,
+                relatie: profile.relation ?? null,
+                celalaltParinte:
+                    profile.secondFirstName || profile.secondLastName || profile.secondPhone || profile.secondEmail
+                        ? {
+                              prenume: profile.secondFirstName ?? null,
+                              nume: profile.secondLastName ?? null,
+                              telefon: profile.secondPhone ?? null,
+                              email: profile.secondEmail ?? null,
+                              relatie: profile.secondRelation ?? null,
+                              primesteMesajele: profile.messagesToSecond,
+                          }
+                        : null,
                 acceptaComunicariComerciale: profile.marketingOptIn,
                 // E04/S5: the day the school recorded that the family left, from which its data's
                 // term runs (E22/S3) — a fact about the family the family is entitled to see.

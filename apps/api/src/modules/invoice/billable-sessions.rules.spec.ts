@@ -334,6 +334,26 @@ describe('billableSessionsFor', () => {
             expect(counts.get(7)?.sessions).toBe(0);
         });
 
+        it('a make-up the child came to pays for the vacation class they skipped that week, once', () => {
+            const sessions = [
+                session(1, '2026-09-07', { isVacation: true }),
+                session(2, '2026-09-14', { isVacation: true }),
+                session(8, '2026-09-09', { groupId: 20, isVacation: true }),
+                session(9, '2026-09-10', { groupId: 20, isVacation: true }),
+            ];
+            const marks = [mark(1, 1, false), mark(2, 1, false), mark(8, 1, true, AttendanceType.MAKE_UP), mark(9, 1, true, AttendanceType.MAKE_UP)];
+
+            const count = billableSessionsFor(sessions, marks, [enrolled(1)]).get(1);
+            expect(count?.sessions).toBe(1);
+            expect(count?.lines.map((line) => line.counted)).toEqual([true, false]);
+        });
+
+        it('a make-up the child missed too costs nothing', () => {
+            const sessions = [session(1, '2026-09-07', { isVacation: true }), session(8, '2026-09-09', { groupId: 20 })];
+            const marks = [mark(1, 1, false), mark(8, 1, false, AttendanceType.MAKE_UP)];
+            expect(billableSessionsFor(sessions, marks, [enrolled(1)]).get(1)?.sessions).toBe(0);
+        });
+
         it('a cancelled session with a stray mark is still not billed', () => {
             const cancelled = session(1, '2026-09-07', { status: ClassSessionStatus.CANCELLED });
 
@@ -348,6 +368,15 @@ describe('unmarkedSessions', () => {
         const marks = [mark(2, 1, true), mark(4, 2, false)];
 
         expect(unmarkedSessions(withCancelled, marks).map((s) => s.id)).toEqual([1, 3]);
+    });
+
+    it('a vacation session is missing its register until every child of the group is on it', () => {
+        const vacation = [session(1, '2026-09-07', { isVacation: true })];
+        const group = [enrolled(1), enrolled(2), enrolled(3, { status: EnrollmentStatus.TRIAL })];
+        expect(unmarkedSessions(vacation, [mark(1, 1, true)], group)).toHaveLength(1);
+        expect(unmarkedSessions(vacation, [mark(1, 1, true), mark(1, 2, false)], group)).toEqual([]);
+        // Anywhere else one mark bills the whole group, so nothing is lost by a missing one.
+        expect(unmarkedSessions([session(1, '2026-09-07')], [mark(1, 1, true)], group)).toEqual([]);
     });
 
     it('a make-up mark alone does not make a session marked', () => {

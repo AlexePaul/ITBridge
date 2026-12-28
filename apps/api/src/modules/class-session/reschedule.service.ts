@@ -262,6 +262,12 @@ export class RescheduleService {
         // A row written here is the class of the week it recovers, so its slot is that week's day —
         // the one the generator would have written it for, had the calendar not closed it.
         const row = source ?? this.classSessionRepository.create({ group, notes: null, isVacation: false, scheduledFor: parseIsoDate(missedDate) });
+        // The day it is held decides, whatever the day it was missed on: a class that could not be held on
+        // a legal holiday and is recovered in a normal week is an ordinary one.
+        row.isVacation = await this.nonTeachingPeriodService.vacationTickOn(
+            { date: targetDay, locationId: targetRoom.location?.id ?? null },
+            source === null ? null : { date: source.date, locationId: source.room?.location?.id ?? null, isVacation: source.isVacation },
+        );
         row.notes = row.notes === null || row.notes.trim() === '' ? note : `${row.notes}\n\n${note}`;
         row.date = targetDay;
         row.startTime = `${targetStart}:00`;

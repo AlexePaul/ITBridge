@@ -146,6 +146,8 @@ Seed-ul golește tot înainte, deci e idempotent. (Propoziția care stătea aici
 referință e fixă și că două rulări dau aceeași bază — rămăsese din varianta dinainte de ancorarea la
 ziua curentă, două paragrafe mai sus, și se contrazicea cu ea.)
 
+_Comanda de mai jos a fost scoasă în decembrie 2026, odată cu mediul de stage; paragraful e istorie._
+
 **Aceeași comandă populează și staging-ul: `pnpm seed:stage`, care citește `.env.stage`.** Nu e
 aceeași treabă, iar `checkSeedTarget` din `apps/api/src/seed/seed-target.ts` e tot ce le desparte.
 Pe orice host care nu e localhost, două condiții, amândouă refuzuri:

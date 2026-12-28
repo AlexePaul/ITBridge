@@ -1,7 +1,8 @@
 <template>
   <AdminPage
     title="Rapoarte"
-    subtitle="Banii lună de lună, locurile din fiecare grupă, și drumul de la o cerere la o înscriere. Nimic de aici nu e o definiție nouă: restanțele vin de la ecranul de restanțe, locurile de la înscrieri, pâlnia de la cereri."
+    back-to="/admin/setari"
+    subtitle="Bani, locuri ocupate, cereri și semnale, lună de lună."
     width="xl"
   >
     <UTabs v-model="tab" :items="tabs" :content="false" color="neutral" class="w-full sm:w-auto" />
@@ -350,7 +351,7 @@
 
       <template v-else-if="funnel">
         <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
-          <UCard v-for="stage in funnelStages" :key="stage.label" class="border">
+          <UCard v-for="stage in funnelStages" :key="stage.label">
             <p class="text-sm text-muted">{{ stage.label }}</p>
             <p class="text-2xl font-semibold tabular-nums">{{ stage.value }}</p>
             <p v-if="stage.rate !== undefined" class="text-xs text-muted tabular-nums">
@@ -359,7 +360,7 @@
           </UCard>
         </div>
 
-        <UCard class="border">
+        <UCard>
           <template #header>
             <h2 class="text-xl font-semibold">Proba ținută → înscriere</h2>
             <p class="text-sm text-muted">
@@ -394,7 +395,7 @@
         </UCard>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <UCard class="border">
+          <UCard>
             <template #header>
               <h3 class="font-semibold">De unde spun că au auzit de noi</h3>
               <p class="text-sm text-muted">
@@ -414,7 +415,7 @@
             </ul>
           </UCard>
 
-          <UCard class="border">
+          <UCard>
             <template #header>
               <h3 class="font-semibold">Cine a plecat fără oră</h3>
               <p class="text-sm text-muted">
@@ -443,7 +444,7 @@
             26 September 2026). Source is how the request reached the school; location is where
             the family asked for, which is also where a missing seat was missing.
           -->
-          <UCard class="border">
+          <UCard>
             <template #header>
               <h3 class="font-semibold">Cum au ajuns cererile</h3>
               <p class="text-sm text-muted">Formularul de pe site, telefon, la birou sau altfel.</p>
@@ -460,7 +461,7 @@
             </ul>
           </UCard>
 
-          <UCard class="border">
+          <UCard>
             <template #header>
               <h3 class="font-semibold">Pe locație</h3>
               <p class="text-sm text-muted">Unde au cerut familiile, și câte n-au găsit loc.</p>

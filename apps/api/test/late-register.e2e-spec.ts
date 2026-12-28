@@ -4,7 +4,19 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { OutboxMessage } from 'src/entities/outbox-message.entity';
 import { DEDUPE_PREFIX, LateRegisterJob } from 'src/modules/class-session/late-register.job';
-import { createClassSession, createRoom, createTestApp, groupBody, ownProfileId, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import {
+    activateAccount,
+    createClassSession,
+    createRoom,
+    createTestApp,
+    enrolChild,
+    groupBody,
+    ownProfileId,
+    promoteToAdmin,
+    registerUser,
+    TestUser,
+    truncateAll,
+} from './helpers';
 
 /**
  * The fifteen-minute alert, against a real database.
@@ -82,7 +94,15 @@ describe('Fifteen-minute unmarked-register alert (e2e)', () => {
         scratchId = scratch.body.id as number;
         pythonId = python.body.id as number;
 
-        await dataSource.query('UPDATE children SET group_id = $1 WHERE id = $2', [scratchId, childId]);
+        // Both groups have somebody in them: a class nobody is expected at is not reported.
+        const other = await request(app.getHttpServer())
+            .post('/children')
+            .set('Authorization', parent.auth)
+            .send({ parentId: await ownProfileId(app, parent), firstName: 'Radu', lastName: 'Pop', birthDate: '2015-05-05' })
+            .expect(201);
+        await activateAccount(dataSource, parent.userId);
+        await enrolChild(app, admin, childId, scratchId, { startDate: '2026-01-05' });
+        await enrolChild(app, admin, other.body.id as number, pythonId, { startDate: '2026-01-05' });
     });
 
     it('alerts the office about a class twenty minutes in with no register, naming group, hour and room', async () => {

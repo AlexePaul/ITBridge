@@ -28,6 +28,10 @@ import { FiscalDivergenceService } from './fiscal-divergence.service';
 import { FiscalDivergenceJob } from './fiscal-divergence.job';
 import { PaymentModule } from 'src/modules/payment/payment.module';
 import { InvoiceAnnouncementService } from './invoice-announcement.service';
+import { PushModule } from 'src/modules/push/push.module';
+import { BillingSettings } from 'src/entities/billing-settings.entity';
+import { AutoInvoicingService } from './auto-invoicing.service';
+import { AutoInvoicingJob } from './auto-invoicing.job';
 
 @Module({
     // `Enrollment` because the amount counts children *actively enrolled*, not children on file:
@@ -42,7 +46,7 @@ import { InvoiceAnnouncementService } from './invoice-announcement.service';
     // `SessionCountOverride` (and `Child`, to resolve one) because the count can be overruled per
     // child and month, as a recorded decision — the one number that still enters by hand.
     imports: [
-        TypeOrmModule.forFeature([Invoice, Payment, Profile, Discount, Enrollment, ClassSession, Attendance, Child, SessionCountOverride]),
+        TypeOrmModule.forFeature([Invoice, Payment, Profile, Discount, Enrollment, ClassSession, Attendance, Child, SessionCountOverride, BillingSettings]),
         JwtModule.register({}),
         StorageModule,
         MailModule,
@@ -55,6 +59,8 @@ import { InvoiceAnnouncementService } from './invoice-announcement.service';
         // An edit of the amount re-derives the status from the payments, through the one door that
         // derives it (`PaymentService.recomputeInvoiceStatus`) rather than a second copy of the sum.
         PaymentModule,
+        // The office's phones hear what the automation is about to do, and what holds it.
+        PushModule,
     ],
     controllers: [InvoiceController],
     providers: [
@@ -71,6 +77,8 @@ import { InvoiceAnnouncementService } from './invoice-announcement.service';
         // Terms §11.2: the family hears when a month's invoice is there — at issue, or when the fiscal
         // number arrives in `live`.
         InvoiceAnnouncementService,
+        AutoInvoicingService,
+        AutoInvoicingJob,
         AuthGuard,
         RolesGuard,
     ],

@@ -1,138 +1,77 @@
 <template>
-  <AdminPage title="Profiluri" subtitle="Familiile școlii, cu datele lor de contact" width="xl">
+  <AdminPage title="Părinți" width="xl">
     <template #actions>
-      <UButton
-        color="secondary"
-        variant="subtle"
-        size="lg"
-        class="min-h-11 flex items-center"
-        icon="i-lucide-user-plus"
-        to="/admin/profiles/new"
-      >
-        Adaugă profil nou
-      </UButton>
-      <UBadge color="primary" variant="subtle" size="lg" class="min-h-11 flex items-center px-4">
-        {{ filteredProfiles.length }} total
-      </UBadge>
+      <UButton icon="i-lucide-plus" class="min-h-11" to="/admin/profiles/new">Familie nouă</UButton>
     </template>
 
-    <AdminFilterBar
-      :count-label="`Afișez ${filteredProfiles.length} din ${profiles.length} profiluri`"
-      :active="hasActiveFilters"
-      @clear="clearFilters"
-    >
-      <AdminSearchInput v-model="filters.search" label="Nume" placeholder="Caută după nume..." />
-      <AdminSearchInput
-        v-model="filters.email"
-        label="Email"
-        placeholder="Filtrare după email..."
-        icon="i-lucide-mail"
-      />
-      <AdminSearchInput
-        v-model="filters.phone"
-        label="Telefon"
-        placeholder="Filtrare după telefon..."
-        icon="i-lucide-phone"
-      />
-    </AdminFilterBar>
+    <AdminSearchInput
+      v-model="search"
+      label="Caută"
+      placeholder="Nume, copil, telefon sau email"
+      size="lg"
+      clear-label="Șterge căutarea"
+      class="max-w-xl"
+    />
 
     <AdminLoading v-if="loading" />
-
     <AdminError v-else-if="loadError" :message="loadError" @retry="load" />
 
-    <!--
-      The empty state belongs to `AdminTable` now, and it can tell the two empties apart: a school
-      with no families, and a filter that matched none. Until E18/S6 measured it this screen had no
-      `catch` at all, so an unreachable API read as the first — on the screen where somebody would
-      go to add one.
-    -->
     <AdminTable
       v-else
-      :rows="filteredProfiles"
+      :rows="shown"
       :columns="columns"
-      :actions="rowActions"
       :to="(profile) => `/admin/profiles/${profile.id}`"
       empty-icon="i-lucide-users"
-      :empty-text="hasActiveFilters ? 'Nicio familie nu se potrivește.' : 'Nicio familie încă.'"
+      :empty-text="search ? 'Nu am găsit pe nimeni.' : 'Nicio familie încă.'"
       :empty-description="
-        hasActiveFilters
-          ? 'Încearcă alt nume, email sau telefon.'
-          : 'Familiile apar aici după înregistrare sau după ce le adaugă biroul.'
+        search
+          ? 'Încearcă alt nume sau numărul de telefon.'
+          : 'Apasă „Familie nouă” și treci părinții și copiii dintr-o dată.'
       "
     />
   </AdminPage>
 </template>
 
 <script setup lang="ts">
-import type { DropdownMenuItem } from "@nuxt/ui";
-import type { AdminTableColumn } from "~/types/admin-ui.types";
 import { apiErrorMessage } from "~/composables/useApiError";
 import { useProfileApi } from "~/composables/api/useProfileApi";
+import { familyContacts, familyMatches } from "~/composables/useFamilyForm";
+import type { AdminTableColumn } from "~/types/admin-ui.types";
 import type { Profile } from "~/types/profile.types";
-import { formatDateKey } from "~/composables/useAdminFormat";
-import { computed } from "vue";
 
-const profileApi = useProfileApi();
-
-const profiles: Ref<Profile[]> = ref([]);
-const loading = ref(true);
-const loadError = ref<string | null>(null);
-
+/** The families: one search over both parents and the children, and a row that opens the family. */
 definePageMeta({
   layout: "dashboard" as any,
   middleware: "admin-check" as any,
-  title: "Profiluri de Utilizatori",
+  title: "Părinți",
 });
 
-// Filters
-const filters = ref({
-  search: "",
-  email: "",
-  phone: "",
+const profileApi = useProfileApi();
+const profiles = ref<Profile[]>([]);
+const loading = ref(true);
+const loadError = ref<string | null>(null);
+const route = useRoute();
+const router = useRouter();
+/** Kept in the address, so coming back from a family finds the list as it was left. */
+const search = ref(typeof route.query.q === "string" ? route.query.q : "");
+watch(search, (value) => {
+  void router.replace({ query: { ...route.query, q: value || undefined } });
 });
 
-const hasActiveFilters = computed(() => {
-  return !!(filters.value.search || filters.value.email || filters.value.phone);
-});
-
-const filteredProfiles = computed(() => {
-  let result = [...profiles.value];
-
-  // Search filter (name)
-  if (filters.value.search) {
-    const search = filters.value.search.toLowerCase();
-    result = result.filter(
-      (p) =>
-        p.firstName?.toLowerCase().includes(search) || p.lastName?.toLowerCase().includes(search)
-    );
-  }
-
-  // Email filter
-  if (filters.value.email) {
-    const email = filters.value.email.toLowerCase();
-    result = result.filter((p) => p.email?.toLowerCase().includes(email));
-  }
-
-  // Phone filter
-  if (filters.value.phone) {
-    const phone = filters.value.phone;
-    result = result.filter((p) => p.phone?.includes(phone));
-  }
-
-  return result;
-});
-
-const clearFilters = () => {
-  filters.value.search = "";
-  filters.value.email = "";
-  filters.value.phone = "";
-};
+/** An erased family is an emptied row the law keeps; there is nobody left in it to look for. */
+const shown = computed(() =>
+  profiles.value
+    .filter((profile) => !profile.erasedAt && familyMatches(profile, search.value))
+    .sort((a, b) =>
+      `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`, "ro")
+    )
+);
 
 const load = async () => {
   loading.value = true;
   loadError.value = null;
   try {
-    profiles.value = await profileApi.fetchProfile();
+    profiles.value = await profileApi.fetchFamilies();
   } catch (err: unknown) {
     loadError.value = apiErrorMessage(err, "Nu am putut încărca familiile.");
   } finally {
@@ -142,58 +81,24 @@ const load = async () => {
 
 onMounted(load);
 
-/**
- * The columns, as config rather than a hundred lines of `h()` — E18/S5b, last of the seven dialects.
- *
- * The migration is also where four English strings a person actually reads go away: the column
- * header said "Phone", and the row menu said "Actions", "View Profile", "Add Children" and "Edit
- * Profile", with `aria-label="Actions dropdown"` on the button. The rule is English everywhere
- * except what somebody sees or hears, and a menu is both.
- */
 const columns: AdminTableColumn<Profile>[] = [
-  { key: "id", label: "#", type: "id" },
-  {
-    key: "hasUser",
-    label: "Are cont",
-    type: "badge",
-    accessor: (profile) => (profile.hasUser ? "Da" : "Nu"),
-    badgeColor: (profile) => (profile.hasUser ? "success" : "error"),
-  },
   {
     key: "name",
-    label: "Nume",
+    label: "Părinți",
     icon: "i-lucide-user",
-    accessor: (profile) => `${profile.firstName ?? ""} ${profile.lastName ?? ""}`.trim(),
+    accessor: (profile) =>
+      familyContacts(profile)
+        .map((contact) => contact.name)
+        .filter(Boolean)
+        .join(" și "),
   },
-  { key: "email", label: "Email", icon: "i-lucide-mail" },
-  { key: "phone", label: "Telefon", icon: "i-lucide-phone" },
-  { key: "address", label: "Adresă", icon: "i-lucide-map-pin" },
   {
     key: "children",
     label: "Copii",
     icon: "i-lucide-baby",
-    type: "badge",
-    accessor: (profile) => String(profile.children?.length ?? 0),
-    badgeColor: () => "secondary",
-  },
-  // E04/S5: a family the school recorded as gone stays on the list until its term runs out
-  // (E22/S3) — said on the row, so it is not mistaken for one still coming.
-  {
-    key: "withdrawnAt",
-    label: "Retragere",
-    icon: "i-lucide-door-open",
     accessor: (profile) =>
-      profile.withdrawnAt ? `Retrasă din ${formatDateKey(profile.withdrawnAt)}` : "",
+      (profile.children ?? []).map((child) => child.firstName).join(", ") || "Fără copii",
   },
-];
-
-const rowActions = (profile: Profile): DropdownMenuItem[] => [
-  { label: "Vezi familia", icon: "i-lucide-eye", to: `/admin/profiles/${profile.id}` },
-  {
-    label: "Adaugă un copil",
-    icon: "i-lucide-plus",
-    to: `/admin/profiles/${profile.id}/children/new`,
-  },
-  { label: "Editează", icon: "i-lucide-pencil", to: `/admin/profiles/${profile.id}/edit` },
+  { key: "phone", wideOnly: true, label: "Telefon", icon: "i-lucide-phone" },
 ];
 </script>

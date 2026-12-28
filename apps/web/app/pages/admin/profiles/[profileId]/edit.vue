@@ -1,143 +1,120 @@
 <template>
-  <AdminPage title="Editează profil" back-to="/admin/profiles">
-    <UCard variant="subtle">
-      <AdminLoading v-if="!profile" />
-
-      <UForm v-else :schema="schema" :state="state" class="space-y-5" @submit="handleSubmit">
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <UFormField name="lastName">
-            <template #label>Nume<span class="text-error">*</span></template>
-            <UInput v-model="state.lastName" />
-          </UFormField>
-
-          <UFormField name="firstName">
-            <template #label>Prenume<span class="text-error">*</span></template>
-            <UInput v-model="state.firstName" />
-          </UFormField>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <UFormField name="email">
-            <template #label>Email</template>
-            <UInput v-model="state.email" type="email" placeholder="user@example.com" />
-          </UFormField>
-
-          <UFormField name="phone">
-            <template #label>Telefon</template>
-            <UInput v-model="state.phone" type="tel" placeholder="+40712345678" />
-          </UFormField>
-        </div>
-
-        <UFormField name="address">
-          <template #label>Adresă</template>
-          <UInput v-model="state.address" />
+  <AdminPage title="Editează familia" :back-to="familyUrl">
+    <AdminLoading v-if="loading" />
+    <AdminError v-else-if="loadError" :message="loadError" @retry="load" />
+    <UForm
+      v-else
+      :schema="schema"
+      :state="state"
+      class="space-y-4"
+      @submit="save"
+      @error="showFirstError"
+    >
+      <UCard>
+        <AdminParentFields v-model="state.main" name="main" title="Părinte" required />
+      </UCard>
+      <UCard>
+        <AdminParentFields
+          v-model="state.second"
+          name="second"
+          title="Celălalt părinte"
+          hint="Opțional, ca să ai pe cine suna."
+        />
+      </UCard>
+      <AdminReceivers v-model="state.receivers" :main="state.main" :second="state.second" />
+      <UCard>
+        <UFormField name="address" label="Adresa" hint="apare pe factură">
+          <UInput v-model="state.address" autocomplete="off" class="w-full" />
         </UFormField>
-
-        <div class="flex gap-3 pt-2">
-          <UButton
-            type="submit"
-            size="lg"
-            class="flex-1 justify-center"
-            variant="solid"
-            :loading="isSubmitting"
-          >
-            Salvează Modificări
-          </UButton>
-          <UButton
-            type="button"
-            size="lg"
-            class="flex-1 justify-center"
-            variant="subtle"
-            @click="navigateTo(`/admin/profiles/${route.params.profileId}`)"
-          >
-            Anulează
-          </UButton>
-        </div>
-      </UForm>
-    </UCard>
+      </UCard>
+      <AdminFormActions submit-label="Salvează" :cancel-to="familyUrl" :loading="saving" />
+    </UForm>
   </AdminPage>
 </template>
 
 <script setup lang="ts">
-import { apiErrorMessage } from "~/composables/useApiError";
 import * as z from "zod";
-import type { FormSubmitEvent } from "@nuxt/ui";
 import { useProfileApi } from "~/composables/api/useProfileApi";
-import type { Profile } from "~/types/profile.types";
+import { apiErrorMessage } from "~/composables/useApiError";
+import {
+  emptyParent,
+  familyForm,
+  familyPayload,
+  invoicedParentHasName,
+  mainParentSchema,
+  receiversSchema,
+  sameReceiver,
+  secondParentSchema,
+} from "~/composables/useFamilyForm";
+import { showFirstError } from "~/composables/useFormErrors";
 import { useNotifications } from "~/composables/useNotifications";
-import { normalizeName } from "~/composables/useUtils";
 
 definePageMeta({
   layout: "dashboard" as any,
   middleware: "admin-check" as any,
-  title: "Editează Profil",
+  title: "Editează familia",
 });
 
 const route = useRoute();
+const familyId = Number(route.params.profileId);
+const familyUrl = `/admin/profiles/${familyId}`;
 const profileApi = useProfileApi();
 const { success, error } = useNotifications();
 
-const profile: Ref<Profile | null> = ref(null);
-const isSubmitting = ref(false);
+const loading = ref(true);
+const loadError = ref<string | null>(null);
+const saving = ref(false);
 
-const schema = z.object({
-  email: z.string().email("Adresa de email nu pare validă.").optional().or(z.literal("")),
-  phone: z.string().optional().or(z.literal("")),
-  firstName: z.string().min(1, "Prenumele este obligatoriu"),
-  lastName: z.string().min(1, "Numele este obligatoriu"),
-  address: z.string().optional().or(z.literal("")),
-});
-
-type Schema = z.output<typeof schema>;
-
-const state = reactive<Partial<Schema>>({
-  email: "",
-  phone: "",
-  firstName: "",
-  lastName: "",
+const schema = z
+  .object({
+    main: mainParentSchema,
+    second: secondParentSchema,
+    address: z.string(),
+    receivers: receiversSchema,
+  })
+  .refine(invoicedParentHasName, {
+    message: "Scrie și numele, fiindcă factura e pe numele lui",
+    path: ["second", "lastName"],
+  });
+const state = reactive({
+  main: emptyParent("mother"),
+  second: emptyParent("father"),
+  receivers: sameReceiver(),
   address: "",
 });
 
-onMounted(async () => {
+const load = async () => {
+  loading.value = true;
+  loadError.value = null;
   try {
-    const fetchedProfiles = await profileApi.fetchProfile(route.params.profileId as string);
-    profile.value = fetchedProfiles[0] || null;
-
-    if (profile.value) {
-      state.email = profile.value.email || "";
-      state.phone = profile.value.phone || "";
-      state.firstName = profile.value.firstName || "";
-      state.lastName = profile.value.lastName || "";
-      state.address = profile.value.address || "";
-    } else {
-      error("Profil nu a fost găsit");
-      await navigateTo("/admin/profiles");
+    const family = (await profileApi.fetchProfile(String(familyId)))[0];
+    if (!family) {
+      loadError.value = "Familia asta nu există.";
+      return;
     }
-  } catch (e: any) {
-    error(apiErrorMessage(e, "Eroare la încărcarea profilului"));
-    await navigateTo("/admin/profiles");
-  }
-});
-
-async function handleSubmit(event: FormSubmitEvent<Schema>) {
-  try {
-    isSubmitting.value = true;
-
-    const payload = {
-      email: event.data.email || undefined,
-      phone: event.data.phone || undefined,
-      firstName: normalizeName(event.data.firstName),
-      lastName: normalizeName(event.data.lastName),
-      address: event.data.address || undefined,
-    };
-
-    await profileApi.updateProfile(payload, Number(route.params.profileId));
-    success("Profil actualizat cu succes");
-    await navigateTo(`/admin/profiles/${route.params.profileId}`);
-  } catch (e: any) {
-    error(apiErrorMessage(e, "Eroare la actualizarea profilului"));
+    Object.assign(state, familyForm(family));
+    state.address = family.address ?? "";
+  } catch (err: unknown) {
+    loadError.value = apiErrorMessage(err, "Nu am putut încărca familia.");
   } finally {
-    isSubmitting.value = false;
+    loading.value = false;
+  }
+};
+onMounted(load);
+
+async function save() {
+  saving.value = true;
+  try {
+    await profileApi.updateProfile(
+      familyPayload(state.main, state.second, state.address, state.receivers),
+      familyId
+    );
+    success("Familia a fost salvată.");
+    await navigateTo(familyUrl);
+  } catch (err: unknown) {
+    error(apiErrorMessage(err, "Nu am putut salva familia."));
+  } finally {
+    saving.value = false;
   }
 }
 </script>

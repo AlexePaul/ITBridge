@@ -1,7 +1,8 @@
 <template>
   <AdminPage
     title="Locații și săli"
-    subtitle="Adresele școlii și sălile din fiecare. O grupă se ține într-o sală, iar locația rezultă din ea."
+    back-to="/admin/setari"
+    subtitle="Adresele școlii și sălile din fiecare."
     width="xl"
   >
     <template #actions>

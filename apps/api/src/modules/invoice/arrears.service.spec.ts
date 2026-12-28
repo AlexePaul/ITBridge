@@ -16,7 +16,7 @@ describe('ArrearsService', () => {
     const invoice = (overrides: Record<string, unknown> = {}) => ({
         id: 7,
         amount: 350,
-        dateIssued: new Date(2026, 2, 1),
+        dateIssued: new Date(2026, 2, 8),
         monthIssued: '2026-03',
         status: InvoiceStatus.PENDING,
         parent: { id: 1, firstName: 'Ana', lastName: 'Popescu', email: 'ana@example.com', phone: '0712345678' },
@@ -84,7 +84,7 @@ describe('ArrearsService', () => {
 
         it('ages the debt and sorts the oldest first', async () => {
             invoiceRepo.find!.mockResolvedValue([
-                invoice({ id: 7, dateIssued: new Date(2026, 2, 1) }),
+                invoice({ id: 7, dateIssued: new Date(2026, 2, 8) }),
                 invoice({ id: 8, dateIssued: new Date(2026, 0, 1), parent: { id: 2, firstName: 'Bogdan', lastName: 'Ion', email: null, phone: null } }),
             ]);
 
@@ -92,9 +92,9 @@ describe('ArrearsService', () => {
 
             expect(rows[0].invoiceId).toBe(8);
             expect(rows[0].daysOverdue).toBeGreaterThan(rows[1].daysOverdue);
-            // Issued 1 January, due the 15th: on 20 March that is 64 days, the band where the
+            // Issued 1 January, due the 8th: on 20 March that is 71 days, the band where the
             // platform has stopped writing and somebody has to pick up the phone.
-            expect(rows[0].daysOverdue).toBe(64);
+            expect(rows[0].daysOverdue).toBe(71);
             expect(rows[0].bucket).toBe('over_60');
         });
 
@@ -172,7 +172,7 @@ describe('ArrearsService', () => {
     });
     describe('markOverdue', () => {
         it('moves only the pending ones that are actually past the term', async () => {
-            invoiceRepo.find!.mockResolvedValue([invoice({ id: 7, dateIssued: new Date(2026, 2, 1) }), invoice({ id: 9, dateIssued: new Date(2026, 2, 18) })]);
+            invoiceRepo.find!.mockResolvedValue([invoice({ id: 7, dateIssued: new Date(2026, 2, 8) }), invoice({ id: 9, dateIssued: new Date(2026, 2, 18) })]);
             invoiceRepo.update!.mockResolvedValue({ affected: 1 });
 
             const moved = await service.markOverdue(DAY);
@@ -184,7 +184,7 @@ describe('ArrearsService', () => {
         });
 
         it('writes only rows still pending, so an invoice paid since the read is not turned back', async () => {
-            invoiceRepo.find!.mockResolvedValue([invoice({ id: 7, dateIssued: new Date(2026, 2, 1) })]);
+            invoiceRepo.find!.mockResolvedValue([invoice({ id: 7, dateIssued: new Date(2026, 2, 8) })]);
             // Paid between the read and the write: the UPDATE matches nothing.
             invoiceRepo.update!.mockResolvedValue({ affected: 0 });
 

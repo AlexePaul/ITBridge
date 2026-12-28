@@ -1,17 +1,20 @@
-# Plan de testare — platforma întreagă, pe stage
+# Plan de testare — platforma întreagă, pe date de seed
 
-Pentru testarea de la cap la coadă, înaintea lansării: fiecare rol, fiecare drum pe care îl folosește
+Pentru testarea de la cap la coadă, înaintea unei lansări: fiecare rol, fiecare drum pe care îl folosește
 cineva într-o săptămână obișnuită, cu ce trebuie să se întâmple. Un punct e **trecut** când
 rezultatul e exact cel descris; orice altceva e un bug, chiar și o propoziție în engleză.
 
-Totul se face pe **`stage.itbridgeschool.com`**. Ordinea contează doar în interiorul unei secțiuni;
+Totul se face **pe laptop**, la `http://localhost:3001`, pe datele de seed — nu în producție, unde
+fiecare pas de mai jos ar scrie într-o bază adevărată. **Paginile parcate**
+(`apps/web/shared/parked-pages.ts`) răspund 404 și aici: V3–V5, V7, P1–P5, P16, P21, linkurile din P24,
+B2.4 și partea cu `/proba` din T2 se pot face abia când se deschid, sau golind local, fără commit,
+`PARKED_PAGES` și `PARKED_SERVER_ROUTES` din fișierul acela. Ordinea contează doar în interiorul unei secțiuni;
 secțiunile se pot lua în orice ordine, cu excepția lui 2.1–2.3, care fac un cont nou de la zero.
 
 ## 0. Pregătire
 
-**Conturi.** Stage rulează pe datele de seed. Parola tuturor conturilor de mai jos e cea din
-`SEED_PASSWORD` de la ultima repopulare a stage-ului (pe laptop e `parola123`). **Începe cu date
-proaspete**: repopularea de pe instanță, cu „azi" pus pe ziua testării, e în
+**Conturi.** Parola tuturor conturilor de mai jos e `parola123`. **Începe cu date
+proaspete**: repopularea, cu „azi" pus pe ziua testării, e în
 [runbook.md](runbook.md), 3.14 — altfel testele de mai jos pornesc de la ce au lăsat în urmă
 testările de dinainte.
 
@@ -26,23 +29,21 @@ testările de dinainte.
 
 Familiile **fără cont**, trecute de birou: Cristina Dumitrescu, Florin Marin, Ioana Popescu.
 
-**Emailurile nu pleacă de pe stage, dinadins** (`MAIL_OUTBOX_ENABLED=false`). Fiecare mesaj se scrie
+**Emailurile nu pleacă de pe laptop**, fără `MAIL_RESEND_API_KEY` în `.env`. Fiecare mesaj se scrie
 totuși, cu tot cu linkurile din el: **Livrări** (`/admin/livrari`) → mesajul → „Vezi mesajul". Așa se
 iau linkurile de confirmare, de resetare a parolei și de cont în testele de mai jos. Din același
-motiv, pe tabloul de bord „Mesaje nelivrate" crește — pe stage e normal. **Verifică întâi primul
-link:** trebuie să înceapă cu `https://stage.itbridgeschool.com`. Dacă începe cu
-`https://itbridgeschool.com`, lipsește `SITE_URL` de pe API-ul de stage — [runbook.md](runbook.md),
-3.8.
+motiv, pe tabloul de bord „Mesaje nelivrate" crește — aici e normal. **Verifică întâi primul link:**
+trebuie să înceapă cu `http://localhost:3001`, adică `SITE_URL` din `.env`.
 
-**Starea platformei** (`/admin/sistem`), ca `admin`, înainte de orice: la „Probleme" nu trebuie să
-fie nimic. Pe stage sunt normale trei note din „De știut" — emailurile oprite dinadins, contul
-pentru transfer nesetat și SmartBill oprit sau în ciorne. Orice problemă de acolo spune și unde se
-repară; un `NODE_ENV=production` sau un `SITE_URL` lipsă strică testele de mai jos. La „Versiunea",
-commit-ul trebuie să fie ultimul de pe `release/stage`: altfel testezi codul de dinainte.
+**Starea platformei** (`/admin/sistem`), ca `admin`, înainte de orice: emailurile care nu pleacă, contul
+pentru transfer nesetat și SmartBill oprit sunt normale aici. Orice altă problemă de acolo spune și unde
+se repară. La „Versiunea", commit-ul trebuie să fie cel pe care vrei să-l testezi.
 
-**SmartBill** e oprit sau în ciorne pe stage: facturile au PDF-ul platformei, nu număr fiscal.
+**SmartBill** e oprit: facturile au PDF-ul platformei, nu număr fiscal.
 
-**Un telefon** pentru secțiunile 2 și 4, sau browserul pe 390 px lățime.
+**Lățimea de telefon** pentru secțiunile 2 și 4: browserul pe 390 px. Un telefon real nu ajunge la
+`localhost`-ul laptopului. La T3, „mod avion" înseamnă DevTools → Network → Offline, iar la P13 al
+doilea dispozitiv e alt browser sau o fereastră privată.
 
 **Când ceva nu merge:** notează ID-ul punctului (de exemplu **B9.2**), pașii, ce ai văzut și **codul
 de pe ecran**, dacă apare unul („cod 3f2a9c1d"). Codul găsește eroarea pe `/admin/erori`, cu tot ce
@@ -62,8 +63,8 @@ trebuie pentru reparat — vezi [runbook.md](runbook.md), „Un bug". O captură
       noi", fără eroare; în admin, cererea e marcată „fără loc".
 - [ ] **V5 · Greșeli de tastare pe `/proba`** — un email fără `@`, un telefon cu 5 cifre. → Mesaj în
       română sub câmp; nimic nu pleacă.
-- [ ] **V6 · Contact** — trimite formularul. → Confirmare, sau, dacă formularul nu e configurat pe
-      stage, o propoziție în română cu numărul de telefon — niciodată engleză.
+- [ ] **V6 · Contact** — trimite formularul. → Confirmare, sau, dacă formularul nu e configurat
+      local, o propoziție în română cu numărul de telefon — niciodată engleză.
 - [ ] **V7 · Documentele** — `/termeni`, `/confidentialitate`, `/cookies`, `/acord-lucrari`. → Se
       citesc, titlurile au ancore, linkurile dintre ele merg.
 
@@ -220,7 +221,7 @@ trebuie pentru reparat — vezi [runbook.md](runbook.md), „Un bug". O captură
 - [ ] **B5.6 · Reduceri** — Reduceri: 50% pe luna viitoare pentru o familie; butonul de recomandare
       (+ / −) din pagina familiei. → Pe luna deja facturată, reducerea e refuzată.
 - [ ] **B5.7 · Extrasul bancar** — Reconciliere → importă un CSV de la bancă, cu o linie care scrie
-      la detalii ce cere emailul facturii (pe stage, fără SmartBill: „factura nr. N", N fiind numărul
+      la detalii ce cere emailul facturii (fără SmartBill: „factura nr. N", N fiind numărul
       facturii din portal). → Linia e propusă sigur și se confirmă din apăsarea unică; una doar cu
       numele plătitorului și suma exactă e propunere, câte una; confirmarea le face plăți.
 
@@ -257,12 +258,12 @@ Tot ca `admin`, pe telefon (sau 390 px), la o oră din ziua de azi.
       copiii grupei din ziua aceea; o zi din viitor nu se poate alege.
 - [ ] **T5 · Copilul mutat** — ora-gazdă din B4.5. → Copilul mutat e în listă, cu grupa din care vine.
 
-## 5. Ce nu se poate testa pe stage
+## 5. Ce nu se poate testa pe laptop
 
 - **Emailuri reale** — se citesc în Livrări (secțiunea 0).
 - **Facturi fiscale SmartBill** — doar după contul real (vezi [lansare-platforma.md](lansare-platforma.md)).
 - **Plata cu cardul** — nu există în MVP.
-- **Miniaturile video** — cer `ffmpeg` pe instanță; imaginile și proiectele Scratch au miniatură.
+- **Miniaturile video** — cer `ffmpeg` instalat; imaginile și proiectele Scratch au miniatură.
 - **Agentul din birou** — doar dacă e instalat pe calculatorul școlii.
 
 ## 6. La finalul fiecărei zile

@@ -1,33 +1,31 @@
 <template>
-  <AdminPage
-    title="Orarul"
-    subtitle="Ce se ține și ce nu. O oră se poate anula, muta, recupera sau pune la loc de aici — familiile grupei află prin email de fiecare dată."
-    width="xl"
-  >
-    <template #actions>
-      <UBadge v-if="sessions.length > 0" color="neutral" variant="subtle" size="lg">
-        {{ countOf(sessions.length, "oră", "ore") }}
-      </UBadge>
-      <!-- The entry point for a class that has no row to press a button on: the generator skipped
-           the day because the calendar closed it (E12/S9). -->
-      <UButton variant="soft" icon="i-lucide-calendar-sync" @click="startRecover(null)">
-        Recuperează o oră
-      </UButton>
-    </template>
-
-    <div class="flex flex-wrap items-end gap-3">
-      <UFormField label="De la" class="w-40">
-        <UInput v-model="dateFrom" type="date" class="w-full" />
-      </UFormField>
-      <UFormField label="Până la" class="w-40">
-        <UInput v-model="dateTo" type="date" class="w-full" />
-      </UFormField>
-      <UFormField label="Grupa" class="w-56">
-        <USelect v-model="groupId" :items="groupItems" class="w-full" />
-      </UFormField>
-      <UButton variant="soft" icon="i-lucide-refresh-cw" :loading="loading" @click="load">
-        Arată
-      </UButton>
+  <AdminPage title="Orarul" subtitle="Apasă pe o oră ca să o muți sau să spui că nu se ține.">
+    <div class="flex flex-wrap items-center gap-3">
+      <div class="flex items-center gap-1">
+        <UButton
+          color="neutral"
+          variant="outline"
+          icon="i-lucide-chevron-left"
+          class="min-h-11 min-w-11 justify-center"
+          aria-label="Cele două săptămâni dinainte"
+          @click="shift(-1)"
+        />
+        <p class="min-w-40 text-center font-medium">{{ rangeText }}</p>
+        <UButton
+          color="neutral"
+          variant="outline"
+          icon="i-lucide-chevron-right"
+          class="min-h-11 min-w-11 justify-center"
+          aria-label="Următoarele două săptămâni"
+          @click="shift(1)"
+        />
+      </div>
+      <USelect
+        v-model="groupId"
+        :items="groupItems"
+        class="min-h-11 w-full sm:w-64"
+        aria-label="Grupa"
+      />
     </div>
 
     <AdminLoading v-if="loading" />
@@ -37,131 +35,123 @@
       v-else-if="sessions.length === 0"
       icon="i-lucide-calendar-off"
       title="Nicio oră în intervalul ales"
-      description="Schimbă zilele, sau generează orarul din ecranul grupei dacă lipsește de tot."
+      description="Orarul se scrie singur pe opt săptămâni înainte și sare peste vacanțe."
     />
 
-    <div v-else class="space-y-2">
-      <div
-        v-for="session in sessions"
-        :key="session.id"
-        class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-muted rounded-lg p-4"
-        :class="session.status === SessionStatus.CANCELLED ? 'opacity-60' : ''"
-      >
-        <div class="min-w-0">
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="font-medium">{{ session.group.name }}</span>
-            <UBadge :color="STATUS_COLORS[session.status]" variant="subtle" size="sm">
-              {{ CLASS_SESSION_STATUS_LABELS[session.status] }}
-            </UBadge>
-            <UBadge v-if="session.hasAttendance" color="neutral" variant="subtle" size="sm">
-              Catalog făcut
-            </UBadge>
-            <UBadge v-if="session.isVacation" color="warning" variant="subtle" size="sm">
-              Vacanță
-            </UBadge>
-          </div>
-          <p class="text-sm text-muted tabular-nums mt-0.5">
-            {{ formatDateKey(session.date) }} · {{ session.startTime.slice(0, 5) }}–{{
-              session.endTime.slice(0, 5)
-            }}
-            ·
-            {{ session.room.name }}
-            <template v-if="session.room.location">— {{ session.room.location.name }}</template>
-          </p>
-          <p v-if="session.notes" class="text-sm text-muted mt-1 whitespace-pre-line">
-            {{ session.notes }}
-          </p>
-        </div>
+    <div v-else class="space-y-6">
+      <section v-for="day in days" :key="day.date" class="space-y-2">
+        <h2 class="font-semibold first-letter:uppercase">{{ dayLabel(day.date) }}</h2>
+        <ul class="divide-y divide-default overflow-hidden rounded-lg border border-default">
+          <li v-for="session in day.sessions" :key="session.id">
+            <button
+              type="button"
+              class="flex min-h-16 w-full items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-elevated"
+              @click="openSheet(session)"
+            >
+              <span
+                class="text-lg font-semibold tabular-nums"
+                :class="session.status === SessionStatus.CANCELLED && 'text-muted line-through'"
+                >{{ session.startTime.slice(0, 5) }}</span
+              >
+              <span class="min-w-0 flex-1">
+                <span class="block truncate font-medium">{{ session.group.name }}</span>
+                <span class="block truncate text-sm text-muted">{{ placeOf(session) }}</span>
+              </span>
+              <UBadge
+                v-if="session.status === SessionStatus.CANCELLED"
+                color="error"
+                variant="subtle"
+                >Nu se ține</UBadge
+              >
+              <UBadge v-else-if="session.isVacation" color="info" variant="subtle">Vacanță</UBadge>
+              <UBadge v-else-if="session.hasAttendance" color="success" variant="subtle"
+                >Făcută</UBadge
+              >
+              <UIcon name="i-lucide-chevron-right" class="size-5 shrink-0 text-muted" />
+            </button>
+          </li>
+        </ul>
+      </section>
+    </div>
 
-        <!-- Wraps on a phone: four buttons do not fit in 390px, and unwrapped the last one ran
-             past the screen's edge with nothing to show it was there (end-to-end testing, 25
-             September 2026). -->
-        <div class="flex flex-wrap items-center gap-2 sm:shrink-0">
-          <template v-if="session.status === SessionStatus.CANCELLED">
+    <!-- A class the calendar closed was never written, so there is no row to press (E12/S9). -->
+    <p v-if="!loading && !loadError" class="text-sm text-muted">
+      O oră a picat într-o zi liberă și nu e în listă?
+      <UButton variant="link" class="px-1" @click="startRecover(null)">Pune-o în altă zi</UButton>
+    </p>
+
+    <!-- Everything that can be done to one class, in one place. -->
+    <UModal v-model:open="sheetOpen" :title="target?.group.name" :description="targetText">
+      <template #body>
+        <div v-if="target" class="grid gap-2">
+          <p v-if="target.notes" class="whitespace-pre-line text-sm text-muted">
+            {{ target.notes }}
+          </p>
+          <template v-if="target.status === SessionStatus.CANCELLED">
             <UButton
-              color="primary"
-              variant="soft"
-              size="sm"
               icon="i-lucide-rotate-ccw"
-              @click="askReinstate(session)"
+              class="min-h-12"
+              @click="fromSheet(() => askReinstate(target!))"
             >
-              Reactivează
+              Se ține totuși
             </UButton>
-            <!-- A cancelled class that has to happen somewhere else this week: one act, one
-                 message, not reinstate-then-move (E12/S9). -->
             <UButton
               color="neutral"
-              variant="ghost"
-              size="sm"
-              icon="i-lucide-calendar-sync"
-              @click="startRecover(session)"
+              variant="outline"
+              icon="i-lucide-move-right"
+              class="min-h-12"
+              @click="fromSheet(() => startRecover(target))"
             >
-              Recuperează
-            </UButton>
-          </template>
-          <template v-else-if="session.hasAttendance">
-            <!-- A class with a register against it happened. The API refuses both actions, so the
-                 screen says why instead of offering a button that returns 409. What can still
-                 change is the vacation tick (E12/S8), until the month is invoiced. -->
-            <span class="text-sm text-muted">S-a ținut</span>
-            <UButton
-              color="neutral"
-              variant="ghost"
-              size="sm"
-              :icon="session.isVacation ? 'i-lucide-sun-dim' : 'i-lucide-sun'"
-              :loading="vacationSavingId === session.id"
-              @click="toggleVacation(session)"
-            >
-              {{ session.isVacation ? "Scoate vacanța" : "Vacanță" }}
+              Mută ora în altă zi
             </UButton>
           </template>
           <template v-else>
             <UButton
-              color="neutral"
-              variant="ghost"
-              size="sm"
-              :icon="session.isVacation ? 'i-lucide-sun-dim' : 'i-lucide-sun'"
-              :loading="vacationSavingId === session.id"
-              @click="toggleVacation(session)"
+              v-if="target.date <= todayKey()"
+              :to="registerLink(target.id, target.date)"
+              icon="i-lucide-clipboard-check"
+              class="min-h-12"
             >
-              {{ session.isVacation ? "Scoate vacanța" : "Vacanță" }}
+              {{ target.hasAttendance ? "Vezi prezența" : "Fă prezența" }}
             </UButton>
-            <UButton
-              color="neutral"
-              variant="ghost"
-              size="sm"
-              icon="i-lucide-move-right"
-              @click="startMove(session)"
-            >
-              Mută
-            </UButton>
-            <UButton
-              color="neutral"
-              variant="ghost"
-              size="sm"
-              icon="i-lucide-calendar-sync"
-              @click="startRecover(session)"
-            >
-              Recuperează
-            </UButton>
-            <UButton
-              color="error"
-              variant="ghost"
-              size="sm"
-              icon="i-lucide-calendar-x"
-              @click="startCancel(session)"
-            >
-              Anulează
-            </UButton>
+            <template v-if="!target.hasAttendance">
+              <UButton
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-move-right"
+                class="min-h-12"
+                @click="fromSheet(() => startRecover(target))"
+              >
+                Mută ora
+              </UButton>
+              <UButton
+                color="error"
+                variant="outline"
+                icon="i-lucide-calendar-x"
+                class="min-h-12"
+                @click="fromSheet(() => startCancel(target!))"
+              >
+                Nu se ține
+              </UButton>
+            </template>
+            <USwitch
+              :model-value="target.isVacation"
+              :loading="vacationSavingId === target.id"
+              :disabled="vacationSavingId === target.id"
+              label="Oră de vacanță"
+              description="Plătește doar cine vine."
+              class="pt-3"
+              @update:model-value="toggleVacation(target)"
+            />
           </template>
         </div>
-      </div>
-    </div>
+      </template>
+    </UModal>
 
     <!-- Cancelling -->
     <AdminConfirmModal
       v-model:open="cancelling"
-      title="Anulează ora"
+      title="Ora nu se ține?"
       confirm-label="Anulează ora"
       danger
       :loading="saving"
@@ -183,11 +173,7 @@
             <UInput v-model="reason" placeholder="Profesorul este bolnav" class="w-full" />
           </UFormField>
 
-          <p class="text-sm text-muted">
-            Ora anulată nu se facturează — plata e pe ședință ținută, iar la asta nu s-a marcat
-            nicio prezență. Dacă săptămâna mai are o oră potrivită, mută copiii la altă grupă din
-            lista de absențe; aici nu se decide nimic despre recuperare.
-          </p>
+          <p class="text-sm text-muted">O oră anulată nu se facturează.</p>
         </div>
       </template>
     </AdminConfirmModal>
@@ -195,7 +181,7 @@
     <!-- Moving -->
     <AdminConfirmModal
       v-model:open="moving"
-      title="Mută ora"
+      title="Altă zi, oră sau sală"
       confirm-label="Mută"
       :loading="saving"
       @confirm="confirmMove"
@@ -240,15 +226,14 @@
     <AdminConfirmModal
       v-model:open="reinstating"
       title="Pune ora la loc"
-      confirm-label="Reactivează"
+      confirm-label="Pune la loc"
       :loading="saving"
       @confirm="confirmReinstate"
     >
       <template #body>
         <p v-if="target" class="text-sm">
           {{ target.group.name }} · {{ formatDateKey(target.date) }},
-          {{ target.startTime.slice(0, 5) }}. Familiile grupei primesc un email că ora se ține
-          totuși — au fost anunțate că nu se ține.
+          {{ target.startTime.slice(0, 5) }}. Familiile grupei primesc un email că ora se ține.
         </p>
       </template>
     </AdminConfirmModal>
@@ -256,18 +241,13 @@
     <!-- Recovering a class that cannot be held — E12/S9 -->
     <AdminConfirmModal
       v-model:open="recovering"
-      title="Recuperează ora"
-      confirm-label="Recuperează"
+      title="Mută ora"
+      confirm-label="Mută"
       :loading="saving"
       @confirm="confirmRecover"
     >
       <template #body>
         <div class="space-y-4">
-          <p class="text-sm text-muted">
-            Ora nu se poate ține — toată grupa se mută într-o fereastră liberă din aceeași
-            săptămână. Familiile grupei primesc un singur email, cu noua zi și noua oră.
-          </p>
-
           <div v-if="!recoverFromRow" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <UFormField label="Grupa" name="recoverGroupId">
               <USelect v-model="recoverGroupId" :items="recoverGroupItems" class="w-full" />
@@ -283,7 +263,11 @@
           <AdminLoading v-if="windowsLoading" />
           <p v-else-if="windowsError" class="text-sm text-error">{{ windowsError }}</p>
           <template v-else-if="windowsResult">
-            <p class="text-sm" :class="windowsResult.blocked ? 'text-error' : 'text-muted'">
+            <p
+              v-if="windowsResult.blocked || !recoverFromRow"
+              class="text-sm"
+              :class="windowsResult.blocked ? 'text-error' : 'text-muted'"
+            >
               {{ rescheduleStateSentence(windowsResult) }}
             </p>
 
@@ -292,10 +276,7 @@
                 {{ NO_WINDOWS_SENTENCE }}
               </p>
               <div v-else class="space-y-3 max-h-72 overflow-y-auto pr-1">
-                <p class="text-xs text-muted">
-                  Săptămâna {{ weekLabel(windowsResult.week) }} · „liber" înseamnă sala, nu
-                  profesorul.
-                </p>
+                <p class="text-xs text-muted">Când e liberă sala, în aceeași săptămână:</p>
                 <div v-for="day in windowsByDay" :key="day.date">
                   <p class="text-sm font-medium mb-1 first-letter:uppercase">{{ day.label }}</p>
                   <div class="flex flex-wrap gap-2">
@@ -321,8 +302,18 @@
             required
             help="Ajunge la părinți, așa cum îl scrii."
           >
-            <UInput v-model="reason" placeholder="Luni e zi liberă legală" class="w-full" />
+            <UInput v-model="reason" placeholder="Zi liberă" class="w-full" />
           </UFormField>
+
+          <!-- Another week, another hour, another address: typed by hand. -->
+          <UButton
+            v-if="target && target.status !== SessionStatus.CANCELLED"
+            variant="link"
+            class="px-0"
+            @click="moveByHand"
+          >
+            Altă săptămână sau altă oră
+          </UButton>
         </div>
       </template>
     </AdminConfirmModal>
@@ -330,50 +321,34 @@
 </template>
 
 <script setup lang="ts">
-import { countOf } from "~/composables/useRomanianCount";
 import { apiErrorMessage } from "~/composables/useApiError";
 import { useClassSessionsApi } from "~/composables/api/useClassSessionsApi";
 import { useGroupsApi } from "~/composables/api/useGroupsApi";
 import { useRoomsApi } from "~/composables/api/useRoomsApi";
+import { registerLink } from "~/composables/useToday";
 import { useNotifications } from "~/composables/useNotifications";
 import { formatDateKey } from "~/composables/useAdminFormat";
 import { todayKey } from "~/composables/useAttendanceCalendar";
 import {
   NO_WINDOWS_SENTENCE,
+  dayLabel,
   groupWindowsByDay,
   rescheduleStateSentence,
-  weekLabel,
   windowKey,
   windowLabel,
 } from "~/composables/useRescheduleWindows";
-import type {
-  ClassSessionStatus,
-  ClassSessionWithAttendance,
-  RescheduleWindows,
-} from "~/types/class-session.types";
-import { CLASS_SESSION_STATUS_LABELS, SessionStatus } from "~/types/class-session.types";
+import type { ClassSessionWithAttendance, RescheduleWindows } from "~/types/class-session.types";
+import { SessionStatus } from "~/types/class-session.types";
 import type { Group } from "~/types/group.types";
 import type { Room } from "~/types/room.types";
 
 /**
- * The timetable an admin can act on — E12/S5.
+ * The timetable, two weeks at a time, by day — E12/S5, S8 and S9.
  *
- * Cancelling and moving a class have existed since S5 was written, but only as HTTP requests: a
- * teacher falling ill on a Tuesday needed a developer. This is the screen, and it is deliberately a
- * list of the next fortnight rather than a calendar grid — the question being asked is "which class
- * is not happening", and it is asked about a handful of days at a time.
- *
- * Three rules the buttons encode rather than explain:
- * a cancelled class offers "reactivează" and "recuperează"; a class with a register against it
- * offers nothing, because it happened and the API refuses every action; and every one of the
- * actions writes an email to the group's families, which is why each dialog says so before the
- * button is pressed.
- *
- * "Recuperează" is E12/S9: the class cannot be held at all — a public holiday, a closed building —
- * and the whole group moves into a free slot of the same week. Unlike "mută", the slot is chosen
- * from a list the API builds (the school's own hours, the rooms at the group's address, minus what
- * the calendar closes and what other classes occupy), and it works from a cancelled class or from
- * one the generator never wrote, which is why the header has a button with no row behind it.
+ * A row opens one sheet with everything that can be done to that class. „Mută ora" offers the free
+ * hours of the same week, which is where the class belongs (its week decides the month it is billed
+ * in, E15/S9); another week or hour is typed by hand. A class with a register happened, so it is
+ * neither moved nor called off. Moving and calling off write to the group's families.
  */
 definePageMeta({
   layout: "dashboard" as any,
@@ -386,14 +361,8 @@ const groupsApi = useGroupsApi();
 const roomsApi = useRoomsApi();
 const { error, success } = useNotifications();
 
-const STATUS_COLORS: Record<ClassSessionStatus, "success" | "neutral" | "error"> = {
-  scheduled: "success",
-  held: "neutral",
-  cancelled: "error",
-};
-
-/** Two weeks from today: long enough to hold next week's problem, short enough to read. */
-const DEFAULT_HORIZON_DAYS = 14;
+/** Two weeks at a time: long enough to hold next week's problem, short enough to read. */
+const HORIZON_DAYS = 14;
 const addDays = (key: string, days: number) => {
   const [year, month, day] = key.split("-").map(Number);
   const shifted = new Date(year!, month! - 1, day! + days);
@@ -407,7 +376,15 @@ const groups = ref<Group[]>([]);
 const rooms = ref<Room[]>([]);
 
 const dateFrom = ref(todayKey());
-const dateTo = ref(addDays(todayKey(), DEFAULT_HORIZON_DAYS));
+const dateTo = computed(() => addDays(dateFrom.value, HORIZON_DAYS - 1));
+const rangeText = computed(() => {
+  const short = (key: string) =>
+    new Date(`${key}T12:00:00`).toLocaleDateString("ro-RO", { day: "numeric", month: "short" });
+  return `${short(dateFrom.value)} – ${short(dateTo.value)}`;
+});
+const shift = (direction: 1 | -1) => {
+  dateFrom.value = addDays(dateFrom.value, direction * HORIZON_DAYS);
+};
 const groupId = ref<number | "all">("all");
 
 const groupItems = computed(() => [
@@ -422,27 +399,74 @@ const roomItems = computed(() =>
   }))
 );
 
+const days = computed(() => {
+  const byDay = new Map<string, ClassSessionWithAttendance[]>();
+  for (const session of [...sessions.value].sort((a, b) =>
+    `${a.date}T${a.startTime}`.localeCompare(`${b.date}T${b.startTime}`)
+  ))
+    byDay.set(session.date, [...(byDay.get(session.date) ?? []), session]);
+  return [...byDay.entries()].map(([date, rows]) => ({ date, sessions: rows }));
+});
+
+const placeOf = (session: ClassSessionWithAttendance) =>
+  [session.room.location?.name, session.room.name].filter(Boolean).join(" · ");
+
+/** The newest question wins: two quick presses on an arrow must not leave the first one's answer. */
+let asked = 0;
 const load = async () => {
+  const request = ++asked;
   loading.value = true;
   loadError.value = "";
   try {
-    sessions.value = await sessionsApi.fetchSessions({
+    const fetched = await sessionsApi.fetchSessions({
       dateFrom: dateFrom.value,
       dateTo: dateTo.value,
       groupId: groupId.value === "all" ? undefined : groupId.value,
     });
+    if (request !== asked) return;
+    sessions.value = fetched;
   } catch (err: unknown) {
-    loadError.value = apiErrorMessage(err, "Eroare la încărcarea orarului");
+    if (request === asked) loadError.value = apiErrorMessage(err, "Nu am putut încărca orarul.");
   } finally {
-    loading.value = false;
+    if (request === asked) loading.value = false;
   }
 };
+watch([dateFrom, groupId], load);
 
 // The three dialogs share one target and one reason field: only one can be open at a time, and
 // carrying a separate copy per dialog is how a screen ends up sending last week's reason.
 const target = ref<ClassSessionWithAttendance | null>(null);
 const reason = ref("");
+
+/** Ready to send as they are, so a class is cancelled in one press; the office rewrites them at will. */
+const CANCEL_REASON = "Ora nu s-a putut ține";
+const MOVE_REASON = "Schimbare de orar";
+
+/** Not every family left an email, and the ones without hear nothing unless somebody writes to them. */
+const TOLD = "Părinții cu email sunt anunțați. Celorlalți scrie-le pe WhatsApp.";
 const saving = ref(false);
+
+const sheetOpen = ref(false);
+const targetText = computed(() =>
+  target.value
+    ? `${dayLabel(target.value.date)}, ${target.value.startTime.slice(0, 5)}–${target.value.endTime.slice(0, 5)}, ${placeOf(target.value)}`
+    : ""
+);
+const openSheet = (session: ClassSessionWithAttendance) => {
+  target.value = session;
+  sheetOpen.value = true;
+};
+/** One window at a time: the sheet closes before the action's own opens. */
+const fromSheet = (next: () => void) => {
+  sheetOpen.value = false;
+  next();
+};
+const moveByHand = () => {
+  const session = target.value;
+  if (!session) return;
+  recovering.value = false;
+  startMove(session);
+};
 
 const cancelling = ref(false);
 
@@ -474,13 +498,13 @@ const toggleVacation = async (session: ClassSessionWithAttendance) => {
 
 const startCancel = (session: ClassSessionWithAttendance) => {
   target.value = session;
-  reason.value = "";
+  reason.value = CANCEL_REASON;
   cancelling.value = true;
 };
 
 const startMove = (session: ClassSessionWithAttendance) => {
   target.value = session;
-  reason.value = "";
+  reason.value = MOVE_REASON;
   // Prefilled with where the class is now, so an admin changes the one thing they mean to change
   // and the API's "the move changes nothing" refusal only fires when they really changed nothing.
   moveDate.value = session.date;
@@ -503,7 +527,7 @@ const confirmCancel = async () => {
   saving.value = true;
   try {
     await sessionsApi.cancelSession(target.value.id, { reason: reason.value.trim() });
-    success("Ora a fost anulată", "Familiile grupei primesc un email.");
+    success("Ora a fost anulată", TOLD);
     cancelling.value = false;
     await load();
   } catch (err: unknown) {
@@ -536,7 +560,7 @@ const confirmMove = async () => {
         moveEnd.value && moveEnd.value !== session.endTime.slice(0, 5) ? moveEnd.value : undefined,
       roomId: moveRoomId.value === session.room.id ? undefined : moveRoomId.value,
     });
-    success("Ora a fost mutată", "Familiile grupei primesc un email cu noua zi.");
+    success("Ora a fost mutată", TOLD);
     moving.value = false;
     await load();
   } catch (err: unknown) {
@@ -616,7 +640,7 @@ const loadWindows = async () => {
 
 const startRecover = (session: ClassSessionWithAttendance | null) => {
   target.value = session;
-  reason.value = "";
+  reason.value = MOVE_REASON;
   recoverFromRow.value = session !== null;
   recoverGroupId.value = session
     ? session.group.id
@@ -636,7 +660,7 @@ watch([recoverGroupId, recoverDate], () => {
 const confirmRecover = async () => {
   const chosen = selectedWindow.value;
   if (!chosen || !recoverGroupId.value || !recoverDate.value) {
-    error("Alege o fereastră", "Ora se mută într-un interval liber din listă.");
+    error("Alege când se ține ora");
     return;
   }
   if (reason.value.trim().length < 3) {
@@ -656,11 +680,11 @@ const confirmRecover = async () => {
       roomId: chosen.roomId,
       reason: reason.value.trim(),
     });
-    success("Ora a fost recuperată", "Familiile grupei primesc un email cu noua zi și noua oră.");
+    success("Ora a fost mutată", TOLD);
     recovering.value = false;
     await load();
   } catch (err: unknown) {
-    error("Eroare", apiErrorMessage(err, "Nu s-a putut recupera ora"));
+    error("Eroare", apiErrorMessage(err, "Nu s-a putut muta ora"));
   } finally {
     saving.value = false;
   }

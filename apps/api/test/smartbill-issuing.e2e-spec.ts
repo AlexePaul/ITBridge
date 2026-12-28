@@ -1,3 +1,4 @@
+import { setFirstPlatformMonth } from 'src/modules/invoice/issuing-clock';
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
@@ -146,6 +147,17 @@ describe('Issuing invoices through SmartBill (e2e)', () => {
             expect(issued.fiscalViewUrl).toContain('/documente/extern/');
             expect(fake.issued).toHaveLength(1);
             expect(s3.putObject).toHaveBeenCalledWith(expect.objectContaining({ key: invoicePdfKey(issued), body: Buffer.from('%PDF-1.4 fiscal ITB 0041') }));
+        });
+
+        it('never sends a month from before the platform, whatever was left in the queue', async () => {
+            await issueOctober();
+            setFirstPlatformMonth('2027-01');
+            try {
+                expect(await fiscal.drain()).toMatchObject({ sent: 0, issued: 0 });
+                expect(fake.issued).toHaveLength(0);
+            } finally {
+                setFirstPlatformMonth('2020-01');
+            }
         });
 
         /**

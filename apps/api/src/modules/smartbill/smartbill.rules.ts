@@ -221,7 +221,7 @@ export interface FiscalInvoiceInput {
     amount: number;
     /** `YYYY-MM-DD`, the day printed on the invoice. */
     issueDate: string;
-    /** `YYYY-MM-DD`, fourteen days on — the term `arrears.rules.ts` holds every family to. */
+    /** `YYYY-MM-DD`, seven days on — the term `arrears.rules.ts` holds every family to. */
     dueDate: string;
     monthIssued: string;
     client: { name: string; address: string | null };

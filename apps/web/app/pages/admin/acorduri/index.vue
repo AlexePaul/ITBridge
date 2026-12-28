@@ -1,7 +1,8 @@
 <template>
   <AdminPage
     title="Acorduri pentru lucrări"
-    subtitle="Copiii ale căror lucrări se pot folosi azi în materialele școlii — pe site, pe paginile din rețelele sociale, în prezentări. Uită-te aici înainte să alegi o lucrare: site-ul nu citește din platformă, deci verificarea e asta."
+    back-to="/admin/setari"
+    subtitle="Copiii ale căror lucrări le poți pune pe site sau pe rețele. Verifică aici înainte să publici."
   >
     <template #actions>
       <UBadge color="primary" variant="subtle" size="lg" class="min-h-11 flex items-center px-4">
@@ -12,7 +13,7 @@
     <AdminError v-if="loadError" :message="loadError" @retry="load" />
     <AdminLoading v-else-if="loading" />
 
-    <UCard v-else-if="rows.length === 0" class="border" variant="subtle">
+    <UCard v-else-if="rows.length === 0" variant="subtle">
       <div class="py-8 text-center space-y-2">
         <UIcon name="i-lucide-image-off" class="text-3xl text-muted" />
         <p class="font-medium">Deocamdată nicio familie n-a dat acordul.</p>
@@ -23,7 +24,7 @@
       </div>
     </UCard>
 
-    <UCard v-for="row in rows" v-else :key="row.consentId" class="border">
+    <UCard v-for="row in rows" v-else :key="row.consentId">
       <div class="flex flex-col md:flex-row md:items-center gap-4">
         <div class="flex-1 space-y-1 min-w-0">
           <div class="flex items-center gap-2 flex-wrap">

@@ -22,24 +22,25 @@
 # the script, and when it is not, the prompt says the checks are unknown. Neither is the gate the
 # workflow has - it is a reminder that you took the gate off.
 #
-#   ./scripts/redeploy.sh                 # stage
 #   ./scripts/redeploy.sh prod            # production, which also needs the typed environment name
-#   ./scripts/redeploy.sh --yes           # no prompt, for a loop or a second terminal
+#   ./scripts/redeploy.sh prod --yes      # no prompt, for a second terminal
+#
+# Production is the only environment, and it still has to be named: a bare command deploys nothing.
 #
 # Needs: the AWS CLI with credentials that may call ssm:SendCommand and ssm:GetCommandInvocation on
-# the instance, and the instance id in ITBRIDGE_INSTANCE_ID_STAGE (or ITBRIDGE_INSTANCE_ID_PROD).
-# Put those in your shell profile; an instance id is not a secret, but it is not in this repository
+# the instance, and the instance id in ITBRIDGE_INSTANCE_ID_PROD.
+# Put it in your shell profile; an instance id is not a secret, but it is not in this repository
 # either, and a script that hardcodes one deploys to it after the machine is replaced.
 
 set -euo pipefail
 
-ENV=stage
+ENV=
 ASSUME_YES=false
 FORCE=false
 
 for arg in "$@"; do
     case "$arg" in
-        stage | prod) ENV=$arg ;;
+        prod) ENV=$arg ;;
         -y | --yes) ASSUME_YES=true ;;
         --force) FORCE=true ;;
         -h | --help)
@@ -53,18 +54,17 @@ for arg in "$@"; do
     esac
 done
 
+if [ -z "$ENV" ]; then
+    echo "name the environment: pnpm redeploy prod" >&2
+    exit 2
+fi
+
 REGION=${AWS_REGION:-eu-north-1}
 BRANCH=release/$ENV
 
-if [ "$ENV" = "prod" ]; then
-    INSTANCE=${ITBRIDGE_INSTANCE_ID_PROD:-}
-    HOST=api.itbridgeschool.com
-    ID_VAR=ITBRIDGE_INSTANCE_ID_PROD
-else
-    INSTANCE=${ITBRIDGE_INSTANCE_ID_STAGE:-${ITBRIDGE_INSTANCE_ID:-}}
-    HOST=api-stage.itbridgeschool.com
-    ID_VAR=ITBRIDGE_INSTANCE_ID_STAGE
-fi
+INSTANCE=${ITBRIDGE_INSTANCE_ID_PROD:-}
+HOST=api.itbridgeschool.com
+ID_VAR=ITBRIDGE_INSTANCE_ID_PROD
 
 command -v aws > /dev/null || {
     echo "the AWS CLI is not on PATH" >&2
@@ -128,24 +128,12 @@ if [ "$ASSUME_YES" != true ]; then
     # Opening the device, not testing its mode: a terminal can be readable and still refuse to
     # open, which is what a container without a controlling terminal does.
     if { true < /dev/tty; } 2> /dev/null; then
-        if [ "$ENV" = "prod" ]; then
-            printf 'This is production. Type the word prod to deploy it: '
-            read -r reply < /dev/tty
-            [ "$reply" = "prod" ] || {
-                echo "nothing sent."
-                exit 1
-            }
-        else
-            printf 'Deploy this? [y/N] '
-            read -r reply < /dev/tty
-            case "$reply" in
-                y | Y | yes) ;;
-                *)
-                    echo "nothing sent."
-                    exit 1
-                    ;;
-            esac
-        fi
+        printf 'This is production. Type the word prod to deploy it: '
+        read -r reply < /dev/tty
+        [ "$reply" = "prod" ] || {
+            echo "nothing sent."
+            exit 1
+        }
     else
         echo "no terminal to confirm on: pass --yes" >&2
         exit 1

@@ -1,5 +1,5 @@
 <template>
-  <AdminPage title="Editează grup" subtitle="Modifică detaliile grupului." back-to="/admin/groups">
+  <AdminPage title="Editează grupa" back-to="/admin/groups">
     <!-- Form Card -->
     <UCard v-if="group" class="hover:shadow-lg transition-shadow">
       <UForm :schema="schema" :state="state" class="space-y-6" @submit="handleSubmit">
@@ -83,7 +83,7 @@ import { formatTime } from "~/composables/useUtils";
 definePageMeta({
   layout: "dashboard" as any,
   middleware: "admin-check" as any,
-  title: "Editează Grup",
+  title: "Editează grupa",
 });
 
 const route = useRoute();

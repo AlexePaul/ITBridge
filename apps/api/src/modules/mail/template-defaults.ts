@@ -233,7 +233,7 @@ export const TEMPLATE_DEFAULTS: readonly TemplateDefinition[] = [
             grantedOn: '1 septembrie 2026',
             revokedOn: '25 septembrie 2026',
             recordedBy: 'din portal, de familie',
-            familyUrl: 'https://itbridgeschool.com/admin/profiles/12',
+            familyUrl: 'https://app.itbridgeschool.com/admin/profiles/12',
         },
         subject: 'Acord retras: lucrările făcute de {{childName}}',
         bodyText: [
@@ -778,7 +778,7 @@ export const TEMPLATE_DEFAULTS: readonly TemplateDefinition[] = [
             parentName: 'Ana Popescu',
             email: 'ana.popescu@exemplu.ro',
             phone: '+40712345678',
-            approvalsUrl: 'https://itbridgeschool.com/admin/approvals',
+            approvalsUrl: 'https://app.itbridgeschool.com/admin/approvals',
         },
         subject: 'Cont nou de părinte: {{parentName}}',
         bodyText: [

@@ -1,12 +1,29 @@
 <template>
-  <AdminPage title="Gestionează copiii" :subtitle="subtitle" back-to="/admin/groups" width="xl">
+  <AdminPage
+    :title="group?.name ?? 'Grupa'"
+    :subtitle="subtitle"
+    back-to="/admin/groups"
+    width="xl"
+  >
+    <template #actions>
+      <UButton
+        :to="`/admin/attendance/group/${route.params.groupId}`"
+        color="neutral"
+        variant="outline"
+        icon="i-lucide-calendar-check"
+        class="min-h-11"
+      >
+        Prezențe
+      </UButton>
+    </template>
+
     <div v-if="group" class="space-y-8">
       <!--
         Occupancy comes from the server, not from `childrenInGroup.length`. The two differ the
         moment a trial is booked: a trial holds a seat (D7) without the child appearing in the list
         below, so a number counted here would tell an admin a group has room when it does not.
       -->
-      <UCard v-if="occupancy" class="border" variant="subtle">
+      <UCard v-if="occupancy" variant="subtle">
         <div class="flex flex-col sm:flex-row sm:items-center gap-4">
           <div class="flex items-center gap-3 flex-1">
             <UIcon
@@ -50,7 +67,13 @@
               </p>
             </div>
           </div>
-          <UBadge v-if="occupancy.waiting > 0" color="warning" variant="subtle" size="lg">
+          <UBadge
+            v-if="occupancy.waiting > 0"
+            class="w-fit"
+            color="warning"
+            variant="subtle"
+            size="lg"
+          >
             {{ occupancy.waiting }} pe listă
           </UBadge>
         </div>
@@ -61,7 +84,7 @@
         <template #header>
           <div class="flex items-center gap-2">
             <UIcon name="i-lucide-users" class="text-primary" />
-            <h2 class="text-2xl font-bold">Copii în Grup</h2>
+            <h2 class="font-semibold">Copii</h2>
             <UBadge color="primary" variant="subtle">
               {{ childrenInGroup.length }}
             </UBadge>
@@ -75,9 +98,6 @@
             class="flex items-center justify-between p-4 border border-muted rounded-lg hover:bg-muted/50 transition-colors"
           >
             <div>
-              <UBadge variant="subtle" color="secondary" class="w-10 justify-center"
-                >#{{ child.id }}</UBadge
-              >
               <p class="font-semibold">
                 {{ child.firstName }} {{ child.lastName }}
                 <!-- E07/S8: seen in the list, not found in the binder at the wrong moment. -->
@@ -93,63 +113,55 @@
               </p>
             </div>
             <UButton
-              color="info"
+              color="neutral"
               variant="soft"
-              size="sm"
+              class="min-h-11"
               icon="i-lucide-minus"
               :aria-label="`Scoate pe ${child.firstName} ${child.lastName} din grupă`"
               @click="askRemoveChild(child)"
             >
-              Elimină
+              Scoate
             </UButton>
           </div>
         </div>
 
         <div v-else class="text-center py-8">
           <UIcon name="i-lucide-inbox" class="mx-auto text-4xl text-muted mb-3" />
-          <p class="text-muted">Nu sunt copii în acest grup</p>
+          <p class="text-muted">Niciun copil în grupă încă.</p>
         </div>
       </UCard>
 
       <!-- Add Children Section -->
-      <UCard class="hover:shadow-lg transition-shadow">
+      <UCard v-if="childrenWithoutGroup.length > 0" class="hover:shadow-lg transition-shadow">
         <template #header>
           <div class="flex items-center gap-2">
             <UIcon name="i-lucide-plus" class="text-secondary" />
-            <h2 class="text-2xl font-bold">Adaugă Copii</h2>
+            <h2 class="font-semibold">Copii fără grupă</h2>
             <UBadge color="secondary" variant="subtle">
               {{ childrenWithoutGroup.length }}
             </UBadge>
           </div>
         </template>
 
-        <div v-if="childrenWithoutGroup.length > 0" class="space-y-3">
+        <div class="space-y-3">
           <div
             v-for="child in childrenWithoutGroup"
             :key="child.id"
             class="flex items-center justify-between p-4 border border-muted rounded-lg hover:bg-muted/50 transition-colors"
           >
             <div>
-              <UBadge variant="subtle" color="secondary" class="w-10 justify-center"
-                >#{{ child.id }}</UBadge
-              >
               <p class="font-semibold">{{ child.firstName }} {{ child.lastName }}</p>
             </div>
             <UButton
               color="primary"
               variant="soft"
-              size="sm"
+              class="min-h-11"
               icon="i-lucide-plus"
               @click="handleAddChild(child.id)"
             >
               Adaugă
             </UButton>
           </div>
-        </div>
-
-        <div v-else class="text-center py-8">
-          <UIcon name="i-lucide-check-circle" class="mx-auto text-4xl text-success mb-3" />
-          <p class="text-muted">Toți copii sunt asignați unui grup</p>
         </div>
       </UCard>
 
@@ -158,7 +170,7 @@
         <template #header>
           <div class="flex items-center gap-2">
             <UIcon name="i-lucide-clock" class="text-warning" />
-            <h2 class="text-2xl font-bold">Listă de așteptare</h2>
+            <h2 class="font-semibold">Listă de așteptare</h2>
             <UBadge color="warning" variant="subtle">{{ waitlist.length }}</UBadge>
           </div>
         </template>
@@ -279,6 +291,7 @@
 
 <script setup lang="ts">
 import { countOf } from "~/composables/useRomanianCount";
+import { formatTime, getWeekdayName } from "~/composables/useUtils";
 import { useNotifications } from "~/composables/useNotifications";
 import { useGroupsStore } from "~/stores/groupsStore";
 import { useChildrenStore } from "~/stores/childrenStore";
@@ -294,7 +307,7 @@ import { WAITLIST_STATUS_LABELS } from "~/types/enrollment.types";
 definePageMeta({
   layout: "dashboard" as any,
   middleware: "admin-check" as any,
-  title: "Gestionează Copii",
+  title: "Grupa",
 });
 
 const route = useRoute();
@@ -357,12 +370,12 @@ const refreshSeats = async (groupId: number) => {
 };
 const withoutContract = ref<Set<number>>(new Set());
 
-/** "Adaugă sau elimină copii din Scratch Începători · Drumul Taberei · Sala 1". */
+/** "Luni 16:00–17:30 · Drumul Taberei · Sala 1". */
 const subtitle = computed(() => {
   const current = group.value;
-  if (!current) return "Adaugă sau elimină copii din grup";
+  if (!current) return "";
   const where = current.room ? ` · ${current.room.location.name} · ${current.room.name}` : "";
-  return `Adaugă sau elimină copii din ${current.name}${where}`;
+  return `${getWeekdayName(current.weekday)} ${formatTime(current.startTime)}–${formatTime(current.endTime)}${where}`;
 });
 
 onMounted(async () => {

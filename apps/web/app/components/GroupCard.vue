@@ -1,93 +1,45 @@
 <template>
   <UCard
-    :class="[
-      'hover:shadow-lg transition-shadow border-2 border-transparent',
-      isSelected && 'border-2 border-primary',
-      !group.isActive &&
-        'opacity-50 border border-gray-300 bg-gray-50 dark:border-gray-700 dark:bg-gray-900/30',
-    ]"
+    :class="['relative transition-shadow hover:shadow-lg', !group.isActive && 'opacity-60']"
+    :ui="{ body: 'space-y-1' }"
   >
-    <template #header>
-      <div class="flex items-start justify-between gap-2">
-        <div class="min-w-0">
-          <p class="font-semibold truncate">{{ group.name }}</p>
-          <div class="flex items-center gap-2 mt-1">
-            <UBadge variant="subtle" color="secondary"> #{{ group.id }} </UBadge>
-            <UBadge v-if="!group.isActive" color="warning" variant="soft" size="sm">
-              Inactiv
-            </UBadge>
-          </div>
-        </div>
-        <!--
-          Aici era un buton „⋮" fără `@click`, fără emit și fără meniu în spate: nouă butoane
-          pe `/admin/groups`, fiecare promițând acțiuni pe care nu le avea nimeni de dat. Axe îl
-          raporta ca `button-name`, dar un `aria-label` l-ar fi făcut doar un buton mort cu nume —
-          un cititor de ecran l-ar fi anunțat, cineva l-ar fi apăsat, și tot nimic. Acțiunile
-          cardului sunt în subsol, scrise cu litere: „Editare" și „Gestionează".
-        -->
-      </div>
-    </template>
-
-    <!-- Time -->
-    <div class="flex items-center gap-3 mb-3">
-      <UIcon name="i-lucide-clock" class="text-primary" />
-      <template v-if="props.showWeekday"> {{ getWeekdayName(group.weekday) }},</template>
-      <span class="font-semibold">
-        {{ formatTime(group.startTime) }} - {{ formatTime(group.endTime) }}
-      </span>
-    </div>
-
-    <!-- Where -->
-    <div v-if="group.room" class="flex items-center gap-3 mb-3">
-      <UIcon name="i-lucide-map-pin" class="text-primary" />
-      <span class="text-sm">{{ group.room.location.name }} · {{ group.room.name }}</span>
-    </div>
-
-    <!-- Age Range -->
-    <div class="flex items-center gap-3 mb-4">
-      <UIcon name="i-lucide-users" class="text-secondary" />
-      <span class="text-sm">Vârstă {{ group.minAge }} - {{ group.maxAge }}</span>
-    </div>
-
-    <!-- Seats. D7: a trial sits in the room, so the number has one owner and this is not it. -->
-    <div class="flex items-center gap-3 mb-4 pt-3 border-t border-muted">
-      <UIcon
-        name="i-lucide-armchair"
-        :class="occupancy && occupancy.free === 0 ? 'text-warning' : 'text-secondary'"
+    <div class="flex items-start justify-between gap-2">
+      <!-- The whole card opens the group; „Editează" sits above that link. -->
+      <NuxtLink
+        :to="to ?? `/admin/groups/${group.id}/children`"
+        class="min-w-0 truncate font-semibold after:absolute after:inset-0"
+      >
+        {{ group.name }}
+      </NuxtLink>
+      <UButton
+        v-if="!to"
+        :to="`/admin/groups/${group.id}/edit`"
+        icon="i-lucide-pencil"
+        color="neutral"
+        variant="ghost"
+        class="relative z-10 -my-2 -me-2 min-h-11 min-w-11 justify-center"
+        :aria-label="`Editează grupa ${group.name}`"
       />
-      <span v-if="occupancy" class="text-sm text-muted">
-        {{ occupancy.taken }} din {{ countOf(occupancy.capacity, "loc ocupat", "locuri ocupate")
-        }}<template v-if="occupancy.free === 0"> · plină</template
-        ><template v-if="occupancy.waiting > 0"> · {{ occupancy.waiting }} pe listă</template>
-      </span>
-      <span v-else class="text-sm text-muted">{{ countOf(group.capacity, "loc", "locuri") }}</span>
     </div>
-
-    <!-- Actions -->
-    <template #footer v-if="props.showEdit || props.showManageChildren">
-      <div class="flex gap-2">
-        <UButton
-          v-if="props.showEdit"
-          color="primary"
-          variant="soft"
-          size="sm"
-          class="flex-1 justify-center"
-          @click="onEdit"
-        >
-          Editare
-        </UButton>
-        <UButton
-          v-if="props.showManageChildren"
-          color="secondary"
-          variant="soft"
-          size="sm"
-          class="flex-1 justify-center"
-          @click="onManageChildren"
-        >
-          Gestionează
-        </UButton>
-      </div>
-    </template>
+    <p>
+      <template v-if="showWeekday">{{ getWeekdayName(group.weekday) }}, </template
+      >{{ formatTime(group.startTime) }}–{{ formatTime(group.endTime) }}
+    </p>
+    <!-- Seats. D7: a trial sits in the room, so the number has one owner and this is not it. -->
+    <p class="text-sm text-muted">
+      <template v-if="occupancy">
+        {{ occupancy.taken }} din {{ countOf(occupancy.capacity, "loc", "locuri") }}
+        <span v-if="occupancy.free === 0" class="text-warning">plină</span>
+        <template v-if="occupancy.waiting > 0"> · {{ occupancy.waiting }} pe listă</template>
+      </template>
+      <template v-else>{{ countOf(group.capacity, "loc", "locuri") }}</template>
+    </p>
+    <div v-if="locationNote || !group.isActive" class="flex gap-2 pt-1">
+      <UBadge v-if="locationNote" color="neutral" variant="subtle" size="sm">
+        {{ locationNote }}
+      </UBadge>
+      <UBadge v-if="!group.isActive" color="warning" variant="soft" size="sm">Inactivă</UBadge>
+    </div>
   </UCard>
 </template>
 
@@ -117,35 +69,14 @@ import type { Group } from "~/types/group.types";
  * With no `occupancy` prop the card names the capacity and says nothing about how full it is —
  * deliberately: a seat count nobody can source is worse than none, because it gets believed.
  */
-const props = withDefaults(
-  defineProps<{
-    group: Group;
-    /** Seats as the enrolment service counts them: `taken` is active plus trials, per D7. */
-    occupancy?: { taken: number; free: number; capacity: number; waiting: number };
-    showEdit?: boolean;
-    showManageChildren?: boolean;
-    showWeekday?: boolean;
-    isSelected?: boolean;
-  }>(),
-  {
-    occupancy: undefined,
-    showEdit: true,
-    showManageChildren: true,
-    showWeekday: false,
-    isSelected: false,
-  }
-);
-
-const emit = defineEmits<{
-  edit: [groupId: number];
-  manageChildren: [groupId: number];
+defineProps<{
+  group: Group;
+  /** Seats as the enrolment service counts them: `taken` is active plus trials, per D7. */
+  occupancy?: { taken: number; free: number; capacity: number; waiting: number };
+  /** The address, passed only when it is not the school's main one. */
+  locationNote?: string;
+  /** Where the card leads, when it is not the group's own page; a card that leads elsewhere does not edit. */
+  to?: string;
+  showWeekday?: boolean;
 }>();
-
-const onEdit = () => {
-  emit("edit", props.group.id);
-};
-
-const onManageChildren = () => {
-  emit("manageChildren", props.group.id);
-};
 </script>

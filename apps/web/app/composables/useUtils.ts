@@ -4,10 +4,11 @@ export function normalizeName(name: string): string {
     return "";
   }
 
+  // Letter by letter within a word, so „ana-maria" is „Ana-Maria" and not „Ana-maria".
   return name
-    .split(" ")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-    .join(" ");
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/\p{L}+/gu, (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase());
 }
 
 export function formatTime(time: string): string {

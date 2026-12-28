@@ -26,11 +26,12 @@ describe('ArrearsJob', () => {
     const row = (overrides: Partial<ArrearsRow> = {}): ArrearsRow => ({
         invoiceId: 7,
         parentId: 1,
+        contactName: 'Ana',
         parentName: 'Ana Popescu',
         email: 'ana@example.com',
         phone: '0712345678',
         monthIssued: '2026-03',
-        dateIssued: '2026-03-01',
+        dateIssued: '2026-03-08',
         dueOn: '2026-03-15',
         amount: 350,
         paid: 0,

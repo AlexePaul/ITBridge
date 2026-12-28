@@ -96,6 +96,7 @@ describe('RescheduleService', () => {
             lockGroup: jest.fn().mockResolvedValue({ id: 7 }),
         };
         closedDates = jest.fn().mockResolvedValue(new Set<string>());
+        const vacationTickOn = jest.fn((_to: unknown, was: { isVacation: boolean } | null) => Promise.resolve(was?.isVacation ?? false));
 
         const module: TestingModule = await Test.createTestingModule({
             providers: [
@@ -103,7 +104,7 @@ describe('RescheduleService', () => {
                 provideMockRepository(ClassSession, sessionRepo),
                 provideMockRepository(Group, groupRepo),
                 provideMockRepository(Room, roomRepo),
-                { provide: NonTeachingPeriodService, useValue: { datesIn: closedDates } },
+                { provide: NonTeachingPeriodService, useValue: { datesIn: closedDates, vacationTickOn } },
                 { provide: ClassSessionNotifier, useValue: notifier },
                 { provide: EnrollmentService, useValue: enrollments },
                 provideMockDataSource(manager),

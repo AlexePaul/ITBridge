@@ -23,6 +23,8 @@ export interface AdminTableColumn<R> {
   accessor?: (row: R) => unknown;
   badgeColor?: (row: R) => AdminBadgeColor;
   align?: "left" | "right";
+  /** Left out below `md`: a phone shows what names the row and the figure it is opened for. */
+  wideOnly?: boolean;
   /**
    * Lifts this cell above the row's stretched link, so a control inside it can be clicked.
    *

@@ -2,7 +2,7 @@
   <AdminPage
     :title="`Prezența · ${group?.name || `Grupa ${$route.params.groupId}`}`"
     :subtitle="scheduleLine"
-    back-to="/admin/attendance"
+    back-to="/admin/setari"
     width="xl"
   >
     <AdminLoading v-if="loading" />
@@ -14,15 +14,14 @@
     <AdminEmpty
       v-else-if="!group"
       title="Grupa aceasta nu există."
-      description="Poate a fost ștearsă, sau adresa e greșită. Alege grupa din Prezență."
+      description="Poate a fost ștearsă, sau adresa e greșită. Alege grupa din listă."
       icon="i-lucide-users-round"
     />
 
     <template v-else>
       <!-- Full width on a phone, a readable column from `sm` up. It was `w-1/3` at every width:
            on a 390px screen that is a 110px column, so every child's name broke into two lines and
-           the switch — the only control on the screen — sat half off the edge. The same mistake
-           `/admin/attendance` already carries a note about, on the screen one tap away. -->
+           the switch — the only control on the screen — sat half off the edge. -->
       <div class="mx-auto w-full sm:w-2/3 lg:w-1/2">
         <template v-for="child in children" :key="child.id">
           <UCard class="mb-4">
@@ -167,8 +166,8 @@
                (review of 26 September 2026). Said here, since the list just leaves those out. -->
           <p class="mt-2 text-xs text-muted">
             Orele care au deja un marcaj nu apar aici: se completează și se corectează din
-            <NuxtLink to="/admin/attendance/azi" class="underline">Prezența de azi</NuxtLink>,
-            alegând ziua lor.
+            <NuxtLink to="/admin/attendance/azi" class="underline">Prezență</NuxtLink>, alegând ziua
+            lor.
           </p>
           <div v-if="sessionOptions.length === 0" class="mt-2 space-y-2">
             <p class="text-sm text-warning">

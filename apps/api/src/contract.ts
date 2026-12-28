@@ -44,6 +44,7 @@ import type { Attendance } from './entities/attendance.entity';
 import type { ClassSession } from './entities/class-session.entity';
 import type { RescheduleWindowsResult } from './modules/class-session/reschedule.service';
 import type { Invoice, InvoiceFiscalStatus } from './entities/invoice.entity';
+import type { AutoInvoicingStatus } from './modules/invoice/auto-invoicing.service';
 import type { SmartBillMode } from './modules/smartbill/smartbill.config';
 import type { FiscalQueueStatus } from './modules/invoice/fiscal-issuing.service';
 import type { FiscalDivergenceReport } from './modules/invoice/fiscal-divergence.service';
@@ -111,6 +112,10 @@ type _ProfileEmergency = Check<
     Pick<Wire.ProfileSummary, 'emergencyContactName' | 'emergencyContactRelation' | 'emergencyContactPhone'>,
     Pick<Serialized<Profile>, 'emergencyContactName' | 'emergencyContactRelation' | 'emergencyContactPhone'>
 >;
+type _ProfileSecondParent = Check<
+    Pick<Wire.ProfileSummary, 'relation' | 'secondFirstName' | 'secondLastName' | 'secondPhone' | 'secondEmail' | 'secondRelation' | 'messagesToSecond'>,
+    Pick<Serialized<Profile>, 'relation' | 'secondFirstName' | 'secondLastName' | 'secondPhone' | 'secondEmail' | 'secondRelation' | 'messagesToSecond'>
+>;
 type _Child = Check<Pick<Wire.Child, 'id' | 'firstName' | 'lastName' | 'birthDate'>, Pick<Serialized<Child>, 'id' | 'firstName' | 'lastName' | 'birthDate'>>;
 type _Group = Check<Omit<Wire.Group, never>, Omit<Serialized<Group>, 'children'>>;
 type _Location = Check<Omit<Wire.Location, never>, Omit<Serialized<Location>, 'rooms'>>;
@@ -127,8 +132,8 @@ type _InvoiceWorksheet = Check<Wire.InvoiceWorksheet, InvoiceWorksheet>;
 // E12/S2. The dates are `date` columns, which the driver hands back as strings — the same shape the
 // wire has — so this check is about the fields existing, not about `Serialized` converting them.
 type _NonTeachingPeriod = Check<
-    Pick<Wire.NonTeachingPeriod, 'id' | 'name' | 'startDate' | 'endDate'>,
-    Pick<Serialized<NonTeachingPeriod>, 'id' | 'name' | 'startDate' | 'endDate'>
+    Pick<Wire.NonTeachingPeriod, 'id' | 'name' | 'startDate' | 'endDate' | 'classesOptional'>,
+    Pick<Serialized<NonTeachingPeriod>, 'id' | 'name' | 'startDate' | 'endDate' | 'classesOptional'>
 >;
 type _EnrollmentStatus = Check<Wire.EnrollmentStatus, EnrollmentStatus>;
 type _WaitlistStatus = Check<Wire.WaitlistStatus, WaitlistStatus>;
@@ -219,6 +224,7 @@ type InvoiceFiscalWireFields =
     | 'fiscalCheckedAt';
 type _InvoiceFiscalStatus = Check<Wire.InvoiceFiscalStatus, `${InvoiceFiscalStatus}`>;
 type _InvoiceFiscalStatusBack = Check<`${InvoiceFiscalStatus}`, Wire.InvoiceFiscalStatus>;
+type _AutoInvoicingStatus = Check<Wire.AutoInvoicingStatus, Serialized<AutoInvoicingStatus>>;
 type _SmartBillMode = Check<Wire.SmartBillMode, SmartBillMode>;
 type _SmartBillModeBack = Check<SmartBillMode, Wire.SmartBillMode>;
 type _FiscalQueueStatus = Check<Wire.FiscalQueueStatus, Serialized<FiscalQueueStatus>>;

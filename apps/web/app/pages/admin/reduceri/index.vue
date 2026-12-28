@@ -1,7 +1,8 @@
 <template>
   <AdminPage
     title="Reduceri"
-    subtitle="Reducerile date de mână, pe o lună anume. Se scad din factura familiei la emitere."
+    back-to="/admin/setari"
+    subtitle="Reduceri pe o lună anume. Se scad singure din factura familiei."
     width="xl"
   >
     <template #actions>

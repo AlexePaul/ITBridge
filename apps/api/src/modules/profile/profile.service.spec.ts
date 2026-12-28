@@ -321,7 +321,7 @@ describe('ProfileService', () => {
          * service that writes them as one is a service where the second can swallow the first.
          */
         it('closes the gate but sends nothing when the address is cleared', async () => {
-            await service.updateProfile({ email: null } as never, 1, Role.ADMIN, 9, ACTOR);
+            await service.updateProfile({ email: null }, 1, Role.ADMIN, 9, ACTOR);
 
             expect(manager.update).toHaveBeenCalledWith(User, 42, { emailConfirmedAt: null });
             expect(confirmations.issueAndSend).not.toHaveBeenCalled();

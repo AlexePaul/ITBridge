@@ -149,7 +149,7 @@ export interface FamilyOverdue {
  * The families with at least `minimum` invoices past due, largest debt first.
  *
  * "Past due" is `daysOverdue > 0`, which is the arrears service's own definition of the `overdue`
- * bucket and up. An invoice still inside its fourteen days is a normal invoice, not a signal.
+ * bucket and up. An invoice still inside its seven days is a normal invoice, not a signal.
  */
 export function familiesInArrears(rows: OverdueInvoice[], minimum = FAMILY_OVERDUE_INVOICES): FamilyOverdue[] {
     const byParent = new Map<number, FamilyOverdue>();

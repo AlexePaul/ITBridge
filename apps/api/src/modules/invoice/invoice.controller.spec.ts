@@ -5,6 +5,7 @@ import { buildController, requestOf } from 'src/testing/controller.spec-helpers'
 import { ArrearsService } from './arrears.service';
 import { Role } from 'src/enum/role.enum';
 import { FiscalIssuingService } from './fiscal-issuing.service';
+import { AutoInvoicingService } from './auto-invoicing.service';
 import { FiscalDivergenceService } from './fiscal-divergence.service';
 
 describe('InvoiceController', () => {
@@ -27,6 +28,7 @@ describe('InvoiceController', () => {
                 { provide: ArrearsService, useValue: arrears },
                 { provide: FiscalIssuingService, useValue: fiscal },
                 { provide: FiscalDivergenceService, useValue: divergence },
+                { provide: AutoInvoicingService, useValue: {} },
             ],
         );
 

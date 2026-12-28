@@ -1,9 +1,5 @@
 <template>
-  <AdminPage
-    title="Restanțe"
-    subtitle="Facturile neachitate, cele mai vechi primele. Se calculează din plățile încasate, deci o familie dispare de aici în clipa în care plătește."
-    width="xl"
-  >
+  <AdminPage title="De încasat" subtitle="Facturile neachitate, cele mai vechi primele." width="xl">
     <template #actions>
       <UBadge v-if="rows.length > 0" color="neutral" variant="subtle" size="lg">
         {{ formatLei(totalOutstanding) }} în total
@@ -21,14 +17,7 @@
     />
 
     <template v-else>
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <AdminStatTile
-          v-for="band in buckets"
-          :key="band"
-          :value="bandCount(band)"
-          :label="ARREARS_BUCKET_LABELS[band]"
-        />
-      </div>
+      <p class="text-sm text-muted">{{ bandsLine }}</p>
 
       <AdminSearchInput
         v-model="query"
@@ -68,28 +57,38 @@
             </p>
           </div>
 
-          <div class="flex items-center gap-3 shrink-0">
+          <div class="flex flex-wrap items-center gap-2">
             <p class="font-bold text-lg tabular-nums">{{ formatLei(row.outstanding) }}</p>
-            <!-- Chasing a payment is a phone call. The number is here so it is not a screen away. -->
             <UButton
-              v-if="row.phone"
-              :to="`tel:${row.phone}`"
-              color="primary"
-              variant="soft"
-              size="sm"
-              icon="i-lucide-phone"
-            >
-              Sună
-            </UButton>
-            <UButton
-              color="neutral"
-              variant="ghost"
-              size="sm"
               icon="i-lucide-wallet"
+              class="min-h-11"
+              :aria-label="`Încasează: ${row.parentName}, ${formatMonth(row.monthIssued)}`"
               @click="startRecording(row)"
             >
               Încasează
             </UButton>
+            <UButton
+              v-if="whatsappLink(row.phone)"
+              :to="whatsappLink(row.phone, reminderText(row))!"
+              target="_blank"
+              rel="noopener"
+              color="success"
+              variant="soft"
+              icon="i-lucide-message-circle"
+              class="min-h-11"
+              :aria-label="`WhatsApp: ${row.parentName}`"
+            >
+              WhatsApp
+            </UButton>
+            <UButton
+              v-if="row.phone"
+              :to="`tel:${row.phone}`"
+              color="neutral"
+              variant="ghost"
+              icon="i-lucide-phone"
+              class="min-h-11 min-w-11 justify-center"
+              :aria-label="`Sună: ${row.parentName}`"
+            />
           </div>
         </div>
       </div>
@@ -109,6 +108,7 @@
 
 <script setup lang="ts">
 import { countOf } from "~/composables/useRomanianCount";
+import { whatsappLink } from "~/composables/useWhatsappLink";
 import { nameMatches, useListWindow } from "~/composables/useListWindow";
 import { useNotifications } from "~/composables/useNotifications";
 import { apiErrorMessage } from "~/composables/useApiError";
@@ -128,7 +128,7 @@ import { ARREARS_BUCKET_COLORS, ARREARS_BUCKET_LABELS } from "~/types/arrears.ty
 definePageMeta({
   layout: "dashboard" as any,
   middleware: "admin-check" as any,
-  title: "Restanțe",
+  title: "De încasat",
 });
 
 const invoiceApi = useInvoiceApi();
@@ -139,6 +139,18 @@ const rows = ref<ArrearsRow[]>([]);
 
 const buckets: ArrearsBucket[] = ["due_soon", "overdue", "over_30", "over_60"];
 const bandCount = (band: ArrearsBucket) => rows.value.filter((row) => row.bucket === band).length;
+
+const bandsLine = computed(() =>
+  buckets
+    .filter((band) => bandCount(band) > 0)
+    .map((band) => `${ARREARS_BUCKET_LABELS[band]}: ${bandCount(band)}`)
+    .join(" · ")
+);
+
+/** Typed for the office, who reads it over and presses send. */
+const reminderText = (row: ArrearsRow) =>
+  `Bună ziua! Factura pe ${formatMonth(row.monthIssued)} mai are de achitat ${formatLei(row.outstanding)}, ` +
+  `cu termen pe ${formatDateKey(row.dueOn)}. Vă mulțumim, IT Bridge School`;
 
 const totalOutstanding = computed(
   () => Math.round(rows.value.reduce((sum, row) => sum + row.outstanding, 0) * 100) / 100

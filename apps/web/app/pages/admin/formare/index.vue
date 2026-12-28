@@ -1,7 +1,8 @@
 <template>
   <AdminPage
     title="Formarea grupelor"
-    subtitle='Copiii pe care nu i-a repartizat nimeni, grupați pe vârstă și locație. Răspunde la „am destui copii pentru o grupă nouă?" fără să compari două liste.'
+    back-to="/admin/setari"
+    subtitle="Copiii fără grupă, pe vârstă și locație. Vezi dacă sunt destui pentru o grupă nouă."
   >
     <!-- Trials nobody has decided on. A trial holds a seat until somebody closes it, so this list
          is not only a commercial tool — it is what keeps the capacity figures honest. -->
@@ -88,12 +89,7 @@
       icon="i-lucide-check-circle"
     />
 
-    <UCard
-      v-for="bucket in demand"
-      v-else
-      :key="`${bucket.locationId}-${bucket.ageBand}`"
-      class="border"
-    >
+    <UCard v-for="bucket in demand" v-else :key="`${bucket.locationId}-${bucket.ageBand}`">
       <template #header>
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2">

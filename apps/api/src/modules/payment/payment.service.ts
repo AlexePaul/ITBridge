@@ -26,6 +26,7 @@ import { schoolDay } from 'src/common/school-clock';
 import { daysOverdue } from 'src/modules/invoice/arrears.rules';
 import { paymentForParent } from './payment-for-parent';
 import { issuingNow } from 'src/modules/invoice/issuing-clock';
+import { familyContact } from 'src/modules/mail/family-contact';
 import { familyAccount, familyLink } from 'src/modules/mail/portal-line';
 
 /**
@@ -240,7 +241,8 @@ export class PaymentService {
      */
     private async sendReceipt(invoice: Invoice, payment: Payment, balance: InvoiceBalance, manager: EntityManager): Promise<void> {
         const parent = invoice.parent;
-        const firstName = parent?.firstName ?? '';
+        const contact = parent ? familyContact(parent) : null;
+        const firstName = contact?.firstName ?? '';
 
         const account = await familyAccount(manager, parent?.id);
         const mail = await this.mailTemplates.render(receiptTemplate(balance.status), {
@@ -274,7 +276,7 @@ export class PaymentService {
         // Behind the address gate (E11/S2): the sum a family paid does not go to an address it has
         // not proven since it last changed it.
         await this.outbox.queueOrRecord(
-            { email: parent?.email, confirmed: account.addressProven },
+            { email: contact?.email, confirmed: account.addressProven },
             {
                 subject: mail.subject,
                 bodyText: mail.bodyText,

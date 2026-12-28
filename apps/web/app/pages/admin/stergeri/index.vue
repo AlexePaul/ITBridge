@@ -1,7 +1,8 @@
 <template>
   <AdminPage
     title="Cereri de ștergere"
-    subtitle="Familii care au cerut ștergerea contului. Termenul e de 30 de zile de la cerere. Facturile rămân — legea ne obligă să păstrăm evidența plăților; restul dispare."
+    back-to="/admin/setari"
+    subtitle="Familii care au cerut să le ștergem datele. Ai 30 de zile de la cerere; facturile rămân, prin lege."
   >
     <template #actions>
       <UBadge color="warning" variant="subtle" size="lg" class="min-h-11 flex items-center px-4">
@@ -12,7 +13,7 @@
     <AdminError v-if="loadError" :message="loadError" @retry="load" />
     <AdminLoading v-else-if="loading" />
 
-    <UCard v-else-if="rows.length === 0" class="border" variant="subtle">
+    <UCard v-else-if="rows.length === 0" variant="subtle">
       <div class="py-8 text-center space-y-2">
         <UIcon name="i-lucide-check-circle" class="text-3xl text-success" />
         <p class="font-medium">Nicio cerere de ștergere.</p>
@@ -22,7 +23,7 @@
       </div>
     </UCard>
 
-    <UCard v-for="row in rows" v-else :key="row.id" class="border">
+    <UCard v-for="row in rows" v-else :key="row.id">
       <div class="flex flex-col md:flex-row md:items-center gap-4">
         <div class="flex-1 space-y-1 min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
