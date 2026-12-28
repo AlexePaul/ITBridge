@@ -273,7 +273,9 @@ type FieldName = keyof z.infer<typeof registration>;
 const form = reactive({
   username: "",
   password: "",
-  remember: false,
+  // The installed app is the office's own phone, and iOS drops session cookies when it closes: a
+  // tapped notification would ask for the password every time.
+  remember: onAppHost,
   firstName: "",
   lastName: "",
   email: "",

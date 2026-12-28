@@ -26,7 +26,7 @@
           class="w-full"
         />
       </UFormField>
-      <UFormField :name="`${name}.email`" label="Email">
+      <UFormField :name="`${name}.email`" label="Email" hint="pentru facturi și anunțuri">
         <UInput v-model="parent.email" type="email" autocomplete="off" class="w-full" />
       </UFormField>
     </div>

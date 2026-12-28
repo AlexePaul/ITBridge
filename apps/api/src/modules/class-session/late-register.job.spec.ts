@@ -3,6 +3,7 @@ import { ClassSessionStatus } from 'src/enum/class-session-status.enum';
 import { OutboxService, QueuedMessage } from 'src/modules/mail/outbox.service';
 import { DEFAULT_OFFICE_ADDRESS } from 'src/modules/mail/office-address';
 import { ClassSessionService } from './class-session.service';
+import { PushService } from 'src/modules/push/push.service';
 import { composeLateRegisterAlert, GRACE_MINUTES, isInProgressAndLate, LateRegisterJob, sessionEndStamp } from './late-register.job';
 
 /**
@@ -17,7 +18,8 @@ import { composeLateRegisterAlert, GRACE_MINUTES, isInProgressAndLate, LateRegis
  * The job is constructed directly rather than through `Test.createTestingModule`: the recipient is
  * read in the constructor, so the configuration cases need their own constructions. Same reason as
  * `UnmarkedAttendanceJob`'s spec.
- */ import { PushService } from 'src/modules/push/push.service';
+
+ */
 
 const push = { notifyOffice: jest.fn() };
 
@@ -65,6 +67,35 @@ describe('LateRegisterJob', () => {
 
     afterEach(() => {
         delete process.env.MAIL_OFFICE_ADDRESS;
+    });
+
+    describe('the reminder when a class starts', () => {
+        beforeEach(() => push.notifyOffice.mockClear());
+
+        it('rings once, at the start, and opens that class on that day', async () => {
+            classSessionService.findUnmarkedSessions.mockResolvedValue([session({ id: 9 })]);
+            const job = createJob();
+
+            expect(await job.remindAtStart(new Date('2026-08-28T12:59:00Z'))).toBe(0);
+            expect(await job.remindAtStart(new Date('2026-08-28T13:00:00Z'))).toBe(1);
+            expect(await job.remindAtStart(new Date('2026-08-28T13:01:00Z'))).toBe(0);
+
+            expect(push.notifyOffice).toHaveBeenCalledTimes(1);
+            expect(push.notifyOffice).toHaveBeenCalledWith(
+                expect.objectContaining({ title: 'Scratch Începători: a început ora', url: '/admin/attendance/azi?zi=2026-08-28&ora=9' }),
+            );
+        });
+
+        it('stays quiet about a class that started a while ago', async () => {
+            classSessionService.findUnmarkedSessions.mockResolvedValue([session()]);
+            expect(await createJob().remindAtStart(AT_16_25)).toBe(0);
+        });
+
+        it('leaves the fifteen-minute alert to the mail', async () => {
+            classSessionService.findUnmarkedSessions.mockResolvedValue([session()]);
+            await createJob().checkAt(AT_16_25);
+            expect(push.notifyOffice).not.toHaveBeenCalled();
+        });
     });
 
     /**

@@ -437,6 +437,13 @@ watch([dateFrom, groupId], load);
 // carrying a separate copy per dialog is how a screen ends up sending last week's reason.
 const target = ref<ClassSessionWithAttendance | null>(null);
 const reason = ref("");
+
+/** Ready to send as they are, so a class is cancelled in one press; the office rewrites them at will. */
+const CANCEL_REASON = "Ora nu s-a putut ține";
+const MOVE_REASON = "Schimbare de orar";
+
+/** Not every family left an email, and the ones without hear nothing unless somebody writes to them. */
+const TOLD = "Părinții cu email sunt anunțați. Celorlalți scrie-le pe WhatsApp.";
 const saving = ref(false);
 
 const sheetOpen = ref(false);
@@ -491,13 +498,13 @@ const toggleVacation = async (session: ClassSessionWithAttendance) => {
 
 const startCancel = (session: ClassSessionWithAttendance) => {
   target.value = session;
-  reason.value = "";
+  reason.value = CANCEL_REASON;
   cancelling.value = true;
 };
 
 const startMove = (session: ClassSessionWithAttendance) => {
   target.value = session;
-  reason.value = "";
+  reason.value = MOVE_REASON;
   // Prefilled with where the class is now, so an admin changes the one thing they mean to change
   // and the API's "the move changes nothing" refusal only fires when they really changed nothing.
   moveDate.value = session.date;
@@ -520,7 +527,7 @@ const confirmCancel = async () => {
   saving.value = true;
   try {
     await sessionsApi.cancelSession(target.value.id, { reason: reason.value.trim() });
-    success("Ora a fost anulată", "Familiile grupei primesc un email.");
+    success("Ora a fost anulată", TOLD);
     cancelling.value = false;
     await load();
   } catch (err: unknown) {
@@ -553,7 +560,7 @@ const confirmMove = async () => {
         moveEnd.value && moveEnd.value !== session.endTime.slice(0, 5) ? moveEnd.value : undefined,
       roomId: moveRoomId.value === session.room.id ? undefined : moveRoomId.value,
     });
-    success("Ora a fost mutată", "Familiile grupei primesc un email cu noua zi.");
+    success("Ora a fost mutată", TOLD);
     moving.value = false;
     await load();
   } catch (err: unknown) {
@@ -633,7 +640,7 @@ const loadWindows = async () => {
 
 const startRecover = (session: ClassSessionWithAttendance | null) => {
   target.value = session;
-  reason.value = "";
+  reason.value = MOVE_REASON;
   recoverFromRow.value = session !== null;
   recoverGroupId.value = session
     ? session.group.id
@@ -673,7 +680,7 @@ const confirmRecover = async () => {
       roomId: chosen.roomId,
       reason: reason.value.trim(),
     });
-    success("Ora a fost mutată", "Familiile grupei primesc un email cu noua zi și noua oră.");
+    success("Ora a fost mutată", TOLD);
     recovering.value = false;
     await load();
   } catch (err: unknown) {

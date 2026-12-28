@@ -1305,7 +1305,9 @@ peste tot, iar cealaltă se numește doar unde apare.
 
 **O familie are doi părinți pe același rând**: `Profile` și coloanele `second*`, cu `relation` (mamă,
 tată, altcineva). Primul e cel pe numele căruia se emite factura; `null` la relație înseamnă „n-a spus
-nimeni" și se arată nebifat, niciodată ghicit. WhatsApp e canalul principal către familii, prin
+nimeni" și se arată nebifat, niciodată ghicit. Cine primește mesajele e o a doua alegere,
+`messagesToSecond`, citită numai prin `familyContact` (`mail/family-contact.ts`): un expeditor nou nu
+citește `profile.email` direct. WhatsApp e canalul principal către familii, prin
 `whatsappLink`; emailul e al doilea.
 
 **Telefoanele biroului primesc notificări** (`apps/api/src/modules/push/`), pe lângă email, niciodată în
@@ -1314,6 +1316,9 @@ JWT, deci nu e nicio variabilă de pus; endpoint-ul e acceptat doar de la servic
 notificare se citește pe ecranul blocat, deci numește grupe, ore și numere, niciodată un copil. Linkurile
 către ecrane de admin se construiesc cu `appBase()`, nu cu `siteBase()`: gazda publică răspunde 404 pe
 `/admin/**`.
+
+Telefonul sună o dată când începe ora (`LateRegisterJob.remindAtStart`) și o dată a doua zi la 10:00,
+pentru tot ce a rămas; alerta de la minutul 15 e doar email. Apăsarea deschide prezența orei aceleia.
 
 **Zona de admin se instalează ca aplicație de telefon, iar site-ul public nu** (14 decembrie 2026).
 Layout-ul `dashboard` înlocuiește manifestul site-ului cu `admin.webmanifest` (aceeași `key`), care
@@ -2716,7 +2721,10 @@ când. Două dimineți, la 10:00: în prima biroul află totalul, în a doua ple
 ține luna pe loc, iar notificarea deschide chiar prezența aceea. O lună anunțată care nu mai e întreagă
 se anunță din nou. Starea stă în `billing_settings`, un singur rând. **Prima lună pe care o facturează
 platforma e ianuarie 2027** (`FIRST_PLATFORM_MONTH`): decembrie 2026 și tot ce e înainte s-au emis de
-mână în SmartBill, deci automatizarea nu le atinge și nici nu le propune.
+mână în SmartBill, deci automatizarea nu le atinge și nici nu le propune. Nici ecranul nu le emite
+(`MONTH_BEFORE_PLATFORM`), iar coada fiscală le sare în `live`. Excepția e factura de probă, din
+„Avansat" pe pagina familiei (`POST /invoices/test`): stă pe decembrie 2026, cu suma tastată, și e
+refuzată în `live`.
 
 **De mână se emite din `/admin/invoices/emitere`, și numai de acolo**: un ecran cu familiile ca
 arbore, o valoare per copil, total jos, un buton. **Valoarea e citită, nu tastată** (E15/S9):

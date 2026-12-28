@@ -226,7 +226,7 @@ const formatDate = (date: string) => {
 const formatStatus = (status: string) => {
   const statusMap: Record<string, string> = {
     paid: "Plătit",
-    pending: "În așteptare",
+    pending: "Neplătită",
     overdue: "Depășit",
     waived: "Fără plată",
   };

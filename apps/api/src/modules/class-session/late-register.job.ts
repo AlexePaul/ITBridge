@@ -50,6 +50,15 @@ import { PushService } from 'src/modules/push/push.service';
  */
 export const CHECK_INTERVAL_MS = 5 * 60 * 1000;
 
+/** How often the phone reminder looks for a class that has just started: it says „a început", so it may not be late. */
+export const START_INTERVAL_MS = 60 * 1000;
+
+/** How long after the start the reminder may still go, so a restart during the first minutes does not swallow it. */
+export const START_WINDOW_MINUTES = 10;
+
+/** The reminder is about the class in the room; a phone that was off reads tomorrow's message instead. */
+const START_TTL_SECONDS = 2 * 60 * 60;
+
 /**
  * How long a class is allowed to run before an empty register means something.
  *
@@ -100,6 +109,10 @@ export class LateRegisterJob {
 
     /** One pass at a time, as in `OutboxDispatcher`: a database that stalls must not let ticks pile up. */
     private running = false;
+    private reminding = false;
+
+    /** The classes the phones were told about today, `<id>:<start>`: a class moved to another hour is told again. */
+    private readonly reminded = new Set<string>();
 
     constructor(
         private readonly classSessionService: ClassSessionService,
@@ -130,6 +143,54 @@ export class LateRegisterJob {
         } finally {
             this.running = false;
         }
+    }
+
+    @Interval('class-started-reminder', START_INTERVAL_MS)
+    async startTick(): Promise<void> {
+        if (process.env.NODE_ENV === 'test' || this.reminding) return;
+        this.reminding = true;
+        try {
+            await this.remindAtStart(new Date());
+        } catch (error: unknown) {
+            this.logger.error(`The class-start reminder failed: ${error instanceof Error ? error.message : String(error)}`);
+        } finally {
+            this.reminding = false;
+        }
+    }
+
+    /**
+     * „A început ora": on the office's phones, when a class starts and its register is still empty.
+     *
+     * The phone rings once per class, here, and once the next morning for what is still missing; the
+     * fifteen-minute alert below stays a mail, so a teacher busy seating children is not rung twice.
+     * A tap opens this class's register. Which classes were told is kept in memory: a restart inside
+     * the window repeats the reminder at worst, and the `tag` puts it over the first on the screen.
+     */
+    async remindAtStart(now: Date): Promise<number> {
+        const stamp = schoolLocalStamp(now);
+        const opened = schoolLocalStamp(new Date(now.getTime() - START_WINDOW_MINUTES * 60_000));
+        const day = stamp.slice(0, 10);
+        const sessions = await this.classSessionService.findUnmarkedSessions({ dateFrom: day, dateTo: day });
+
+        // Yesterday's are over; without this the set would grow for as long as the process lives.
+        for (const key of this.reminded) if (!key.includes(`:${day}T`)) this.reminded.delete(key);
+
+        let sent = 0;
+        for (const session of sessions) {
+            const start = sessionStartStamp(session);
+            const key = `${session.id}:${start}`;
+            if (start > stamp || start <= opened || this.reminded.has(key)) continue;
+            this.reminded.add(key);
+            await this.push.notifyOffice({
+                title: `${session.group?.name ?? 'O grupă'}: a început ora`,
+                body: 'Nu uita prezența. Apasă și o faci acum.',
+                url: registerPath(session),
+                tag: `register:${session.id}`,
+                ttlSeconds: START_TTL_SECONDS,
+            });
+            sent += 1;
+        }
+        return sent;
     }
 
     /**
@@ -176,17 +237,7 @@ export class LateRegisterJob {
                 bodyText,
                 dedupeKey: `${DEDUPE_PREFIX}${session.id}:${sessionStartStamp(session)}`,
             });
-            if (message !== null) {
-                alerted += 1;
-                // Once per class, like the mail: the outbox key just said this one is new. A tap
-                // opens this class's register, not a list to look for it in.
-                await this.push.notifyOffice({
-                    title: `${session.group?.name ?? 'O grupă'}: prezența nu e făcută`,
-                    body: `Ora a început la ${formatTime(session.startTime)}. Apasă și fă prezența.`,
-                    url: registerPath(session),
-                    tag: `register:${session.id}`,
-                });
-            }
+            if (message !== null) alerted += 1;
         }
 
         if (alerted > 0) {

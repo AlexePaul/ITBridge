@@ -42,11 +42,11 @@ const COPY: Record<PushState, { title: string; text: string }> = {
   checking: { title: "", text: "" },
   off: {
     title: "Notificări pe telefon",
-    text: "Când o prezență nu e făcută, telefonul te anunță. Apeși și se deschide grupa.",
+    text: "Când începe o oră, telefonul îți amintește de prezență. Apeși și se deschide grupa.",
   },
   on: {
     title: "Notificările sunt pornite",
-    text: "Telefonul te anunță când o prezență nu e făcută și când pleacă facturile.",
+    text: "Telefonul te anunță când începe o oră, când a rămas o prezență nefăcută și când pleacă facturile.",
   },
   install: {
     title: "Notificări pe iPhone",

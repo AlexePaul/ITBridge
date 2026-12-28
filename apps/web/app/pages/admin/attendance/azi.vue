@@ -296,7 +296,7 @@
                 Ora nu se ține
               </UButton>
               <p class="mt-2 text-sm text-muted">
-                O oră anulată nu se facturează. Părinții primesc un email.
+                O oră anulată nu se facturează. Părinții cu email sunt anunțați.
               </p>
             </div>
           </div>
@@ -570,7 +570,10 @@ const cancelClass = async () => {
   try {
     await classSessionsApi.cancelSession(session.id, { reason });
     cancelOpen.value = false;
-    success("Ora a fost anulată.", "Părinții primesc un email.");
+    success(
+      "Ora a fost anulată.",
+      "Părinții cu email sunt anunțați. Celorlalți scrie-le pe WhatsApp."
+    );
     await navigateTo("/admin/dashboard");
   } catch (err: unknown) {
     error(apiErrorMessage(err, "Nu am putut anula ora."));

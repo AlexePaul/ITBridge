@@ -13,7 +13,7 @@
     <div v-else-if="loading" class="py-12 text-center text-muted">Se încarcă…</div>
 
     <template v-else-if="worksheet">
-      <p class="text-sm text-muted">
+      <p v-if="!worksheet.issuedElsewhere" class="text-sm text-muted">
         Săptămânile
         <strong>{{ formatDateKey(worksheet.from) }} – {{ formatDateKey(worksheet.to) }}</strong
         >, numărate din prezențe. Apasă pe numărul de ore ca să vezi ce zile intră.
@@ -49,7 +49,11 @@
         Only classes that have started are here: one still ahead has no register because it has not
         happened, and the server counts it apart (`notYetHeld`, QA of 27 September 2026).
       -->
-      <UCard v-if="worksheet.unmarked.length > 0" class="border border-warning" variant="subtle">
+      <UCard
+        v-if="worksheet.unmarked.length > 0 && !worksheet.issuedElsewhere"
+        class="border border-warning"
+        variant="subtle"
+      >
         <div class="flex items-start gap-3">
           <UIcon name="i-lucide-triangle-alert" class="text-warning text-xl shrink-0 mt-0.5" />
           <div class="space-y-2 min-w-0">
@@ -74,7 +78,7 @@
         </div>
       </UCard>
 
-      <UCard v-if="worksheet.families.length === 0" variant="subtle">
+      <UCard v-if="worksheet.families.length === 0 && !worksheet.issuedElsewhere" variant="subtle">
         <div class="py-8 text-center space-y-2">
           <UIcon name="i-lucide-inbox" class="text-3xl text-muted" />
           <p class="font-medium">Nicio familie de facturat.</p>
@@ -84,7 +88,7 @@
         </div>
       </UCard>
 
-      <template v-else>
+      <template v-else-if="!worksheet.issuedElsewhere">
         <!--
           A tree, not a table: the invoice is per family and the sessions are per child, so the two
           levels have to be visible at once. Flattening it would hide which children share a bill,
@@ -295,7 +299,7 @@
     <!-- Pinned, because the total is the thing that catches a wrong month: one bad group is
          invisible in a list, a total 300 lei off is not. -->
     <div
-      v-if="worksheet && worksheet.families.length > 0"
+      v-if="worksheet && worksheet.families.length > 0 && !worksheet.issuedElsewhere"
       class="sticky -bottom-4 sm:-bottom-6 z-20 -mx-4 border-t border-default bg-default/95 backdrop-blur"
     >
       <div class="px-4 py-4 flex flex-col sm:flex-row sm:items-center gap-3">

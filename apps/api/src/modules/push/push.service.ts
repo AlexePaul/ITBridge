@@ -16,6 +16,8 @@ export interface PushMessage {
     url: string;
     /** Two messages with one tag are one notification on the screen, the newer over the older. */
     tag: string;
+    /** How long a phone that is off may still get it; half a day unless said. */
+    ttlSeconds?: number;
 }
 
 /** How long the push service keeps a message for a phone that is off. A register alert is stale after. */
@@ -53,7 +55,7 @@ export class PushService {
         const saved = await this.subscriptions.findOneOrFail({ where: { endpoint: dto.endpoint } });
         await this.sendTo([saved], {
             title: 'Notificările sunt pornite',
-            body: 'Aici afli când o grupă nu are prezența făcută.',
+            body: 'Te anunț când începe o oră și când a rămas o prezență nefăcută.',
             url: '/admin/dashboard',
             tag: 'push-enabled',
         });
@@ -81,7 +83,8 @@ export class PushService {
 
     private async sendOne(row: PushSubscription, message: PushMessage): Promise<boolean> {
         try {
-            await this.deliver(row, JSON.stringify(message));
+            const { ttlSeconds, ...shown } = message;
+            await this.deliver(row, JSON.stringify(shown), ttlSeconds);
             return true;
         } catch (error: unknown) {
             const status = error instanceof WebPushError ? error.statusCode : null;
@@ -97,11 +100,11 @@ export class PushService {
     }
 
     /** The one line that leaves the machine; the tests stand in for it. */
-    async deliver(row: Pick<PushSubscription, 'endpoint' | 'p256dh' | 'auth'>, payload: string): Promise<void> {
+    async deliver(row: Pick<PushSubscription, 'endpoint' | 'p256dh' | 'auth'>, payload: string, ttlSeconds = TIME_TO_LIVE_SECONDS): Promise<void> {
         const { publicKey, privateKey } = vapidKeys();
         await sendNotification({ endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } }, payload, {
             vapidDetails: { subject: `mailto:${officeAddress()}`, publicKey, privateKey },
-            TTL: TIME_TO_LIVE_SECONDS,
+            TTL: ttlSeconds,
             urgency: 'high',
             timeout: 10_000,
         });

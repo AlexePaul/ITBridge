@@ -140,6 +140,14 @@ watch(
   }
 );
 
+// So does the other parent, once there is one: an untouched section stays empty and saves nothing.
+watch(
+  () => state.second.firstName,
+  (name) => {
+    if (name.trim() && !state.second.lastName) state.second.lastName = state.main.lastName;
+  }
+);
+
 const addChild = () => {
   state.children.push(emptyChild(state.main.lastName));
 };
