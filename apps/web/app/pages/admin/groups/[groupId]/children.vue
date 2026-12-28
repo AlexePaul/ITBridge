@@ -19,9 +19,10 @@
 
     <div v-if="group" class="space-y-8">
       <!--
-        Occupancy comes from the server, not from `childrenInGroup.length`. The two differ the
-        moment a trial is booked: a trial holds a seat (D7) without the child appearing in the list
-        below, so a number counted here would tell an admin a group has room when it does not.
+        Occupancy comes from the server, not from `childrenInGroup.length`. A trial holds a seat
+        (D7) and its child is in the list below, with a badge. The difference between the two
+        numbers used to be printed here as „probe programate"; all it ever measured was how old the
+        list was, so a child just enrolled from another screen read as a trial nobody had booked.
       -->
       <UCard v-if="occupancy" variant="subtle">
         <div class="flex flex-col sm:flex-row sm:items-center gap-4">
@@ -42,16 +43,6 @@
                     ? countOf(occupancy.free, "loc liber", "locuri libere")
                     : "Grupa este plină. Copiii noi merg pe lista de așteptare."
                 }}
-                <template v-if="occupancy.taken !== childrenInGroup.length">
-                  · include
-                  {{
-                    countOf(
-                      occupancy.taken - childrenInGroup.length,
-                      "probă programată",
-                      "probe programate"
-                    )
-                  }}
-                </template>
                 <!--
                   A seat offered to the list is not free until the family answers, so `free`
                   already leaves it out; saying so is what keeps "N din M" and "X libere" adding up.
@@ -100,6 +91,15 @@
             <div>
               <p class="font-semibold">
                 {{ child.firstName }} {{ child.lastName }}
+                <UBadge
+                  v-if="onTrial.has(child.id)"
+                  color="info"
+                  variant="subtle"
+                  size="sm"
+                  class="ml-2"
+                >
+                  Probă
+                </UBadge>
                 <!-- E07/S8: seen in the list, not found in the binder at the wrong moment. -->
                 <UBadge
                   v-if="withoutContract.has(child.id)"
@@ -354,6 +354,12 @@ const refreshSeats = async (groupId: number) => {
     ]);
     occupancy.value = seats;
     waitlist.value = queue ?? [];
+    onTrial.value = new Set(
+      (members ?? [])
+        .filter((entry) => entry.status === "TRIAL")
+        .map((entry) => entry.child?.id)
+        .filter((id): id is number => id !== undefined)
+    );
     // E07/S8: the children sitting here on an active enrolment nobody has the signed paper for.
     // A trial is not one of them — a trial has no contract to sign.
     withoutContract.value = new Set(
@@ -369,6 +375,13 @@ const refreshSeats = async (groupId: number) => {
   }
 };
 const withoutContract = ref<Set<number>>(new Set());
+const onTrial = ref<Set<number>>(new Set());
+
+/** Who is in the group and who is in none, out of what the store holds now. */
+const readRoster = (groupId: string) => {
+  childrenInGroup.value = childrenStore.getChildrenByGroupId(groupId);
+  childrenWithoutGroup.value = childrenStore.getChildrenWithoutGroup();
+};
 
 /** "Luni 16:00–17:30 · Drumul Taberei · Sala 1". */
 const subtitle = computed(() => {
@@ -381,12 +394,12 @@ const subtitle = computed(() => {
 onMounted(async () => {
   const groupId = route.params.groupId as string;
 
-  // Both stores are filled by the lists this page is normally reached from, but a hard load
-  // straight onto this URL arrives with them empty — and the page then reported "Grupul nu a fost
-  // găsit" for a group that exists, and bounced back to the list.
+  // Asked for on every visit, not only when the stores are empty. Children are enrolled from the
+  // family page, the child page and the trial list too, and the installed app stays open for days:
+  // a list kept from an earlier visit offered „Adaugă" on a child already sitting in this group,
+  // and the server refused each press (28 December 2026).
   try {
-    if (groupsStore.groups.length === 0) await groupsApi.fetchGroups();
-    if (childrenStore.children.length === 0) await childrenApi.fetchChildren();
+    await Promise.all([groupsApi.fetchGroups(), childrenApi.fetchChildren()]);
   } catch (err: unknown) {
     error(apiErrorMessage(err, "Eroare la încărcarea grupului"));
   }
@@ -394,8 +407,7 @@ onMounted(async () => {
   group.value = groupsStore.getGroupById(groupId) || null;
 
   if (group.value) {
-    childrenInGroup.value = childrenStore.getChildrenByGroupId(groupId);
-    childrenWithoutGroup.value = childrenStore.getChildrenWithoutGroup();
+    readRoster(groupId);
     await refreshSeats(Number(groupId));
   } else {
     error("Grupul nu a fost găsit");
@@ -434,6 +446,18 @@ const handleAddChild = async (childId: number, acknowledgeWarnings = false) => {
       fullChildId.value = childId;
       fullMessage.value = apiErrorMessage(err);
       fullOpen.value = true;
+      return;
+    }
+    // Somebody enrolled the child while this page was open: say so, and stop offering the button.
+    if (apiErrorCode(err) === "CHILD_ALREADY_ENROLLED") {
+      error(apiErrorMessage(err));
+      try {
+        await childrenApi.fetchChildren();
+        readRoster(route.params.groupId as string);
+        await refreshSeats(Number(route.params.groupId));
+      } catch {
+        // The refusal is already on screen; the next visit reads the list again.
+      }
       return;
     }
     // The API names the rest — a full group, a child already enrolled elsewhere, a family still
