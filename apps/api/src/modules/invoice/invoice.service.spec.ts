@@ -51,8 +51,18 @@ describe('InvoiceService', () => {
     let enrollmentRepo: MockRepository;
     let childRepo: MockRepository;
     let overrideRepo: MockRepository;
+    let customAmountRepo: MockRepository;
     let s3: { putObject: jest.Mock; downloadFile: jest.Mock; deleteObject: jest.Mock };
-    let transactionManager: { save: jest.Mock; delete: jest.Mock; update: jest.Mock; findOne: jest.Mock; count: jest.Mock; query: jest.Mock };
+    let transactionManager: {
+        exists: jest.Mock;
+        create: jest.Mock;
+        save: jest.Mock;
+        delete: jest.Mock;
+        update: jest.Mock;
+        findOne: jest.Mock;
+        count: jest.Mock;
+        query: jest.Mock;
+    };
     /** The one door that derives an invoice's status from its payments. */
     let payments: { recomputeInvoiceStatus: jest.Mock };
     /** Terms §11.2: the family hears when a month's invoice is there. */
@@ -77,7 +87,7 @@ describe('InvoiceService', () => {
 
     beforeEach(async () => {
         invoiceRepo = createMockRepository();
-        const customAmountRepo = createMockRepository<FamilyMonthAmount>();
+        customAmountRepo = createMockRepository();
         customAmountRepo.find!.mockResolvedValue([]);
         profileRepo = createMockRepository();
         discountRepo = createMockRepository();
@@ -100,6 +110,8 @@ describe('InvoiceService', () => {
             findOne: jest.fn((entity: unknown, options: unknown) =>
                 entity === SessionCountOverride ? overrideRepo.findOne!(options) : entity === Invoice ? invoiceRepo.findOne!(options) : Promise.resolve(null),
             ),
+            exists: jest.fn().mockResolvedValue(false),
+            create: jest.fn((_entity: unknown, row: object) => ({ ...row })),
             count: jest.fn().mockResolvedValue(0),
             query: jest.fn().mockResolvedValue([]),
         };
@@ -158,13 +170,13 @@ describe('InvoiceService', () => {
         });
 
         it('rejects a parent whose children are not enrolled anywhere', async () => {
-            profileRepo.findOne!.mockResolvedValue(aProfile());
+            profileRepo.findOne!.mockResolvedValue({ ...aProfile(), erasedAt: null });
             withEnrolledChildren(0);
             await expect(service.calculateAmount(1, '2026-03')).rejects.toThrow(NotFoundException);
         });
 
         it('counts only ACTIVE enrolments, so a trial is not billed', async () => {
-            profileRepo.findOne!.mockResolvedValue(aProfile());
+            profileRepo.findOne!.mockResolvedValue({ ...aProfile(), erasedAt: null });
             const qb = createMockQueryBuilder({ count: 1 });
             enrollmentRepo.createQueryBuilder!.mockReturnValue(qb);
 
@@ -180,7 +192,7 @@ describe('InvoiceService', () => {
         // discount then took it negative. They are ordinary regression tests now.
 
         it('charges 350 for one child', async () => {
-            profileRepo.findOne!.mockResolvedValue(aProfile());
+            profileRepo.findOne!.mockResolvedValue({ ...aProfile(), erasedAt: null });
             withEnrolledChildren(1);
             await expect(service.calculateAmount(1, '2026-03')).resolves.toBe(350);
         });
@@ -188,13 +200,13 @@ describe('InvoiceService', () => {
         // 350 for the first child plus 250 for the sibling. It used to compute 250 x 2, which is
         // the number the public site has never shown.
         it('charges 600 for two children, not 500', async () => {
-            profileRepo.findOne!.mockResolvedValue(aProfile());
+            profileRepo.findOne!.mockResolvedValue({ ...aProfile(), erasedAt: null });
             withEnrolledChildren(2);
             await expect(service.calculateAmount(1, '2026-03')).resolves.toBe(600);
         });
 
         it('charges 850 for three children, and keeps going for four', async () => {
-            profileRepo.findOne!.mockResolvedValue(aProfile());
+            profileRepo.findOne!.mockResolvedValue({ ...aProfile(), erasedAt: null });
             withEnrolledChildren(3);
             await expect(service.calculateAmount(1, '2026-03')).resolves.toBe(850);
 
@@ -203,7 +215,7 @@ describe('InvoiceService', () => {
         });
 
         it('subtracts the discounts for that month', async () => {
-            profileRepo.findOne!.mockResolvedValue(aProfile());
+            profileRepo.findOne!.mockResolvedValue({ ...aProfile(), erasedAt: null });
             withEnrolledChildren(1);
             discountRepo.find!.mockResolvedValue([{ value: 50 }, { value: 25 }]);
             await expect(service.calculateAmount(1, '2026-03')).resolves.toBe(275);
@@ -212,7 +224,7 @@ describe('InvoiceService', () => {
         // A discount larger than the invoice is a typo, not a credit note. Nothing downstream
         // expects a negative invoice, and the school has never meant to issue one.
         it('never returns a negative amount, however large the discount', async () => {
-            profileRepo.findOne!.mockResolvedValue(aProfile());
+            profileRepo.findOne!.mockResolvedValue({ ...aProfile(), erasedAt: null });
             withEnrolledChildren(1);
             discountRepo.find!.mockResolvedValue([{ value: 5000 }]);
             await expect(service.calculateAmount(1, '2026-03')).resolves.toBe(0);
@@ -575,6 +587,24 @@ describe('InvoiceService', () => {
             expect(sheet.families[0].children[0]).toMatchObject({ sessions: 1, counted: 2, override: { sessions: 1, reason: 'A venit o dată' } });
         });
 
+        it('bills the sum typed for the family, and remembers the last one from an earlier month', async () => {
+            const parent = { id: 1 };
+            customAmountRepo.find!.mockResolvedValue([
+                { parent, monthIssued: '2026-10', amount: 120 },
+                { parent, monthIssued: '2026-08', amount: 110 },
+                { parent, monthIssued: '2026-07', amount: 100 },
+            ]);
+
+            const sheet = await service.getWorksheet('2026-10');
+
+            expect(sheet.families[0]).toMatchObject({
+                amount: 120,
+                customAmount: 120,
+                calculatedAmount: 175,
+                lastCustom: { amount: 110, month: '2026-08' },
+            });
+        });
+
         it('carries the count as both numbers when nothing is on file', async () => {
             const sheet = await service.getWorksheet('2026-10');
             expect(sheet.families[0].children[0]).toMatchObject({ sessions: 2, counted: 2, override: null });
@@ -784,6 +814,97 @@ describe('InvoiceService', () => {
             // its last register exists — which is the following month. A local calendar day: through
             // UTC, the `date` column stores the 31st of October west of Greenwich.
             expect(transactionManager.save).toHaveBeenCalledWith(expect.objectContaining({ dateIssued: new Date(2026, 10, 1), monthIssued: '2026-10' }));
+        });
+    });
+
+    /** „Altă sumă": the one number the office types over the calculation, for one family and month. */
+    describe('setFamilyMonthAmount', () => {
+        const stored = (amount: number | null) =>
+            transactionManager.findOne.mockImplementation((entity: unknown) =>
+                Promise.resolve(entity === FamilyMonthAmount && amount !== null ? { id: 9, amount } : null),
+            );
+
+        beforeEach(() => {
+            profileRepo.findOne!.mockResolvedValue({ ...aProfile(), erasedAt: null });
+            stored(null);
+            transactionManager.save.mockImplementation((_entity: unknown, row: object) => Promise.resolve({ id: 9, ...row }));
+        });
+
+        it('writes the first sum down with who decided it, and as a creation in the trail', async () => {
+            await service.setFamilyMonthAmount('2026-10', 1, 300, ACTOR);
+
+            expect(transactionManager.save).toHaveBeenCalledWith(
+                FamilyMonthAmount,
+                expect.objectContaining({ monthIssued: '2026-10', amount: 300, createdBy: { id: 42 } }),
+            );
+            expect(audit.record).toHaveBeenCalledWith(
+                expect.objectContaining({ action: AuditAction.CREATED, entityId: 9, changes: { amount: { from: null, to: 300 } } }),
+                transactionManager,
+            );
+        });
+
+        it('replaces the sum on file, and the trail says what it was', async () => {
+            stored(300);
+
+            await service.setFamilyMonthAmount('2026-10', 1, 250, ACTOR);
+
+            expect(transactionManager.create).not.toHaveBeenCalled();
+            expect(audit.recordUpdate).toHaveBeenCalledWith(
+                expect.objectContaining({ entityId: 9, before: { amount: 300 }, after: { amount: 250 } }),
+                transactionManager,
+            );
+        });
+
+        it('takes the sum back with null, and records nothing when there was none', async () => {
+            await service.setFamilyMonthAmount('2026-10', 1, null, ACTOR);
+            expect(transactionManager.delete).not.toHaveBeenCalled();
+            expect(audit.record).not.toHaveBeenCalled();
+
+            stored(300);
+            await service.setFamilyMonthAmount('2026-10', 1, null, ACTOR);
+            expect(transactionManager.delete).toHaveBeenCalledWith(FamilyMonthAmount, 9);
+            expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: AuditAction.DELETED, entityId: 9 }), transactionManager);
+        });
+
+        it('refuses a month the family already has an invoice for', async () => {
+            invoiceRepo.findOne!.mockResolvedValue({ id: 3 });
+            transactionManager.findOne.mockImplementation((entity: unknown) => Promise.resolve(entity === Invoice ? { id: 3 } : null));
+
+            await expect(service.setFamilyMonthAmount('2026-10', 1, 300, ACTOR)).rejects.toMatchObject({
+                response: { error: 'MONTH_ALREADY_INVOICED' },
+            });
+            expect(transactionManager.save).not.toHaveBeenCalled();
+        });
+
+        it('refuses a family that does not exist', async () => {
+            profileRepo.findOne!.mockResolvedValue(null);
+            await expect(service.setFamilyMonthAmount('2026-10', 1, 300, ACTOR)).rejects.toThrow(NotFoundException);
+        });
+    });
+
+    /** One invoice with a typed sum, so the office can walk the draft end to end. */
+    describe('issueTest', () => {
+        beforeEach(() => {
+            profileRepo.findOne!.mockResolvedValue({ ...aProfile(), erasedAt: null });
+            transactionManager.save.mockImplementation((row: object) => Promise.resolve({ ...row, id: 77 }));
+        });
+
+        it('writes the typed sum on December 2026, and announces it like any other invoice', async () => {
+            const invoice = await service.issueTest({ parentId: 1, amount: 10 }, ACTOR);
+
+            expect(invoice).toMatchObject({ id: 77, amount: 10, monthIssued: '2026-12', status: InvoiceStatus.PENDING });
+            expect(announcement.announce).toHaveBeenCalledWith(invoice, transactionManager);
+        });
+
+        it('refuses a second one for the same family', async () => {
+            transactionManager.exists.mockResolvedValue(true);
+            await expect(service.issueTest({ parentId: 1, amount: 10 }, ACTOR)).rejects.toMatchObject({ response: { error: 'TEST_INVOICE_EXISTS' } });
+            expect(transactionManager.save).not.toHaveBeenCalled();
+        });
+
+        it('refuses a family that does not exist', async () => {
+            profileRepo.findOne!.mockResolvedValue(null);
+            await expect(service.issueTest({ parentId: 1, amount: 10 }, ACTOR)).rejects.toThrow(NotFoundException);
         });
     });
 
