@@ -32,7 +32,7 @@
           <NuxtLink to="/cursuri/cpp" class="link">C++</NuxtLink> e un limbaj scris mai strict:
           fiecare variabilă are un tip, fiecare instrucțiune se termină cu punct și virgulă, iar
           programul trebuie compilat înainte să ruleze. În România e limbajul în care se predă
-          informatica la liceu și în care se dau olimpiada și Bacalaureatul.
+          informatica la liceu și unul dintre cele două acceptate la Bacalaureat.
         </p>
       </section>
 
@@ -59,8 +59,8 @@
         <p class="body-text measure-wide">
           Depinde unde vrea să ajungă. Dacă e la un profil de matematică-informatică, sau se
           gândește la olimpiadă ori la Bacalaureatul la informatică, C++ e alegerea practică: în el
-          lucrează la școală și în el dă examenul. Un elev care îl știe nu mai are de tradus nimic
-          în ziua probei.
+          se lucrează la cele mai multe licee și în el poate da examenul. Un elev care îl știe nu
+          mai are de tradus nimic în ziua probei.
         </p>
         <p class="body-text measure-wide">
           Dacă vrea să programeze din curiozitate, să facă mici automatizări sau să lucreze cu date,
@@ -158,7 +158,7 @@ const faq = [
   {
     question: "C++ sau Python pentru un elev de gimnaziu sau de liceu?",
     answer:
-      "C++ dacă urmează olimpiada sau Bacalaureatul la informatică, fiindcă în el se dau examenele. Python dacă vrea să programeze pentru alte scopuri. Ideile de bază sunt aceleași.",
+      "C++ dacă urmează olimpiada sau Bacalaureatul la informatică, fiindcă îl predau cele mai multe licee și e unul dintre cele două limbaje acceptate la BAC. Python dacă vrea să programeze pentru alte scopuri. Ideile de bază sunt aceleași.",
   },
   {
     question: "Se pierde timp cu Scratch înainte de un limbaj scris?",
