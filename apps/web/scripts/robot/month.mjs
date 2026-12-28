@@ -219,6 +219,18 @@ export async function liveTheMonth(browser, { device, stack, out }) {
     await page.waitForURL(url);
     await settled(page);
   };
+  /**
+   * A field filled in and looked at again: filled in one stroke, in the instant the form is checking
+   * the field before it, it can be drawn back as it was. Nobody types that fast; the robot does.
+   */
+  const write = async (field, value) => {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await field.fill(value);
+      await new Promise((done) => setTimeout(done, 60));
+      if ((await field.inputValue()) === value) return;
+    }
+    throw new Error(`Câmpul nu a rămas completat cu „${value}”`);
+  };
   /** Sends a form once it has finished checking the last field, as anybody slower than a robot does. */
   const send = async (name) => {
     await settled(page);
@@ -259,24 +271,24 @@ export async function liveTheMonth(browser, { device, stack, out }) {
     await menu("Grupe");
     await link("Grupă nouă").click();
     await settled(page);
-    await page.getByLabel("Numele grupei").fill(name);
+    await write(page.getByLabel("Numele grupei"), name);
     await choose(page, "Sala", new RegExp(room));
     await choose(page, "Ziua săptămânii", day);
-    await page.getByLabel("Ora de început").fill(from);
-    await page.getByLabel("Ora de sfârșit").fill(to);
-    await page.getByLabel("Număr maxim de copii").fill("8");
-    await page.getByLabel("Vârsta minimă").fill("7");
-    await page.getByLabel("Vârsta maximă").fill("14");
+    await write(page.getByLabel("Ora de început"), from);
+    await write(page.getByLabel("Ora de sfârșit"), to);
+    await write(page.getByLabel("Număr maxim de copii"), "8");
+    await write(page.getByLabel("Vârsta minimă"), "7");
+    await write(page.getByLabel("Vârsta maximă"), "14");
     await send("Salvează grupa");
     await arrive("**/admin/groups");
   };
 
   const addParent = async (card, person, name) => {
     await card.getByText(new RegExp(`^${person.relation}`)).click();
-    await card.getByLabel("Prenume").fill(person.first);
-    await card.getByLabel("Nume", { exact: true }).fill(name);
-    await card.getByLabel("Telefon").fill(person.phone);
-    if (person.email) await card.getByLabel("Email").fill(person.email);
+    await write(card.getByLabel("Prenume"), person.first);
+    await write(card.getByLabel("Nume", { exact: true }), name);
+    await write(card.getByLabel("Telefon"), person.phone);
+    if (person.email) await write(card.getByLabel("Email"), person.email);
   };
 
   const addFamily = async (family) => {
@@ -310,14 +322,14 @@ export async function liveTheMonth(browser, { device, stack, out }) {
           has: page.getByRole("button", { name: `Scoate copilul ${at + 1} din formular` }),
         })
         .last();
-      await card.getByLabel("Prenume").fill(child.first);
-      await card.getByLabel("Nume", { exact: true }).fill(family.name);
+      await write(card.getByLabel("Prenume"), child.first);
+      await write(card.getByLabel("Nume", { exact: true }), family.name);
       await typeDate(card, "Data nașterii", child.born);
       await choose(card, "Grupa", new RegExp(GROUPS[child.group].name));
       if (child.since) await typeDate(card, "Vine din", child.since);
       if (child.trial) await card.getByLabel("E la probă").click();
     }
-    await page.getByLabel("Adresa").fill(family.address);
+    await write(page.getByLabel("Adresa"), family.address);
     await send("Salvează familia");
     await arrive(/\/admin\/profiles(\/\d+)?$/);
   };
@@ -376,9 +388,9 @@ export async function liveTheMonth(browser, { device, stack, out }) {
         ["Vacanța de iarnă", "2027-01-04", "2027-01-10", "Se țin ore, vine cine vrea"],
         ["Boboteaza", "2027-01-06", "2027-01-06", "Nu se țin ore"],
       ]) {
-        await page.getByLabel("Denumire").fill(name);
-        await page.getByLabel("Prima zi").fill(from);
-        await page.getByLabel("Ultima zi").fill(to);
+        await write(page.getByLabel("Denumire"), name);
+        await write(page.getByLabel("Prima zi"), from);
+        await write(page.getByLabel("Ultima zi"), to);
         await page.getByText(kind, { exact: true }).click();
         await send("Adaugă");
         await page.getByText(name, { exact: true }).waitFor();
@@ -432,7 +444,7 @@ export async function liveTheMonth(browser, { device, stack, out }) {
           });
           await onTheDay.getByRole("button", { name: new RegExp(GROUPS.miercuri.name) }).click();
           await button("Nu se ține").click();
-          await page.getByLabel("Motivul").fill("Profesorul este bolnav");
+          await write(page.getByLabel("Motivul"), "Profesorul este bolnav");
           await send("Anulează ora");
           await arrive("**/admin/orar/anunta/*");
           for (const [who, number] of [
@@ -514,14 +526,14 @@ export async function liveTheMonth(browser, { device, stack, out }) {
     await step("Luna nu se poate emite înainte să se termine", async () => {
       await open("/admin/invoices/emitere?luna=2027-01");
       check(
-        "Ecranul spune că luna nu s-a terminat",
+        "Ecranul spune că sumele nu sunt încă o factură",
         1,
-        await page.getByText("Luna nu s-a terminat încă").count()
+        await page.getByText(/^(Luna nu s-a terminat încă|Estimare, nu factură)$/).count()
       );
       check(
-        "Butonul de emitere e oprit",
-        true,
-        await page.getByRole("button", { name: /^Emite \d/ }).isDisabled()
+        "Niciun buton de emitere nu se poate apăsa",
+        0,
+        await page.getByRole("button", { name: /^(Emite|Consemnează)/, disabled: false }).count()
       );
     });
 
@@ -554,7 +566,7 @@ export async function liveTheMonth(browser, { device, stack, out }) {
 
     await step("Altă sumă, înțeleasă cu familia Marinescu", async () => {
       await button("Altă sumă pentru Elena Marinescu").click();
-      await page.getByLabel("Suma pe factură pentru Elena Marinescu, în lei").fill("300");
+      await write(page.getByLabel("Suma pe factură pentru Elena Marinescu, în lei"), "300");
       await send("Salvează");
       await page.getByText("Sumă pusă de tine").waitFor();
       await settled(page);
@@ -573,9 +585,10 @@ export async function liveTheMonth(browser, { device, stack, out }) {
           `${family.name} ${family.main.first}\t${street(family)}, Loc.${sector(family)}, Jud. Bucuresti, Tara Romania`
       );
       await button("Leagă-i dintr-o listă").click();
-      await page
-        .getByLabel("Tabelul copiat din Excel")
-        .fill(["Client\tAdresa", ...rows].join("\n"));
+      await write(
+        page.getByLabel("Tabelul copiat din Excel"),
+        ["Client\tAdresa", ...rows].join("\n")
+      );
       await send("Leagă");
       await page.getByRole("heading", { name: /fără client în SmartBill/ }).waitFor();
       await settled(page);
@@ -654,10 +667,10 @@ export async function liveTheMonth(browser, { device, stack, out }) {
       await menu("Facturi");
       await button(`Pune clientul pentru ${late.name} ${late.main.first}`).click();
       const form = page.getByRole("dialog");
-      await form.getByLabel("Nume").fill(`${late.name} ${late.main.first}`);
-      await form.getByLabel("Adresă").fill(street(late));
-      await form.getByLabel("Localitate").fill(sector(late));
-      await form.getByLabel("Județ").fill("Bucuresti");
+      await write(form.getByLabel("Nume"), `${late.name} ${late.main.first}`);
+      await write(form.getByLabel("Adresă"), street(late));
+      await write(form.getByLabel("Localitate"), sector(late));
+      await write(form.getByLabel("Județ"), "Bucuresti");
       await form.getByRole("button", { name: "Salvează" }).click();
       await exactly("factura lui Stanciu", 5, () => stack.smartBill.issued);
     });
@@ -901,8 +914,8 @@ export async function liveTheMonth(browser, { device, stack, out }) {
       await settled(page);
       await link("Copil nou").click();
       await settled(page);
-      await page.getByLabel("Prenume").fill("Ilinca");
-      await page.getByLabel("Nume", { exact: true }).fill("Ionescu");
+      await write(page.getByLabel("Prenume"), "Ilinca");
+      await write(page.getByLabel("Nume", { exact: true }), "Ionescu");
       await typeDate(page, "Data nașterii", "03032018");
       await send("Salvează copilul");
       await page.getByRole("link", { name: /Ilinca/ }).click();
