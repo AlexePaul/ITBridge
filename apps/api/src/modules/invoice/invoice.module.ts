@@ -21,6 +21,7 @@ import { ClassSession } from 'src/entities/class-session.entity';
 import { Attendance } from 'src/entities/attendance.entity';
 import { BillableSessionsService } from './billable-sessions.service';
 import { Child } from 'src/entities/child.entity';
+import { FamilyMonthAmount } from 'src/entities/family-month-amount.entity';
 import { SessionCountOverride } from 'src/entities/session-count-override.entity';
 import { AuditModule } from 'src/modules/audit/audit.module';
 import { SmartBillModule } from 'src/modules/smartbill/smartbill.module';
@@ -48,7 +49,19 @@ import { AutoInvoicingJob } from './auto-invoicing.job';
     // `SessionCountOverride` (and `Child`, to resolve one) because the count can be overruled per
     // child and month, as a recorded decision — the one number that still enters by hand.
     imports: [
-        TypeOrmModule.forFeature([Invoice, Payment, Profile, Discount, Enrollment, ClassSession, Attendance, Child, SessionCountOverride, BillingSettings]),
+        TypeOrmModule.forFeature([
+            Invoice,
+            Payment,
+            Profile,
+            Discount,
+            Enrollment,
+            ClassSession,
+            Attendance,
+            Child,
+            SessionCountOverride,
+            FamilyMonthAmount,
+            BillingSettings,
+        ]),
         JwtModule.register({}),
         StorageModule,
         MailModule,

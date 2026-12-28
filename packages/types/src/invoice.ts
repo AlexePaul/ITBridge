@@ -117,6 +117,12 @@ export interface InvoiceWorksheetRow {
     invoicedAmount: number | null;
     /** What the family will be billed, after this month's discounts — the same number the server writes. */
     amount: number;
+    /** The sum set by hand for this family and month, in place of `calculatedAmount`; `null` when nobody did. */
+    customAmount: number | null;
+    /** What the registers and the discounts come to, whatever was set instead. */
+    calculatedAmount: number;
+    /** The last sum set by hand for an earlier month. */
+    lastCustom: { amount: number; month: BillingMonth } | null;
     /** The sessions' price before the discounts: what the child lines on the card add up to. */
     listAmount: number;
     /** The month's discounts, each with what it takes off `listAmount`. */
@@ -151,6 +157,13 @@ export interface SessionCountOverrideDto {
     childId: number;
     sessions: number;
     reason?: string;
+}
+
+/** „Altă sumă" for one family and month — `PUT /invoices/amounts`. Refused once the month is invoiced. */
+export interface FamilyMonthAmountDto {
+    monthIssued: BillingMonth;
+    parentId: number;
+    amount: number;
 }
 
 /** One held session, as the issuing screen unfolds it under a child. */

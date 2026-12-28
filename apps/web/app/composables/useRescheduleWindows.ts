@@ -72,6 +72,23 @@ export const groupWindowsByDay = (windows: RescheduleWindow[]): WindowsByDay[] =
 };
 
 /** `17:00–18:30 · Sala 1` */
+/**
+ * The few worth offering first: the class at its own hour on another day, then the rest in order.
+ * A week in two rooms has some thirty of them, and nobody picks from thirty.
+ */
+export const firstWindows = (
+  windows: RescheduleWindow[],
+  usualStart: string | undefined,
+  count = 4
+): RescheduleWindow[] => {
+  const sameHour = (window: RescheduleWindow) =>
+    usualStart !== undefined && window.startTime.slice(0, 5) === usualStart.slice(0, 5);
+  const chosen = new Set(
+    [...windows.filter(sameHour), ...windows.filter((window) => !sameHour(window))].slice(0, count)
+  );
+  return windows.filter((window) => chosen.has(window));
+};
+
 export const windowLabel = (window: RescheduleWindow): string =>
   `${window.startTime}–${window.endTime} · ${window.roomName}`;
 

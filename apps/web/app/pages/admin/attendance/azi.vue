@@ -278,6 +278,27 @@
           </div>
         </div>
 
+        <div v-if="markedCount === 0" class="flex flex-wrap gap-2">
+          <UButton
+            color="error"
+            variant="ghost"
+            icon="i-lucide-calendar-x"
+            class="min-h-11"
+            @click="cancelOpen = true"
+          >
+            Ora nu se ține
+          </UButton>
+          <UButton
+            :to="moveLink"
+            color="neutral"
+            variant="ghost"
+            icon="i-lucide-calendar-clock"
+            class="min-h-11"
+          >
+            Mută ora
+          </UButton>
+        </div>
+
         <AdminAdvanced>
           <div class="space-y-4">
             <!-- E12/S8. The person in the room is the one who knows this was a holiday hour. It
@@ -291,14 +312,6 @@
               />
               <span>Oră de vacanță, plătește doar cine vine</span>
             </label>
-            <div v-if="markedCount === 0">
-              <UButton color="error" variant="outline" class="min-h-11" @click="cancelOpen = true">
-                Ora nu se ține
-              </UButton>
-              <p class="mt-2 text-sm text-muted">
-                O oră anulată nu se facturează. Părinții cu email sunt anunțați.
-              </p>
-            </div>
           </div>
         </AdminAdvanced>
       </template>
@@ -317,7 +330,7 @@
       @confirm="cancelClass"
     >
       <template #body>
-        <UFormField label="Motivul" help="Îl citesc părinții, în email.">
+        <UFormField label="Motivul" help="Îl citesc părinții, în email. Ora nu se facturează.">
           <UInput v-model="cancelReason" maxlength="500" class="w-full" />
         </UFormField>
       </template>
@@ -493,6 +506,9 @@ const goToDay = (next: string) => {
 const choose = (sessionId: number) => {
   void router.replace({ query: { ...route.query, ora: String(sessionId) } });
 };
+
+/** The timetable, with the move of this class already open. */
+const moveLink = computed(() => `/admin/orar?zi=${day.value}&muta=${selectedSessionId.value}`);
 
 const pickAnother = () => {
   picking.value = true;

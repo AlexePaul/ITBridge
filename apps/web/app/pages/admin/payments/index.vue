@@ -1,22 +1,9 @@
 <template>
   <AdminPage
     title="Plăți"
-    subtitle="Ce s-a încasat în lună, plus transferurile care așteaptă confirmare."
+    subtitle="Ce s-a încasat. O plată nouă se trece din „De încasat”."
     width="xl"
   >
-    <template #actions>
-      <UButton
-        color="secondary"
-        variant="subtle"
-        size="lg"
-        class="min-h-11 flex items-center"
-        icon="i-lucide-circle-fading-plus"
-        to="/admin/payments/new"
-      >
-        Plată nouă
-      </UButton>
-    </template>
-
     <!--
       One month at a time, by the payments' own dates (review of 26 September 2026): the whole
       history was 1.9 GB of browser memory at three years. What still waits on somebody comes along
@@ -65,15 +52,10 @@
       <!--
         E16/S5: where the payments stand with SmartBill, said once above the table. Only in `live`
         do payments go there at all — a draft invoice has no number to record a collection on — so
-        outside it the line says exactly that instead of showing a queue that never moves.
+        outside it there is nothing to say.
       -->
-      <div v-if="fiscalQueue" class="mb-4 text-sm text-muted" role="status">
-        <p v-if="fiscalQueue.mode !== 'live'">
-          <strong>SmartBill:</strong> plățile nu se trimit în modul „{{
-            fiscalQueue.mode === "draft" ? "ciorne" : "oprit"
-          }}” — se înregistrează doar aici.
-        </p>
-        <p v-else>
+      <div v-if="fiscalQueue?.mode === 'live'" class="mb-4 text-sm text-muted" role="status">
+        <p>
           <strong>SmartBill:</strong> fiecare plată ajunge singură pe factura ei — numerarul ca
           chitanță pe seria {{ fiscalQueue.receiptSeries ?? "—" }}, transferul fără document.
           <template v-if="fiscalSummary"> Acum: {{ fiscalSummary }}.</template>

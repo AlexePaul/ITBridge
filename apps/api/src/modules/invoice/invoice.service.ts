@@ -3,11 +3,12 @@ import { TestInvoiceDto } from './dto/testInvoice.dto';
 import { TEST_INVOICE_MONTH } from './auto-invoicing.rules';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, LessThanOrEqual, Repository } from 'typeorm';
 import { FISCAL_DOCUMENT_MAY_EXIST, Invoice, InvoiceFiscalStatus, InvoiceStatus } from 'src/entities/invoice.entity';
 import { BillingSettings } from 'src/entities/billing-settings.entity';
 import { Profile } from 'src/entities/profile.entity';
 import { Child } from 'src/entities/child.entity';
+import { FamilyMonthAmount } from 'src/entities/family-month-amount.entity';
 import { SessionCountOverride } from 'src/entities/session-count-override.entity';
 import { SessionCountOverrideDto } from './dto/sessionCountOverride.dto';
 import { User } from 'src/entities/user.entity';
@@ -55,6 +56,12 @@ export interface InvoiceWorksheetRow {
     invoicedAmount: number | null;
     /** What the family will be billed after the month's discounts — read, so the screen shows what the server will write. */
     amount: number;
+    /** The sum somebody set for this family and month, in place of `calculatedAmount`; `null` when nobody did. */
+    customAmount: number | null;
+    /** What the registers and the discounts come to, whatever was set instead. */
+    calculatedAmount: number;
+    /** The last sum set for an earlier month, so a family that always has its own is not billed the price by oversight. */
+    lastCustom: { amount: number; month: string } | null;
     /** The sessions' price before the discounts: what the child lines on the card add up to. */
     listAmount: number;
     /**
@@ -131,6 +138,7 @@ export class InvoiceService {
         @InjectRepository(Discount) private readonly discountRepository: Repository<Discount>,
         @InjectRepository(Enrollment) private readonly enrollmentRepository: Repository<Enrollment>,
         @InjectRepository(Child) private readonly childRepository: Repository<Child>,
+        @InjectRepository(FamilyMonthAmount) private readonly customAmountRepository: Repository<FamilyMonthAmount>,
         @InjectRepository(SessionCountOverride) private readonly overrideRepository: Repository<SessionCountOverride>,
         private readonly pdfService: PdfService,
         private readonly s3Service: S3Service,
@@ -583,6 +591,13 @@ export class InvoiceService {
         const overrides = await this.overrideRepository.find({ where: { monthIssued }, relations: { child: true } });
         const overrideByChild = new Map(overrides.map((row) => [row.child.id, row]));
 
+        // Newest first, over the months behind too: one month missed must not lose what the family agreed.
+        const customs = await this.customAmountRepository.find({
+            where: { monthIssued: LessThanOrEqual(monthIssued) },
+            relations: { parent: true },
+            order: { monthIssued: 'DESC' },
+        });
+
         const parentIds = [...new Set(month.children.map((child) => child.parentId))];
         const parents = parentIds.length === 0 ? [] : await this.profileRepository.find({ where: { id: In(parentIds) } });
         const discounts =
@@ -612,16 +627,23 @@ export class InvoiceService {
                 });
             const own = discounts.filter((discount) => discount.parent?.id === parent.id);
             const listAmount = amountForSessions(children.map((child) => child.sessions));
+            const calculatedAmount = sessionAmountAfterDiscounts(
+                children.map((child) => child.sessions),
+                own,
+            );
+            const ownSums = customs.filter((row) => row.parent.id === parent.id);
+            const customAmount = ownSums.find((row) => row.monthIssued === monthIssued)?.amount ?? null;
+            const last = ownSums.find((row) => row.monthIssued < monthIssued);
             families.push({
                 parentId: parent.id,
                 parentName: `${parent.firstName} ${parent.lastName}`,
                 email: parent.email ?? null,
                 alreadyInvoiced: invoicedAmountByParent.has(parent.id),
                 invoicedAmount: invoicedAmountByParent.get(parent.id) ?? null,
-                amount: sessionAmountAfterDiscounts(
-                    children.map((child) => child.sessions),
-                    own,
-                ),
+                amount: customAmount ?? calculatedAmount,
+                customAmount,
+                calculatedAmount,
+                lastCustom: last ? { amount: last.amount, month: last.monthIssued } : null,
                 listAmount,
                 discounts: own.map((discount) => ({
                     id: discount.id,
@@ -887,9 +909,57 @@ export class InvoiceService {
         });
     }
 
+    /**
+     * „Altă sumă" for one family and month; `null` takes it back and the calculation speaks again.
+     *
+     * Behind the month's lock and refused once the month is invoiced, for the reasons of the
+     * per-child correction above. Everything after issuing reads `Invoice.amount`, so SmartBill, the
+     * payments and the arrears follow without knowing the sum was set by hand.
+     */
+    async setFamilyMonthAmount(monthIssued: string, parentId: number, amount: number | null, actor: Actor): Promise<void> {
+        const parent = await this.profileRepository.findOne({ where: { id: parentId } });
+        if (!parent) throw new NotFoundException('Parent profile not found');
+        assertNotErased(parent);
+        assertPlatformMonth(monthIssued);
+
+        await this.dataSource.transaction(async (manager) => {
+            await lockInvoiceMonth(manager, monthIssued);
+            await this.assertMonthOpenForFamily(parentId, monthIssued, manager);
+
+            const existing = await manager.findOne(FamilyMonthAmount, { where: { monthIssued, parent: { id: parentId } } });
+            const common = { actor, entityType: 'FamilyMonthAmount', note: `familia ${parentId}, luna ${monthIssued}` };
+            if (amount === null) {
+                if (!existing) return;
+                await manager.delete(FamilyMonthAmount, existing.id);
+                await this.audit.record(
+                    { ...common, action: AuditAction.DELETED, entityId: existing.id, changes: snapshotFields({ amount: existing.amount }, 'deleted') },
+                    manager,
+                );
+                return;
+            }
+
+            const before = existing ? { amount: existing.amount } : null;
+            const row = existing ?? manager.create(FamilyMonthAmount, { parent, monthIssued });
+            row.amount = amount;
+            row.createdBy = actor.userId === null ? null : ({ id: actor.userId } as User);
+            const saved = await manager.save(FamilyMonthAmount, row);
+            if (before) {
+                await this.audit.recordUpdate({ ...common, entityId: saved.id, before, after: { amount }, fields: ['amount'] }, manager);
+            } else {
+                await this.audit.record(
+                    { ...common, action: AuditAction.CREATED, entityId: saved.id, changes: snapshotFields({ amount }, 'created') },
+                    manager,
+                );
+            }
+        });
+    }
+
     private async assertMonthOpenFor(child: Child, monthIssued: string, manager: EntityManager): Promise<void> {
-        if (!child.parent) return;
-        const invoice = await manager.findOne(Invoice, { where: { monthIssued, parent: { id: child.parent.id } } });
+        if (child.parent) await this.assertMonthOpenForFamily(child.parent.id, monthIssued, manager);
+    }
+
+    private async assertMonthOpenForFamily(parentId: number, monthIssued: string, manager: EntityManager): Promise<void> {
+        const invoice = await manager.findOne(Invoice, { where: { monthIssued, parent: { id: parentId } } });
         if (invoice) {
             throw new ConflictException({
                 message: `Luna ${monthIssued} e deja facturată pentru familia asta — numărul nu se mai poate schimba.`,
