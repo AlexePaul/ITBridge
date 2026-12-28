@@ -97,6 +97,7 @@ pnpm test:a11y      # axe-core pe paginile publice, într-un Chromium adevărat;
 pnpm test:a11y:auth # același lucru pe ecranele din spatele autentificării; cere API pornit și seed
 pnpm test:privacy   # aceleași pagini: nicio cerere în afara originii, niciun cookie
 pnpm test:links     # aceleași pagini: fiecare link intern răspunde 200, fragmente incluse
+pnpm test:month     # o lună întreagă, ca Paul, pe iPhone (WebKit) și desktop; cere Postgres pornit
 pnpm secrets        # nicio cheie, niciun token în ce urmărește git; rulează și în CI
 
 pnpm --filter api <script>   # o comandă într-un singur workspace
@@ -3151,6 +3152,27 @@ deci intră și cele construite la rulare. Trei lucruri:
 - **Linkurile externe nu sunt verificate**, prin decizia story-ului: un site terț picat o oră nu e
   un motiv ca CI-ul nostru să fie roșu. Sunt citirea lunară din E19 S8 — și, la fel ca vecinele ei,
   verificarea asta nu face nicio cerere în afara originii.
+
+**A patra gardă trăiește o lună întreagă** (28 decembrie 2026): `pnpm test:month`
+(`apps/web/scripts/robot/`), un job CI pe fiecare PR, în WebKit la mărime de iPhone și în Chromium.
+Robotul apasă prin ecrane ianuarie 2027 — grupe, familii, vacanță, prezențe, o oră anulată, ciorne,
+aceeași lună de-adevăratelea, WhatsApp, extrasul din George —, apoi deschide fiecare ecran de admin cu
+datele alea în el. Pică pe o sumă greșită, un card roșu, un răspuns 4xx sau 5xx, o eroare în consolă, o
+foaie de PDF albă. Raportul cu poze e `robot-report/raport.html`, în CI atașat rulării. Cinci lucruri:
+
+- **Sumele așteptate sunt calculate de mână din contract**, cu socoteala lângă fiecare familie din
+  `month.mjs`. Dacă pică o sumă, nu copia ce a ieșit: refă întâi socoteala.
+- **Ceasul e al robotului**, la fel în API (`clock.cjs`, un preload), în site, în browser și în
+  `DEFAULT`-urile bazei (`robot_now()`). Codul aplicației nu știe nimic despre el.
+- **Nu poate ajunge la nimic real.** Baza e `itbridge_robot_*`, doar pe mașina asta, SmartBill e
+  `FakeSmartBill`, iar `outside.cjs` refuză orice conexiune din API în afara ei și scrie notificările
+  într-un fișier. De aceea poate rula cu `SMARTBILL_MODE=live` și `NODE_ENV=production`.
+- **Un ecran nou e deschis singur** (rutele vin din `app/pages/admin`); un text de buton schimbat pe
+  drumul lunii se schimbă și în `month.mjs`.
+- **`ROBOT_API_DIR` e API-ul altei versiuni**, construit: site-ul nou cu serverul vechi, adică minutele
+  de după un release. `ROBOT_DEVICE` alege un singur dispozitiv.
+
+Ce nu dovedește: contul SmartBill adevărat, un iPhone adevărat, fișierul real al băncii.
 
 `apps/agent` folosește `node --test`, fără jest și fără nicio unealtă proprie — n-are motiv să
 capete una. `pnpm --filter agent test` compilează întâi și rulează din `dist`: un `.ts` cu `import`

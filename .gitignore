@@ -25,3 +25,6 @@ docs/legal/pdf/out/
 # lands here whenever the API is started from the repo root. CLAUDE.md has always said it was
 # ignored; it was not.
 swagger.json
+
+# The month robot's report and pictures (`pnpm test:month`).
+robot-report/
