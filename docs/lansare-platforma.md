@@ -91,7 +91,8 @@ producției; secretele JWT scurte, egale sau implicite. Mesajul numește variabi
    se trimite încă**: pagina lui e parcată până la pasul 10.
 9. **Agentul din birou**, repornit cu adresa producției.
 10. **Deschiderea către familii**, după textele juridice și Resend: paginile se scot din
-    `apps/web/shared/parked-pages.ts` (cu `/api/legal` din a doua listă), iar linkurile spre ele se pun
+    `apps/web/shared/parked-pages.ts` (cu `/api/legal` din a doua listă), rândurile lor din
+    `apps/api/src/common/parked-routes.ts`, iar linkurile spre ele se pun
     la loc pe site. **Mai cere două schimbări de cod**, nefăcute încă:
     - cu `APP_HOST` setată, `/auth/login` e 404 pe site-ul public (`apps/web/shared/app-host.ts`), deci
       un părinte n-are unde se autentifica;

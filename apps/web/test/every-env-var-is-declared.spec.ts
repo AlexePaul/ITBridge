@@ -46,7 +46,7 @@ const OUTSIDE_TURBO: Record<string, string> = {
   ADMIN_PASSWORD:
     "Read only by `pnpm admin:create`, which calls the workspace script directly, and meant for one command on a host with no terminal — declaring it would invite keeping a password in an environment file.",
   SEED_PASSWORD:
-    "Read only by `pnpm seed` and `pnpm seed:stage`, which call the workspace script directly rather than through `turbo run`; on the staging instance it is typed for one command and never kept in a file (docs/runbook.md, 3.14).",
+    "Read only by `pnpm seed`, which calls the workspace script directly rather than through `turbo run`; on a database that is not the laptop's it is typed for one command and never kept in a file.",
 };
 
 const sourceFiles = (dir: string): string[] => {

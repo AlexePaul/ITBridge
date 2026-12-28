@@ -27,16 +27,16 @@ export const SYSTEM_NOTE_TEXT: Record<
 > = {
   SITE_URL_MISSING: (status) => ({
     title: "Linkurile din emailuri duc la site-ul public",
-    detail: `SITE_URL nu e setat, deci linkurile de confirmare, de resetare a parolei și de cont duc la ${status.siteUrl}, unde portalul încă nu există. Pe stage: SITE_URL=https://stage.itbridgeschool.com în Parameter Store, apoi un deploy (runbook, 3.8).`,
+    detail: `SITE_URL nu e setat, deci linkurile de confirmare, de resetare a parolei și de cont duc la ${status.siteUrl}, nu la mediul ăsta. Pune SITE_URL cu adresa lui (runbook, 3.8).`,
   }),
   SITE_URL_LOCAL: (status) => ({
     title: "Linkurile din emailuri duc la un calculator local",
     detail: `SITE_URL este ${status.siteUrl}: un link trimis unei familii n-ar duce nicăieri. Pune adresa site-ului (runbook, 3.8).`,
   }),
   PRODUCTION_WITHOUT_MAIL: () => ({
-    title: "Mediul spune „production”, dar emailurile sunt oprite",
+    title: "Emailurile sunt oprite în producție",
     detail:
-      "Dacă aici e stage-ul, NODE_ENV trebuie să fie „stage” în Parameter Store — cu „production”, regulile producției (SmartBill, seed) se aplică și aici. Dacă e producția, familiile nu primesc niciun email: MAIL_OUTBOX_ENABLED trebuie scos (runbook, 3.8).",
+      "MAIL_OUTBOX_ENABLED=false: niciun email nu pleacă, nici spre familii, nici spre birou. Înainte să-l scoți, citește ce s-a adunat în Livrări, fiindcă pleacă tot deodată (runbook, 3.8).",
   }),
   MAIL_KEY_MISSING: () => ({
     title: "Emailurile se scriu, dar nu pleacă",

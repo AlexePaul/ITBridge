@@ -27,8 +27,8 @@ export function isLocalHost(host: string): boolean {
 
 /**
  * Whether `NODE_ENV` names a deployed backend rather than a laptop or a test run. Unset,
- * `development` and `test` are the developer's; anything else — `stage` today — is a host somebody
- * else can reach, whatever its database host says.
+ * `development` and `test` are the developer's; anything else is a host somebody else can reach,
+ * whatever its database host says.
  */
 function isDeployed(env: NodeJS.ProcessEnv): boolean {
     return !!env.NODE_ENV && !['development', 'test'].includes(env.NODE_ENV);
@@ -46,7 +46,7 @@ export const LOCAL_PASSWORD = 'parola123';
  * Non-local, and both conditions are refusals rather than warnings:
  *
  * 1. **`SEED_ALLOW_NON_LOCAL` must name the database**, not say "yes". A boolean was enough while
- *    the only non-local target was hypothetical; on a staging runner the variable lives permanently
+ *    the only non-local target was hypothetical; on a deployed host the variable lives permanently
  *    in an environment file, and from that moment it authorises whatever `DB_NAME` happens to say —
  *    including a production database reached by a typo. Naming the database means the grant can
  *    only ever authorise the one somebody meant, however long it sits there.
@@ -69,24 +69,9 @@ export function checkSeedTarget(target: SeedTarget, env: NodeJS.ProcessEnv = pro
         };
     }
     if (isLocalHost(target.host)) {
-        // `pnpm seed:stage` sets `SEED_TARGET=stage`, and reaching a local host from it means the
-        // connection details never arrived — `dotenv -e .env.stage` does **not** fail when the file
-        // is missing, it loads nothing, and `data-source.ts` then falls back to localhost. Without
-        // this the command would quietly truncate the developer's own database while they watched
-        // for staging to fill up: the exact wrong-target failure the rest of this file prevents,
-        // walked in through the front door.
-        if (env.SEED_TARGET === 'stage') {
-            return {
-                ok: false,
-                reason:
-                    `\`pnpm seed:stage\` resolved to a local database (host: ${target.host}, database: ${target.database}), which would ` +
-                    `wipe your development data instead of staging. Copy \`.env.stage.example\` to \`.env.stage\` and fill in DB_HOST, ` +
-                    `DB_NAME, SEED_ALLOW_NON_LOCAL and SEED_PASSWORD — a missing \`.env.stage\` loads nothing and falls back to localhost.`,
-            };
-        }
-        // A local host is the developer's machine only while nothing says otherwise. On the staging
-        // instance Postgres runs beside the API, so the deploy's environment file says `localhost`
-        // as well — and `NODE_ENV=stage` beside it. There the repository password would be an admin
+        // A local host is the developer's machine only while nothing says otherwise. On a deployed
+        // backend Postgres runs beside the API, so the deploy's environment file says `localhost`
+        // as well — and a `NODE_ENV` of its own beside it. There the repository password would be an admin
         // account anybody can sign in to, so the local convenience stops at the password: the
         // database may still be the one next door, but the password has to be chosen.
         if (isDeployed(env) && !env.SEED_PASSWORD) {

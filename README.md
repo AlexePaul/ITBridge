@@ -190,9 +190,6 @@ refuzuri, nu avertismente (pe un backend deployat cu baza alături, doar `SEED_P
   ăsta; pe un host la care ajunge oricine știe numele, aia e un cont de admin publicat. Nu există
   implicit, iar seed-ul **nu o afișează înapoi** — ar ajunge în logul care a capturat rularea.
 
-`pnpm seed:stage` și `.env.stage.example` au rămas din mediul de stage, oprit în decembrie 2026, și nu
-mai au ce popula.
-
 ## Testare
 
 | Nivel                  | Unde                                 | Ce verifică                                                                          |

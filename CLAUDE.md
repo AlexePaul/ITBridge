@@ -171,11 +171,10 @@ nu se tipărește la final: ar ajunge în logul rulării. Pe un backend deployat
 host-ul e tot `localhost`, deci decide și `NODE_ENV`: orice altceva decât nesetat, `development` sau
 `test` cere `SEED_PASSWORD`, oricare ar fi host-ul (27 septembrie 2026).
 
-**`pnpm seed:stage` a rămas în `package.json` fără țintă**: popula mediul de stage, care nu mai există.
-Ce merită păstrat din el e `SEED_TARGET=stage`, care face dintr-o bază locală un refuz. `dotenv -e
-.env.stage` **nu dă eroare când fișierul lipsește** — încarcă nimic —, iar `data-source.ts` cade atunci
-pe `localhost`, deci comanda ar fi golit tăcut baza de dezvoltare. Dacă adaugi o comandă de seed pentru
-alt mediu, dă-i și ei un `SEED_TARGET` și treci prin aceeași regulă, nu pe lângă.
+**Dacă adaugi o comandă de seed pentru alt mediu, dă-i un refuz pe `localhost`.** `dotenv -e <fișier>`
+**nu dă eroare când fișierul lipsește** — încarcă nimic —, iar `data-source.ts` cade atunci pe
+`localhost`, deci comanda ar goli tăcut baza de dezvoltare. `pnpm seed:stage` avea refuzul ăsta și a
+plecat odată cu mediul de stage, în decembrie 2026.
 
 **O variabilă de mediu nouă trebuie declarată în `turbo.json`, la `globalEnv`.** Turbo rulează în
 mod `strict`: un task vede doar ce e declarat acolo, iar restul lipsesc fără niciun mesaj. E cea
