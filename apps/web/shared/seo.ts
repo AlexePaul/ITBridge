@@ -305,8 +305,9 @@ const SUBJECT_PAGES: PageSeo[] = [
       "Meditații pentru BAC la informatică: cum arată o ședință, cine predă, la ce nivel, la " +
       "ambele locații sau online.",
     priority: 0.8,
-    // One-to-one at a price by the session, a group only when one forms.
-    updated: "2026-12-10",
+    // One-to-one at a price by the session, a group only when one forms. The
+    // <h1> opens with "Pregătire", the word the December queries start with.
+    updated: "2026-12-28",
   },
 ];
 
@@ -373,7 +374,7 @@ const GUIDE_PAGES: PageSeo[] = [
       "Cine dă proba de informatică la Bacalaureat, ce cer cele trei subiecte și cum se " +
       "pregătește un elev.",
     priority: 0.6,
-    updated: "2026-12-10",
+    updated: "2026-12-28",
   },
 ];
 
