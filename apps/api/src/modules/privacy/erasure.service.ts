@@ -316,7 +316,7 @@ export class ErasureService {
                 await manager.update(
                     BankStatementLine,
                     { payment: { id: In(payments.map((payment) => payment.id)) } },
-                    { counterparty: null, description: ERASED_STATEMENT_TEXT },
+                    { counterparty: null, payerIban: null, description: ERASED_STATEMENT_TEXT },
                 );
             }
 

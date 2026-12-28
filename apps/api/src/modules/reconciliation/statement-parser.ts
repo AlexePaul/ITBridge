@@ -1,8 +1,9 @@
 /**
  * A bank statement, read from the CSV a Romanian bank exports — E16/S8.
  *
- * **Written against the shape of the exports, not against one bank.** Which bank the school uses is
- * not written down anywhere in this repository, and the exports differ in all the ways that matter:
+ * **The school's bank is BCR, and its export is George's**: English headers, the payer and the
+ * payer's account only inside the details text (`readTransferText`). The rest is written against the
+ * shape of the exports, not against one bank, because they differ in all the ways that matter:
  * the delimiter (`;` where the decimal separator is a comma, `,` otherwise, a tab when copied out
  * of a spreadsheet), a preamble of account details above the header, the header's wording, one
  * signed amount column or a credit and a debit column, `1.234,56` or `1,234.56`, `05.11.2026` or
@@ -25,6 +26,8 @@ export interface ParsedStatementLine {
     amount: number;
     description: string;
     counterparty: string | null;
+    /** The account the money came from, without spaces, when the export says. */
+    payerIban: string | null;
     reference: string | null;
 }
 
@@ -76,6 +79,7 @@ const HEADER_NAMES: Record<Role, string[]> = {
         'data valutei',
         'data valuta',
         'value date',
+        'transaction completion date',
     ],
     credit: ['credit', 'suma credit', 'sume creditate', 'suma creditata', 'incasari', 'intrari', 'credit amount'],
     debit: ['debit', 'suma debit', 'sume debitate', 'suma debitata', 'plati', 'iesiri', 'debit amount'],
@@ -95,6 +99,7 @@ const HEADER_NAMES: Record<Role, string[]> = {
         'description',
         'details',
         'narrative',
+        'transaction s details',
     ],
     counterparty: [
         'nume ordonator',
@@ -121,6 +126,7 @@ const HEADER_NAMES: Record<Role, string[]> = {
         'cod tranzactie',
         'reference',
         'transaction id',
+        'operation s reference',
     ],
 };
 
@@ -169,6 +175,8 @@ export function parseStatement(content: string): StatementParse {
         if (!dateCell && signed === null) continue; // a spacer, or a footer with nothing in it
 
         const bookedOn = parseStatementDate(dateCell);
+        // George closes the file with a row that has the statement's day and the closing balance.
+        if (bookedOn && signed === null && column('description') !== undefined && !cellAt(row, 'description') && !cellAt(row, 'reference')) continue;
         if (!bookedOn) {
             result.unreadable.push(dateCell ? { row: line, problem: 'unreadable_date', cell: dateCell } : { row: line, problem: 'no_date', cell: null });
             continue;
@@ -182,17 +190,31 @@ export function parseStatement(content: string): StatementParse {
             continue;
         }
 
+        const transfer = readTransferText(cellAt(row, 'description'));
         result.lines.push({
             row: line,
             bookedOn,
             amount: signed,
-            description: cellAt(row, 'description'),
-            counterparty: cellAt(row, 'counterparty') || null,
+            description: transfer.text,
+            counterparty: cellAt(row, 'counterparty') || transfer.payer,
+            payerIban: transfer.iban,
             reference: cellAt(row, 'reference') || null,
         });
     }
 
     return result;
+}
+
+/**
+ * BCR writes the whole transfer in one cell: `Referinta …, data valutei …, Plata Instant -Platitor:
+ * <name>; <IBAN>-Beneficiar: <school>; <IBAN>-Detalii: <text>`. Only what the family wrote is kept as
+ * the details: the rest names the school, and the matcher must not read the school's name or account
+ * as the payer's. A cell in any other shape is kept whole.
+ */
+export function readTransferText(cell: string): { text: string; payer: string | null; iban: string | null } {
+    const match = /Platitor:\s*(.*?);\s*([A-Z]{2}\d{2}[A-Z0-9]{11,30}).*?-\s*Beneficiar:.*?-\s*Detalii:\s*([\s\S]*)$/i.exec(cell);
+    if (!match) return { text: cell, payer: null, iban: null };
+    return { text: match[3].trim(), payer: match[1].trim() || null, iban: match[2].toUpperCase() };
 }
 
 /**
@@ -286,13 +308,18 @@ export function parseStatementDate(raw: string): string | null {
  * adds nothing the second time. The content, plus the line's place among lines identical to it in
  * the same file: two transfers of 350 lei from one parent on one day, with the same details, are
  * two payments, and a hash of the content alone would keep only the first.
+ *
+ * A George line is its bank reference and its sum: two exports that share their edge day repeat the
+ * line, and the reference is the one part the bank does not rewrite.
  */
 export function fingerprintLines(lines: ParsedStatementLine[]): string[] {
     const seen = new Map<string, number>();
     return lines.map((line) => {
-        const content = [line.bookedOn, Math.round(line.amount * 100), line.reference ?? '', squash(line.description), squash(line.counterparty ?? '')].join(
-            '|',
-        );
+        const cents = Math.round(line.amount * 100);
+        const content =
+            line.payerIban && line.reference
+                ? ['ref', line.reference.trim().split(/\s+/)[0], cents].join('|')
+                : [line.bookedOn, cents, line.reference ?? '', squash(line.description), squash(line.counterparty ?? '')].join('|');
         const occurrence = seen.get(content) ?? 0;
         seen.set(content, occurrence + 1);
         return createHash('sha256').update(`${content}|${occurrence}`).digest('hex');

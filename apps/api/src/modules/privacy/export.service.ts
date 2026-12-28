@@ -455,6 +455,7 @@ function fromStatement(line: BankStatementLine | undefined): ExportedPayment['di
         data: toDay(line.bookedOn),
         suma: line.amount,
         platitor: line.counterparty,
+        contPlatitor: line.payerIban,
         detalii: line.description,
         referintaBanca: line.bankReference,
     };

@@ -99,7 +99,7 @@ describe('Reconciling a bank statement (e2e)', () => {
     it('keeps the money coming in, says what it could not read, and proposes what it can', async () => {
         const res = await importStatement().expect(200);
 
-        expect(res.body).toMatchObject({ credits: 3, imported: 3, duplicates: 0, debits: 1, suggested: 2, suggestedByReference: 1 });
+        expect(res.body).toMatchObject({ credits: 3, imported: 3, duplicates: 0, debits: 1, recorded: 0, history: 0 });
         expect(res.body.unreadable).toEqual([{ row: 9, problem: 'unreadable_date', cell: 'Total rulaje' }]);
         expect(res.body.columns).toMatchObject({ date: 'Data tranzactie', amount: 'Credit', description: 'Descriere' });
     });
@@ -316,6 +316,75 @@ describe('Reconciling a bank statement (e2e)', () => {
             .send({ invoiceId: invoiceMihai.id })
             .expect(200);
         expect(await dataSource.getRepository(Payment).count()).toBe(2);
+    });
+
+    describe('George, the school’s bank', () => {
+        const ANA = 'RO49AAAA1B31007593840000';
+        const OWNER = 'RO09BCYP0000001234567890';
+        const HEADER =
+            "Issuing date of the statement,Account owner,Transaction completion date,Transaction completion hour,Transaction's details,Operation's reference,Debit (amount),Credit (amount),Final accounting balance";
+        const row = (reference: number, day: string, amount: string, payer: string, iban: string, details: string) =>
+            `28.12.2026,SCOALA,${day},10:00:00,"Referinta 1S${reference}, data valutei ${day}, Plata Instant -Platitor: ${payer}; ${iban}-Beneficiar: SCOALA; RO66BACX0000001234567890-Detalii: ${details}",${reference} Data de valuta ${day},,${amount},`;
+        const george = (...rows: string[]) => importStatement([HEADER, ...rows, ',,30.11.2026,,,,,,"8,061.33"'].join('\n')).expect(200);
+        const linesOf = async (state: string) =>
+            (await request(app.getHttpServer()).get(`/reconciliation/lines?state=${state}`).set('Authorization', admin.auth).expect(200)).body.lines;
+        const press = () => request(app.getHttpServer()).post('/reconciliation/lines/confirm-suggested').set('Authorization', admin.auth).expect(200);
+        /** November, as October with another month on it: what the family owes next. */
+        const november = () =>
+            dataSource.getRepository(Invoice).save({ parent: invoiceAna.parent, monthIssued: '2026-11', amount: 350, dateIssued: new Date(2026, 10, 30) });
+
+        it('asks once for a new account, then records its next payment by itself', async () => {
+            const first = await george(row(1, '05.11.2026', '350.00', 'POPESCU ANA', ANA, 'octombrie'));
+            expect(first.body).toMatchObject({ imported: 1, recorded: 0, unreadable: [] });
+            expect((await press()).body).toEqual({ confirmed: 1, failed: 0 });
+            const next = await november();
+
+            // The edge day comes again in the next export, and the sum is rounded.
+            const second = await george(
+                row(1, '05.11.2026', '350.00', 'POPESCU ANA', ANA, 'octombrie'),
+                row(2, '05.12.2026', '349.50', 'BUNICA MARIA', ANA, 'curs'),
+            );
+
+            expect(second.body).toMatchObject({ imported: 1, duplicates: 1, recorded: 1 });
+            expect(await dataSource.getRepository(Invoice).findOneByOrFail({ id: next.id })).toMatchObject({ status: 'paid' });
+            const [latest] = await linesOf('matched');
+            expect(latest).toMatchObject({ automatic: true, description: 'curs', payment: { invoiceId: next.id } });
+        });
+
+        it('asks again after a payment from the account was undone', async () => {
+            await george(row(1, '05.11.2026', '350.00', 'POPESCU ANA', ANA, ''));
+            await press();
+            const [payment] = await dataSource.getRepository(Payment).find();
+            await request(app.getHttpServer()).put(`/payments/${payment.id}`).set('Authorization', admin.auth).send({ status: 'reversed' }).expect(200);
+
+            expect((await george(row(2, '06.11.2026', '350.00', 'BUNICA MARIA', ANA, ''))).body).toMatchObject({ recorded: 0 });
+            expect((await waiting()).counts).toMatchObject({ waiting: 2 });
+        });
+
+        it('sets aside what is older than the first invoice of the platform', async () => {
+            const res = await george(row(1, '30.10.2026', '350.00', 'POPESCU ANA', ANA, ''));
+
+            expect(res.body).toMatchObject({ imported: 1, history: 1 });
+            expect(await linesOf('ignored')).toEqual([expect.objectContaining({ ignoredReason: 'history' })]);
+        });
+
+        it('sets a whole account aside, until one of its lines is brought back', async () => {
+            await george(row(1, '05.11.2026', '5000.00', 'PATRON', OWNER, 'aport'));
+            const [line] = (await waiting()).lines;
+            await request(app.getHttpServer())
+                .post(`/reconciliation/lines/${line.id as number}/ignore`)
+                .set('Authorization', admin.auth)
+                .send({ wholeAccount: true })
+                .expect(200);
+
+            expect((await george(row(2, '06.11.2026', '900.00', 'PATRON', OWNER, 'aport'))).body).toMatchObject({ fromSetAsideAccounts: 1 });
+
+            await request(app.getHttpServer())
+                .post(`/reconciliation/lines/${line.id as number}/reopen`)
+                .set('Authorization', admin.auth)
+                .expect(200);
+            expect((await george(row(3, '07.11.2026', '900.00', 'PATRON', OWNER, 'aport'))).body).toMatchObject({ fromSetAsideAccounts: 0 });
+        });
     });
 
     it('refuses a file with no header it can read, and saying so', async () => {

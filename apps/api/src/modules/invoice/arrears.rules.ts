@@ -19,10 +19,17 @@ export const PAYMENT_TERM_DAYS = 7;
  * arrears list and every invoice the API hands out, the portal's "de plătit" among them, read it
  * from here, so no two screens can disagree about one invoice. Rounded to the ban: `350 - 100.1`
  * is not a figure anybody owes.
+ *
+ * Less than a leu left after a payment is nothing left: 262 lei sent for 262,50 is a paid invoice, not
+ * a reminder about fifty bani.
  */
 export function outstandingOf(amount: number, paid: number): number {
-    return Math.max(0, Math.round((amount - paid) * 100) / 100);
+    const rest = Math.max(0, Math.round((amount - paid) * 100) / 100);
+    return paid > 0 && rest < ROUNDING_LEI ? 0 : rest;
 }
+
+/** How far apart a payment and what is owed may be and still be the same sum. */
+export const ROUNDING_LEI = 1;
 
 /**
  * Whether what is left of an invoice is already on its way — E16/S6.

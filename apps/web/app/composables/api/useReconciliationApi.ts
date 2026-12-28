@@ -51,17 +51,19 @@ export const useReconciliationApi = () => {
       body: JSON.stringify(acceptOverpayment ? { invoiceId, acceptOverpayment } : { invoiceId }),
     });
 
-  /** Every line matched by the invoice's number, in one press. */
+  /** Every sure proposal, in one press. */
   const confirmSuggested = () =>
     api<{ confirmed: number; failed: number }>("/reconciliation/lines/confirm-suggested", {
       method: "POST",
       headers: auth(),
     });
 
-  const ignoreLine = (lineId: number) =>
+  /** `wholeAccount`: everything else from the same account too, from now on. */
+  const ignoreLine = (lineId: number, wholeAccount = false) =>
     api<StatementLineView>(`/reconciliation/lines/${lineId}/ignore`, {
       method: "POST",
-      headers: auth(),
+      headers: { ...auth(), "Content-Type": "application/json" },
+      body: JSON.stringify({ wholeAccount }),
     });
 
   const reopenLine = (lineId: number) =>

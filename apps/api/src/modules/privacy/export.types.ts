@@ -95,7 +95,14 @@ export interface ExportedPayment {
      * The line of the school's bank statement the payment was recorded from — E16/S8 — as the bank
      * wrote it: who sent the money and what they wrote with it. `null` for a payment typed in by hand.
      */
-    dinExtras: { data: string | null; suma: number; platitor: string | null; detalii: string; referintaBanca: string | null } | null;
+    dinExtras: {
+        data: string | null;
+        suma: number;
+        platitor: string | null;
+        contPlatitor: string | null;
+        detalii: string;
+        referintaBanca: string | null;
+    } | null;
 }
 
 export interface ExportedChild {

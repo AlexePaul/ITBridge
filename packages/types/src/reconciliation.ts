@@ -13,7 +13,10 @@ export type StatementLineState = 'waiting' | 'matched' | 'ignored';
  * By the invoice's payment reference in the details — the words its email asked the family to write
  * (sure) — or by the payer's name and the exact sum (a proposal).
  */
-export type MatchConfidence = 'reference' | 'name';
+export type MatchConfidence = 'account' | 'reference' | 'name';
+
+/** This line only, everything from its account, or older than the first platform invoice. */
+export type StatementIgnoredReason = 'line' | 'account' | 'history';
 
 /** Why a statement row was not read. The screen says it in Romanian; the wire carries the code. */
 export type StatementRowProblem = 'unreadable_date' | 'no_date' | 'no_amount';
@@ -35,13 +38,19 @@ export interface StatementImportResult {
         counterparty: string | null;
         reference: string | null;
     };
-    suggested: number;
-    suggestedByReference: number;
+    /** Recorded by themselves: a known account and the sum it owed. */
+    recorded: number;
+    /** Set aside: older than the first invoice the platform issued. */
+    history: number;
+    /** Set aside: from an account somebody said is not a family's. */
+    fromSetAsideAccounts: number;
 }
 
 export interface StatementLineSuggestion {
     invoiceId: number;
     confidence: MatchConfidence;
+    /** Among what the one press confirms. */
+    sure: boolean;
     /** Pays more than is left on the invoice. */
     overpays: boolean;
     /** Overpays only because lines above it, citing the same invoice, already cover what was left. */
@@ -61,6 +70,11 @@ export interface StatementLineView {
     counterparty: string | null;
     bankReference: string | null;
     state: StatementLineState;
+    /** Recorded at import by itself. */
+    automatic: boolean;
+    ignoredReason: StatementIgnoredReason | null;
+    /** The export said which account it came from. */
+    hasAccount: boolean;
     importedAt: ISODateTime;
     suggestion: StatementLineSuggestion | null;
     payment: { id: number; invoiceId: number; familyName: string; monthIssued: string; status: PaymentStatus } | null;
@@ -69,7 +83,7 @@ export interface StatementLineView {
 /** `GET /reconciliation/lines`. */
 export interface StatementLinesPage {
     counts: Record<StatementLineState, number>;
-    /** What "Confirmă potrivirile după referință" would record. */
+    /** What the one press would record. */
     sureCount: number;
     lines: StatementLineView[];
 }
