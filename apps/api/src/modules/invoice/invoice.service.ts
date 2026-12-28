@@ -39,7 +39,8 @@ import { smartBillMode } from 'src/modules/smartbill/smartbill.config';
 import { Payment } from 'src/entities/payment.entity';
 import { PaymentStatus } from 'src/enum/payment-status.enum';
 import { PaymentService } from 'src/modules/payment/payment.service';
-import { parseIsoDate } from 'src/modules/class-session/class-session.dates';
+import { addDays, parseIsoDate, toIsoDate } from 'src/modules/class-session/class-session.dates';
+import { DEFAULT_HORIZON_WEEKS } from 'src/modules/class-session/class-session.service';
 import { lockInvoiceMonth } from './invoice-month-lock';
 import { schoolDay, schoolLocalStamp } from 'src/common/school-clock';
 import { monthIsTaught, teachingMonthRange } from './billing-period.rules';
@@ -104,6 +105,8 @@ export interface InvoiceWorksheet {
     issuable: boolean;
     /** From before the platform billed: that month's invoices were issued by hand in SmartBill. */
     issuedElsewhere: boolean;
+    /** The numbers count the timetable too: a month still being taught, asked for by the screen. Never what is issued. */
+    estimated: boolean;
     /**
      * The month's sessions that could have had a register and have none: the money not being asked
      * for. Shown first. Only sessions that have started — see `notYetHeld`.
@@ -536,8 +539,16 @@ export class InvoiceService {
      * "3, corectat din 4". The override is applied *here* rather than in the issuing path, so that
      * the worksheet and the invoice keep being the same number computed once.
      */
-    async getWorksheet(monthIssued: string): Promise<InvoiceWorksheet> {
-        const month = await this.billable.countForMonth(monthIssued);
+    async getWorksheet(monthIssued: string, { estimate = false } = {}): Promise<InvoiceWorksheet> {
+        const now = issuingNow();
+        const today = schoolDay(now);
+        // The same rule `issueFromSessions` refuses by, so the screen can say so before the press.
+        const issuable = !predatesPlatform(monthIssued) && monthIsTaught(monthIssued, today);
+        // Only a month that cannot be issued is ever estimated, and only as far as the timetable is
+        // written: beyond it the classes are missing, and the sum would be a confident wrong one.
+        const timetableEnd = toIsoDate(addDays(parseIsoDate(today), DEFAULT_HORIZON_WEEKS * 7));
+        const estimated = estimate && !issuable && !predatesPlatform(monthIssued) && teachingMonthRange(monthIssued).to <= timetableEnd;
+        const month = estimated ? await this.billable.countForMonth(monthIssued, { planned: true }) : await this.billable.countForMonth(monthIssued);
 
         const invoiced = await this.invoiceRepository.find({ where: { monthIssued }, relations: { parent: true } });
         const invoicedAmountByParent = new Map(invoiced.map((invoice) => [invoice.parent?.id, invoice.amount]));
@@ -614,7 +625,6 @@ export class InvoiceService {
         // A class that has not started has no register because it has not happened: it is not the
         // money the "fără catalog" list is about, and was listed there for every month still being
         // taught (QA of 27 September 2026).
-        const now = issuingNow();
         const nowStamp = schoolLocalStamp(now);
         const ahead = month.unmarked.filter((session) => notYetStarted(session, nowStamp));
 
@@ -622,9 +632,9 @@ export class InvoiceService {
             month: month.month,
             from: month.from,
             to: month.to,
-            // The same rule `issueFromSessions` refuses by, so the screen can say so before the press.
-            issuable: !predatesPlatform(monthIssued) && monthIsTaught(monthIssued, schoolDay(now)),
+            issuable,
             issuedElsewhere: predatesPlatform(monthIssued),
+            estimated,
             unmarked: month.unmarked.filter((session) => !notYetStarted(session, nowStamp)),
             notYetHeld: ahead.length,
             families,

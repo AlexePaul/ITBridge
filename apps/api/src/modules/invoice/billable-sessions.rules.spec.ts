@@ -1,7 +1,15 @@
 import { AttendanceType } from 'src/enum/attendance-type.enum';
 import { ClassSessionStatus } from 'src/enum/class-session-status.enum';
 import { EnrollmentStatus } from 'src/enum/enrollment-status.enum';
-import { BillableEnrollment, BillableMark, BillableSession, billableSessionsFor, notYetStarted, unmarkedSessions } from './billable-sessions.rules';
+import {
+    BillableEnrollment,
+    BillableMark,
+    BillableSession,
+    billableSessionsFor,
+    notYetStarted,
+    unmarkedSessions,
+    withPlannedSessions,
+} from './billable-sessions.rules';
 
 /**
  * The acceptance of E15/S9, case by case, with the school's own examples where it gave them.
@@ -359,6 +367,44 @@ describe('billableSessionsFor', () => {
 
             expect(billableSessionsFor([cancelled], [mark(1, 1, true)], [enrolled(1)]).get(1)?.sessions).toBe(0);
         });
+    });
+});
+
+describe('withPlannedSessions', () => {
+    const estimate = (sessions: BillableSession[], marks: BillableMark[], enrollments: BillableEnrollment[]) =>
+        withPlannedSessions(billableSessionsFor(sessions, marks, enrollments), sessions, marks, enrollments);
+
+    it('adds every class of the timetable that has no register yet, and says which ones', () => {
+        const count = estimate(MONDAYS, [mark(1, 1, true)], [enrolled(1)]).get(1);
+
+        expect(count?.sessions).toBe(4);
+        expect(count?.lines.map((line) => line.planned)).toEqual([false, true, true, true]);
+    });
+
+    it('leaves the counts an invoice is made from untouched', () => {
+        const marks = [mark(1, 1, true)];
+        const counts = billableSessionsFor(MONDAYS, marks, [enrolled(1)]);
+        withPlannedSessions(counts, MONDAYS, marks, [enrolled(1)]);
+
+        expect(counts.get(1)?.sessions).toBe(1);
+        expect(counts.get(1)?.lines).toHaveLength(1);
+    });
+
+    it('leaves out vacation and cancelled classes', () => {
+        const sessions = [
+            session(1, '2026-09-07'),
+            session(2, '2026-09-14', { isVacation: true }),
+            session(3, '2026-09-21', { status: ClassSessionStatus.CANCELLED }),
+        ];
+
+        expect(estimate(sessions, [], [enrolled(1)]).get(1)?.sessions).toBe(1);
+    });
+
+    it("counts only the child's own days: from the first, the last already gone, never a trial", () => {
+        expect(estimate(MONDAYS, [], [enrolled(1, { startDate: '2026-09-14' })]).get(1)?.sessions).toBe(3);
+        expect(estimate(MONDAYS, [], [enrolled(1, { endDate: '2026-09-21', status: EnrollmentStatus.WITHDRAWN })]).get(1)?.sessions).toBe(2);
+        expect(estimate(MONDAYS, [], [enrolled(1, { trialUntil: '2026-09-14' })]).get(1)?.sessions).toBe(2);
+        expect(estimate(MONDAYS, [], [enrolled(3, { status: EnrollmentStatus.TRIAL })]).has(3)).toBe(false);
     });
 });
 

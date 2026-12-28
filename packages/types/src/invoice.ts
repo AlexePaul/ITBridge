@@ -177,6 +177,8 @@ export interface InvoiceWorksheetLine {
     present: boolean | null;
     /** False only for a vacation session the child was not marked present at. */
     counted: boolean;
+    /** On the timetable, with no register yet: only on an `estimated` worksheet. */
+    planned: boolean;
 }
 
 /** A session of the month with no register — the money not being asked for. */
@@ -207,6 +209,11 @@ export interface InvoiceWorksheet {
     issuable: boolean;
     /** From before the platform billed: that month's invoices were issued by hand in SmartBill. */
     issuedElsewhere: boolean;
+    /**
+     * The hours and sums also count the classes still on the timetable: a month not taught yet, shown
+     * so the office can check it early. What is issued is always read from the registers.
+     */
+    estimated: boolean;
     /** Sessions that have started and have no register. One still ahead is counted in `notYetHeld`. */
     unmarked: InvoiceWorksheetUnmarked[];
     /**

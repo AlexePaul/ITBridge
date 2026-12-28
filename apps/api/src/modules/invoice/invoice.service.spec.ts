@@ -521,8 +521,8 @@ describe('InvoiceService', () => {
                 {
                     sessions: 2,
                     lines: [
-                        { sessionId: 1, groupName: 'Scratch', date: '2026-10-05', isVacation: false, present: true, counted: true },
-                        { sessionId: 2, groupName: 'Scratch', date: '2026-10-12', isVacation: false, present: false, counted: true },
+                        { sessionId: 1, groupName: 'Scratch', date: '2026-10-05', isVacation: false, present: true, counted: true, planned: false },
+                        { sessionId: 2, groupName: 'Scratch', date: '2026-10-12', isVacation: false, present: false, counted: true, planned: false },
                     ],
                 },
             ],
@@ -539,6 +539,33 @@ describe('InvoiceService', () => {
             profileRepo.find!.mockResolvedValue([{ id: 1, firstName: 'Ana', lastName: 'Pop', email: 'ana@example.com' }]);
             discountRepo.find!.mockResolvedValue([]);
             overrideRepo.find!.mockResolvedValue([]);
+        });
+
+        describe('the estimate of a month still being taught', () => {
+            beforeEach(() => setFirstPlatformMonth(FIRST_PLATFORM_MONTH));
+            afterEach(() => {
+                setIssuingClock(() => new Date('2031-01-15T10:00:00Z'));
+                setFirstPlatformMonth('2020-01');
+            });
+
+            it('counts the timetable when the screen asks, and never when issuing does', async () => {
+                setIssuingClock(() => new Date('2027-01-10T10:00:00Z'));
+
+                expect((await service.getWorksheet('2027-01', { estimate: true })).estimated).toBe(true);
+                expect(billable.countForMonth).toHaveBeenLastCalledWith('2027-01', { planned: true });
+
+                expect((await service.getWorksheet('2027-01')).estimated).toBe(false);
+                expect(billable.countForMonth).toHaveBeenLastCalledWith('2027-01');
+            });
+
+            it('stops once the month can be issued, for a month billed elsewhere, and past the timetable', async () => {
+                setIssuingClock(() => new Date('2027-02-01T10:00:00Z'));
+
+                for (const month of ['2027-01', '2026-12', '2027-04']) {
+                    expect((await service.getWorksheet(month, { estimate: true })).estimated).toBe(false);
+                    expect(billable.countForMonth).toHaveBeenLastCalledWith(month);
+                }
+            });
         });
 
         it('bills the correction on file instead of the count, and shows both', async () => {

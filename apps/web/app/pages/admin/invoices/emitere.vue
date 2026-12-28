@@ -17,7 +17,8 @@
       <p v-if="!worksheet.issuedElsewhere" class="text-sm text-muted">
         Săptămânile
         <strong>{{ formatDateKey(worksheet.from) }} – {{ formatDateKey(worksheet.to) }}</strong
-        >, numărate din prezențe. Apasă pe un copil ca să vezi zilele.
+        ><template v-if="!worksheet.estimated">, numărate din prezențe</template>. Apasă pe un copil
+        ca să vezi zilele.
       </p>
 
       <!--
@@ -38,7 +39,7 @@
         color="info"
         variant="subtle"
         icon="i-lucide-calendar-clock"
-        title="Luna nu s-a terminat încă"
+        :title="worksheet.estimated ? 'Estimare, nu factură' : 'Luna nu s-a terminat încă'"
         :description="notTaughtYet"
       />
 
@@ -149,6 +150,7 @@
                   <p class="text-xs text-muted mt-1">se consemnează, fără factură</p>
                 </template>
                 <template v-else>
+                  <p v-if="worksheet.estimated" class="text-xs text-muted">estimat</p>
                   <p class="font-bold text-lg tabular-nums">{{ formatLei(family.amount) }}</p>
                   <p
                     v-if="family.discounts.length > 0 && family.customAmount === null"
@@ -239,7 +241,8 @@
                       vacanță
                     </UBadge>
                     <span class="text-muted">
-                      <template v-if="line.present === true">prezent</template>
+                      <template v-if="line.planned">în orar</template>
+                      <template v-else-if="line.present === true">prezent</template>
                       <template v-else-if="line.present === false">absent</template>
                       <template v-else>nemarcat</template>
                       <template v-if="line.isVacation && !line.counted"> — nu se taxează</template>
@@ -252,7 +255,7 @@
                   blur or Enter, then the sheet reloads so the family total is the server's.
                 -->
                 <label
-                  v-if="isOpen(child.childId) && !family.alreadyInvoiced"
+                  v-if="isOpen(child.childId) && !family.alreadyInvoiced && !worksheet.estimated"
                   class="mt-2 ml-2 flex items-center gap-2 text-sm text-muted"
                 >
                   Se facturează
@@ -392,6 +395,7 @@
         <div class="flex-1">
           <p class="text-2xl font-bold tabular-nums">{{ formatLei(grandTotal) }}</p>
           <p class="text-sm text-muted">
+            <template v-if="worksheet.estimated">Estimat · </template>
             {{ countOf(billableCount, "factură", "facturi") }}
             <template v-if="waivedCount > 0"> · {{ waivedCount }} fără plată</template>
             <template v-if="skippedCount > 0"> · {{ skippedCount }} deja facturate</template>
@@ -404,6 +408,7 @@
           </p>
         </div>
         <UButton
+          v-if="!worksheet.estimated"
           size="lg"
           color="primary"
           class="justify-center"
@@ -553,6 +558,9 @@ const monthLabel = computed(() => {
 const notTaughtYet = computed(() => {
   const sheet = worksheet.value;
   if (!sheet) return "";
+  if (sheet.estimated) {
+    return `Atât ar ieși dacă se țin toate orele din orar. Orele de vacanță nu intră până nu vine copilul. Facturile se fac din prezențe, după ${formatDateKey(sheet.to)}.`;
+  }
   const ahead = sheet.notYetHeld;
   const toHold =
     ahead === 0

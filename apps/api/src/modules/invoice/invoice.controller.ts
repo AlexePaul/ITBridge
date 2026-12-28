@@ -107,7 +107,7 @@ export class InvoiceController {
         summary: 'Fișa de emitere a lunii: fiecare familie, fiecare copil, numărul de ședințe citit din cataloage',
         description:
             'Luna de predare — săptămânile a căror luni cade în ea. Numărul per copil e numărat din cataloage (E15/S9), nu tastat, și vine cu desfacerea lui; deasupra stau ședințele lunii fără catalog. ' +
-            '`alreadyInvoiced` marchează familiile care au deja factură pe luna asta, ca ecranul să poată fi rulat de mai multe ori.',
+            'O lună care nu s-a terminat vine estimată din orar (`estimated`). `alreadyInvoiced` marchează familiile care au deja factură pe luna asta, ca ecranul să poată fi rulat de mai multe ori.',
     })
     @ApiResponse({ status: 200, description: 'The month, its range, the unmarked sessions and one row per family enrolled in it' })
     async worksheet(@Query('monthIssued') monthIssued: string) {
@@ -117,7 +117,7 @@ export class InvoiceController {
             // As a list, like the ValidationPipe's: the filter turns it into `details`, which a screen shows.
             throw new BadRequestException({ message: ['Luna se scrie AAAA-LL, de exemplu 2026-09'], error: 'VALIDATION_FAILED' });
         }
-        return this.invoiceService.getWorksheet(monthIssued);
+        return this.invoiceService.getWorksheet(monthIssued, { estimate: true });
     }
 
     /** The billing months that have invoices, oldest first. Declared above `/:id`, like the rest. */
