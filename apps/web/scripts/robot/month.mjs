@@ -528,7 +528,7 @@ export async function liveTheMonth(browser, { device, stack, out }) {
       check(
         "Ecranul spune că sumele nu sunt încă o factură",
         1,
-        await page.getByText(/^(Luna nu s-a terminat încă|Estimare, nu factură)$/).count()
+        await page.getByText("Estimare, nu factură", { exact: true }).count()
       );
       check(
         "Niciun buton de emitere nu se poate apăsa",
@@ -632,15 +632,10 @@ export async function liveTheMonth(browser, { device, stack, out }) {
 
     await step("Ciornele se șterg, ca luna să se emită de-adevăratelea", async () => {
       await open("/admin/invoices/2027-01");
-      let presses = 0;
-      for (const family of BILLED) {
-        await button(`Șterge factura familiei ${parentOf(family)}`).click();
-        await button("Șterge factura").click();
-        await invoiceCard(family).waitFor({ state: "detached" });
-        presses += 2;
-      }
+      await button("Șterge ciornele lunii").click();
+      await button("Șterge ciornele").click();
+      await page.getByText("Nu sunt facturi pentru această lună.").waitFor();
       await settled(page);
-      current.note = `${presses} apăsări pentru ${BILLED.length} familii`;
       check(
         "Nu mai e nicio factură pe ianuarie",
         1,

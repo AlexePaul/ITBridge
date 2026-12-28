@@ -64,11 +64,11 @@ export function reportPage(runs, { out, on }) {
         .join("")}
     </table></div>`;
 
-  const step = ({ title, checks: made, picture, note }, at) => `
+  const step = ({ title, checks: made, picture }, at) => `
     <figure>
       ${picture ? `<img loading="lazy" alt="" src="data:image/jpeg;base64,${readFileSync(join(out, picture)).toString("base64")}">` : ""}
       <figcaption>
-        <strong>${at + 1}. ${escape(title)}</strong>${note ? ` <small>${escape(note)}</small>` : ""}
+        <strong>${at + 1}. ${escape(title)}</strong>
         <ul>${made
           .map(({ what, expected, actual, ok }) =>
             ok
