@@ -3019,6 +3019,11 @@ deploy-ul și lasă versiunea veche să servească, ca verificarea lui `dist/mai
 `/srv/itbridge/` pe instanță. Dacă le cauți aici și nu le găsești, acolo sunt. Backup-ul e un
 `pg_dump` zilnic la 03:15 către S3.
 
+**Că backup-ul se restaurează o verifică `scripts/check-backup.sh`, în fiecare dimineață**, prin
+workflow-ul „Backup check": ia cel mai nou dump din S3, îl restaurează într-o bază temporară, o compară
+cu producția și o șterge, iar la eșec deschide un issue. GitHub rulează un `schedule` numai de pe
+`release/prod`. Scriptul nu tipărește nimic despre date: logurile sunt publice.
+
 `docker-compose.yml` conține Postgres și MinIO — infrastructura, și numai ea. Aplicația rulează
 direct pe Node, local și în producție. Nu adăuga servicii de aplicație acolo.
 
