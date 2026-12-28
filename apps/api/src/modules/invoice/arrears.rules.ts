@@ -19,10 +19,17 @@ export const PAYMENT_TERM_DAYS = 7;
  * arrears list and every invoice the API hands out, the portal's "de plătit" among them, read it
  * from here, so no two screens can disagree about one invoice. Rounded to the ban: `350 - 100.1`
  * is not a figure anybody owes.
+ *
+ * Less than a leu left after a payment is nothing left: 262 lei sent for 262,50 is a paid invoice, not
+ * a reminder about fifty bani.
  */
 export function outstandingOf(amount: number, paid: number): number {
-    return Math.max(0, Math.round((amount - paid) * 100) / 100);
+    const rest = Math.max(0, Math.round((amount - paid) * 100) / 100);
+    return paid > 0 && rest < ROUNDING_LEI ? 0 : rest;
 }
+
+/** How far apart a payment and what is owed may be and still be the same sum. */
+export const ROUNDING_LEI = 1;
 
 /**
  * Whether what is left of an invoice is already on its way — E16/S6.
@@ -32,10 +39,11 @@ export function outstandingOf(amount: number, paid: number): number {
  * it. But once it covers the rest, the reminders say nothing: the family has paid and the school
  * has recorded that it knows, and "your invoice is overdue" to them is the complaint E16/S8 names —
  * a reminder to a family who paid yesterday. A transfer that never arrives is marked failed, and
- * the reminders pick up where they would have been. Compared in bani.
+ * the reminders pick up where they would have been. Compared in bani, and less
+ * than a leu short is the whole: the rest `outstandingOf` would forgive.
  */
 export function restIsAnnounced(outstanding: number, announced: number): boolean {
-    return announced > 0 && Math.round(announced * 100) >= Math.round(outstanding * 100);
+    return announced > 0 && outstandingOf(outstanding, announced) === 0;
 }
 
 /** The last day a family can pay without being late. Inclusive. */

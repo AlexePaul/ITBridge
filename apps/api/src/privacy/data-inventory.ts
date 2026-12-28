@@ -1122,7 +1122,7 @@ export const DATA_INVENTORY: Record<string, EntityInventory> = {
                 basis: 'contract',
                 retention: 'account',
                 readableBy: ['admin'],
-                note: 'Scrise de plătitor, deci pot conține orice nume, al copilului inclusiv. La ștergerea familiei (E07 S4) se înlocuiesc cu „Șters la cererea familiei" pe liniile devenite plățile ei; cifrele, ziua și referința băncii rămân, cu plata. Evidența contabilă e extrasul băncii, nu copia asta.',
+                note: 'Scrise de plătitor, deci pot conține orice nume, al copilului inclusiv. La ștergerea familiei (E07 S4) se înlocuiesc cu „Șters la cererea familiei" pe liniile devenite plățile ei și pe celelalte venite din conturile doar ale ei; cifrele, ziua și referința băncii rămân, cu plata. Evidența contabilă e extrasul băncii, nu copia asta.',
             },
             counterparty: {
                 personal: true,
@@ -1134,6 +1134,16 @@ export const DATA_INVENTORY: Record<string, EntityInventory> = {
                 readableBy: ['admin'],
                 note: 'Adesea părintele, uneori un bunic sau o firmă. Golit la ștergerea familiei, ca detaliile. O linie nepotrivită nu se leagă de nicio familie, deci `linkedVia` n-o găsește pornind de la familie — rămâne cât extrasul din care a venit.',
             },
+            payerIban: {
+                personal: true,
+                about: 'parent',
+                category: 'financial',
+                purpose: 'Contul din care a venit transferul, ca următoarea plată din el să fie recunoscută singură.',
+                basis: 'contract',
+                retention: 'account',
+                readableBy: ['admin'],
+                note: 'Contul e al familiei cât există o linie din el devenită plata ei. Golit la ștergerea familiei, deci odată cu el pleacă și recunoașterea.',
+            },
             bankReference: {
                 personal: true,
                 about: 'parent',
@@ -1143,7 +1153,14 @@ export const DATA_INVENTORY: Record<string, EntityInventory> = {
                 retention: 'accounting',
                 readableBy: ['admin'],
             },
+            matchedAt: {
+                personal: false,
+                why: 'state',
+                note: 'Când a devenit plată. Rămâne și după o plată anulată, ca linia să nu se mai înregistreze singură.',
+            },
+            automatic: { personal: false, why: 'state', note: 'Înregistrată la import, fără nicio apăsare: cont cunoscut și suma datorată.' },
             ignoredAt: { personal: false, why: 'state', note: 'Pusă deoparte: nu e o familie care plătește o factură.' },
+            ignoredReason: { personal: false, why: 'state', note: 'De ce: linia, contul întreg, sau o plată mai veche decât prima factură din platformă.' },
             importedAt: { personal: false, why: 'row-timestamp' },
         },
     },
@@ -1945,6 +1962,7 @@ export const DATA_INVENTORY: Record<string, EntityInventory> = {
             autoSince: { personal: false, why: 'config' },
             autoPreviewMonth: { personal: false, why: 'state' },
             autoPreviewDay: { personal: false, why: 'state' },
+            statementThrough: { personal: false, why: 'state', note: 'Până în ce zi ajung extrasele încărcate.' },
         },
     },
 

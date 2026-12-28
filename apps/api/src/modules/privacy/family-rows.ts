@@ -1,4 +1,4 @@
-import { Raw, type FindOperator, type FindOptionsWhere } from 'typeorm';
+import { Raw, type EntityManager, type FindOperator, type FindOptionsWhere } from 'typeorm';
 import { sameAddress } from 'src/common/same-address';
 import type { Lead } from 'src/entities/lead.entity';
 import type { OutboxMessage } from 'src/entities/outbox-message.entity';
@@ -117,4 +117,23 @@ export function messagesOfFamily(family: FamilyIdentity): FindOptionsWhere<Outbo
 export function claimsLead(family: FamilyIdentity, lead: Pick<Lead, 'parentEmail' | 'parentPhone'>): boolean {
     const { email, phone } = vouchedAddresses(family);
     return Boolean((email && lead.parentEmail && sameAddress(email, lead.parentEmail)) || (phone && phone === lead.parentPhone));
+}
+
+/**
+ * The bank accounts that pay for this family and for no other — E16/S8. A statement line that never
+ * became a payment has no link to anybody, but one from an account like these is the family's all the
+ * same: their name and their child's stand in it. An account that paid for two families is left alone.
+ */
+export async function accountsOnlyOfFamily(manager: EntityManager, profileId: number): Promise<string[]> {
+    const rows = await manager.query<{ iban: string }[]>(
+        `SELECT l."payerIban" AS iban
+           FROM bank_statement_lines l
+           JOIN payments p ON p.id = l.payment_id
+           JOIN invoices i ON i.id = p.invoice_id
+          WHERE l."payerIban" IS NOT NULL AND p.status IN ('succeeded', 'initiated')
+          GROUP BY l."payerIban"
+         HAVING bool_and(i.parent_id = $1)`,
+        [profileId],
+    );
+    return rows.map((row) => row.iban);
 }
