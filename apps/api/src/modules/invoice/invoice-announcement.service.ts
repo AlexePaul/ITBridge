@@ -12,7 +12,7 @@ import { dueDateFor, outstandingOf } from './arrears.rules';
 import { formatLeiRo, romanianDay, romanianMonth } from './money-words';
 import { paymentReference } from './payment-reference';
 import { paymentInstructions, transferDetails } from './school-identity';
-import { moneyContact } from 'src/modules/mail/money-contact';
+import { familyContact } from 'src/modules/mail/family-contact';
 import { familyAccount, familyLink } from 'src/modules/mail/portal-line';
 import { PaymentStatus } from 'src/enum/payment-status.enum';
 
@@ -67,7 +67,7 @@ export class InvoiceAnnouncementService {
         const reference = paymentReference(invoice, smartBillMode());
 
         const account = await familyAccount(reader, invoice.parent.id);
-        const contact = moneyContact(invoice.parent);
+        const contact = familyContact(invoice.parent);
         const mail = await this.mailTemplates.render('invoice-issued', {
             firstName: contact.firstName,
             month: romanianMonth(invoice.monthIssued),

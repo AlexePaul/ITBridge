@@ -23,6 +23,8 @@ export function setIssuingClock(clock: () => Date): void {
  */
 let firstMonth = FIRST_PLATFORM_MONTH;
 
+export const firstPlatformMonth = (): string => firstMonth;
+
 export const predatesPlatform = (month: string): boolean => month < firstMonth;
 
 export function setFirstPlatformMonth(month: string): void {

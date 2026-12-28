@@ -31,7 +31,7 @@ export interface ProfileSummary {
     secondPhone?: string | null;
     secondEmail?: string | null;
     secondRelation?: ParentRelation | null;
-    /** The second parent gets the messages about invoices; the main one stays the name on them. */
+    /** The second parent gets the school's messages; the main one stays the name on them. */
     messagesToSecond?: boolean;
     /**
      * Whether the family agreed to hear from the school beyond their own business — E17/S4.

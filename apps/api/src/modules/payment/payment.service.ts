@@ -26,7 +26,7 @@ import { schoolDay } from 'src/common/school-clock';
 import { daysOverdue } from 'src/modules/invoice/arrears.rules';
 import { paymentForParent } from './payment-for-parent';
 import { issuingNow } from 'src/modules/invoice/issuing-clock';
-import { moneyContact } from 'src/modules/mail/money-contact';
+import { familyContact } from 'src/modules/mail/family-contact';
 import { familyAccount, familyLink } from 'src/modules/mail/portal-line';
 
 /**
@@ -241,7 +241,7 @@ export class PaymentService {
      */
     private async sendReceipt(invoice: Invoice, payment: Payment, balance: InvoiceBalance, manager: EntityManager): Promise<void> {
         const parent = invoice.parent;
-        const contact = parent ? moneyContact(parent) : null;
+        const contact = parent ? familyContact(parent) : null;
         const firstName = contact?.firstName ?? '';
 
         const account = await familyAccount(manager, parent?.id);

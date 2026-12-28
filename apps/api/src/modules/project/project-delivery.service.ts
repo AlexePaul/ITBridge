@@ -1,3 +1,4 @@
+import { familyContact } from 'src/modules/mail/family-contact';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
@@ -110,7 +111,7 @@ export class ProjectDeliveryService {
             const recipient: SendReportRecipient = {
                 parentId: parent.id,
                 parentName: `${parent.firstName} ${parent.lastName}`.trim(),
-                email: parent.email ?? null,
+                email: familyContact(parent).email,
                 projectIds: group.map((project) => project.id),
             };
 
@@ -122,7 +123,7 @@ export class ProjectDeliveryService {
                 // which now exists, so this writes to both.
                 report.undeliverable.push({ ...recipient, reason: refusal });
                 await this.outbox.queueOrRecord(
-                    { email: parent.email, confirmed: refusal !== 'email_unconfirmed' },
+                    { email: recipient.email, confirmed: refusal !== 'email_unconfirmed' },
                     {
                         subject: `Proiectele lui ${group[0].child.firstName}`,
                         bodyText: `Nu am putut trimite ${group.length} document(e) către ${recipient.parentName}.`,
@@ -132,7 +133,7 @@ export class ProjectDeliveryService {
                 continue;
             }
 
-            await this.queueFor(parent.email as string, group);
+            await this.queueFor(recipient.email as string, group);
             report.queued.push(recipient);
         }
 
@@ -256,7 +257,7 @@ export class ProjectDeliveryService {
  */
 function undeliverableReason(project: Project): 'no_email' | 'email_unconfirmed' | undefined {
     const parent = project.child.parent;
-    if (!parent.email) return 'no_email';
+    if (!familyContact(parent).email) return 'no_email';
     if (parent.user && !parent.user.emailConfirmedAt) return 'email_unconfirmed';
     return undefined;
 }

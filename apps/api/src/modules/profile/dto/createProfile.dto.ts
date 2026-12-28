@@ -117,7 +117,7 @@ export class CreateProfileDto {
     @IsIn(PARENT_RELATIONS, { message: 'Alege mama, tata sau altcineva' })
     secondRelation?: ParentRelation | null;
 
-    @ApiProperty({ required: false, description: 'The second parent gets the messages about invoices' })
+    @ApiProperty({ required: false, description: 'The second parent gets the school’s messages' })
     @IsOptional()
     @IsBoolean()
     messagesToSecond?: boolean;

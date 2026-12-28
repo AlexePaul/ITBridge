@@ -1,4 +1,4 @@
-import { moneyContact } from 'src/modules/mail/money-contact';
+import { familyContact } from 'src/modules/mail/family-contact';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository, Not, LessThanOrEqual } from 'typeorm';
@@ -13,7 +13,7 @@ export interface ArrearsRow {
     invoiceId: number;
     parentId: number;
     parentName: string;
-    /** Who hears about the money, by first name; `email` and `phone` are theirs (`moneyContact`). */
+    /** Who hears about the money, by first name; `email` and `phone` are theirs (`familyContact`). */
     contactName: string;
     email: string | null;
     phone: string | null;
@@ -119,7 +119,7 @@ export class ArrearsService {
                 .map((invoice) => {
                     const { paid, announced } = receivedByInvoice.get(invoice.id) ?? NOTHING_RECEIVED;
                     const overdue = daysOverdue(invoice.dateIssued, today);
-                    const contact = moneyContact(invoice.parent);
+                    const contact = familyContact(invoice.parent);
                     return {
                         invoiceId: invoice.id,
                         parentId: invoice.parent.id,

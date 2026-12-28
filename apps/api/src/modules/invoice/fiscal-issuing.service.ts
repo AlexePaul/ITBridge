@@ -3,11 +3,13 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, LessThanOrEqual, MoreThan, Repository } from 'typeorm';
 import { Invoice, InvoiceFiscalStatus } from 'src/entities/invoice.entity';
 import { Discount } from 'src/entities/discount.entity';
+import { firstPlatformMonth } from './issuing-clock';
 import { SmartBillService } from 'src/modules/smartbill/smartbill.service';
 import {
     mayIssueFiscalDocuments,
     missingSmartBillSettings,
     smartBillConfig,
+    smartBillMode,
     type SmartBillConfig,
     type SmartBillMode,
 } from 'src/modules/smartbill/smartbill.config';
@@ -259,6 +261,9 @@ export class FiscalIssuingService {
                 .setOnLocked('skip_locked')
                 .andWhere('invoice.fiscalStatus = :status', { status: InvoiceFiscalStatus.PENDING })
                 .andWhere('invoice.fiscalNextAttemptAt <= :now', { now })
+                // A test invoice, or anything left over from drafts: those months were issued by hand,
+                // so sent for real one would be a second fiscal invoice for the same classes.
+                .andWhere('(:live = false OR invoice.monthIssued >= :first)', { live: smartBillMode() === 'live', first: firstPlatformMonth() })
                 .orderBy('invoice.fiscalNextAttemptAt', 'ASC')
                 .addOrderBy('invoice.id', 'ASC')
                 .limit(1)

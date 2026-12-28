@@ -2,8 +2,8 @@
   <section v-if="available" class="space-y-3 py-6">
     <h2 class="font-semibold">Factură de probă</h2>
     <p class="text-muted">
-      Ca să vezi drumul unei facturi pe o familie de test. În SmartBill ajunge cel mult o ciornă,
-      niciodată o factură fiscală. Apare la decembrie 2026, de unde o și ștergi.
+      Doar pe o familie de test: primește emailul facturii, ca una adevărată. În SmartBill ajunge
+      cel mult o ciornă. Apare la decembrie 2026, de unde o și ștergi.
     </p>
     <div class="flex flex-wrap items-end gap-3">
       <UFormField name="testAmount" label="Suma, în lei">
@@ -16,10 +16,30 @@
           class="w-40"
         />
       </UFormField>
-      <UButton variant="subtle" class="min-h-11" :loading="busy" :disabled="!amount" @click="issue">
+      <UButton
+        variant="subtle"
+        class="min-h-11"
+        :loading="busy"
+        :disabled="!amount"
+        @click="confirmOpen = true"
+      >
         Emite factura de probă
       </UButton>
     </div>
+    <AdminConfirmModal
+      v-model:open="confirmOpen"
+      title="Emiți o factură de probă?"
+      confirm-label="Emite proba"
+      :loading="busy"
+      @confirm="issue"
+    >
+      <template #body>
+        <p>
+          Familia primește emailul facturii și apare la De încasat până o ștergi. Continuă doar dacă
+          e familia ta de test.
+        </p>
+      </template>
+    </AdminConfirmModal>
   </section>
 </template>
 
@@ -36,6 +56,7 @@ const { success, error } = useNotifications();
 const available = ref(false);
 const amount = ref(87.5);
 const busy = ref(false);
+const confirmOpen = ref(false);
 
 onMounted(async () => {
   try {
@@ -55,6 +76,7 @@ const issue = async () => {
   } catch (err: unknown) {
     error(apiErrorMessage(err, "Nu am putut emite factura de probă."));
   } finally {
+    confirmOpen.value = false;
     busy.value = false;
   }
 };

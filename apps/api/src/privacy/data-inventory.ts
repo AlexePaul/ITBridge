@@ -270,7 +270,7 @@ export const DATA_INVENTORY: Record<string, EntityInventory> = {
                 personal: true,
                 about: 'parent',
                 category: 'contact',
-                purpose: 'Care dintre părinți primește mesajele despre facturi.',
+                purpose: 'Care dintre părinți primește mesajele școlii.',
                 basis: 'contract',
                 retention: 'account',
                 readableBy: ['admin', 'parent'],

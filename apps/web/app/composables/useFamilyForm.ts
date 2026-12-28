@@ -72,7 +72,7 @@ export const secondParentSchema = z
 export type Which = "main" | "second";
 
 /**
- * Whose name the invoice is on, and who gets the messages about it. Usually the same parent; a
+ * Whose name the invoice is on, and who the school writes to. Usually the same parent; a
  * family where the father is invoiced and the mother reads the messages picks one of each.
  */
 export interface Receivers {
@@ -190,7 +190,7 @@ export function familyContacts(profile: Profile): FamilyContact[] {
       label: profile.secondRelation ? RELATION_LABELS[profile.secondRelation] : "Celălalt părinte",
       phone: profile.secondPhone || null,
       email: profile.secondEmail || null,
-      receives: toSecond ? "Primește mesajele despre facturi" : null,
+      receives: toSecond ? "Primește mesajele" : null,
     });
   }
   return contacts;

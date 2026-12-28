@@ -21,7 +21,7 @@ export interface FamilyExport {
             telefon: string | null;
             email: string | null;
             relatie: string | null;
-            primesteMesajeleDesprePlati: boolean;
+            primesteMesajele: boolean;
         } | null;
         acceptaComunicariComerciale: boolean;
         retrasaLa: string | null;

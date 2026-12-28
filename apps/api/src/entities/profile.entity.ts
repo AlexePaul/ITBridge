@@ -92,7 +92,7 @@ export class Profile {
 
     /**
      * The invoice is written to one parent and sent to the other: `true` when the second parent is
-     * the one who gets the messages about the family's money. Read through `moneyContact`.
+     * the one the school writes to. Read through `familyContact`.
      */
     @Column({ type: 'boolean', default: false })
     messagesToSecond: boolean;

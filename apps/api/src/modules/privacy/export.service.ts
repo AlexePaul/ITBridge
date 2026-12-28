@@ -219,7 +219,7 @@ export class ExportService {
                               telefon: profile.secondPhone ?? null,
                               email: profile.secondEmail ?? null,
                               relatie: profile.secondRelation ?? null,
-                              primesteMesajeleDesprePlati: profile.messagesToSecond,
+                              primesteMesajele: profile.messagesToSecond,
                           }
                         : null,
                 acceptaComunicariComerciale: profile.marketingOptIn,

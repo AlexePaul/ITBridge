@@ -189,6 +189,8 @@ export class ProfileService {
         if (userRole !== Role.ADMIN && profile.user?.id !== userId) {
             throw new UnauthorizedException('You do not have permission to update this profile');
         }
+        // The office's choice: nobody proves the second address, so a parent does not point mail at it.
+        if (userRole !== Role.ADMIN) delete updateProfileDto.messagesToSecond;
 
         if (updateProfileDto.email && (await this.emailTakenByAnother(updateProfileDto.email, profileId))) {
             throw new ConflictException({ message: 'Email is already in use', error: 'PROFILE_EMAIL_TAKEN' });
