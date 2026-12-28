@@ -1,6 +1,6 @@
 import type { Invoice } from 'src/entities/invoice.entity';
 import type { SmartBillMode } from 'src/modules/smartbill/smartbill.config';
-import { servesLocalPdf } from './fiscal-issuing.rules';
+import { isRehearsal, servesLocalPdf } from './fiscal-issuing.rules';
 
 /**
  * What a family writes in a bank transfer's details for an invoice — and what the statement import
@@ -55,7 +55,10 @@ export function isPlatformReference(reference: PaymentReference): boolean {
     return reference.marker === PLATFORM_MARKER;
 }
 
-/** An invoice as the portal reads it: with the words to write on a transfer, or `null` while there are none yet. */
-export function withPaymentReference<T extends ReferencedInvoice>(invoice: T, mode: SmartBillMode): T & { paymentReference: string | null } {
-    return { ...invoice, paymentReference: paymentReference(invoice, mode)?.text ?? null };
+/** An invoice as the office lists it: with the words to write on a transfer, or `null` while there is nothing to send the family. */
+export function withPaymentReference<T extends ReferencedInvoice & Pick<Invoice, 'monthIssued'>>(
+    invoice: T,
+    mode: SmartBillMode,
+): T & { paymentReference: string | null } {
+    return { ...invoice, paymentReference: isRehearsal(invoice, mode) ? null : (paymentReference(invoice, mode)?.text ?? null) };
 }

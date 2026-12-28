@@ -17,6 +17,7 @@ import { MailTemplateService } from 'src/modules/mail/mail-template.service';
 import { officeAddress } from 'src/modules/mail/office-address';
 import { formatLeiRo, romanianDay, romanianMonth } from 'src/modules/invoice/money-words';
 import { parseIsoDate, toIsoDate } from 'src/modules/class-session/class-session.dates';
+import { isRehearsal } from 'src/modules/invoice/fiscal-issuing.rules';
 import { smartBillMode } from 'src/modules/smartbill/smartbill.config';
 import { owesReceipt, receiptDedupeKey, receiptTemplate } from './payment-receipt.rules';
 import { editTouchesSmartBillRecord, nextPaymentFiscalState, owesSmartBillRecord } from './payment-fiscal.rules';
@@ -230,6 +231,8 @@ export class PaymentService {
      * a contract, and no preference switch may withhold it.
      */
     private async sendReceipt(invoice: Invoice, payment: Payment, balance: InvoiceBalance, manager: EntityManager): Promise<void> {
+        // A month tried out on drafts writes to nobody, about its payments either.
+        if (isRehearsal(invoice, smartBillMode())) return;
         const parent = invoice.parent;
         const contact = parent ? familyContact(parent) : null;
         const firstName = contact?.firstName ?? '';

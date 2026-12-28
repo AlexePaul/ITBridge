@@ -35,19 +35,23 @@ describe('what happens to a month this morning', () => {
     const month = '2026-12';
 
     it('waits while a register is missing, even if it was announced', () => {
-        expect(stepFor({ month, unmarked: 1, previewMonth: month, previewDay: '2027-01-04', today: '2027-01-05' })).toBe('hold');
+        expect(stepFor({ month, unmarked: 1, drafts: 0, previewMonth: month, previewDay: '2027-01-04', today: '2027-01-05' })).toBe('hold');
+    });
+
+    it('waits while the rehearsal’s drafts still stand in it, whatever was announced', () => {
+        expect(stepFor({ month, unmarked: 0, drafts: 2, previewMonth: month, previewDay: '2027-01-04', today: '2027-01-05' })).toBe('hold');
     });
 
     it('is announced first, and never issued the same day', () => {
-        expect(stepFor({ month, unmarked: 0, previewMonth: null, previewDay: null, today: '2027-01-04' })).toBe('announce');
-        expect(stepFor({ month, unmarked: 0, previewMonth: month, previewDay: '2027-01-04', today: '2027-01-04' })).toBe('announce');
+        expect(stepFor({ month, unmarked: 0, drafts: 0, previewMonth: null, previewDay: null, today: '2027-01-04' })).toBe('announce');
+        expect(stepFor({ month, unmarked: 0, drafts: 0, previewMonth: month, previewDay: '2027-01-04', today: '2027-01-04' })).toBe('announce');
     });
 
     it('is issued the morning after', () => {
-        expect(stepFor({ month, unmarked: 0, previewMonth: month, previewDay: '2027-01-04', today: '2027-01-05' })).toBe('issue');
+        expect(stepFor({ month, unmarked: 0, drafts: 0, previewMonth: month, previewDay: '2027-01-04', today: '2027-01-05' })).toBe('issue');
     });
 
     it('is announced on its own, not on another month’s announcement', () => {
-        expect(stepFor({ month, unmarked: 0, previewMonth: '2026-11', previewDay: '2026-12-01', today: '2027-01-05' })).toBe('announce');
+        expect(stepFor({ month, unmarked: 0, drafts: 0, previewMonth: '2026-11', previewDay: '2026-12-01', today: '2027-01-05' })).toBe('announce');
     });
 });

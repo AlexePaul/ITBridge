@@ -539,7 +539,8 @@ Andrei și Maria sunt facturați **patru**: cele două ale grupei, plus cele dou
 copil care ar fi prins o singură oră din vacanță ar avea trei — bifa se numără **pe ședință**, nu
 pe vacanță.
 
-**Luna facturată începe luni, nu pe 1.** O săptămână aparține lunii în care cade **lunea ei**,
+**Luna facturată începe luni, nu pe 1.** Hotărât de școală pe 28 decembrie 2026, deși contractul spune
+„lună calendaristică". O săptămână aparține lunii în care cade **lunea ei**,
 întreagă: săptămâna care se deschide luni, 31 august, e o săptămână de august, iar vinerea ei — 4
 septembrie — se facturează tot la august. Regula e în `billing-period.rules.ts`, cu inversa ei:
 `teachingMonthOf` spune cărei luni îi aparține o ședință, `teachingMonthRange` dă zilele pe care le
@@ -553,6 +554,11 @@ copil din S4 și fereastra de reprogramare a unei ore din S9 sunt scrise toate �
 aceeași unitate ajungând la bani. Ultima are regula asta drept motiv: o oră de sărbătoare mutată în
 propria săptămână rămâne în aceeași lună facturată, orice ar spune calendarul; mutată peste
 săptămână, ar schimba luna în care se plătește.
+
+**Până se termină luna, fișa e o estimare din orar** (28 decembrie 2026): `getWorksheet` cu `estimate`
+adaugă orele fără prezență, fără cele de vacanță, ca prețul, frații și reducerile să se poată verifica
+din timp. Merge cât e scris orarul, opt săptămâni. Emiterea nu o cere niciodată și refuză oricum o lună
+neterminată.
 
 Ce iese din regulă, și e proprietatea pe care se sprijină: **lunile consecutive nu se suprapun și nu
 lasă goluri**, fiindcă fiecare săptămână e revendicată de exact o luni. Primele zile ale unei luni

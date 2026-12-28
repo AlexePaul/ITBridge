@@ -6,7 +6,7 @@ import { toIsoDate } from 'src/modules/class-session/class-session.dates';
 import { smartBillMode } from 'src/modules/smartbill/smartbill.config';
 import { dueDateFor } from './arrears.rules';
 import { ArrearsService } from './arrears.service';
-import { isTestDocument } from './fiscal-issuing.rules';
+import { isLeftoverDraft, isTestDocument } from './fiscal-issuing.rules';
 import { InvoiceService } from './invoice.service';
 import { paymentReference } from './payment-reference';
 import { transferDetails, type TransferDetails } from './school-identity';
@@ -68,7 +68,8 @@ export class PublicInvoiceService {
             where: { publicId, status: Not(InvoiceStatus.WAIVED), parent: { erasedAt: IsNull() } },
             relations: { parent: true },
         });
-        if (!invoice) throw new NotFoundException({ message: 'No invoice at this address', error: 'PUBLIC_INVOICE_NOT_FOUND' });
+        if (!invoice || isLeftoverDraft(invoice.fiscalStatus, smartBillMode()))
+            throw new NotFoundException({ message: 'No invoice at this address', error: 'PUBLIC_INVOICE_NOT_FOUND' });
         return invoice;
     }
 }

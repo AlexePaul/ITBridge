@@ -39,6 +39,8 @@ export interface AutoInvoicingStatus {
     families: number;
     total: number;
     unmarked: { sessionId: number; groupName: string; date: string; startTime: string }[];
+    /** Families whose month is only a draft from the rehearsal: nothing leaves until those are deleted. */
+    drafts: number;
 }
 
 interface Outstanding {
@@ -48,6 +50,7 @@ interface Outstanding {
     families: number;
     total: number;
     unmarked: AutoInvoicingStatus['unmarked'];
+    drafts: number;
 }
 
 /**
@@ -86,6 +89,7 @@ export class AutoInvoicingService {
             const step = stepFor({
                 month,
                 unmarked: found.unmarked.length,
+                drafts: found.drafts,
                 previewMonth: settings.autoPreviewMonth,
                 previewDay: settings.autoPreviewDay,
                 today,
@@ -98,7 +102,7 @@ export class AutoInvoicingService {
         }
 
         const month = notBeforePlatform(nextMonth(lastTaughtMonth(today)));
-        const soFar = (await this.outstanding(month)) ?? { month, families: 0, total: 0, unusual: [], unmarked: [] };
+        const soFar = (await this.outstanding(month)) ?? { month, families: 0, total: 0, unusual: [], unmarked: [], drafts: 0 };
         const unmarked = soFar.unmarked.filter((session) => session.date < today);
         return { ...base, ...soFar, unmarked, state: 'teaching', issuesOn: earliestIssueDay(month) };
     }
@@ -156,6 +160,7 @@ export class AutoInvoicingService {
             const step = stepFor({
                 month,
                 unmarked: found.unmarked.length,
+                drafts: found.drafts,
                 previewMonth: settings.autoPreviewMonth,
                 previewDay: settings.autoPreviewDay,
                 today,
@@ -184,9 +189,12 @@ export class AutoInvoicingService {
         this.logger.log(`Issued ${issued.length} invoice(s) for ${found.month} without a press.`);
         if (issued.length === 0) return;
         const total = issued.reduce((sum, invoice) => sum + Number(invoice.amount), 0);
+        const month = romanianMonth(found.month);
+        const sum = `${countOf(issued.length, 'factură', 'facturi')}, ${formatLeiRo(total)}`;
+        const rehearsal = smartBillMode() === 'draft';
         await this.push.notifyOffice({
-            title: `Facturile pe ${romanianMonth(found.month)} au plecat`,
-            body: `${countOf(issued.length, 'factură', 'facturi')}, ${formatLeiRo(total)}. Apasă ca să le trimiți pe WhatsApp.`,
+            title: rehearsal ? `Ciornele pe ${month} sunt gata` : `Facturile pe ${month} au plecat`,
+            body: rehearsal ? `${sum}. Familiile nu au primit nimic. Apasă ca să le verifici.` : `${sum}. Apasă ca să le trimiți pe WhatsApp.`,
             url: `/admin/invoices/${found.month}`,
             tag: `auto-invoicing:${found.month}`,
         });
@@ -235,6 +243,21 @@ export class AutoInvoicingService {
 
     private async announceHeld(found: Outstanding): Promise<void> {
         const month = romanianMonth(found.month);
+        if (found.drafts > 0) {
+            await this.push.notifyOffice({
+                title: `Facturile pe ${month} așteaptă`,
+                body: `Luna are încă ${countOf(found.drafts, 'ciornă', 'ciorne')} de la probă. Apasă ca să le ștergi.`,
+                url: `/admin/invoices/${found.month}`,
+                tag: `auto-invoicing:${found.month}`,
+            });
+            await this.outbox.queue({
+                to: this.recipient,
+                subject: `Facturile pe ${month} așteaptă`,
+                bodyText: `Luna are încă ${countOf(found.drafts, 'ciornă', 'ciorne')} de la probă. Le ștergi din Facturi, luna ${month}, „Șterge ciornele lunii". După aceea facturile pleacă singure.`,
+                dedupeKey: `auto-invoicing:drafts:${found.month}`,
+            });
+            return;
+        }
         const missing = countOf(found.unmarked.length, 'oră fără prezență', 'ore fără prezență');
         const first = found.unmarked[0];
         // One mail per month: the daily reminder already lists the registers. The phone hears daily.
@@ -265,10 +288,12 @@ export class AutoInvoicingService {
     /** What a taught month still has to issue; `null` when every family has its row. */
     private async outstanding(month: string): Promise<Outstanding | null> {
         const worksheet = await this.invoices.getWorksheet(month);
-        const families = worksheet.families.filter((family) => !family.alreadyInvoiced);
+        const drafts = worksheet.families.filter((family) => family.draft).length;
+        const families = worksheet.families.filter((family) => !family.alreadyInvoiced || family.draft);
         if (families.length === 0) return null;
         return {
             month,
+            drafts,
             families: families.length,
             unusual: families.filter((family) => family.lastCustom && family.customAmount === null).map((family) => family.parentName),
             total: families.reduce((sum, family) => sum + family.amount, 0),

@@ -115,6 +115,8 @@ export interface InvoiceWorksheetRow {
      * was issued — the screen shows both, since only one of them is on the invoice.
      */
     invoicedAmount: number | null;
+    /** That invoice is a draft from before SmartBill issued for real: not issued, and in the way until deleted. */
+    draft: boolean;
     /** What the family will be billed, after this month's discounts — the same number the server writes. */
     amount: number;
     /** The sum set by hand for this family and month, in place of `calculatedAmount`; `null` when nobody did. */
@@ -177,6 +179,8 @@ export interface InvoiceWorksheetLine {
     present: boolean | null;
     /** False only for a vacation session the child was not marked present at. */
     counted: boolean;
+    /** On the timetable, with no register yet: only on an `estimated` worksheet. */
+    planned: boolean;
 }
 
 /** A session of the month with no register — the money not being asked for. */
@@ -207,6 +211,11 @@ export interface InvoiceWorksheet {
     issuable: boolean;
     /** From before the platform billed: that month's invoices were issued by hand in SmartBill. */
     issuedElsewhere: boolean;
+    /**
+     * The hours and sums also count the classes still on the timetable: a month not taught yet, shown
+     * so the office can check it early. What is issued is always read from the registers.
+     */
+    estimated: boolean;
     /** Sessions that have started and have no register. One still ahead is counted in `notYetHeld`. */
     unmarked: InvoiceWorksheetUnmarked[];
     /**
@@ -324,6 +333,8 @@ export interface AutoInvoicingStatus {
     families: number;
     total: number;
     unmarked: { sessionId: number; groupName: string; date: ISODate; startTime: TimeOfDay }[];
+    /** Families whose month is only a leftover draft; `held` until those are deleted. */
+    drafts: number;
 }
 
 /** `GET /public-invoices/:publicId` — one invoice, for whoever holds its link. */

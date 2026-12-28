@@ -31,8 +31,9 @@ export type AnnouncedInvoice = Pick<Invoice, 'id' | 'publicId' | 'amount' | 'mon
  *
  * **When is the moment the invoice exists for the family**, and it depends on who makes the document:
  *
- * - `off` and `draft`: the platform's own invoice is the document, and it exists at issue — the
- *   email is queued in the issuing transaction;
+ * - `off`: the platform's own invoice is the document, and it exists at issue — the email is queued
+ *   in the issuing transaction;
+ * - `draft`: a rehearsal, so nobody is written to; the month's real invoices write later;
  * - `live`: the invoice is SmartBill's, and until it has a number there is nothing to download and no
  *   reference to write on a transfer. The email goes when the number is recorded — by the fiscal
  *   queue, or by a person confirming it after a lost answer.
@@ -54,7 +55,7 @@ export class InvoiceAnnouncementService {
         const reader = manager ?? this.dataSource.manager;
 
         // What is left, not the total — the rule for everything a family reads as "de plătit". At
-        // issue in `off` and `draft` nothing has been paid yet; in `live` the email waits for
+        // issue in `off` nothing has been paid yet; in `live` the email waits for
         // SmartBill's number, and a refusal or a review can hold that for days while the family pays
         // at the office. A month already settled by then says nothing more: its receipt said it.
         const outstanding = outstandingOf(invoice.amount, await this.paidOn(reader, invoice.id));

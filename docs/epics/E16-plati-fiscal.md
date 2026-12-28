@@ -336,6 +336,13 @@ cheie** din bucket, `invoicePdfKey`. Descărcarea din portal, exportul din E07 S
 citesc de acolo fără să știe cine l-a făcut. Dacă preluarea pică, se reîncearcă la prima descărcare.
 În `off` și `draft` rămâne PDF-ul local: o ciornă nu e factură.
 
+**De la ciorne la facturi (28 decembrie 2026).** Prima lună se încearcă pe ciorne, cu familii
+adevărate, apoi se emite de-adevăratelea. Cât SmartBill e pe `draft`, familiile nu primesc nimic: nici
+factura, nici mementouri. „Șterge ciornele lunii", din pagina lunii, le scoate pe toate odată, în afară
+de cele cu plăți, iar luna se emite din nou; sumele și corecturile puse de birou rămân. O ciornă uitată
+după trecerea pe `live` nu ține locul unei facturi: n-are PDF, WhatsApp sau restanță, iar luna așteaptă
+până e ștearsă. Ciornele din SmartBill se șterg acolo, din Facturi emise: API-ul lor cere serie și număr.
+
 **Acceptanța, ținută de `smartbill-issuing.e2e-spec.ts`**, pe bază reală și pe un SmartBill fals
 care vorbește HTTP — fiindcă un `fetch` înlocuit nu poate pierde un răspuns după ce a scris
 factura: răspuns pierdut după emitere → `review`, un singur document; răspuns pierdut înainte →
