@@ -76,6 +76,54 @@ describe("the service worker", () => {
   });
 });
 
+describe("a build file the worker answers", () => {
+  /** Asks the worker for one build file; `fetches` are the network's answers, in order. */
+  const ask = async (fetches: (Response | Error)[], cache: Record<string, unknown>) => {
+    const handlers = new Map<string, (event: Record<string, unknown>) => void>();
+    const self = {
+      location: { origin: "https://app.example" },
+      addEventListener: (name: string, handler: (event: Record<string, unknown>) => void) =>
+        handlers.set(name, handler),
+    };
+    const fetcher = () => {
+      const next = fetches.shift()!;
+      return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
+    };
+    new Function("self", "caches", "fetch", read("public/sw.js"))(
+      self,
+      { open: () => Promise.resolve(cache) },
+      fetcher
+    );
+    let answer: Promise<Response> | undefined;
+    handlers.get("fetch")!({
+      request: { method: "GET", mode: "cors", url: "https://app.example/_nuxt/abc.js" },
+      respondWith: (response: Promise<Response>) => (answer = response),
+      waitUntil: () => {},
+    });
+    return (await answer!).text();
+  };
+  const empty = { match: () => Promise.resolve(undefined), put: () => Promise.resolve() };
+
+  it("is asked for once more when the first request is lost", async () => {
+    expect(await ask([new TypeError("Failed to fetch"), new Response("code")], empty)).toBe("code");
+  });
+
+  it("is asked for once more when the connection is cut halfway through it", async () => {
+    const cut = new Response(new ReadableStream({ start: (c) => c.error(new TypeError("cut")) }));
+    expect(await ask([cut, new Response("code")], empty)).toBe("code");
+  });
+
+  it("reaches the page even when it cannot be kept", async () => {
+    const full = { ...empty, put: () => Promise.reject(new Error("QuotaExceededError")) };
+    expect(await ask([new Response("code")], full)).toBe("code");
+  });
+
+  it("fails when the network really is gone", async () => {
+    const lost = () => new TypeError("Failed to fetch");
+    await expect(ask([lost(), lost()], empty)).rejects.toThrow("Failed to fetch");
+  });
+});
+
 describe("the install button", () => {
   const base = { standalone: false, installed: false, hasPrompt: false, ios: false };
 

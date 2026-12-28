@@ -25,6 +25,7 @@ const ASSET_CACHE = "itbridge-admin-assets";
 const SHELL_KEY = "/admin/__shell";
 const BUILD_KEY = "/admin/__build";
 const SHELL_TIMEOUT_MS = 4000;
+const ASSET_RETRY_MS = 300;
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -74,13 +75,34 @@ const shell = async (event) => {
   return Promise.race([fresh.catch(() => kept), late]);
 };
 
-const asset = async (request) => {
-  const cache = await caches.open(ASSET_CACHE);
-  const kept = await cache.match(request);
+/** The whole file or a failure: a connection cut halfway answers 200 and breaks only while read. */
+const fetchWhole = async (request) => {
+  const response = await fetch(request);
+  if (response.ok) await response.clone().arrayBuffer();
+  return response;
+};
+
+/**
+ * A build file, from the cache or from the network.
+ *
+ * The screen cannot open without it, so nothing optional may stand in its way: a cache that cannot
+ * be read or written is skipped, and a request lost on the way is asked for once more. The page's
+ * own `import()` never retries, so without the second attempt one dropped request is a screen that
+ * does not open.
+ */
+const asset = async (event) => {
+  const { request } = event;
+  const cache = await caches.open(ASSET_CACHE).catch(() => null);
+  const kept = await cache?.match(request).catch(() => undefined);
   if (kept) return kept;
 
-  const response = await fetch(request);
-  if (response.ok) await cache.put(request, response.clone());
+  const response = await fetchWhole(request).catch(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ASSET_RETRY_MS));
+    return fetchWhole(request);
+  });
+  if (cache && response.ok) {
+    event.waitUntil(cache.put(request, response.clone()).catch(() => {}));
+  }
   return response;
 };
 
@@ -92,7 +114,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (isShell(request, url)) event.respondWith(shell(event));
-  else if (isAsset(url)) event.respondWith(asset(request));
+  else if (isAsset(url)) event.respondWith(asset(event));
 });
 
 /*
