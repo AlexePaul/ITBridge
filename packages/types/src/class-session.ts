@@ -147,3 +147,23 @@ export interface RescheduleClassSessionPayload {
     roomId?: number;
     reason: string;
 }
+
+/** One family told about a class, with what to write to it on WhatsApp. */
+export interface ClassAnnouncementFamily {
+    parentId: number;
+    name: string;
+    phone: string | null;
+    /** Whether the same words also left, or are leaving, by email. */
+    emailed: boolean;
+    text: string;
+}
+
+/**
+ * What `GET /class-sessions/:id/announcement` answers: the last thing the school said about a class,
+ * the families without an email first. `key` tells one announcement from the next; `null` when
+ * nothing was ever said.
+ */
+export interface ClassAnnouncement {
+    key: string | null;
+    families: ClassAnnouncementFamily[];
+}

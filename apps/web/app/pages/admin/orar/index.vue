@@ -144,6 +144,16 @@
               @update:model-value="toggleVacation(target)"
             />
           </template>
+          <UButton
+            v-if="wasAnnounced(target)"
+            :to="`/admin/orar/anunta/${target.id}`"
+            color="neutral"
+            variant="outline"
+            icon="i-lucide-message-circle"
+            class="min-h-12"
+          >
+            Anunță pe WhatsApp
+          </UButton>
         </div>
       </template>
     </UModal>
@@ -454,8 +464,16 @@ const reason = ref("");
 const CANCEL_REASON = "Ora nu s-a putut ține";
 const MOVE_REASON = "Schimbare de orar";
 
-/** Not every family left an email, and the ones without hear nothing unless somebody writes to them. */
-const TOLD = "Părinții cu email sunt anunțați. Celorlalți scrie-le pe WhatsApp.";
+/** Called off, moved or put back on: the notes keep one line for each. */
+const wasAnnounced = (session: ClassSessionWithAttendance) =>
+  session.status === SessionStatus.CANCELLED ||
+  /^(Mutată|Recuperată|Reactivată)/m.test(session.notes ?? "");
+
+/** After every change: the group's parents, each with the message written. */
+const tell = async (sessionId: number, done: string) => {
+  success(done);
+  await navigateTo(`/admin/orar/anunta/${sessionId}`);
+};
 const saving = ref(false);
 
 const sheetOpen = ref(false);
@@ -539,9 +557,8 @@ const confirmCancel = async () => {
   saving.value = true;
   try {
     await sessionsApi.cancelSession(target.value.id, { reason: reason.value.trim() });
-    success("Ora a fost anulată", TOLD);
     cancelling.value = false;
-    await load();
+    await tell(target.value.id, "Ora a fost anulată");
   } catch (err: unknown) {
     error("Eroare", apiErrorMessage(err, "Nu s-a putut anula ora"));
   } finally {
@@ -572,9 +589,8 @@ const confirmMove = async () => {
         moveEnd.value && moveEnd.value !== session.endTime.slice(0, 5) ? moveEnd.value : undefined,
       roomId: moveRoomId.value === session.room.id ? undefined : moveRoomId.value,
     });
-    success("Ora a fost mutată", TOLD);
     moving.value = false;
-    await load();
+    await tell(session.id, "Ora a fost mutată");
   } catch (err: unknown) {
     error("Eroare", apiErrorMessage(err, "Nu s-a putut muta ora"));
   } finally {
@@ -587,9 +603,8 @@ const confirmReinstate = async () => {
   saving.value = true;
   try {
     await sessionsApi.reinstateSession(target.value.id);
-    success("Ora se ține din nou", "Familiile grupei au fost anunțate.");
     reinstating.value = false;
-    await load();
+    await tell(target.value.id, "Ora se ține din nou");
   } catch (err: unknown) {
     error("Eroare", apiErrorMessage(err, "Nu s-a putut reactiva ora"));
   } finally {
@@ -695,7 +710,7 @@ const confirmRecover = async () => {
   try {
     // The whole window is sent, hour and room included: the API defaults to the class's own,
     // and a window in another room at the same hour would otherwise land in the old one.
-    await sessionsApi.rescheduleSession({
+    const moved = await sessionsApi.rescheduleSession({
       groupId: recoverGroupId.value,
       date: recoverDate.value,
       targetDate: chosen.date,
@@ -704,9 +719,8 @@ const confirmRecover = async () => {
       roomId: chosen.roomId,
       reason: reason.value.trim(),
     });
-    success("Ora a fost mutată", TOLD);
     recovering.value = false;
-    await load();
+    await tell(moved.id, "Ora a fost mutată");
   } catch (err: unknown) {
     error("Eroare", apiErrorMessage(err, "Nu s-a putut muta ora"));
   } finally {

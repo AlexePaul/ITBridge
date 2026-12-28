@@ -20,6 +20,7 @@ describe('InvoiceAnnouncementService', () => {
 
     const invoice = (fields: Partial<AnnouncedInvoice> = {}): AnnouncedInvoice => ({
         id: 55,
+        publicId: '3f2a9c1d-7b1e-4c58-9a36-0d5e8f1b2c47',
         amount: 350,
         monthIssued: '2026-10',
         dateIssued: new Date(2026, 10, 2),
@@ -105,36 +106,18 @@ describe('InvoiceAnnouncementService', () => {
         expect(queueOrRecord).toHaveBeenCalledWith({ email: 'ana@example.com', confirmed: false }, expect.anything(), undefined);
     });
 
-    /** Terms §14: a suspended family still hears about its invoice, but not with a link to a login it cannot pass. */
-    it('sends a suspended family to the contact page', async () => {
-        accountLookup.mockResolvedValue({ id: 4, user: { id: 9, emailConfirmedAt: new Date(2026, 0, 5), suspendedAt: new Date(2026, 8, 1) } });
-
-        await service.announce(invoice());
-
-        expect((render.mock.calls[0][1] as Record<string, string>).portalUrl).toMatch(/\/contact$/);
-    });
-
-    it('sends a family with an account to the payments page of the portal', async () => {
-        await service.announce(invoice());
-
-        const data = render.mock.calls[0][1] as Record<string, string>;
-        expect(data.portalUrl).toMatch(/\/user\/payments$/);
-        expect(data.portalNote).toContain('din portal');
-    });
-
-    /**
-     * A family the office typed in has no account, so a link to the portal is a login form it cannot
-     * pass. It is told to ask for the PDF, and given the contact page (QA of 27 September 2026).
-     */
-    it('sends a family with no account to the contact page, never to a login it cannot pass', async () => {
-        accountLookup.mockResolvedValue({ id: 4, user: null });
+    /** The page opens without an account, so every family gets the same link, whatever its account. */
+    it.each([
+        ['no account', { id: 4, user: null }],
+        ['a suspended account', { id: 4, user: { id: 9, emailConfirmedAt: new Date(2026, 0, 5), suspendedAt: new Date(2026, 8, 1) } }],
+        ['a working account', { id: 4, user: { id: 9, emailConfirmedAt: new Date(2026, 0, 5), suspendedAt: null } }],
+    ])('links a family with %s to the invoice page', async (_which, family) => {
+        accountLookup.mockResolvedValue(family);
 
         await service.announce(invoice());
 
         const data = render.mock.calls[0][1] as Record<string, string>;
-        expect(data.portalUrl).toMatch(/\/contact$/);
-        expect(data.portalNote).toContain('scrie-ne');
-        expect(data.portalNote).not.toContain('portal');
+        expect(data.portalUrl).toMatch(/\/invoices\/3f2a9c1d-7b1e-4c58-9a36-0d5e8f1b2c47$/);
     });
 
     /** A zero-lei month is a row for the school's records; in an inbox it reads like a mistake. */

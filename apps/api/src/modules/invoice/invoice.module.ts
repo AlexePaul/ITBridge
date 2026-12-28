@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { InvoiceController } from './invoice.controller';
 import { InvoiceService } from './invoice.service';
+import { PublicInvoiceController } from './public-invoice.controller';
+import { PublicInvoiceService } from './public-invoice.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Invoice } from 'src/entities/invoice.entity';
 import { Payment } from 'src/entities/payment.entity';
@@ -75,9 +77,10 @@ import { AutoInvoicingJob } from './auto-invoicing.job';
         // The office's phones hear what the automation is about to do, and what holds it.
         PushModule,
     ],
-    controllers: [InvoiceController],
+    controllers: [InvoiceController, PublicInvoiceController],
     providers: [
         InvoiceService,
+        PublicInvoiceService,
         BillableSessionsService,
         PdfService,
         ArrearsService,
