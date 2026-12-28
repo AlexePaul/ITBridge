@@ -2,7 +2,7 @@
   <UInput
     :model-value="modelValue"
     :placeholder="placeholder"
-    :icon="icon"
+    :leading-icon="icon"
     :size="size"
     :aria-label="label"
     class="w-full"

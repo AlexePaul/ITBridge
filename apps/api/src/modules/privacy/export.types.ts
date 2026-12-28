@@ -54,6 +54,7 @@ export interface FamilyExport {
         facturaFiscala: { serie: string; numar: string; emisaLa: string | null; pdf: string | null } | null;
         plati: ExportedPayment[];
     }[];
+    sumeStabilite: { luna: string; suma: number }[];
     reduceri: { nume: string; tip: string; valoare: number; luna: string }[];
     solicitari: {
         stare: string;

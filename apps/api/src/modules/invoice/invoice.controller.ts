@@ -26,6 +26,7 @@ import { Role } from 'src/enum/role.enum';
 import { FilterInvoiceDto } from './dto/filterInvoice.dto';
 import { GetPreviewDto } from './dto/getPreview.dto';
 import { IssueMonthDto } from './dto/issueMonth.dto';
+import { FamilyMonthAmountDto } from './dto/familyMonthAmount.dto';
 import { SessionCountOverrideDto } from './dto/sessionCountOverride.dto';
 import { ArrearsService } from './arrears.service';
 import { withPaymentReference } from './payment-reference';
@@ -246,6 +247,29 @@ export class InvoiceController {
     @ApiResponse({ status: 409, description: 'MONTH_ALREADY_INVOICED' })
     async clearOverride(@Param('monthIssued') monthIssued: string, @Param('childId', ParseIntPipe) childId: number, @Request() req: AuthenticatedRequest) {
         await this.invoiceService.clearSessionCountOverride(monthIssued, childId, actorFrom(req));
+        return { cleared: true };
+    }
+
+    /** „Altă sumă": what this family pays this month, in place of the calculation. Above `/:id`, as its neighbours. */
+    @Put('/amounts')
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Altă sumă pentru o familie, pe o lună, în locul celei calculate' })
+    @ApiResponse({ status: 409, description: 'MONTH_ALREADY_INVOICED, MONTH_BEFORE_PLATFORM' })
+    async setAmount(@Body() dto: FamilyMonthAmountDto, @Request() req: AuthenticatedRequest) {
+        await this.invoiceService.setFamilyMonthAmount(dto.monthIssued, dto.parentId, dto.amount, actorFrom(req));
+        return { saved: true };
+    }
+
+    @Delete('/amounts/:monthIssued/:parentId')
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Renunță la suma pusă de mână: revine cea calculată' })
+    @ApiResponse({ status: 409, description: 'MONTH_ALREADY_INVOICED' })
+    async clearAmount(@Param('monthIssued') monthIssued: string, @Param('parentId', ParseIntPipe) parentId: number, @Request() req: AuthenticatedRequest) {
+        await this.invoiceService.setFamilyMonthAmount(monthIssued, parentId, null, actorFrom(req));
         return { cleared: true };
     }
 

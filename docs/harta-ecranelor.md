@@ -357,9 +357,11 @@ Pagina: `apps/web/app/pages/admin/invoices/emitere.vue`
 
 | Cerere | Răspunde | Serviciile |
 | --- | --- | --- |
+| `DELETE /invoices/amounts/:monthIssued/:parentId` | `InvoiceController.clearAmount` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.setFamilyMonthAmount` în `apps/api/src/modules/invoice/invoice.service.ts` |
 | `DELETE /invoices/overrides/:monthIssued/:childId` | `InvoiceController.clearOverride` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.clearSessionCountOverride` în `apps/api/src/modules/invoice/invoice.service.ts` |
 | `GET /invoices/worksheet` | `InvoiceController.worksheet` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.getWorksheet` în `apps/api/src/modules/invoice/invoice.service.ts` |
 | `POST /invoices/issue` | `InvoiceController.issueFromSessions` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.issueFromSessions` în `apps/api/src/modules/invoice/invoice.service.ts` |
+| `PUT /invoices/amounts` | `InvoiceController.setAmount` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.setFamilyMonthAmount` în `apps/api/src/modules/invoice/invoice.service.ts` |
 | `PUT /invoices/overrides` | `InvoiceController.setOverride` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.setSessionCountOverride` în `apps/api/src/modules/invoice/invoice.service.ts` |
 
 ### `/admin/leads` — Cereri și probe

@@ -41,6 +41,8 @@ export interface AutoInvoicingStatus {
 }
 
 interface Outstanding {
+    /** Families whose sum was set by hand the month before, and not on this one. */
+    unusual: string[];
     month: string;
     families: number;
     total: number;
@@ -94,7 +96,7 @@ export class AutoInvoicingService {
         }
 
         const month = notBeforePlatform(nextMonth(lastTaughtMonth(today)));
-        const soFar = (await this.outstanding(month)) ?? { month, families: 0, total: 0, unmarked: [] };
+        const soFar = (await this.outstanding(month)) ?? { month, families: 0, total: 0, unusual: [], unmarked: [] };
         const unmarked = soFar.unmarked.filter((session) => session.date < today);
         return { ...base, ...soFar, unmarked, state: 'teaching', issuesOn: earliestIssueDay(month) };
     }
@@ -190,7 +192,12 @@ export class AutoInvoicingService {
 
     private async announceReady(found: Outstanding, today: string): Promise<void> {
         const month = romanianMonth(found.month);
-        const summary = `${countOf(found.families, 'familie', 'familii')}, ${formatLeiRo(found.total)}.`;
+        const usual = `${countOf(found.families, 'familie', 'familii')}, ${formatLeiRo(found.total)}.`;
+        // The one thing nobody else would catch: a family with a sum of its own, about to be billed the price.
+        const summary =
+            found.unusual.length === 0
+                ? usual
+                : `${usual} ${countOf(found.unusual.length, 'familie avea', 'familii aveau')} altă sumă înțeleasă, iar luna asta nu e pusă.`;
         // One write: the month counts as announced only together with the message that announces it.
         await this.dataSource.transaction(async (manager) => {
             await manager.update(BillingSettings, { id: 1 }, { autoPreviewMonth: found.month, autoPreviewDay: today });
@@ -202,6 +209,8 @@ export class AutoInvoicingService {
                         `Toate prezențele pe ${month} sunt făcute, deci facturile pleacă singure mâine la 10:00.`,
                         '',
                         summary,
+                        // Names in the mail only: the push is read on a locked screen.
+                        ...found.unusual.map((name) => `- ${name}`),
                         '',
                         'Dacă vrei să schimbi ceva, o faci azi din Facturi, „Vezi calculul".',
                     ].join('\n'),
@@ -255,6 +264,7 @@ export class AutoInvoicingService {
         return {
             month,
             families: families.length,
+            unusual: families.filter((family) => family.lastCustom && family.customAmount === null).map((family) => family.parentName),
             total: families.reduce((sum, family) => sum + family.amount, 0),
             unmarked: worksheet.unmarked.map(({ sessionId, groupName, date, startTime }) => ({ sessionId, groupName, date, startTime })),
         };

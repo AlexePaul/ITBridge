@@ -10,6 +10,7 @@ export type {
   InvoiceWorksheetRow,
   InvoiceWorksheetUnmarked,
   IssueInvoicesResult,
+  FamilyMonthAmountDto,
   SessionCountOverrideDto,
   PaymentDetails,
 } from "@itbridge/types";

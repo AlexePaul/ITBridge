@@ -79,6 +79,40 @@ describe('Automatic invoices (e2e)', () => {
         expect((await status()).body).toMatchObject({ enabled: false, month: '2027-10', state: 'ready', total: 350 });
     });
 
+    it('issues the sum typed for a family, and asks about it the month after', async () => {
+        const parentId = await ownProfileId(app, parent);
+        const set = (monthIssued: string, amount: number, user = admin) =>
+            request(app.getHttpServer()).put('/invoices/amounts').set('Authorization', user.auth).send({ monthIssued, parentId, amount });
+        const sheet = async (month: string) =>
+            (await request(app.getHttpServer()).get(`/invoices/worksheet?monthIssued=${month}`).set('Authorization', admin.auth).expect(200)).body.families[0];
+
+        await holdSessions(app, dataSource, admin, groupId, [childId], MONDAYS);
+        await turn(true, { withTaughtMonth: true }).expect(200);
+        await run('2027-11-01');
+
+        // Announced at 350, changed the same day: what leaves tomorrow is what the office typed.
+        await set('2027-10', 300, parent).expect(403);
+        await set('2027-10', 280.5).expect(200);
+        await set('2027-10', 300).expect(200);
+        expect(await sheet('2027-10')).toMatchObject({ amount: 300, customAmount: 300, calculatedAmount: 350 });
+        expect(await run('2027-11-02')).toMatchObject({ step: 'issue', total: 300 });
+        expect(await invoices()).toEqual([{ amount: '300.00', day: '2027-11-02' }]);
+        expect((await set('2027-10', 200).expect(409)).body.code).toBe('MONTH_ALREADY_INVOICED');
+
+        await holdSessions(app, dataSource, admin, groupId, [childId], ['2027-11-01', '2027-11-08']);
+        expect(await sheet('2027-11')).toMatchObject({ amount: 175, customAmount: null, lastCustom: { amount: 300, month: '2027-10' } });
+        pushed = [];
+        await run('2027-12-06');
+        expect(pushed.at(-1)?.body).toContain('1 familie avea altă sumă înțeleasă, iar luna asta nu e pusă.');
+
+        await set('2027-11', 0).expect(200);
+        await request(app.getHttpServer()).delete(`/invoices/amounts/2027-11/${parentId}`).set('Authorization', admin.auth).expect(200);
+        expect(await sheet('2027-11')).toMatchObject({ amount: 175, customAmount: null });
+        // A month nobody set does not lose what the family agreed.
+        await holdSessions(app, dataSource, admin, groupId, [childId], ['2027-12-06']);
+        expect(await sheet('2027-12')).toMatchObject({ customAmount: null, lastCustom: { amount: 300, month: '2027-10' } });
+    });
+
     it('says what will leave on the first morning and issues it on the second, once', async () => {
         await holdSessions(app, dataSource, admin, groupId, [childId], MONDAYS);
         await turn(true, { withTaughtMonth: true }).expect(200);
