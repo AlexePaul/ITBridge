@@ -15,12 +15,18 @@ describe('Public invoice link (e2e)', () => {
     let parentId: number;
     let invoice: { id: number; publicId: string };
 
+    // The account is the machine's setting, so the suite brings its own.
+    const account = { SCHOOL_LEGAL_NAME: 'IT Bridge School SRL', SCHOOL_IBAN: 'RO49AAAA1B31007593840000', SCHOOL_BANK: 'BCR' };
+    const machine = { ...process.env };
+
     beforeAll(async () => {
+        Object.assign(process.env, account);
         ({ app, dataSource } = await createTestApp({ realStorage: true }));
     });
 
     afterAll(async () => {
         await app.close();
+        process.env = machine;
     });
 
     beforeEach(async () => {
@@ -60,7 +66,7 @@ describe('Public invoice link (e2e)', () => {
             paid: 0,
             outstanding: 350,
             paymentReference: `factura nr. ${invoice.id}`,
-            transfer: null,
+            transfer: { beneficiary: 'IT Bridge School SRL', iban: 'RO49 AAAA 1B31 0075 9384 0000', bank: 'BCR' },
         });
         expect(res.headers['cache-control']).toBe('no-store');
     });
