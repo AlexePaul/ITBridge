@@ -326,6 +326,41 @@ profiluri Google Business, categoria principală în română („Școală de in
 formare"), descrierea cu aceleași cuvinte ca site-ul și site-ul fiecărui profil îndreptat spre
 pagina lui de locație, nu spre pagina principală.
 
+#### Starea măsurată, 28 decembrie 2026
+
+Prima citire de după ghiduri (10 decembrie), după „informatică" și „elevi" pe paginile de cursuri (15
+decembrie) și după titlurile noi (16 și 21 decembrie). Date până la 26 decembrie. Citirea e făcută prin
+Windsor.ai, care dă numai ultimele 30 de zile, deci perioada de dinainte e scurtă.
+
+**E o perioadă slabă, spusă de școală**: în decembrie părinții caută mai puțin cursuri. Clicurile de
+aici nu sunt un verdict asupra schimbărilor, iar o creștere în ianuarie poate fi doar întoarcerea
+sezonului. Ce se compară cinstit între luni sunt pozițiile pe aceleași interogări, nu volumul.
+
+|          | 29 noiembrie – 10 decembrie (12 zile) | 11–26 decembrie (16 zile) |
+| -------- | ------------------------------------- | ------------------------- |
+| Expuneri | 206 (17 pe zi)                        | 382 (24 pe zi)            |
+| Clicuri  | 7                                     | 6                         |
+
+- **Interogările care aduc familii**, poziția înainte → după, cu expunerile de după: „cursuri
+  informatica elevi" 63 → 39 (30), „cursuri informatica copii" 42 → 49 (4), „cursuri de programare"
+  45 → 43 (3). Prima e singura cu destule expuneri ca să însemne ceva, și e cea vizată de schimbarea
+  din 15 decembrie.
+- **Bacalaureatul are cerere, dar departe**: „pregatire bacalaureat informatica" 48 (19 expuneri),
+  „pregatire la informatica" 43 (10), „pregatire informatica" 42 (9). Niciuna nu apărea în perioada
+  de dinainte. La prima răspund două pagini, `/cursuri/bac-informatica` (35) și ghidul (58).
+- **Ghidurile au început să apară**: cel de Bacalaureat 2 → 54 de expuneri și primul clic, „de la ce
+  vârstă" 1 → 30, „Scratch, Python sau C++" 1 → 13. „Cum alegi un curs" și `/ghid` sunt indexate, dar
+  fără nicio expunere.
+- **`/locatii/drumul-taberei` are cele mai multe expuneri, 111**, dar cel puțin 34 vin de la „bridge",
+  adică din numele școlii citit ca vorbă englezească. Pe „cursuri it" și „scoala de it" stă pe
+  pozițiile 3–4, cu câte patru expuneri.
+- **Indexarea e în regulă**: cele cinci pagini inspectate sunt „Submitted and indexed", cu canonicul
+  nostru, iar sitemap-ul e citit la 20 decembrie, cu 18 adrese și nicio eroare.
+
+Partea tehnică nu explică pozițiile 40–60; cel mai probabil e autoritatea unui domeniu de patru luni.
+Pârghiile sunt în afara codului: recenzii pe cele două profiluri Google Business și linkuri de la școli,
+directoare și presa locală. Citirea următoare e la sfârșitul lui ianuarie, pe aceleași interogări.
+
 ### S9 · Legături rupte — livrat
 
 Un crawler peste paginile pe care le publică `sitemap.xml`, care cere fiecare link intern din ele și

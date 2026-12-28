@@ -164,7 +164,7 @@ const faq = [
   {
     question: "La ce vârstă se trece la un limbaj scris?",
     answer:
-      "În jurul vârstei de 13 ani, la clasa a VII-a. La IT Bridge School limbajul este C++, fiindcă în el se dau olimpiada de informatică și Bacalaureatul.",
+      "În jurul vârstei de 13 ani, la clasa a VII-a. La IT Bridge School limbajul este C++, fiindcă îl predau cele mai multe licee și e unul dintre cele două limbaje acceptate la Bacalaureat.",
   },
   {
     question: "E prea târziu să înceapă la 14 ani?",

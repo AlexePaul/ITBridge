@@ -68,6 +68,13 @@
           cu unul care deschide prima oară editorul.
         </p>
         <p class="body-text">
+          Cei care au trecut de Scratch merg mai departe la
+          <NuxtLink to="/cursuri/cpp" class="link">C++</NuxtLink>, iar liceenii din cartier vin la
+          <NuxtLink to="/cursuri/bac-informatica" class="link"
+            >pregătire pentru Bacalaureatul la informatică</NuxtLink
+          >, individual sau în grupă mică.
+        </p>
+        <p class="body-text">
           Orarul se face înainte de începerea modulului, în funcție de câți copii sunt înscriși pe
           fiecare nivel. Dacă vrei un loc la Drumul Taberei, sună-ne și te anunțăm ce grupe se
           formează și la ce ore.
