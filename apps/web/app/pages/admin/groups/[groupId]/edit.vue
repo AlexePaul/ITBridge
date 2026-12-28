@@ -168,7 +168,10 @@ onMounted(async () => {
   try {
     await groupsApi.fetchGroups();
   } catch (err: unknown) {
+    // Not the old copy instead: saving it would undo what changed since.
     error(apiErrorMessage(err, "Eroare la încărcarea grupului"));
+    await navigateTo("/admin/groups");
+    return;
   }
   try {
     await Promise.all([locationsApi.fetchLocations(), roomsApi.fetchRooms()]);

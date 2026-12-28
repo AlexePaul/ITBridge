@@ -268,7 +268,7 @@ indexul e acolo pentru doi admini care apasă în aceeași secundă.
 **Proba ocupă un loc, dar nu se facturează.** Orice număr de „locuri ocupate" e `TRIAL` plus
 `ACTIVE`, niciodată doar al doilea — un copil la probă stă pe un scaun, la un calculator, în aceeași
 sală (D7). Numără-le prin `EnrollmentService.occupancyOf`, nu din lungimea listei de copii afișate:
-lista nu conține probele, deci un număr calculat din ea spune că o grupă plină mai are loc.
+lista poate fi mai veche decât locurile, iar diferența dintre ele se citea drept „1 probă programată".
 
 **Iar un loc oferit listei de așteptare nu e liber** (revizuirea din 25 septembrie 2026). Cele 48 de
 ore în care familia are de răspuns, niciun număr nu-l vedea: formularul public îl vindea ca probă,

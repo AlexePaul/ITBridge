@@ -44,6 +44,16 @@ describe("the production site waits for the API", () => {
     expect(fetch.mock.calls[0]![0]).toBe("https://api.example.com/health");
   });
 
+  it("stops when the API went straight to a later release", async () => {
+    const { outcome, waited } = await run(PRODUCTION, [
+      { commit: "b".repeat(40) },
+      502,
+      { commit: "c".repeat(40) },
+    ]);
+    expect(outcome).toBe("passed");
+    expect(waited).toBeLessThan(LIMIT_MS);
+  });
+
   it("publishes anyway when the API never gets there: a broken API does not hold the site", async () => {
     const { outcome, waited } = await run(PRODUCTION, [new Error("ECONNREFUSED")]);
 

@@ -22,6 +22,8 @@ export default defineNuxtPlugin(() => {
   useRouter().beforeEach((to, from) => {
     if (!watch.isOutdated() || to.path === from.path || !to.path.startsWith("/admin")) return;
     window.location.assign(to.fullPath);
-    return false;
+    // Never settled, not `false`: a refused Back is undone by the router with a `history.go` of its
+    // own, which cancels the load just started and leaves the button dead.
+    return new Promise<never>(() => {});
   });
 });

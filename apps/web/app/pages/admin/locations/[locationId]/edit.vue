@@ -45,7 +45,10 @@ onMounted(async () => {
   try {
     await locationsApi.fetchLocations();
   } catch (err: unknown) {
+    // Not the old copy instead: saving it would undo what changed since.
     error(apiErrorMessage(err, "Eroare la încărcarea locației"));
+    await navigateTo("/admin/locations");
+    return;
   }
   const found = locationStore.locations.find((item) => item.id === locationId);
   if (!found) {

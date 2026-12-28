@@ -33,6 +33,7 @@ export async function waitForApi({
   const until = now() + LIMIT_MS;
   log(`Waiting for ${address} to run ${commit.slice(0, 7)}, so the site does not go live first.`);
 
+  let before;
   while (now() < until) {
     const running = await runningCommit(fetch, address);
     if (running === commit) {
@@ -44,6 +45,13 @@ export async function waitForApi({
       log("The API does not know which commit it runs. Publishing the site without waiting.");
       return "unknown";
     }
+    // Two releases close together: the instance pulls the branch, so the API can go straight to the
+    // second one and never name this commit. It has moved, so there is nothing left to wait for.
+    if (running && before && running !== before) {
+      log(`The API moved to ${running.slice(0, 7)}, a later release. Publishing the site.`);
+      return "passed";
+    }
+    before ??= running;
     await sleep(POLL_MS);
   }
 

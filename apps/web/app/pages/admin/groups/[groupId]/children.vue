@@ -342,15 +342,18 @@ const formatDeadline = (value: string) =>
 /**
  * Occupancy and the queue, re-read after anything that could change either.
  *
- * Kept as one call rather than adjusted by hand after each action: the number depends on trials the
- * page never lists, so incrementing a local counter would drift the first time somebody books one.
+ * Kept as one call rather than adjusted by hand after each action: seats are also taken and freed
+ * from other screens, so a local counter would drift.
+ *
+ * The members are asked for as of the end of next year, not today: a trial booked for next week, or
+ * a pupil who starts next month, is in the list and on a seat already, and its row starts only then.
  */
 const refreshSeats = async (groupId: number) => {
   try {
     const [seats, queue, members] = await Promise.all([
       enrollmentsApi.fetchOccupancy(groupId),
       enrollmentsApi.fetchWaitlist(groupId),
-      enrollmentsApi.fetchMembers(groupId),
+      enrollmentsApi.fetchMembers(groupId, `${Number(todayKey().slice(0, 4)) + 1}-12-31`),
     ]);
     occupancy.value = seats;
     waitlist.value = queue ?? [];
