@@ -30,9 +30,9 @@ profesorii acolo (E14 S2). Se construiește cu `pnpm --filter agent build`; inst
 Vercel servește `release/prod` pe `itbridgeschool.com`, iar paginile publice nu ating backend-ul —
 de asta site-ul stă în producție deși API-ul de producție nu e deployat nicăieri. Tot ce e după
 autentificare — portalul, zona de admin, întreg `apps/api` de după E08 — trăiește pe `release/stage`,
-iar de acolo **se deployează singur**: web pe `stage.itbridgeschool.com` (Vercel), API pe
-`api-stage.itbridgeschool.com` (EC2). Un push pe branch e un deploy; vezi „Infrastructură — stare
-reală" mai jos.
+până la merge-ul de lansare. **API-ul se deployează numai din `release/prod`** (decembrie 2026):
+școala ține un singur backend, deci un push pe `release/stage` nu mai ajunge pe server; vezi
+„Infrastructură — stare reală" mai jos.
 
 În `release/prod` intră doar ce afectează site-ul public și poate fi verificat fără backend:
 conținut, SEO, performanță, corecturi de interfață publică. Se aduc prin cherry-pick, nu prin merge
@@ -2850,23 +2850,22 @@ prețul unei luni pline, nu regula. Dacă atingi prețul, potrivește-le pe amâ
 
 ## Infrastructură — stare reală
 
-**Stage rulează întreg. Din producție, doar site-ul.**
+**Stage rulează întreg, dar nu mai primește deploy-uri. Din producție, doar site-ul.**
 
 |                 | web                                 | API                                  |
 | --------------- | ----------------------------------- | ------------------------------------ |
 | `release/stage` | `stage.itbridgeschool.com` (Vercel) | `api-stage.itbridgeschool.com` (EC2) |
-| `release/prod`  | `itbridgeschool.com` (Vercel)       | — nedeployat                         |
+| `release/prod`  | `itbridgeschool.com` (Vercel)       | — până la lansare                    |
 
 Frontend-ul e pe **Vercel** pe amândouă branch-urile, configurat din dashboard — nu există
 `vercel.json`. Backend-ul e pe o singură instanță **EC2** în `eu-north-1`, cu Postgres 17 pe aceeași
 mașină, PM2 pentru proces și **Caddy** pentru TLS și proxy invers către `127.0.0.1` (nu `localhost`:
 `main.ts` ascultă pe IPv4, iar numele se rezolvă întâi la `::1`). `api.itbridgeschool.com` n-are
-nimic în spate, deliberat: `release/prod` poartă API-ul de dinainte de E08 — zece module față de
-douăzeci și cinci — deci un deploy de acolo n-ar fi o lansare timpurie a platformei ăsteia, ci a
-alteia, mult mai vechi. `deploy.yml` ascultă și de `release/prod`, dar deploy-ul de acolo **așteaptă
-variabila de repository `PROD_API_DEPLOY=enabled`** și instanța din `EC2_INSTANCE_ID_PROD` (fără ea
-pică, nu cade pe instanța stage-ului) — iar până trece platforma pe `release/prod`, pe branch-ul ăla
-nu există niciun `deploy.yml`, deci un push acolo nu deployează nimic. Pașii lansării, cu toate
+nimic în spate până la lansare. `deploy.yml` ascultă **numai** de `release/prod` și trimite pe
+instanța din `EC2_INSTANCE_ID`, aceeași pe care a rulat stage-ul; jobul de deploy **așteaptă variabila
+de repository `PROD_API_DEPLOY=enabled`**, pusă după ce instanța e pregătită, iar până atunci un push
+rulează doar verificările. `api-stage` servește mai departe ultima versiune deployată, până e oprit de
+mână. Pașii lansării, cu toate
 conturile de adus, sunt în [docs/lansare-platforma.md](docs/lansare-platforma.md). **Ce faci când
 ceva nu merge** — API-ul căzut, un deploy de întors, discul plin, un bug de la codul de pe ecran
 până la fix, o corectură de date — e în [docs/runbook.md](docs/runbook.md). **Ce cod stă în spatele
@@ -2875,7 +2874,7 @@ unui ecran** — pagina, cererile ei, controllerul și serviciul fiecăreia — 
 screens:render`; `screen-map.spec.ts` pică dacă a rămas în urmă sau dacă un ecran cheamă o rută pe
 care API-ul n-o are.
 
-**Un push pe `release/stage` e un deploy.** `.github/workflows/deploy.yml` cheamă `ci.yml` prin
+**Un push pe `release/prod` e un deploy, și numai acolo.** `.github/workflows/deploy.yml` cheamă `ci.yml` prin
 `workflow_call` — verificările și deploy-ul sunt o singură rulare în Actions, deci deploy-ul nu poate
 porni pe un commit roșu — și apoi:
 
@@ -2883,7 +2882,7 @@ porni pe un commit roșu — și apoi:
    acolo e ARN-ul rolului și id-ul instanței. Trust policy-ul e limitat la `refs/heads/release/*`.
 2. trimite comanda prin **SSM**, deci nu se deschide niciun port pentru deploy și nu există cheie SSH
    care să se scurgă.
-3. pe instanță rulează întâi `fetch-env.sh` **ca root** — regenerează `/etc/itbridge/stage.env` din
+3. pe instanță rulează întâi `fetch-env.sh` **ca root** — regenerează `/etc/itbridge/prod.env` din
    Parameter Store, iar `/etc/itbridge` e 750 —, apoi `deploy.sh` **ca `admin`**, userul cu care se
    intră pe instanță și care deține checkout-ul: SSM rulează ca root, iar un `node_modules` al lui
    root sau un al doilea daemon PM2 ar strica fiecare deploy de după ăsta, în timp ce ăsta ar

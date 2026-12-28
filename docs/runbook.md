@@ -5,6 +5,10 @@ Pași concreți pentru situațiile previzibile, scriși pentru cineva care n-a s
 cu cum știi că s-a rezolvat. Comenzile sunt pentru **stage** (`api-stage.itbridgeschool.com`); pentru
 producție, după lansare, se înlocuiește `stage` cu `prod` peste tot.
 
+**Din decembrie 2026, „Deploy" pornește numai la un push pe `release/prod`.** Un merge în
+`release/stage` nu mai schimbă nimic pe server, deci unde pașii de mai jos spun că ajunge pe stage
+după merge, drumul e acum un merge în `release/prod`.
+
 **Starea de azi, ca să nu cauți ce nu există:** în producție rulează doar site-ul public, pe Vercel.
 Platforma (portalul, zona de admin, API-ul) rulează pe stage — vezi CLAUDE.md, „Cele două
 branch-uri".
