@@ -9,6 +9,7 @@ import { RoomController } from 'src/modules/room/room.controller';
 import { ClassSessionController } from 'src/modules/class-session/class-session.controller';
 import { AttendanceController } from 'src/modules/attendance/attendance.controller';
 import { InvoiceController } from 'src/modules/invoice/invoice.controller';
+import { SmartBillClientController } from 'src/modules/invoice/smartbill-client.controller';
 import { PublicInvoiceController } from 'src/modules/invoice/public-invoice.controller';
 import { PaymentController } from 'src/modules/payment/payment.controller';
 import { DiscountController } from 'src/modules/discount/discount.controller';
@@ -56,6 +57,7 @@ export const CONTROLLERS = [
     ClassSessionController,
     AttendanceController,
     InvoiceController,
+    SmartBillClientController,
     PublicInvoiceController,
     PaymentController,
     DiscountController,

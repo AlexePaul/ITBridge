@@ -13,6 +13,7 @@ import { officeAddress } from 'src/modules/mail/office-address';
 import { PushService } from 'src/modules/push/push.service';
 import { smartBillMode, type SmartBillMode } from 'src/modules/smartbill/smartbill.config';
 import { InvoiceService } from './invoice.service';
+import { SmartBillClientService } from './smartbill-client.service';
 import { issuingNow } from './issuing-clock';
 import { formatLeiRo, romanianMonth } from './money-words';
 import { earliestIssueDay, lastTaughtMonth, monthsToCheck, nextMonth, notBeforePlatform, stepFor } from './auto-invoicing.rules';
@@ -70,6 +71,7 @@ export class AutoInvoicingService {
         private readonly outbox: OutboxService,
         private readonly push: PushService,
         private readonly audit: AuditService,
+        private readonly clients: SmartBillClientService,
     ) {}
 
     async status(): Promise<AutoInvoicingStatus> {
@@ -198,6 +200,7 @@ export class AutoInvoicingService {
             found.unusual.length === 0
                 ? usual
                 : `${usual} ${countOf(found.unusual.length, 'familie avea', 'familii aveau')} altă sumă înțeleasă, iar luna asta nu e pusă.`;
+        const missing = await this.clients.missing();
         // One write: the month counts as announced only together with the message that announces it.
         await this.dataSource.transaction(async (manager) => {
             await manager.update(BillingSettings, { id: 1 }, { autoPreviewMonth: found.month, autoPreviewDay: today });
@@ -211,6 +214,9 @@ export class AutoInvoicingService {
                         summary,
                         // Names in the mail only: the push is read on a locked screen.
                         ...found.unusual.map((name) => `- ${name}`),
+                        ...(missing.length > 0
+                            ? ['', 'Fără client în SmartBill, factura lor așteaptă până îl pui din Facturi:', ...missing.map((family) => `- ${family.name}`)]
+                            : []),
                         '',
                         'Dacă vrei să schimbi ceva, o faci azi din Facturi, „Vezi calculul".',
                     ].join('\n'),
@@ -221,7 +227,7 @@ export class AutoInvoicingService {
         });
         await this.push.notifyOffice({
             title: `Mâine pleacă facturile pe ${month}`,
-            body: `${summary} Apasă ca să verifici.`,
+            body: `${summary}${missing.length > 0 ? ` ${countOf(missing.length, 'părinte', 'părinți')} fără client în SmartBill.` : ''} Apasă ca să verifici.`,
             url: `/admin/invoices/emitere?luna=${found.month}`,
             tag: `auto-invoicing:${found.month}`,
         });

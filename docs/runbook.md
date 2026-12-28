@@ -270,7 +270,7 @@ branch. Două căi, în ordinea asta:
 
 - GitHub → Actions → rularea → **Re-run failed jobs**: reia doar jobul `deploy`, fiindcă `verify`
   e deja verde, și lasă urma în același loc în care o caută oricine altcineva.
-- `pnpm redeploy prod`, de pe laptop: trimite exact cele două comenzi ale workflow-ului, prin
+- `pnpm redeploy prod`, de pe laptop: trimite exact cele trei comenzi ale workflow-ului, prin
   SSM, și verifică `/ready` la final. Cere `ITBRIDGE_INSTANCE_ID_PROD` și credențiale AWS. Sare
   peste CI — de aia citește verificările commitului și se oprește pe una roșie — iar ce deployează
   e capul lui `origin/release/prod`, ca orice deploy, nu ce ai în arborele de lucru. Fără
@@ -412,6 +412,18 @@ accesibilă. Instalarea și configurarea sunt în [apps/agent/README.md](../apps
 Fișierele nu se pierd cât agentul e oprit: partajarea e coada, iar la repornire urcă tot.
 
 ### 3.13 Restaurarea din backup
+
+**După un deploy care a stricat date**, copia de dinaintea migrării e pe instanță, nu în S3; fiecare
+deploy face una și le ține 14 zile. Întâi se scoate migrarea din `release/prod`, altfel deploy-ul de la
+final o rulează din nou. Apoi pașii de mai jos, cu fișierul citit ca root:
+
+```sh
+sudo ls -t /var/backups/itbridge/
+sudo cat /var/backups/itbridge/<fișier> | sudo -u postgres pg_restore --no-owner --role=<rolul> -d restore_proba
+```
+
+Dacă deploy-ul se oprește cu „BACKUP FAILED", nu s-a schimbat nimic: motivul e pe linia aceea, iar
+versiunea veche servește mai departe.
 
 `/srv/itbridge/backup.sh` face zilnic, la 03:15, un `pg_dump` al fiecărei baze și îl urcă în S3;
 bucket-ul și prefixul sunt scrise în script. **Procedura de mai jos n-a fost încă probată pe instanță**

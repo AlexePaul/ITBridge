@@ -9,6 +9,7 @@ import { Role } from 'src/enum/role.enum';
 import { FilterProfileDto } from './dto/filterProfile.dto';
 import { DataSource, Repository } from 'typeorm';
 import { UpdateProfileDto } from './dto/updateProfile.dto';
+import { keepsClient } from 'src/modules/invoice/smartbill-client.rules';
 import { applyDefined } from 'src/common/apply-defined';
 import { AuditService, type Actor } from 'src/modules/audit/audit.service';
 import { AuditAction } from 'src/enum/audit-action.enum';
@@ -221,7 +222,11 @@ export class ProfileService {
         // click rather than a phone call.
         const addressChanged = movesTheAddress(profile, updateProfileDto);
 
+        const before = { ...profile };
         applyDefined(profile, updateProfileDto);
+        // Another person on the invoice is another client in SmartBill: the office links it again.
+        const clientLeft = Boolean(profile.smartBillClient) && !keepsClient(profile.smartBillClient?.name ?? '', before, profile);
+        if (clientLeft) moved.push('smartBillClient');
         const updatedProfile = await this.dataSource.transaction(async (manager) => {
             // The account relation is not the edit's to write. `save` writes back a relation it was
             // handed, so a family read without an account, saved after an approval attached the
@@ -230,8 +235,13 @@ export class ProfileService {
             // `save` leaves the column as the database has it.
             const account = profile.user;
             profile.user = undefined;
+            // The client the same way: one linked since the read above would be written back to empty.
+            const client = clientLeft ? null : profile.smartBillClient;
+            profile.smartBillClient = undefined;
             const saved = await manager.save(Profile, profile);
             profile.user = account;
+            profile.smartBillClient = client;
+            if (clientLeft) await manager.update(Profile, profileId, { smartBillClient: null });
             if (addressChanged && profile.user) {
                 await manager.update(User, profile.user.id, { emailConfirmedAt: null });
                 // The link goes only where there is somewhere to send it: the office can clear an

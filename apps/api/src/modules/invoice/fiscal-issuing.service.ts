@@ -262,6 +262,9 @@ export class FiscalIssuingService {
                 .setOnLocked('skip_locked')
                 .andWhere('invoice.fiscalStatus = :status', { status: InvoiceFiscalStatus.PENDING })
                 .andWhere('invoice.fiscalNextAttemptAt <= :now', { now })
+                // Issued only to a client the office says is in SmartBill. Without one, the family's
+                // invoice waits here and the others go on.
+                .andWhere(`EXISTS (SELECT 1 FROM "profiles" p WHERE p.id = invoice.parent_id AND p."smartBillClient" IS NOT NULL)`)
                 // A test invoice, or anything left over from drafts: those months were issued by hand,
                 // so sent for real one would be a second fiscal invoice for the same classes.
                 .andWhere('(:live = false OR invoice.monthIssued >= :first)', { live: smartBillMode() === 'live', first: firstPlatformMonth() })
@@ -297,7 +300,13 @@ export class FiscalIssuingService {
         result: FiscalDrainResult,
     ): Promise<{ stop: boolean; expected: number | null }> {
         const withParent = await this.invoiceRepository.findOne({ where: { id: invoice.id }, relations: { parent: true } });
-        if (!withParent?.parent) {
+        const client = withParent?.parent?.smartBillClient;
+        if (withParent?.parent && !client) {
+            // Unlinked between the claim and here: back in the queue, where it waits for a client.
+            await this.settle(invoice, { fiscalStatus: InvoiceFiscalStatus.PENDING, fiscalAttempts: invoice.fiscalAttempts - 1, fiscalNextAttemptAt: clock() });
+            return { stop: false, expected };
+        }
+        if (!withParent?.parent || !client) {
             await this.settle(invoice, {
                 fiscalStatus: InvoiceFiscalStatus.FAILED,
                 fiscalNextAttemptAt: null,
@@ -315,7 +324,7 @@ export class FiscalIssuingService {
                 issueDate: toIsoDate(withParent.dateIssued),
                 dueDate: toIsoDate(dueDateFor(withParent.dateIssued)),
                 monthIssued: withParent.monthIssued,
-                client: { name: `${withParent.parent.lastName} ${withParent.parent.firstName}`.trim(), address: withParent.parent.address?.trim() || null },
+                client,
                 discounts: discounts.map((discount) => ({ name: discount.name, type: discount.type, value: discount.value })),
             },
             smartBillConfig(),

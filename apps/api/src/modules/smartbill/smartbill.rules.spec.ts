@@ -35,7 +35,7 @@ describe('SmartBill rules', () => {
         issueDate: '2026-11-01',
         dueDate: '2026-11-15',
         monthIssued: '2026-10',
-        client: { name: 'Pop Ana', address: 'Str. Exemplu 1, București' },
+        client: { name: 'Pop Ana', address: 'Str. Exemplu 1', city: 'Sector 2', county: 'Bucuresti' },
         discounts: [],
     };
 
@@ -139,10 +139,10 @@ describe('SmartBill rules', () => {
             expect(payload).toMatchObject({ companyVatCode: 'RO12345678', seriesName: 'ITB', isDraft: false, issueDate: '2026-11-01', dueDate: '2026-11-15' });
         });
 
-        it('sends the name and the address, and nothing else about the family', () => {
+        it('sends the client as SmartBill has it, never to be saved there, and nothing else about the family', () => {
             const payload = invoicePayload(input, config, false);
 
-            expect(payload.client).toEqual({ name: 'Pop Ana', country: 'Romania', address: 'Str. Exemplu 1, București', isTaxPayer: false, saveToDb: false });
+            expect(payload.client).toEqual({ ...input.client, country: 'Romania', isTaxPayer: false, saveToDb: false });
         });
 
         it('never asks SmartBill to e-mail the family — the platform does, through the outbox', () => {
@@ -168,10 +168,6 @@ describe('SmartBill rules', () => {
         it('adds the product code only for an account that requires one', () => {
             expect(invoicePayload(input, config, false).products[0]).not.toHaveProperty('code');
             expect(invoicePayload(input, { ...config, productCode: 'CURS' }, false).products[0].code).toBe('CURS');
-        });
-
-        it('leaves the address out rather than sending an empty one', () => {
-            expect(invoicePayload({ ...input, client: { name: 'Pop Ana', address: null } }, config, false).client).not.toHaveProperty('address');
         });
 
         it('is a draft only when asked', () => {

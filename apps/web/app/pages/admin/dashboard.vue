@@ -97,6 +97,7 @@ import { apiErrorMessage } from "~/composables/useApiError";
 import { useClassSessionsApi } from "~/composables/api/useClassSessionsApi";
 import { useInvoiceApi } from "~/composables/api/useInvoiceApi";
 import { useOverviewApi } from "~/composables/api/useOverviewApi";
+import { useSmartBillClientsApi } from "~/composables/api/useSmartBillClientsApi";
 import { formatDateKey } from "~/composables/useAdminFormat";
 import { shiftDay } from "~/composables/useRegisterDay";
 import {
@@ -126,6 +127,7 @@ definePageMeta({
 const overviewApi = useOverviewApi();
 const classSessionsApi = useClassSessionsApi();
 const invoiceApi = useInvoiceApi();
+const smartBillClientsApi = useSmartBillClientsApi();
 const errorReports = useErrorReportsStore();
 const unplacedAbsences = useUnplacedAbsencesStore();
 
@@ -134,6 +136,7 @@ const loadError = ref("");
 const overview = ref<Overview | null>(null);
 const lastWeek = ref<MissingRegister[]>([]);
 const automation = ref<AutoInvoicingStatus | null>(null);
+const clientsToAdd = ref(0);
 const showAll = ref(false);
 
 const todayLabel = computed(() =>
@@ -157,6 +160,7 @@ const todo = computed(() =>
         automation: automation.value,
         openErrors: errorReports.open,
         absencesToPlace: unplacedAbsences.total,
+        clientsToAdd: clientsToAdd.value,
       })
     : []
 );
@@ -166,13 +170,14 @@ const load = async () => {
   loadError.value = "";
   try {
     const answer = await overviewApi.fetchOverview();
-    const [sessions, invoices] = await Promise.all([
+    const [sessions, invoices, withoutClient] = await Promise.all([
       classSessionsApi.fetchUnmarkedSessions({
         dateFrom: shiftDay(answer.date, -7),
         dateTo: shiftDay(answer.date, -1),
       }),
       // The month's sheet is a detail here; the classes of the day are not worth losing over it.
       invoiceApi.fetchAutomation().catch(() => null),
+      smartBillClientsApi.fetchMissing().catch(() => []),
     ]);
     lastWeek.value = sessions.map((session) => ({
       sessionId: session.id,
@@ -181,6 +186,7 @@ const load = async () => {
       startTime: session.startTime,
     }));
     automation.value = invoices;
+    clientsToAdd.value = withoutClient.length;
     overview.value = answer;
   } catch (err: unknown) {
     loadError.value = apiErrorMessage(err, "Nu am putut încărca ziua de azi.");

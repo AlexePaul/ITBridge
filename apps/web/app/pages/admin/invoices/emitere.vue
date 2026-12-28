@@ -13,6 +13,7 @@
     <div v-else-if="loading" class="py-12 text-center text-muted">Se încarcă…</div>
 
     <template v-else-if="worksheet">
+      <AdminSmartBillClients v-if="!worksheet.issuedElsewhere" />
       <p v-if="!worksheet.issuedElsewhere" class="text-sm text-muted">
         Săptămânile
         <strong>{{ formatDateKey(worksheet.from) }} – {{ formatDateKey(worksheet.to) }}</strong
@@ -842,7 +843,7 @@ const send = async () => {
       const details = [formatLei(total)];
       if (waived > 0)
         details.push(countOf(waived, "lună consemnată", "luni consemnate") + " fără plată");
-      if (queued > 0) details.push(`${queued} pleacă în SmartBill în minutele următoare`);
+      if (queued > 0) details.push(`${queued} în coadă pentru SmartBill`);
       success(countOf(issued, "factură emisă", "facturi emise"), details.join(" · "));
     }
     // Reloaded rather than adjusted by hand: everything just issued comes back marked, which is

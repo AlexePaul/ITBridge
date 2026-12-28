@@ -69,10 +69,24 @@ function invoicesRow(auto: AutoInvoicingStatus): TodoRow | null {
 /** Only what waits for somebody: a zero is good news and takes no room. */
 export function todoRows(
   overview: Overview,
-  extra: { automation: AutoInvoicingStatus | null; openErrors: number; absencesToPlace: number }
+  extra: {
+    automation: AutoInvoicingStatus | null;
+    openErrors: number;
+    absencesToPlace: number;
+    clientsToAdd: number;
+  }
 ): TodoRow[] {
   const rows: (TodoRow | null)[] = [
     extra.automation ? invoicesRow(extra.automation) : null,
+    extra.clientsToAdd > 0
+      ? {
+          key: "smartbill-clients",
+          icon: "i-lucide-user-plus",
+          title: `${countOf(extra.clientsToAdd, "părinte", "părinți")} fără client în SmartBill`,
+          note: "factura lor așteaptă până atunci",
+          to: "/admin/invoices",
+        }
+      : null,
     extra.absencesToPlace > 0
       ? {
           key: "absences",

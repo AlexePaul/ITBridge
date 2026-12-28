@@ -124,7 +124,13 @@
               variant="subtle"
               class="self-start"
             >
-              {{ FISCAL_STATUS_LABELS[invoice.fiscalStatus] }}
+              {{
+                invoice.fiscalStatus === "pending" &&
+                invoice.parent &&
+                !invoice.parent.smartBillClient
+                  ? "Așteaptă clientul din SmartBill"
+                  : FISCAL_STATUS_LABELS[invoice.fiscalStatus]
+              }}
               <template v-if="invoice.fiscalNumber">
                 &nbsp;{{ invoice.fiscalSeries }} {{ invoice.fiscalNumber }}
               </template>

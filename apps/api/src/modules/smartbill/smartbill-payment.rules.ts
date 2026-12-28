@@ -1,3 +1,4 @@
+import type { SmartBillClient } from 'src/entities/profile.entity';
 import { PaymentMethod } from 'src/enum/payment-method.enum';
 import type { SmartBillConfig } from './smartbill.config';
 
@@ -37,7 +38,7 @@ export interface SmartBillPaymentRequest {
     useInvoiceDetails?: true;
     invoicesList?: { seriesName: string; number: string }[];
     /** Only on a receipt that stands alone — the check script's draft, which has no invoice to lean on. */
-    client?: { name: string; address?: string; country: 'Romania'; isTaxPayer: false; saveToDb: false };
+    client?: { name: string; address: string; city: string; county: string; country: 'Romania'; isTaxPayer: false; saveToDb: false };
     /** A receipt only: the platform's receipt series. */
     seriesName?: string;
     isCash?: true;
@@ -90,7 +91,7 @@ export function paymentPayload(input: FiscalPaymentInput, config: Pick<SmartBill
  * `owesSmartBillRecord`. This shows the series, the layout and the wording, and is deleted after.
  */
 export function draftReceiptPayload(
-    input: { amount: number; date: string; client: { name: string; address: string | null } },
+    input: { amount: number; date: string; client: SmartBillClient },
     config: Pick<SmartBillConfig, 'cif' | 'receiptSeries'>,
 ): SmartBillPaymentRequest {
     return {
@@ -105,7 +106,9 @@ export function draftReceiptPayload(
         observation: 'Ciornă trimisă de pnpm smartbill:check; se șterge.',
         client: {
             name: input.client.name,
-            ...(input.client.address ? { address: input.client.address } : {}),
+            address: input.client.address,
+            city: input.client.city,
+            county: input.client.county,
             country: 'Romania',
             isTaxPayer: false,
             saveToDb: false,

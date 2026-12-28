@@ -1,5 +1,6 @@
 <template>
   <AdminPage title="Facturi" width="xl">
+    <AdminSmartBillClients />
     <AdminAutoInvoicing />
 
     <AdminLoading v-if="loading" />
