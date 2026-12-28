@@ -138,9 +138,13 @@ Cinci decizii care nu se citesc din cod:
   ajuns — singurul eșec care altfel ar trecut drept succes.
 
 **Configurația nu e în repo și nu e în GitHub**, ci în SSM Parameter Store, de unde ajunge pe
-instanță ca `/etc/itbridge/<env>.env` (640, `root:deploy`), regenerat la fiecare deploy. Din același
+instanță ca `/etc/itbridge/<env>.env` (640, `root:admin`), regenerat la fiecare deploy. Din același
 motiv, `ecosystem.config.js`, `deploy.sh`, `fetch-env.sh` și `backup.sh` stau în `/srv/itbridge/` pe
 instanță, nu în arborele ăsta.
+
+**Schimbat în decembrie 2026: un singur backend, deployat numai din `release/prod`**, pe instanța pe
+care a rulat stage-ul. `release/stage` nu mai pornește niciun deploy; paragrafele de aici descriu cum a
+fost livrat întâi.
 
 **Rămâne deschis: producția.** `deploy.yml` ascultă și de `release/prod`, dar deploy-ul de acolo
 așteaptă variabila `PROD_API_DEPLOY=enabled`, iar pe `release/prod` nu există încă niciun

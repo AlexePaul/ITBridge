@@ -25,7 +25,7 @@ pentru site, în **Vercel**, la Production.
 | **Școala pe hârtie**     | `SCHOOL_LEGAL_NAME`, `SCHOOL_CUI`, `SCHOOL_REG_COM`, `SCHOOL_SEAT`, `SCHOOL_IBAN`, `SCHOOL_BANK`                 | actele firmei și banca. IBAN-ul se verifică la pornire cifră cu cifră; apar în portal, pe emailul facturii și pe PDF                                                          |
 | **Textele juridice**     | locurile marcate `[[…]]` din [legal/](legal/README.md)                                                           | aceleași fapte ca rândul de mai sus, plus deciziile din README; apoi avocatul                                                                                                 |
 | **AWS**                  | `AWS_REGION`, `AWS_S3_BUCKET`                                                                                    | un bucket al producției; accesul e rolul instanței, **fără** chei statice                                                                                                     |
-|                          | GitHub: secretul `EC2_INSTANCE_ID_PROD`, variabila `PROD_API_DEPLOY=enabled`                                     | instanța producției (poate fi aceeași mașină ca stage, cu alt proces PM2 și altă bază); rolul din `AWS_DEPLOY_ROLE_ARN` trebuie să aibă `ssm:SendCommand` și pe ea            |
+|                          | GitHub: secretul `EC2_INSTANCE_ID` (există), variabila `PROD_API_DEPLOY=enabled`                                 | aceeași mașină pe care a rulat stage-ul, cu alt proces PM2 și altă bază                                                                                                       |
 | **Secretele aplicației** | `JWT_ACCESS_TOKEN_SECRET`, `JWT_REFRESH_TOKEN_SECRET`, `DB_PASSWORD`                                             | `openssl rand -base64 48`, câte unul **nou** pentru producție — niciodată cele de pe stage                                                                                    |
 | **Mediul**               | `NODE_ENV=production`, `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_NAME`, `CORS_ORIGINS=https://itbridgeschool.com`     | `SITE_URL` rămâne **nesetată** (implicitul e domeniul real)                                                                                                                   |
 | **Site-ul**              | Vercel, Production: `API_BASE=https://api.itbridgeschool.com`                                                    | apoi un redeploy                                                                                                                                                              |
@@ -57,14 +57,22 @@ producției; secretele JWT scurte, egale sau implicite. Mesajul numește variabi
    verifică înainte, într-o clonă la zi: `git merge-tree --write-tree origin/release/prod
 origin/release/stage` tipărește doar un hash când nu e niciun conflict. De atunci `release/prod`
    nu mai e „doar site-ul public" — CLAUDE.md se actualizează în același pas —, iar un push acolo e
-   un deploy, ca pe stage.
-6. **Deploy-ul producției.** Secretul `EC2_INSTANCE_ID_PROD`, apoi variabila `PROD_API_DEPLOY=enabled`
-   (Settings → Secrets and variables → Actions). Primul push pe `release/prod` rulează CI-ul, migrările
+   un deploy, singurul: `release/stage` nu mai deployează API-ul.
+6. **Deploy-ul producției.** Instanța e cea pe care a rulat stage-ul, deci secretul `EC2_INSTANCE_ID`
+   rămâne; după ce e pregătită, variabila `PROD_API_DEPLOY=enabled` (Settings → Secrets and variables → Actions). Primul push pe `release/prod` rulează CI-ul, migrările
    și `pm2 reload`, și verifică `https://api.itbridgeschool.com/ready`. Pe instanță trebuie să existe
    `prod` în `fetch-env.sh`, `deploy.sh` și `ecosystem.config.js` — fișierele stau acolo, nu în repo.
 
-   **Și în `deploy.sh`, o linie între build și `pm2 reload`**, pe amândouă mediile, rulată din clona
-   de pe instanță (`/srv/itbridge/<env>`):
+   **Și două linii în `deploy.sh`**, pe amândouă mediile. Prima, sus, înaintea lui `pnpm install`:
+
+   ```sh
+   export CI=true
+   ```
+
+   Un deploy e CI, iar fără ea `pnpm install` poate cere o confirmare — ștergerea lui
+   `node_modules`, când store-ul s-a mutat — pe care o comandă prin SSM n-are cum s-o dea, deci
+   se oprește cu `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY`. A doua, între build și
+   `pm2 reload`, rulată din clona de pe instanță (`/srv/itbridge/<env>`):
 
    ```sh
    (cd apps/api && node --env-file=/etc/itbridge/<env>.env -e 'require("./dist/load-env")') || exit 1

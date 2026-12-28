@@ -9,9 +9,24 @@
     "NODE_ENV",
     "PORT",
     "API_BASE",
+    "APP_HOST",
     "SITE_URL",
     "RESEND_API_KEY",
     "CONTACT_FROM",
+    // The backend's own mail settings, separate from the two above on purpose: E17 decided on two
+    // Resend keys and two sending addresses, so that a burned quota or a revoked key on the public
+    // contact form cannot silence the messages the school sends to parents.
+    "MAIL_*",
+    // The upload agent's own settings (E14/S2). It runs as a Windows service on a machine in the
+    // school office and reads its own `.env`, not this one — but the prefix is declared here anyway,
+    // because turbo's strict mode hides anything undeclared without a message, and the failure that
+    // would produce is an agent that starts, heartbeats cheerfully and uploads nothing.
+    "ITBRIDGE_*",
+    // The accessibility gate's own switches (E18/S6): the port it serves the built site on, and
+    // the two escape hatches for a machine whose Chromium is not the one Playwright installed.
+    // `PLAYWRIGHT_*` is Playwright's own, `A11Y_*` is the script's.
+    "A11Y_*",
+    "PLAYWRIGHT_*",
     "VERCEL_ENV",
     "CORS_ORIGINS",
     "DB_*",
@@ -20,8 +35,27 @@
     "MINIO_*",
     "TEST_DB_NAME",
     "RATE_LIMIT_ENABLED",
+    // Swagger UI on or off; off in production by default (`bootstrap-options.ts`).
+    "SWAGGER_ENABLED",
     "SEED_ALLOW_NON_LOCAL",
-    "SKIP_ENV_VALIDATION"
+    "SKIP_ENV_VALIDATION",
+    // The ports the two browser guards serve the built site on. Declared because `test:privacy`
+    // and `test:links` run through turbo: undeclared, the override was accepted by the shell and
+    // dropped before the script ever saw it, so the one knob for a port clash did nothing at all.
+    "LINK_CHECK_PORT",
+    "THIRD_PARTY_PORT",
+    // Where ffmpeg is, for the video thumbnails of E14/S3b. Unset means "on PATH", which is the
+    // answer on the instance and in CI; it is declared because turbo's strict mode drops an
+    // undeclared variable without a word, and the failure that produces is a host where ffmpeg is
+    // installed somewhere else and every video quietly keeps arriving without a picture.
+    "FFMPEG_PATH",
+    // SmartBill, the fiscal system (E16/S2): the mode, the credentials, the series and the live
+    // guard. A wildcard like `MAIL_*`, because an undeclared one is dropped without a word — and the
+    // variable most likely to go missing that way is `SMARTBILL_MODE`, whose absence means `off`.
+    "SMARTBILL_*",
+    // The school on paper (terms §11.3): legal name, CUI, trade register, seat, IBAN and bank, read
+    // by `school-identity.ts` for the portal's payment page, the invoice email and the PDF.
+    "SCHOOL_*"
   ],
 
   // The root `.env` feeds into the cache hash: a configuration change invalidates the builds
@@ -50,6 +84,31 @@
     },
     "test:e2e": {
       "dependsOn": ["^build"],
+      "cache": false
+    },
+    // A real browser against the built site, so it depends on the build of its own workspace —
+    // `^build` would only bring what is underneath it, and the thing under test is the output.
+    // Uncached: there is no artifact to restore, and a run that is skipped proves nothing.
+    "test:a11y": {
+      "dependsOn": ["build"],
+      "cache": false
+    },
+    // Same shape, same reason, and it shares the browser and the preview server with the one
+    // above through `scripts/preview-site.mjs`.
+    "test:privacy": {
+      "dependsOn": ["build"],
+      "cache": false
+    },
+    // Third of the same family, same reasons.
+    "test:links": {
+      "dependsOn": ["build"],
+      "cache": false
+    },
+    // The same gate as `test:a11y`, on the screens behind the login (E18/S6). The one difference
+    // that matters is not visible here: it needs an API that answers and a database with the seed
+    // in it, so it runs in the job that already has Postgres rather than beside the other three.
+    "test:a11y:auth": {
+      "dependsOn": ["build"],
       "cache": false
     },
     "dev": {

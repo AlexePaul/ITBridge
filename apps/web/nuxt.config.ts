@@ -1,5 +1,32 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { legacyRouteRules } from "./shared/legacy-redirects";
 import { PUBLIC_PAGES } from "./shared/seo";
+import { vercelAppHostRoutes } from "./shared/app-host";
+import { isParked } from "./shared/parked-pages";
+
+const LEGAL_ARCHIVE_DIR = fileURLToPath(new URL("../../docs/legal/versiuni", import.meta.url));
+
+/**
+ * `#legal-archive`: every kept version of a legal text, `<document>/<version>` → its Markdown,
+ * read from `docs/legal/versiuni/` when the server is built. The documents in force are bundled as
+ * imports (`server/legal-sources.ts`); the archive grows file by file, so it is written from the
+ * folder instead of from a list somebody has to keep in step with it.
+ */
+const legalArchiveModule = (): string => {
+  const texts: Record<string, string> = {};
+  for (const folder of readdirSync(LEGAL_ARCHIVE_DIR, { withFileTypes: true })) {
+    if (!folder.isDirectory()) continue;
+    for (const file of readdirSync(`${LEGAL_ARCHIVE_DIR}/${folder.name}`)) {
+      if (!file.endsWith(".md")) continue;
+      texts[`${folder.name}/${file.slice(0, -".md".length)}`] = readFileSync(
+        `${LEGAL_ARCHIVE_DIR}/${folder.name}/${file}`,
+        "utf8"
+      );
+    }
+  }
+  return `export default ${JSON.stringify(texts)};`;
+};
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
@@ -16,6 +43,35 @@ export default defineNuxtConfig({
   // NUXT_SESSION_PASSWORD it logged an error on every SSR render.
   modules: ["@nuxt/ui", "@nuxt/image", "@pinia/nuxt"],
   css: ["~/assets/css/main.css"],
+
+  // Every icon the sources name goes into the JavaScript the browser already has. Without this,
+  // `@iconify-json/lucide` only keeps them off Iconify's servers: each one is still fetched from our
+  // own `/api/_nuxt_icon` the first time it is drawn — and the teacher's phone draws the cloud icon,
+  // "saved here, waiting for the network", only when the network is gone, so it never appeared
+  // (QA of 27 September 2026). The scan reads literal `i-lucide-…` names; a name built at runtime
+  // is not found, so write icon names out whole. `.ts` is added to its default globs because the
+  // toasts and the error plugin name their icons there.
+  icon: {
+    clientBundle: {
+      scan: { globInclude: ["**/*.{vue,ts}"] },
+      sizeLimitKb: 256,
+    },
+  },
+
+  // `@itbridge/types` is a linked workspace package, and Vite leaves those out of its dependency
+  // pre-bundling — it serves them to the browser as source. The package is compiled to CommonJS,
+  // for `apps/api`, so the browser got `exports.Weekday = ...` and refused it with "does not
+  // provide an export named 'Weekday'". Every admin page imports a runtime value from the
+  // contract (`WEEKDAY_LABELS`), so the whole portal answered 500 under `pnpm dev` while the
+  // public pages — which import types only, erased at compile time — were fine.
+  //
+  // Listing it here makes Vite pre-bundle it into ESM like any other CommonJS dependency. It is
+  // dev-only: `nuxt build` bundles the package through Rollup, which handles CJS on its own.
+  vite: {
+    optimizeDeps: {
+      include: ["@itbridge/types"],
+    },
+  },
   // The classical system is a light one; the dark palette follows the reader's
   // own system setting rather than a switch in the header.
   colorMode: {
@@ -35,7 +91,7 @@ export default defineNuxtConfig({
         { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32x32.png" },
         { rel: "icon", type: "image/png", sizes: "16x16", href: "/favicon-16x16.png" },
         { rel: "apple-touch-icon", sizes: "180x180", href: "/apple-touch-icon.png" },
-        { rel: "manifest", href: "/site.webmanifest" },
+        { key: "manifest", rel: "manifest", href: "/site.webmanifest" },
       ],
       // The palette follows the reader's system setting, so the browser chrome
       // has to as well — a single value paints a pale bar over a dark page.
@@ -92,6 +148,21 @@ export default defineNuxtConfig({
       weights: [400, 600],
     },
   },
+  // The superseded versions of the legal texts, served by `/api/legal/:doc/:version` (terms
+  // §4.7), bundled into the function like the documents in force. Empty until the first published
+  // text is replaced; `legal-versions.spec.ts` keeps it complete after that.
+  nitro: {
+    virtual: { "#legal-archive": legalArchiveModule },
+    // On Vercel a prerendered page is served before Nitro is asked, so the rule that keeps the
+    // public pages off the app's host has to be a route there — see `shared/app-host.ts`.
+    vercel: { config: { routes: vercelAppHostRoutes(process.env.APP_HOST) } },
+    prerender: {
+      // Only the declared pages, never what they link to. Left on, the crawler
+      // would follow the header into /auth/login and the footer into the
+      // portal — pages that are noindex and, without the API, error out.
+      crawlLinks: false,
+    },
+  },
   runtimeConfig: {
     // Server-only. Anything outside `public` stays on the server and is never
     // inlined into the client bundle — which is the whole reason the contact
@@ -102,6 +173,9 @@ export default defineNuxtConfig({
     contactFrom: process.env.CONTACT_FROM || "IT Bridge School <contact@itbridgeschool.com>",
     public: {
       apiBase: process.env.API_BASE,
+      // The host the admin app answers on, and the only one (`shared/app-host.ts`). Unset, the
+      // app is served beside the site, as it is locally.
+      appHost: process.env.APP_HOST || "",
       // Canonical URLs, the sitemap and the structured data are all absolute:
       // they need the address the site is actually served from.
       siteUrl: process.env.SITE_URL || "https://itbridgeschool.com",
@@ -111,6 +185,15 @@ export default defineNuxtConfig({
   // The Romanian slugs are the ones we want indexed; the English ones were
   // never linked from anywhere public, but a permanent redirect costs nothing
   // and keeps any stray link alive.
+  // A parked page is not built at all (`shared/parked-pages.ts`): removed here, its address is the
+  // 404 of a page that never existed, on every preset and every host.
+  hooks: {
+    "pages:extend"(pages) {
+      for (let index = pages.length - 1; index >= 0; index--) {
+        if (isParked(pages[index]!.path)) pages.splice(index, 1);
+      }
+    },
+  },
   routeRules: {
     // Nothing here embeds the site, and the map iframes are embedded *by* it,
     // so denying framing outright costs nothing and closes clickjacking on the
@@ -135,6 +218,30 @@ export default defineNuxtConfig({
         "content-language": "ro-RO",
       },
     },
+    /*
+     * **Behind the login, nothing is rendered on the server.**
+     *
+     * Not a performance choice — a correctness one. Authentication is client-only by design
+     * (`plugins/01.auth.client.ts`), so when Nitro renders `/admin/...` it has no user: the admin
+     * shell comes out with the parent's menu, the portal comes out without the family's name, and
+     * the browser then hydrates the real thing over the top. Vue patches the text and **leaves the
+     * attributes alone** — its own warning says so — which is how the sidebar ended up with an
+     * entry labelled "Rapoarte" whose `href` was `/`: a left click worked, because the router uses
+     * the component's props, while ctrl-click, "open in new tab" and "copy link address" all went
+     * to the public home page.
+     *
+     * The alternative was a `<ClientOnly>` around each user-dependent fragment, which fixes the two
+     * we found and leaves the next one to be found the same way. These screens are `noindex`, carry
+     * no SEO and fetch everything on mount, so server-rendering them buys nothing to trade against.
+     */
+    // The admin app's service worker (`public/sw.js`) is re-read on every visit, so a change to it
+    // is never held back by a cached copy.
+    "/sw.js": { headers: { "cache-control": "no-cache" } },
+    "/admin/**": { ssr: false },
+    "/user/**": { ssr: false },
+    // The link in the email about a child's work. Same layout, same portal chrome, same reason —
+    // and on the server it rendered a signed-in shell for a visitor nobody had signed in.
+    "/files/**": { ssr: false },
     // The public pages are rendered once, at build, and served as files from
     // the CDN edge instead of through a serverless function on every request.
     // Nothing on them varies per request — the header's login state is filled
@@ -146,20 +253,22 @@ export default defineNuxtConfig({
     // "discovered, currently not indexed", never fetched. This is the lever
     // on that which the repo owns. Derived from PUBLIC_PAGES, so an eighth page
     // is prerendered by being declared, not by being remembered here.
-    ...Object.fromEntries(PUBLIC_PAGES.map((page) => [page.path, { prerender: true }])),
+    //
+    // All but `/proba`, the one public page that talks to the API: it reads
+    // today's date for the birth-date field, and a date baked in at build
+    // time would be a day behind by the next morning. It stays rendered per
+    // request, as it always was. The legal pages are in PUBLIC_PAGES, so the
+    // rule covers them too.
+    ...Object.fromEntries(
+      PUBLIC_PAGES.filter((page) => page.path !== "/proba").map((page) => [
+        page.path,
+        { prerender: true },
+      ])
+    ),
     "/courses": { redirect: { to: "/cursuri", statusCode: 301 } },
     "/about": { redirect: { to: "/despre-noi", statusCode: 301 } },
     // The other set of stray links: paths from the WordPress site that used to
     // serve itbridgeschool.ro, which now redirects here and keeps the path.
     ...legacyRouteRules(),
-  },
-
-  nitro: {
-    prerender: {
-      // Only the declared pages, never what they link to. Left on, the crawler
-      // would follow the header into /auth/login and the footer into the
-      // portal — pages that are noindex and, without the API, error out.
-      crawlLinks: false,
-    },
   },
 });

@@ -30,6 +30,7 @@
       </p>
       <div class="actions">
         <NuxtLink to="/cursuri" class="btn btn-primary">Vezi cursurile</NuxtLink>
+        <!-- Moves to `/proba` (E20/S2) when the booking form opens; see `shared/parked-pages.ts`. -->
         <NuxtLink to="/contact" class="btn btn-ghost">Programează o discuție</NuxtLink>
       </div>
     </section>

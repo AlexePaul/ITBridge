@@ -20,18 +20,19 @@ Monorepo pnpm, orchestrat cu Turborepo.
 | Postgres 17                      | `docker-compose.yml`                           | 5432       | pe instanța de backend                                    |
 
 **Aplicația nu rulează în Docker.** Nici local, nici în producție. Docker e folosit exclusiv
-pentru infrastructura locală, adică Postgres.
+pentru infrastructura locală, adică Postgres și MinIO.
 
 ## Cerințe
 
 - Node.js 22 sau mai nou — versiunea fixată e în [.nvmrc](.nvmrc), `nvm use` o alege
 - pnpm 10 sau mai nou: `corepack enable && corepack prepare pnpm@10.33.2 --activate`
-- Docker, doar pentru Postgres
+- Docker, doar pentru Postgres și MinIO (stocarea S3 locală)
 
 ## Pornire
 
 ```bash
-cp .env.example .env                  # completează secretele JWT
+cp .env.example .env                  # apoi completează JWT_ACCESS_TOKEN_SECRET și JWT_REFRESH_TOKEN_SECRET,
+                                      # câte unul diferit: openssl rand -base64 48
 pnpm install
 docker compose up -d                  # Postgres + MinIO
 pnpm --filter api migration:run       # creează schema
@@ -57,10 +58,22 @@ schimbat nimic.
 | `pnpm build`                    | construiește tot, în ordinea dependențelor                            |
 | `pnpm typecheck`                | verifică tipurile în toate workspace-urile                            |
 | `pnpm lint`                     | verifică, nu modifică; pentru corectare, `pnpm --filter api lint:fix` |
-| `pnpm test`                     | jest pe api                                                           |
+| `pnpm test`                     | jest pe api, vitest pe web                                            |
+| `pnpm test:e2e`                 | integrare pe api, prin HTTP; cere `docker compose up -d`              |
 | `pnpm format`                   | prettier peste tot repo-ul                                            |
 
 Pentru o comandă dintr-un singur workspace: `pnpm --filter api <script>`.
+
+## Când ceva nu merge
+
+- **Un bug, cu un cod pe ecran** („cod 3f2a9c1d"): `/admin/erori` îl găsește, cu stack trace-ul.
+- **Ceva greșit pe tot un mediu** (linkuri din emailuri către alt site, emailuri care nu pleacă, o
+  migrare nerulată): `/admin/sistem` citește configurația de pe server și spune unde se repară.
+- **Un bug fără cod** (un număr greșit, un rând lipsă): [docs/harta-ecranelor.md](docs/harta-ecranelor.md)
+  duce de la adresa din browser la fișierul paginii, la cererile ei și la serviciul care răspunde.
+- **Pașii de la bug la fix și incidentele de pe server** (API căzut, deploy de întors, disc plin):
+  [docs/runbook.md](docs/runbook.md).
+- **Testarea platformei întregi**, rol cu rol: [docs/plan-de-testare.md](docs/plan-de-testare.md).
 
 ## Configurare
 
@@ -116,19 +129,18 @@ Variabilele de mediu, toate în `turbo.json` la `globalEnv`:
 | `SITE_URL`       | **nesetată**         | Domeniul din care se construiesc canonical, `og:url`, `sitemap.xml`, `robots.txt` și `@id`-urile din JSON-LD. Nesetată, `nuxt.config.ts` cade pe domeniul real. O valoare de localhost aici scoate tot site-ul din index. Se setează doar dacă se schimbă domeniul. |
 
 **Backend, pe EC2.** O singură instanță în `eu-north-1`, cu Postgres 17 pe aceeași mașină, PM2
-pentru proces și Caddy pentru TLS. Deployat pentru **stage**, la `api-stage.itbridgeschool.com`;
-producția n-are încă backend.
+pentru proces și Caddy pentru TLS. Producția e la
+`api.itbridgeschool.com`; până e pregătită instanța, pe ea rulează ultima versiune de stage.
 
-**Deploy-ul e un push pe `release/stage`.** `.github/workflows/deploy.yml` cheamă `ci.yml` prin
+**Deploy-ul e un push pe `release/prod`**, și numai acolo; `release/stage` nu mai deployează API-ul. `.github/workflows/deploy.yml` cheamă `ci.yml` prin
 `workflow_call`, deci verificările și deploy-ul sunt o singură rulare și nimic nu pleacă pe un commit
 roșu. Nicio cheie AWS nu e stocată în GitHub: workflow-ul schimbă un token OIDC pe un rol de o oră și
 trimite comanda prin SSM, deci instanța n-are niciun port deschis pentru deploy și nu există cheie
-SSH. Pe instanță, `fetch-env.sh` regenerează `/etc/itbridge/stage.env` din SSM Parameter Store, apoi
+SSH. Pe instanță, `fetch-env.sh` regenerează `/etc/itbridge/prod.env` din SSM Parameter Store, apoi
 `deploy.sh` construiește, rulează migrările și dă `pm2 reload`. La final, workflow-ul cere `/ready`.
 
-`release/prod` **nu** e în trigger, și `deploy.yml` îl refuză pe nume: branch-ul ăla poartă API-ul de
-dinainte de E08 — zece module față de nouăsprezece — deci un deploy de acolo ar publica altă
-aplicație, mai veche, nu o versiune timpurie a ăsteia.
+Jobul de deploy așteaptă variabila de repository `PROD_API_DEPLOY=enabled`, pusă după ce instanța e
+pregătită — vezi [docs/lansare-platforma.md](docs/lansare-platforma.md), pasul 6.
 
 Scripturile de pe instanță (`ecosystem.config.js`, `deploy.sh`, `fetch-env.sh`, `backup.sh`) stau în
 `/srv/itbridge/`, nu în repo.

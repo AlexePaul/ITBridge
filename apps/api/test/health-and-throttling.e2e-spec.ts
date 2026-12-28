@@ -59,17 +59,22 @@ describe('Health and rate limiting (e2e)', () => {
     });
 
     describe('rate limiting on credential routes', () => {
-        it('answers 429 once the login limit is exceeded', async () => {
+        it('blocks the address after five wrong passwords, and throttles the route after ten requests', async () => {
             const attempt = () => request(app.getHttpServer()).post('/auth/login').send({ username: 'nimeni', password: 'gresita' });
 
-            // The limit is 10 a minute; the eleventh is the one that must be refused.
-            const codes: number[] = [];
+            // Two limits meet on this route. Five wrong passwords block the address, so the sixth
+            // is refused before the password is read; the throttler counts every request, refused
+            // or not, and takes over at the eleventh.
+            const answers: { status: number; code: unknown }[] = [];
             for (let i = 0; i < 12; i++) {
-                codes.push((await attempt()).status);
+                const res = await attempt();
+                answers.push({ status: res.status, code: (res.body as { code?: unknown }).code });
             }
 
-            expect(codes.slice(0, 10).every((c) => c === 401)).toBe(true);
-            expect(codes).toContain(429);
+            expect(answers.slice(0, 5).every((a) => a.status === 401)).toBe(true);
+            expect(answers.slice(5, 10).every((a) => a.status === 429 && a.code === 'LOGIN_BLOCKED')).toBe(true);
+            expect(answers[10].status).toBe(429);
+            expect(answers[10].code).not.toBe('LOGIN_BLOCKED');
         });
 
         it('does not throttle ordinary reads at the same rate', async () => {

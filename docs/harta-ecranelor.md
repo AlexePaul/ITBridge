@@ -596,7 +596,9 @@ Pagina: `apps/web/app/pages/admin/sistem/index.vue`
 
 | Cerere | Răspunde | Serviciile |
 | --- | --- | --- |
+| `GET /auth/login-blocks` | `AuthController.listLoginBlocks` în `apps/api/src/modules/auth/auth.controller.ts` | `LoginBlockService.list` în `apps/api/src/modules/auth/login-block.service.ts` |
 | `GET /system/status` | `SystemStatusController.status` în `apps/api/src/modules/health/system-status.controller.ts` | `SystemStatusService.read` în `apps/api/src/modules/health/system-status.service.ts` |
+| `POST /auth/login-blocks/lift` | `AuthController.liftLoginBlock` în `apps/api/src/modules/auth/auth.controller.ts` | `LoginBlockService.lift` în `apps/api/src/modules/auth/login-block.service.ts`, apoi `LoginBlockService.list` în `apps/api/src/modules/auth/login-block.service.ts` |
 
 ### `/admin/stergeri` — Cereri de ștergere
 
@@ -860,6 +862,36 @@ Pagina: `apps/web/app/pages/files/[publicId].vue`
 | `GET /projects/:id/thumbnail` | `ProjectController.thumbnail` în `apps/api/src/modules/project/project.controller.ts` | `ProjectService.thumbnail` în `apps/api/src/modules/project/project.service.ts` |
 | `GET /projects/link/:publicId` | `ProjectController.findByPublicId` în `apps/api/src/modules/project/project.controller.ts` | `ProjectService.findByPublicId` în `apps/api/src/modules/project/project.service.ts` |
 | `POST /projects/link/:publicId/report` | `ProjectController.reportProject` în `apps/api/src/modules/project/project.controller.ts` | `ProjectDeliveryService.report` în `apps/api/src/modules/project/project-delivery.service.ts` |
+
+### `/ghid`
+
+Pagina: `apps/web/app/pages/ghid/index.vue`
+
+Nu face nicio cerere către API.
+
+### `/ghid/bac-informatica-cum-te-pregatesti`
+
+Pagina: `apps/web/app/pages/ghid/bac-informatica-cum-te-pregatesti.vue`
+
+Nu face nicio cerere către API.
+
+### `/ghid/cum-alegi-curs-programare-copii`
+
+Pagina: `apps/web/app/pages/ghid/cum-alegi-curs-programare-copii.vue`
+
+Nu face nicio cerere către API.
+
+### `/ghid/de-la-ce-varsta-programare`
+
+Pagina: `apps/web/app/pages/ghid/de-la-ce-varsta-programare.vue`
+
+Nu face nicio cerere către API.
+
+### `/ghid/scratch-python-sau-cpp`
+
+Pagina: `apps/web/app/pages/ghid/scratch-python-sau-cpp.vue`
+
+Nu face nicio cerere către API.
 
 ### `/locatii`
 

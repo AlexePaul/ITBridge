@@ -3,12 +3,29 @@ packages:
   - "packages/*"
 
 # pnpm 10 nu rulează scripturi de instalare decât pentru pachetele listate aici. Cele de mai jos
-# au nevoie: bcrypt compilează un binding nativ, esbuild și unrs-resolver descarcă binarul
+# au nevoie: bcrypt compilează un binding nativ, esbuild, sharp și unrs-resolver descarcă binarul
 # potrivit platformei, vue-demi își alege build-ul după versiunea de Vue. Fără ele, backend-ul
-# cade la primul hash de parolă și Nuxt nu pornește.
-# `@scarf/scarf` e doar telemetrie și rămâne blocat intenționat.
+# cade la primul hash de parolă și Nuxt nu pornește, iar miniaturile din E14 nu se pot genera.
 onlyBuiltDependencies:
   - bcrypt
   - esbuild
+  - sharp
   - unrs-resolver
   - vue-demi
+
+# `@scarf/scarf` (adus de swagger-ui-dist) e doar telemetrie: scriptul lui de instalare raportează
+# instalarea către Scarf. Rămâne blocat intenționat, iar lista asta îi spune lui pnpm că e o decizie
+# luată, nu una în așteptare. Altfel caseta „Ignored build scripts" apare la fiecare instalare, în CI
+# și în fiecare deploy — iar în ziua în care apare acolo un pachet nou care chiar are nevoie de
+# script, e caseta pe care n-o mai citește nimeni.
+ignoredBuiltDependencies:
+  - "@scarf/scarf"
+
+# reka-ui (sub Nuxt UI) scrie în engleză, fără nicio opțiune de configurare, numele pe care le aude
+# un cititor de ecran: fiecare segment al unui câmp de dată („day,", „month,", „Empty") și regiunea
+# notificărilor („Notifications (F8)"). Patch-ul le traduce, și atât. E legat de versiunea exactă:
+# la o actualizare a lui reka-ui, `pnpm install` se oprește pe un patch nefolosit — atunci se
+# refac cele patru fișiere cu `pnpm patch reka-ui@<versiune>`, sau se renunță la el dacă biblioteca
+# a primit între timp etichetele ca opțiuni.
+patchedDependencies:
+  reka-ui@2.10.3: patches/reka-ui@2.10.3.patch
