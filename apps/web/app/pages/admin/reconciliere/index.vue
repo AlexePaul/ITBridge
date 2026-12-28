@@ -1,7 +1,8 @@
 <template>
   <AdminPage
-    title="Reconciliere"
-    subtitle="Extrasul băncii și SmartBill, ținute față în față cu evidența platformei"
+    title="Extras bancar și SmartBill"
+    back-to="/admin/setari"
+    subtitle="Compară extrasul băncii cu plățile din platformă."
     width="xl"
   >
     <AdminLoading v-if="loading" />
@@ -335,7 +336,7 @@ import {
 definePageMeta({
   layout: "dashboard" as any,
   middleware: "admin-check" as any,
-  title: "Reconciliere",
+  title: "Extras bancar și SmartBill",
 });
 
 const reconciliation = useReconciliationApi();

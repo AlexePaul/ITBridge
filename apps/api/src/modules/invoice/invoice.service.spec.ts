@@ -577,7 +577,7 @@ describe('InvoiceService', () => {
             expect(sheet.families).toHaveLength(1);
             expect(sheet.families[0]).toMatchObject({
                 parentId: 1,
-                parentName: 'Pop Ana',
+                parentName: 'Ana Pop',
                 email: 'ana@example.com',
                 alreadyInvoiced: false,
                 invoicedAmount: null,

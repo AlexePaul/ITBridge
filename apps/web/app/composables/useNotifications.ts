@@ -10,12 +10,15 @@ const ICONS = {
 /**
  * How long each kind stays, in milliseconds. Hovering or focusing a toast pauses the clock.
  *
- * An error stays long enough to be read out, not just glimpsed: it is where the code of a server
+ * One with a code stays longest (`WITH_CODE_MS`): it is where the code of a server
  * error appears („cod 3f2a9c1d"), and the runbook's first step for a bug is to copy that code. The
  * old container dismissed every toast after three seconds — and on the mouse entering it, so moving
  * the pointer to select the code made it vanish.
  */
-const DURATIONS: Record<NotificationType, number> = { success: 4000, error: 15000, info: 6000 };
+const DURATIONS: Record<NotificationType, number> = { success: 4000, error: 8000, info: 6000 };
+
+/** An error that carries a server code stays long enough for the code to be copied. */
+const WITH_CODE_MS = 15000;
 
 /**
  * The screens' toasts, shown by Nuxt UI's toaster (`UApp` renders it).
@@ -38,7 +41,7 @@ export const useNotifications = () => {
       description,
       color: COLORS[type],
       icon: ICONS[type],
-      duration: DURATIONS[type],
+      duration: `${title} ${description ?? ""}`.includes("(cod ") ? WITH_CODE_MS : DURATIONS[type],
     });
 
   const success = (title: string, description?: string) => notify("success", title, description);

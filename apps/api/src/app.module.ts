@@ -34,6 +34,7 @@ import { AnnouncementModule } from './modules/announcement/announcement.module';
 import { LeadModule } from './modules/lead/lead.module';
 import { ReconciliationModule } from './modules/reconciliation/reconciliation.module';
 import { ErrorReportModule } from './modules/error-report/error-report.module';
+import { PushModule } from './modules/push/push.module';
 
 @Module({
     imports: [
@@ -72,6 +73,7 @@ import { ErrorReportModule } from './modules/error-report/error-report.module';
         LeadModule,
         ReconciliationModule,
         ErrorReportModule,
+        PushModule,
     ],
     providers: [
         {

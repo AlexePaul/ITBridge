@@ -17,7 +17,10 @@ import { composeLateRegisterAlert, GRACE_MINUTES, isInProgressAndLate, LateRegis
  * The job is constructed directly rather than through `Test.createTestingModule`: the recipient is
  * read in the constructor, so the configuration cases need their own constructions. Same reason as
  * `UnmarkedAttendanceJob`'s spec.
- */
+ */ import { PushService } from 'src/modules/push/push.service';
+
+const push = { notifyOffice: jest.fn() };
+
 describe('LateRegisterJob', () => {
     let classSessionService: { findUnmarkedSessions: jest.Mock };
     let outbox: { queue: jest.Mock };
@@ -45,7 +48,7 @@ describe('LateRegisterJob', () => {
     }
 
     function createJob(): LateRegisterJob {
-        return new LateRegisterJob(classSessionService as unknown as ClassSessionService, outbox as unknown as OutboxService);
+        return new LateRegisterJob(classSessionService as unknown as ClassSessionService, outbox as unknown as OutboxService, push as unknown as PushService);
     }
 
     /** The single message the job wrote, or a failure if it wrote none. */

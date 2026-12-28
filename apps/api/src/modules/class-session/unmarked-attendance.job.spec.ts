@@ -15,7 +15,10 @@ import { DEFAULT_OFFICE_ADDRESS } from 'src/modules/mail/office-address';
  * The job is constructed directly rather than through `Test.createTestingModule` — the recipient is
  * read in the constructor, so the two configuration cases need two constructions. Same reason as
  * `OutboxDispatcher`'s spec.
- */
+ */ import { PushService } from 'src/modules/push/push.service';
+
+const push = { notifyOffice: jest.fn() };
+
 describe('UnmarkedAttendanceJob', () => {
     let classSessionService: { findUnmarkedSessions: jest.Mock };
     let outbox: { queue: jest.Mock };
@@ -36,7 +39,11 @@ describe('UnmarkedAttendanceJob', () => {
     }
 
     function createJob(): UnmarkedAttendanceJob {
-        return new UnmarkedAttendanceJob(classSessionService as unknown as ClassSessionService, outbox as unknown as OutboxService);
+        return new UnmarkedAttendanceJob(
+            classSessionService as unknown as ClassSessionService,
+            outbox as unknown as OutboxService,
+            push as unknown as PushService,
+        );
     }
 
     /** The single message the job wrote, or a failure if it wrote none. */

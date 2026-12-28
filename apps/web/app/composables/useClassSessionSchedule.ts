@@ -86,3 +86,10 @@ export const generatedScheduleMessage = (result: GenerateClassSessionsResult): s
   const existed = result.existing === 1 ? "exista" : "existau";
   return `${created} ${existing.charAt(0).toUpperCase()}${existing.slice(1)} ${existed} deja.`;
 };
+
+/** The usual end of a class that starts at `HH:mm`: ninety minutes later, never past midnight. */
+export const classEnd = (start: string): string => {
+  const [hour = 0, minute = 0] = start.split(":").map(Number);
+  const end = Math.min(hour * 60 + minute + 90, 23 * 60 + 59);
+  return `${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`;
+};

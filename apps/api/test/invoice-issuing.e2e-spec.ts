@@ -631,7 +631,7 @@ describe('Issuing invoices from the registers (e2e)', () => {
             const [message] = await told();
             expect(message).toMatchObject({ to: 'ana@example.com', dedupeKey: `invoice-issued:${invoiceId}` });
             expect(message.bodyText).toContain('87,50 lei');
-            expect(message.bodyText).toContain('15 noiembrie');
+            expect(message.bodyText).toContain('8 noiembrie');
             expect(message.bodyText).toContain('RO49 AAAA 1B31 0075 9384 0000');
             expect(message.bodyText).toContain(`factura nr. ${invoiceId}`);
         });

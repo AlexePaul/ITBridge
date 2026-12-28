@@ -1,21 +1,13 @@
 <template>
-  <AdminPage
-    title="Facturi"
-    subtitle="Fiecare lună de facturare, cu ce s-a emis și ce a intrat."
-    width="xl"
-  >
-    <template #actions>
-      <UButton to="/admin/invoices/emitere" icon="i-lucide-file-plus" class="min-h-11">
-        Emite facturi
-      </UButton>
-    </template>
+  <AdminPage title="Facturi" width="xl">
+    <AdminAutoInvoicing />
 
     <AdminLoading v-if="loading" />
     <AdminError v-else-if="loadError" :message="loadError" @retry="load" />
 
     <template v-else-if="report">
       <!-- The three numbers somebody opens this screen to read, before any month in particular. -->
-      <div class="grid gap-3 sm:grid-cols-3">
+      <div class="grid grid-cols-3 gap-2 sm:gap-3">
         <AdminStatTile
           v-for="total in totals"
           :key="total.label"
@@ -30,16 +22,9 @@
         :columns="columns"
         empty-icon="i-lucide-receipt"
         empty-text="Nicio factură încă."
-        empty-description="Prima lună apare aici după prima emitere."
+        empty-description="Prima lună apare aici după ce pleacă facturile."
         :to="(month) => `/admin/invoices/${month.month}`"
       />
-
-      <p class="text-muted text-xs">
-        „Încasat" numără plățile reușite pe facturile lunii, oricând au venit — nu plățile datate în
-        lună. Cele două diferă exact când o familie plătește târziu, iar
-        <NuxtLink to="/admin/rapoarte" class="underline">raportul financiar</NuxtLink> le ține pe
-        amândouă.
-      </p>
     </template>
   </AdminPage>
 </template>
@@ -101,16 +86,17 @@ const totals = computed(() => {
     {
       label: "Rest de încasat",
       value: formatLei(t.outstanding),
-      note: t.outstanding > 0 ? "vezi Restanțe pentru vechime" : "nimic neîncasat",
+      note: t.outstanding > 0 ? "vezi De încasat" : "nimic neîncasat",
     },
   ];
 });
 
 const columns: AdminTableColumn<FinanceMonth>[] = [
   { key: "month", label: "Luna", icon: "i-lucide-calendar", accessor: (m) => formatMonth(m.month) },
-  { key: "families", label: "Familii", icon: "i-lucide-users" },
+  { key: "families", wideOnly: true, label: "Familii", icon: "i-lucide-users" },
   {
     key: "invoices",
+    wideOnly: true,
     label: "Facturi",
     icon: "i-lucide-receipt",
     // `waived` rows are months settled at zero. They are real answers — a family with no invoice
@@ -119,7 +105,7 @@ const columns: AdminTableColumn<FinanceMonth>[] = [
     accessor: (m) => (m.waived > 0 ? `${m.invoices} + ${m.waived} la zero` : m.invoices),
   },
   { key: "invoiced", label: "Emis", type: "money" },
-  { key: "collectedForMonth", label: "Încasat", type: "money" },
+  { key: "collectedForMonth", wideOnly: true, label: "Încasat", type: "money" },
   { key: "outstanding", label: "Rest", type: "money" },
 ];
 

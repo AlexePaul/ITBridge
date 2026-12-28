@@ -17,6 +17,16 @@ export interface OverviewSession {
     locationName: string | null;
     /** Whether anybody has taken the register — the whole point of the row. */
     marked: boolean;
+    /** Every child of the group is on the register, not only the first ones tapped. */
+    finished: boolean;
+}
+
+/** A register begun in the last week and left with children missing from it. */
+export interface OverviewUnfinishedRegister {
+    sessionId: number;
+    groupName: string;
+    date: ISODate;
+    startTime: TimeOfDay;
 }
 
 /** A group with a seat or less left. Occupancy counts trials, per D7. */
@@ -39,6 +49,7 @@ export interface Overview {
     };
     /** Registers still missing from the week behind today. Today is left out: it is work in progress. */
     unmarkedThisWeek: number;
+    unfinishedRegisters: OverviewUnfinishedRegister[];
     arrears: {
         /** Families, not invoices: one family with two unpaid months is one phone call. */
         families: number;

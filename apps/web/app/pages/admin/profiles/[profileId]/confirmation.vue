@@ -1,11 +1,11 @@
 <template>
-  <AdminPage title="Ștergere profil" width="md">
+  <AdminPage title="Șterge familia" width="md">
     <div class="text-center space-y-4">
       <UIcon name="i-lucide-alert-triangle" class="text-error text-5xl" />
       <h2 class="text-2xl font-bold text-error">ATENȚIE! Aceasta este o acțiune ireversibilă.</h2>
       <p class="text-muted">
-        Dispare rândul familiei, cu datele ei de contact. Se poate șterge doar un profil care nu are
-        nimic legat de el: dacă familia are copii înregistrați sau facturi emise, ștergerea este
+        Dispare rândul familiei, cu datele ei de contact. Se poate șterge doar o familie care nu are
+        nimic legat de ea: dacă familia are copii înregistrați sau facturi emise, ștergerea este
         refuzată și îți spune care dintre ele stă în cale.
       </p>
       <p class="text-muted">
@@ -24,7 +24,7 @@
         :loading="deleting"
         @click="handleConfirmation"
       >
-        Șterge profilul definitiv
+        Șterge definitiv
       </UButton>
       <UButton
         color="neutral"
@@ -33,7 +33,7 @@
         class="min-h-11"
         :to="`/admin/profiles/${$route.params.profileId}`"
       >
-        Anulează și revino la profil
+        Înapoi la familie
       </UButton>
     </div>
   </AdminPage>
@@ -42,7 +42,7 @@
 definePageMeta({
   layout: "dashboard" as any,
   middleware: "admin-check" as any,
-  title: "Confirmare Ștergere Profil",
+  title: "Șterge familia",
 });
 const route = useRoute();
 import { useProfileApi } from "~/composables/api/useProfileApi";
@@ -66,10 +66,10 @@ const handleConfirmation = async () => {
   deleting.value = true;
   try {
     await profileApi.deleteProfile(route.params.profileId as string);
-    success("Profilul a fost șters.");
+    success("Familia a fost ștearsă.");
     await navigateTo("/admin/profiles");
   } catch (err: unknown) {
-    error("Profilul nu a fost șters", apiErrorMessage(err, "Nu am putut șterge profilul."));
+    error("Familia nu a fost ștearsă", apiErrorMessage(err, "Nu am putut șterge familia."));
   } finally {
     deleting.value = false;
   }

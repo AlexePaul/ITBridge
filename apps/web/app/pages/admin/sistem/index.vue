@@ -1,7 +1,8 @@
 <template>
   <AdminPage
     title="Starea platformei"
-    subtitle="Cum e configurat serverul, citit chiar de pe el: din ce commit rulează, adresa din linkurile emailurilor, emailurile, SmartBill, contul pentru transfer, stocarea și schema bazei. Deschide pagina după fiecare deploy, după fiecare schimbare în Parameter Store și înaintea unei zile de testare."
+    back-to="/admin/setari"
+    subtitle="Cum e configurat serverul acum."
   >
     <template #actions>
       <UButton

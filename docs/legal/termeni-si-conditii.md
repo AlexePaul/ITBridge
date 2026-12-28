@@ -183,6 +183,7 @@ copilului transferat.
 cu tariful pe ședință. Într-o lună obișnuită de patru ședințe asta înseamnă exact suma lunară de pe
 site; într-o lună cu vacanță, mai puțin. Când o familie are mai mulți copii înscriși, copilul cu
 cele mai multe ședințe în lună plătește tariful întreg, iar ceilalți tariful redus pentru frați.
+În vacanțele școlare orele sunt opționale: se plătesc doar cele la care copilul a venit.
 Proba nu se facturează, iar un copil care nu e înscris activ în nicio grupă nu apare pe factură.
 
 **11.2 Factura.** Se emite de școală, o dată pe lună, după ce s-au ținut ședințele; o vezi în portal
@@ -195,7 +196,7 @@ factură și motivul rămâne consemnat.
 documentul fiscal vine din SmartBill și platforma îl leagă. Formularea de mai sus e valabilă în
 ambele cazuri.]]
 
-**11.3 Termenul de plată** e **14 zile** de la data emiterii. Cu 3 zile înainte de termen și apoi
+**11.3 Termenul de plată** e **7 zile** de la data emiterii. Cu 3 zile înainte de termen și apoi
 săptămânal, cât timp factura e neachitată, primești un memento pe email; după 60 de zile nu mai
 scriem, dar factura rămâne datorată și te sunăm. Plata se face prin transfer bancar sau în numerar
 la școală; nu există plată cu cardul în platformă. Când înregistrăm plata, primești pe email o

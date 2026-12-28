@@ -589,7 +589,7 @@ Tonul contează: sunt părinți, nu debitori. Primul memento e o amintire, nu o 
 
 **Livrat.** Ecranul `/admin/restante`, un job zilnic la 9:00 și două șabloane E17/S2.
 
-**Termenul e 14 zile de la emitere, iar `Invoice` NU capătă o coloană `dueDate`.** Școala emite
+**Termenul e 7 zile de la emitere, iar `Invoice` NU capătă o coloană `dueDate`.** Școala emite
 factura după ce numără ședințele lunii, deci ziua emiterii e ziua în care familia află cât are de
 plată, iar un termen măsurat de acolo e aceeași promisiune pentru toți. O coloană pe factură ar fi
 un câmp pe care nu-l variază nimeni, liber să se depărteze de practica pe care era menit s-o

@@ -44,6 +44,8 @@ export interface CreateNonTeachingPeriodPayload {
   /** `YYYY-MM-DD`, inclusive: a single day is the same date twice. */
   endDate: string;
   locationId?: number | null;
+  /** The groups still meet, optionally: only who comes pays. Absent means the classes are off. */
+  classesOptional?: boolean;
 }
 
 /** The rolling horizon the API generates by default, mirrored here so a screen can say "8 weeks". */
@@ -157,11 +159,14 @@ export const useClassSessionsApi = () => {
    * happen. Refused with `PERIOD_OVERLAPS` if any existing period covers any of the same days.
    */
   const createNonTeachingPeriod = async (payload: CreateNonTeachingPeriodPayload) =>
-    api<{ period: NonTeachingPeriod; cancelled: number }>("/class-sessions/non-teaching", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${tokenStore.accessToken}` },
-      body: payload,
-    });
+    api<{ period: NonTeachingPeriod; cancelled: number; optional: number }>(
+      "/class-sessions/non-teaching",
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${tokenStore.accessToken}` },
+        body: payload,
+      }
+    );
 
   /**
    * Calls one class off — E12/S5.
@@ -266,7 +271,7 @@ export const useClassSessionsApi = () => {
 
   /** Removes a period. The sessions it cancelled stay cancelled — the API is explicit about that. */
   const deleteNonTeachingPeriod = async (id: EntityId) =>
-    api<{ message: string }>(`/class-sessions/non-teaching/${id}`, {
+    api<{ message: string; restored: number }>(`/class-sessions/non-teaching/${id}`, {
       method: "DELETE",
       headers: { Authorization: `Bearer ${tokenStore.accessToken}` },
     });

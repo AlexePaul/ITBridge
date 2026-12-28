@@ -36,6 +36,17 @@ export class NonTeachingPeriod {
     endDate: string;
 
     /**
+     * True for a school holiday in which the groups still meet, for whoever wants to come.
+     *
+     * Contract 3.4: in the weeks of a school holiday the classes run and are optional, and a family
+     * pays only for the ones its child came to. So such a period closes nothing: the timetable is
+     * written through it, and every class in it carries the vacation tick (E12/S8) without anybody
+     * having to remember it class by class. False is a day nobody teaches on.
+     */
+    @Column({ type: 'boolean', default: false })
+    classesOptional: boolean;
+
+    /**
      * Which location this applies to. **`null` means the whole school**, which is the case for every
      * national holiday and every school break — that is, for all of them today.
      *

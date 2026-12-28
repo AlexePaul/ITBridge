@@ -1,7 +1,8 @@
 <template>
   <AdminPage
-    title="Livrări"
-    subtitle="Ce a plecat, ce n-a plecat și de ce. Răspunde la „a primit părintele anunțul?” — inclusiv pentru mesajele care n-au avut unde să plece."
+    title="Emailuri trimise"
+    back-to="/admin/setari"
+    subtitle="Ce emailuri au plecat, ce n-a plecat și de ce."
     width="xl"
   >
     <!-- The header numbers: every state present, even at zero. -->
@@ -148,7 +149,7 @@ import {
 definePageMeta({
   layout: "dashboard" as any,
   middleware: "admin-check" as any,
-  title: "Livrări",
+  title: "Emailuri trimise",
 });
 
 const deliveriesApi = useDeliveriesApi();

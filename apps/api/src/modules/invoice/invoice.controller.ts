@@ -41,6 +41,8 @@ import type { AuthenticatedRequest } from 'src/types/authenticated-request';
 import { actorFrom } from 'src/modules/audit/actor';
 import { FiscalIssuingService } from './fiscal-issuing.service';
 import { FiscalDivergenceService } from './fiscal-divergence.service';
+import { AutoInvoicingService } from './auto-invoicing.service';
+import { AutoInvoicingDto } from './dto/autoInvoicing.dto';
 import { ConfirmFiscalNumberDto } from './dto/confirmFiscalNumber.dto';
 
 @Controller('invoices')
@@ -50,7 +52,27 @@ export class InvoiceController {
         private readonly arrearsService: ArrearsService,
         private readonly fiscal: FiscalIssuingService,
         private readonly divergence: FiscalDivergenceService,
+        private readonly automation: AutoInvoicingService,
     ) {}
+
+    // Above `:id`: Nest matches in declaration order.
+    @Get('automation')
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Whether the invoices are issued by themselves, which month is next and what holds it' })
+    async automationStatus() {
+        return this.automation.status();
+    }
+
+    @Put('automation')
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Turn the automatic issuing on or off' })
+    async setAutomation(@Body() dto: AutoInvoicingDto, @Request() req: AuthenticatedRequest) {
+        return this.automation.setEnabled(dto.enabled, actorFrom(req), dto.withTaughtMonth);
+    }
 
     @Post()
     @UseGuards(AuthGuard, RolesGuard)

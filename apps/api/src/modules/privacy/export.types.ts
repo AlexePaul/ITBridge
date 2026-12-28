@@ -14,6 +14,8 @@ export interface FamilyExport {
         telefon: string | null;
         adresa: string | null;
         contactDeUrgenta: { nume: string; relatie: string | null; telefon: string | null } | null;
+        relatie: string | null;
+        celalaltParinte: { prenume: string | null; nume: string | null; telefon: string | null; email: string | null; relatie: string | null } | null;
         acceptaComunicariComerciale: boolean;
         retrasaLa: string | null;
     };

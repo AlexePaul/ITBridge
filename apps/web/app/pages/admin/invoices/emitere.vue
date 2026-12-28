@@ -1,19 +1,10 @@
 <template>
-  <div class="w-full max-w-4xl mx-auto px-4 py-6 pb-32 space-y-6">
-    <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-      <div>
-        <h1 class="text-3xl font-bold">Emitere facturi</h1>
-        <p class="text-muted mt-1">
-          Ședințele fiecărui copil sunt <strong>numărate din cataloage</strong>. Aici le verifici:
-          desfă un copil ca să vezi ce zile intră și de ce, iar ce n-are catalog stă deasupra,
-          fiindcă aia sunt banii care nu se cer. Dacă numărul nu e cel bun, îl corectezi aici, pe
-          copil — corectura rămâne consemnată, cu cine și de ce.
-        </p>
-      </div>
+  <AdminPage :title="`Facturile pe ${monthLabel}`" back-to="/admin/invoices">
+    <template #actions>
       <UFormField label="Luna">
         <UInput v-model="monthIssued" type="month" class="w-44" @change="load()" />
       </UFormField>
-    </div>
+    </template>
 
     <UCard v-if="loadError" class="border border-error" variant="subtle">
       <p class="font-medium">{{ loadError }}</p>
@@ -23,9 +14,9 @@
 
     <template v-else-if="worksheet">
       <p class="text-sm text-muted">
-        Luna de predare
-        <strong>{{ formatDateKey(worksheet.from) }} – {{ formatDateKey(worksheet.to) }}</strong>
-        — săptămânile a căror luni cade în {{ monthLabel }}.
+        Săptămânile
+        <strong>{{ formatDateKey(worksheet.from) }} – {{ formatDateKey(worksheet.to) }}</strong
+        >, numărate din prezențe. Apasă pe numărul de ore ca să vezi ce zile intră.
       </p>
 
       <!--
@@ -55,27 +46,27 @@
           <UIcon name="i-lucide-triangle-alert" class="text-warning text-xl shrink-0 mt-0.5" />
           <div class="space-y-2 min-w-0">
             <p class="font-semibold">
-              {{
-                countOf(worksheet.unmarked.length, "ședință fără catalog", "ședințe fără catalog")
-              }}
-              — nu se facturează nimănui
+              {{ countOf(worksheet.unmarked.length, "oră fără prezență", "ore fără prezență") }}: nu
+              se facturează nimănui
             </p>
             <ul class="text-sm space-y-1">
-              <li v-for="row in worksheet.unmarked" :key="row.sessionId" class="tabular-nums">
-                {{ row.groupName }} · {{ formatDateKey(row.date) }} ·
-                {{ row.startTime.slice(0, 5) }}
+              <li v-for="row in worksheet.unmarked" :key="row.sessionId">
+                <NuxtLink
+                  :to="registerLink(row.sessionId, row.date)"
+                  class="inline-flex min-h-11 items-center underline"
+                >
+                  {{ row.groupName }}, {{ classMoment(row.date, row.startTime) }}
+                </NuxtLink>
               </li>
             </ul>
             <p class="text-sm text-muted">
-              Ori se completează catalogul din
-              <NuxtLink to="/admin/orar" class="underline">orar</NuxtLink>, ori se anulează ora.
-              Emiterea nu așteaptă, dar factura va fi cu o ședință mai mică.
+              Apasă pe oră și fă prezența, sau spune acolo că ora nu s-a ținut.
             </p>
           </div>
         </div>
       </UCard>
 
-      <UCard v-if="worksheet.families.length === 0" class="border" variant="subtle">
+      <UCard v-if="worksheet.families.length === 0" variant="subtle">
         <div class="py-8 text-center space-y-2">
           <UIcon name="i-lucide-inbox" class="text-3xl text-muted" />
           <p class="font-medium">Nicio familie de facturat.</p>
@@ -99,7 +90,7 @@
             {{ groupHeadingFor(family) }}
           </h2>
 
-          <UCard class="border">
+          <UCard>
             <!-- Wraps at phone width: the amounts block used to be clipped by the card (QA of
                  26 September 2026, 390 px). -->
             <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 mb-3">
@@ -122,7 +113,7 @@
                     v-if="family.invoicedAmount !== null && family.invoicedAmount !== family.amount"
                     class="text-xs text-muted mt-1 max-w-48"
                   >
-                    Cataloagele de acum ar da {{ formatLei(family.amount) }}.
+                    Prezențele de acum ar da {{ formatLei(family.amount) }}.
                   </p>
                 </template>
                 <template v-else-if="family.amount === 0">
@@ -167,7 +158,7 @@
                     :disabled="child.lines.length === 0"
                     @click="toggle(child.childId)"
                   >
-                    {{ child.counted }} în catalog
+                    {{ countOf(child.counted, "oră", "ore") }}
                   </UButton>
 
                   <!--
@@ -297,9 +288,9 @@
          invisible in a list, a total 300 lei off is not. -->
     <div
       v-if="worksheet && worksheet.families.length > 0"
-      class="fixed bottom-0 left-0 right-0 border-t bg-default/95 backdrop-blur z-20"
+      class="sticky -bottom-4 sm:-bottom-6 z-20 -mx-4 border-t border-default bg-default/95 backdrop-blur"
     >
-      <div class="max-w-4xl mx-auto px-4 py-4 flex flex-col sm:flex-row sm:items-center gap-3">
+      <div class="px-4 py-4 flex flex-col sm:flex-row sm:items-center gap-3">
         <div class="flex-1">
           <p class="text-2xl font-bold tabular-nums">{{ formatLei(grandTotal) }}</p>
           <p class="text-sm text-muted">
@@ -307,23 +298,42 @@
             <template v-if="waivedCount > 0"> · {{ waivedCount }} fără plată</template>
             <template v-if="skippedCount > 0"> · {{ skippedCount }} deja facturate</template>
             <template v-if="worksheet.unmarked.length > 0">
-              · <span class="text-warning">{{ worksheet.unmarked.length }} fără catalog</span>
+              · <span class="text-warning">{{ worksheet.unmarked.length }} fără prezență</span>
             </template>
           </p>
         </div>
         <UButton
           size="lg"
           color="primary"
+          class="justify-center"
           :disabled="!canIssue || sending"
           :loading="sending"
-          @click="send"
+          @click="confirmOpen = true"
         >
           <template v-if="billableCount === 0">Consemnează luna</template>
           <template v-else>Emite {{ countOf(billableCount, "factură", "facturi") }}</template>
         </UButton>
       </div>
     </div>
-  </div>
+
+    <AdminConfirmModal
+      v-model:open="confirmOpen"
+      :title="`Emiți facturile pe ${monthLabel}?`"
+      :confirm-label="billableCount === 0 ? 'Consemnează luna' : 'Emite'"
+      :loading="sending"
+      @confirm="send"
+    >
+      <template #body>
+        <p class="text-lg font-semibold tabular-nums">
+          {{ countOf(billableCount, "factură", "facturi") }}, {{ formatLei(grandTotal) }}
+        </p>
+        <p v-if="worksheet && worksheet.unmarked.length > 0" class="mt-2 text-warning">
+          {{ countOf(worksheet.unmarked.length, "oră fără prezență", "ore fără prezență") }} nu
+          intră pe facturi.
+        </p>
+      </template>
+    </AdminConfirmModal>
+  </AdminPage>
 </template>
 
 <script setup lang="ts">
@@ -334,6 +344,7 @@ import { useNotifications } from "~/composables/useNotifications";
 import { apiErrorMessage } from "~/composables/useApiError";
 import { formatDateKey, formatLei } from "~/composables/useAdminFormat";
 import { todayKey } from "~/composables/useAttendanceCalendar";
+import { classMoment, registerLink } from "~/composables/useToday";
 import { getWeekdayName } from "~/composables/useUtils";
 import { orderByGroup, primaryGroupOf } from "~/composables/useInvoiceWorksheetOrder";
 import type { InvoiceWorksheet, InvoiceWorksheetRow } from "~/types/invoice.types";
@@ -397,6 +408,8 @@ const worksheet = ref<InvoiceWorksheet | null>(null);
 const loading = ref(true);
 const loadError = ref<string | null>(null);
 const sending = ref(false);
+/** A month is issued once and its invoices are not taken back, so the press is asked about. */
+const confirmOpen = ref(false);
 /**
  * The month before this one, from the local calendar — the month in progress is never issuable
  * (E15 S9), and `toISOString()` gave the UTC month, the previous one on the 1st before 03:00.
@@ -405,7 +418,11 @@ const previousMonth = (now: Date = new Date()): string => {
   const first = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   return `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, "0")}`;
 };
-const monthIssued = ref(previousMonth());
+/** `?luna=2026-12`, from „Azi" and from the automation's card. */
+const asked = useRoute().query.luna;
+const monthIssued = ref(
+  typeof asked === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(asked) ? asked : previousMonth()
+);
 
 /** By group, not alphabetically — see `useInvoiceWorksheetOrder` for why. */
 const families = computed(() => orderByGroup(worksheet.value?.families ?? []));
@@ -430,7 +447,7 @@ const notTaughtYet = computed(() => {
       : ahead === 1
         ? "; până atunci mai e o ședință de ținut"
         : `; până atunci mai sunt ${countOf(ahead, "ședință", "ședințe")} de ținut`;
-  return `Ultima ei săptămână de cursuri se încheie pe ${formatDateKey(sheet.to)}${toHold}. Facturile se emit după aceea, din cataloagele complete.`;
+  return `Ultima ei săptămână de cursuri se încheie pe ${formatDateKey(sheet.to)}${toHold}. Facturile se emit după aceea, din prezențe.`;
 });
 
 /** The heading, shown only on the first family of each group's run. */
@@ -620,7 +637,7 @@ const send = async () => {
   if (!canIssue.value) return;
   sending.value = true;
   try {
-    // The day the office presses: it is when the family learns what it owes, and the fourteen days
+    // The day the office presses: it is when the family learns what it owes, and the seven days
     // run from it (E16 S7). The first of the next month, printed before, made a month issued late
     // overdue on arrival and one issued early dated in the future (QA of 26 September 2026).
     const result = await issueInvoices({ monthIssued: monthIssued.value, dateIssued: todayKey() });
@@ -650,6 +667,7 @@ const send = async () => {
     }
     // Reloaded rather than adjusted by hand: everything just issued comes back marked, which is
     // also what makes a second pass safe after a family enrols mid-month.
+    confirmOpen.value = false;
     await load();
   } catch (err) {
     notifyError("Nu am putut emite facturile", apiErrorMessage(err));

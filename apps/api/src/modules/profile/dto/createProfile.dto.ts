@@ -1,8 +1,9 @@
-import { IsEmail, IsInt, IsNotEmpty, IsOptional, IsPhoneNumber, IsString, Length } from 'class-validator';
+import { IsEmail, IsInt, IsNotEmpty, IsOptional, IsPhoneNumber, IsString, Length, IsIn } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
 import { EmptyToUndefined } from 'src/common/empty-to-undefined';
 import { NormalizePhone } from 'src/common/romanian-phone';
+import { PARENT_RELATIONS, type ParentRelation } from 'src/entities/profile.entity';
 
 export class CreateProfileDto {
     @ApiProperty({ example: 'user@example.com', required: false })
@@ -70,6 +71,51 @@ export class CreateProfileDto {
     @IsString()
     @IsPhoneNumber('RO', { message: 'Numărul persoanei de contact nu pare valid' })
     emergencyContactPhone?: string;
+
+    /** What the main contact is to the children. */
+    @ApiProperty({ enum: PARENT_RELATIONS, required: false })
+    @EmptyToUndefined()
+    @IsOptional()
+    @IsIn(PARENT_RELATIONS, { message: 'Alege mama, tata sau altcineva' })
+    relation?: ParentRelation | null;
+
+    /*
+     * The other parent, all of it optional. `null` clears a field on an update: an emptied box
+     * reaches the pipe as "" and is read as "not sent", so clearing has to be said explicitly.
+     */
+    @ApiProperty({ example: 'Mihai', required: false })
+    @EmptyToUndefined()
+    @IsOptional()
+    @IsString()
+    @Length(1, 100, { message: 'Prenumele celuilalt părinte are cel mult 100 de caractere' })
+    secondFirstName?: string | null;
+
+    @ApiProperty({ example: 'Popescu', required: false })
+    @EmptyToUndefined()
+    @IsOptional()
+    @IsString()
+    @Length(1, 100, { message: 'Numele celuilalt părinte are cel mult 100 de caractere' })
+    secondLastName?: string | null;
+
+    @ApiProperty({ example: '0723456789', required: false })
+    @EmptyToUndefined()
+    @NormalizePhone()
+    @IsOptional()
+    @IsString()
+    @IsPhoneNumber('RO', { message: 'Numărul celuilalt părinte nu pare valid' })
+    secondPhone?: string | null;
+
+    @ApiProperty({ example: 'user@example.com', required: false })
+    @EmptyToUndefined()
+    @IsOptional()
+    @IsEmail({}, { message: 'Adresa de email a celuilalt părinte nu pare validă' })
+    secondEmail?: string | null;
+
+    @ApiProperty({ enum: PARENT_RELATIONS, required: false })
+    @EmptyToUndefined()
+    @IsOptional()
+    @IsIn(PARENT_RELATIONS, { message: 'Alege mama, tata sau altcineva' })
+    secondRelation?: ParentRelation | null;
 
     // `@IsInt` was missing entirely: the only field in any DTO with no type decorator at all, so
     // `userId: "abc"` sailed past the pipe and failed in Postgres as a 22P02 instead.

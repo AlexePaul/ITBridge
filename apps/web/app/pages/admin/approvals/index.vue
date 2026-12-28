@@ -1,6 +1,7 @@
 <template>
   <AdminPage
     title="Conturi în așteptare"
+    back-to="/admin/setari"
     subtitle="Un cont de părinte devine activ doar după ce adresa e confirmată și tu îl aprobi."
   >
     <template #actions>
@@ -13,7 +14,7 @@
 
     <AdminLoading v-else-if="loading" />
 
-    <UCard v-else-if="accounts.length === 0" class="border" variant="subtle">
+    <UCard v-else-if="accounts.length === 0" variant="subtle">
       <div class="py-8 text-center space-y-2">
         <UIcon name="i-lucide-check-circle" class="text-3xl text-success" />
         <p class="font-medium">Nu așteaptă nimeni.</p>
@@ -23,7 +24,7 @@
       </div>
     </UCard>
 
-    <UCard v-for="account in accounts" v-else :key="account.userId" class="border">
+    <UCard v-for="account in accounts" v-else :key="account.userId">
       <div class="flex flex-col md:flex-row md:items-center gap-4">
         <div class="flex-1 space-y-1">
           <div class="flex items-center gap-2 flex-wrap">
@@ -95,7 +96,7 @@
       <p class="text-sm text-muted">
         Dacă o familie îți scrie după un refuz, o găsești aici și o poți aproba.
       </p>
-      <UCard v-for="account in rejected" :key="account.userId" class="border" variant="subtle">
+      <UCard v-for="account in rejected" :key="account.userId" variant="subtle">
         <div class="flex flex-col md:flex-row md:items-center gap-4">
           <div class="flex-1 space-y-1 min-w-0">
             <span class="font-semibold">{{ fullName(account) }}</span>
@@ -140,7 +141,7 @@
         Familia nu se poate autentifica, dar copiii rămân înscriși. Ridici suspendarea când motivul
         a dispărut; familia primește un email.
       </p>
-      <UCard v-for="account in suspended" :key="account.userId" class="border" variant="subtle">
+      <UCard v-for="account in suspended" :key="account.userId" variant="subtle">
         <div class="flex flex-col md:flex-row md:items-center gap-4">
           <div class="flex-1 space-y-1 min-w-0">
             <span class="font-semibold">{{ fullName(account) }}</span>

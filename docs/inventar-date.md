@@ -26,9 +26,9 @@ Trei lucruri de citit înainte de tabele:
 
 ## Pe scurt
 
-- **36 tabele**, cu **308 coloane** clasificate — toate, fiindcă garda cere o clasificare, nu o listă.
-- **132 coloane sunt date personale**, în **27 tabele**.
-- Restul de **176** sunt identificatori, marcaje de timp, orarul școlii sau mecanică internă; motivul e scris la fiecare.
+- **38 tabele**, cu **325 coloane** clasificate — toate, fiindcă garda cere o clasificare, nu o listă.
+- **141 coloane sunt date personale**, în **28 tabele**.
+- Restul de **184** sunt identificatori, marcaje de timp, orarul școlii sau mecanică internă; motivul e scris la fiecare.
 
 ## Datele personale, câmp cu câmp
 
@@ -51,6 +51,12 @@ Trei lucruri de citit înainte de tabele:
 | `profiles.emergencyContactName` | Părinte | Date de contact | Pe cine sună școala dacă i se întâmplă ceva copilului și părintele nu răspunde. | Executarea contractului | Cât ține contul familiei (termenul: E22 S3) | Admin, Familia respectivă |
 | `profiles.emergencyContactRelation` | Părinte | Date de contact | Ce e persoana de urgență pentru copil. | Executarea contractului | Cât ține contul familiei (termenul: E22 S3) | Admin, Familia respectivă |
 | `profiles.emergencyContactPhone` | Părinte | Date de contact | Numărul la care se sună în urgență. | Executarea contractului | Cât ține contul familiei (termenul: E22 S3) | Admin, Familia respectivă |
+| `profiles.relation` | Părinte | Identitate | Ce e persoana de contact pentru copii: mama, tata sau altcineva. | Executarea contractului | Cât ține contul familiei (termenul: E22 S3) | Admin, Familia respectivă |
+| `profiles.secondFirstName` | Părinte | Identitate | Celălalt părinte: cum îl cheamă. | Executarea contractului | Cât ține contul familiei (termenul: E22 S3) | Admin, Familia respectivă |
+| `profiles.secondLastName` | Părinte | Identitate | Celălalt părinte: cum îl cheamă. | Executarea contractului | Cât ține contul familiei (termenul: E22 S3) | Admin, Familia respectivă |
+| `profiles.secondPhone` | Părinte | Date de contact | Al doilea număr la care sună școala despre copil. | Executarea contractului | Cât ține contul familiei (termenul: E22 S3) | Admin, Familia respectivă |
+| `profiles.secondEmail` | Părinte | Date de contact | Adresa celuilalt părinte, folosită de birou. Platforma nu îi scrie singură. | Executarea contractului | Cât ține contul familiei (termenul: E22 S3) | Admin, Familia respectivă |
+| `profiles.secondRelation` | Părinte | Identitate | Ce e celălalt părinte pentru copii. | Executarea contractului | Cât ține contul familiei (termenul: E22 S3) | Admin, Familia respectivă |
 | `profiles.marketingOptIn` | Părinte | Urme de utilizare | Dacă familia a acceptat comunicările comerciale. | Consimțământ | Cât ține contul familiei (termenul: E22 S3) | Admin, Familia respectivă |
 | `profiles.unsubscribeToken` | Părinte | Credențiale | Recunoaște familia în linkul de dezabonare dintr-un mesaj promoțional (E17 S4). | Obligație legală | Cât ține contul familiei (termenul: E22 S3) | Admin |
 | `profiles.erasureRequestedAt` | Părinte | Urme de utilizare | Ziua în care familia a cerut ștergerea contului; de la ea curge termenul de 30 de zile. | Obligație legală | Cât ține contul familiei (termenul: E22 S3) | Admin, Familia respectivă |
@@ -77,7 +83,7 @@ Trei lucruri de citit înainte de tabele:
 | `session_count_overrides.sessions` | Copil | Financiar | Numărul de ședințe facturat în locul celui numărat din catalog. | Executarea contractului | Termenul contabil legal | Admin |
 | `session_count_overrides.reason` | Copil | Conținut | De ce s-a decis altfel decât spune catalogul. | Interes legitim | Termenul contabil legal | Admin |
 | `invoices.amount` | Părinte | Financiar | Cât datorează familia pe luna respectivă. | Obligație legală | Termenul contabil legal | Admin, Familia respectivă |
-| `invoices.dateIssued` | Părinte | Financiar | Data emiterii; de la ea curg cele 14 zile de termen. | Obligație legală | Termenul contabil legal | Admin, Familia respectivă |
+| `invoices.dateIssued` | Părinte | Financiar | Data emiterii; de la ea curg cele 7 zile de termen. | Obligație legală | Termenul contabil legal | Admin, Familia respectivă |
 | `invoices.monthIssued` | Părinte | Financiar | Luna de curs facturată. | Obligație legală | Termenul contabil legal | Admin, Familia respectivă |
 | `invoices.status` | Părinte | Financiar | Dacă factura e neplătită, restantă, plătită sau anulată. | Obligație legală | Termenul contabil legal | Admin, Familia respectivă |
 | `invoices.fiscalSeries` | Părinte | Financiar | Seria facturii fiscale emise în SmartBill. | Obligație legală | Termenul contabil legal | Admin, Familia respectivă |
@@ -141,6 +147,9 @@ Trei lucruri de citit înainte de tabele:
 | `outbox.bodyText` | Părinte | Conținut | Textul trimis familiei — poate numi copilul, factura sau ora anulată. | Executarea contractului | Cât e nevoie operațional | Admin |
 | `outbox.bodyHtml` | Părinte | Conținut | Aceeași scrisoare, în HTML. | Executarea contractului | Cât e nevoie operațional | Admin |
 | `outbox.sentAt` | Părinte | Urme de utilizare | Când a plecat mesajul — dovada că familia a fost anunțată. | Executarea contractului | Cât e nevoie operațional | Admin |
+| `push_subscriptions.endpoint` | Titularul contului | Date de contact | Adresa la care serviciul de notificări livrează către acest browser. | Executarea contractului | Cât ține contul familiei (termenul: E22 S3) | Nimeni (nu se citește înapoi) |
+| `push_subscriptions.p256dh` | Titularul contului | Credențiale | Cheia cu care se criptează ce se trimite browserului. | Executarea contractului | Cât ține contul familiei (termenul: E22 S3) | Nimeni (nu se citește înapoi) |
+| `push_subscriptions.auth` | Titularul contului | Credențiale | Secretul cu care browserul recunoaște mesajul. | Executarea contractului | Cât ține contul familiei (termenul: E22 S3) | Nimeni (nu se citește înapoi) |
 | `sessions.tokenHash` | Titularul contului | Credențiale | Recunoașterea tokenului la reîmprospătare. | Executarea contractului | Expiră singur | Nimeni (nu se citește înapoi) |
 | `sessions.revokedAt` | Titularul contului | Urme de utilizare | Când s-a încheiat sesiunea — logout sau semnal de furt. | Executarea contractului | Expiră singur | Admin |
 | `sessions.userAgent` | Titularul contului | Urme de utilizare | De pe ce dispozitiv s-a intrat, ca sesiunile să se poată deosebi într-o listă. | Interes legitim | Expiră singur | Admin, Familia respectivă |
@@ -194,6 +203,7 @@ așa dinadins, iar motivul e la fiecare în „Ce se ratează ușor".
 | `unassigned_files` | Copil | **nu se poate ajunge prin relații** | Un fișier pe care agentul nu l-a putut atribui unui copil (E14 S2). |
 | `leads` | Părinte | `profile` | Tot ce e între „cineva a întrebat" și „s-a înscris" (E20). |
 | `outbox` | Părinte | `profile` | Coada de mesaje: tot ce pleacă din backend trece pe aici. |
+| `push_subscriptions` | Titularul contului | `user.profile` | Un browser al biroului pe care s-au pornit notificările. |
 | `sessions` | Titularul contului | `user.profile` | Un refresh token emis, ca să poată fi revocat. |
 | `password_resets` | Titularul contului | `user.profile` | Linkul prin care o familie își recapătă contul când nu mai știe parola. |
 | `account_claims` | Titularul contului | `profile` | Linkul prin care o familie trecută în platformă de birou își face singură contul, la adresa din fișă. |
@@ -207,13 +217,13 @@ așa dinadins, iar motivul e la fiecare în „Ce se ratează ușor".
 
 | Motiv | Câte | Coloane |
 | ----- | ---- | ------- |
-| configurația școlii | 18 | `locations.name`, `locations.slug`, `locations.street`, `locations.city`, `locations.district`, `locations.postalCode`, `locations.latitude`, `locations.longitude`, `locations.phone`, `locations.email`, `locations.openingHours`, `locations.isActive`, `rooms.name`, `rooms.isActive`, `groups.isActive`, `agent_status.agentName`, `agent_status.version`, `agent_status.watchedRoot` |
-| identificator surogat | 39 | `users.id`, `profiles.id`, `children.id`, `enrollments.id`, `waitlist_entries.id`, `attendances.id`, `absence_notices.id`, `session_count_overrides.id`, `invoices.id`, `invoices.fiscalDocumentId`, `payments.id`, `discounts.id`, `projects.id`, `projects.publicId`, `project_versions.id`, `project_files.id`, `project_links.id`, `bank_statement_lines.id`, `unassigned_files.id`, `leads.id`, `outbox.id`, `announcements.id`, `mail_templates.id`, `sessions.id`, `password_resets.id`, `account_claims.id`, `email_confirmations.id`, `document_acceptances.id`, `publication_consents.id`, `audit_log.id`, `error_reports.id`, `error_references.id`, `error_references.ref`, `locations.id`, `rooms.id`, `groups.id`, `class_sessions.id`, `non_teaching_periods.id`, `agent_status.id` |
+| configurația școlii | 20 | `locations.name`, `locations.slug`, `locations.street`, `locations.city`, `locations.district`, `locations.postalCode`, `locations.latitude`, `locations.longitude`, `locations.phone`, `locations.email`, `locations.openingHours`, `locations.isActive`, `rooms.name`, `rooms.isActive`, `groups.isActive`, `billing_settings.autoInvoicing`, `billing_settings.autoSince`, `agent_status.agentName`, `agent_status.version`, `agent_status.watchedRoot` |
+| identificator surogat | 41 | `users.id`, `profiles.id`, `children.id`, `enrollments.id`, `waitlist_entries.id`, `attendances.id`, `absence_notices.id`, `session_count_overrides.id`, `invoices.id`, `invoices.fiscalDocumentId`, `payments.id`, `discounts.id`, `projects.id`, `projects.publicId`, `project_versions.id`, `project_files.id`, `project_links.id`, `bank_statement_lines.id`, `unassigned_files.id`, `leads.id`, `outbox.id`, `announcements.id`, `mail_templates.id`, `push_subscriptions.id`, `sessions.id`, `password_resets.id`, `account_claims.id`, `email_confirmations.id`, `document_acceptances.id`, `publication_consents.id`, `audit_log.id`, `error_reports.id`, `error_references.id`, `error_references.ref`, `locations.id`, `rooms.id`, `groups.id`, `class_sessions.id`, `non_teaching_periods.id`, `billing_settings.id`, `agent_status.id` |
 | mecanică internă | 35 | `invoices.fiscalDocumentUrl`, `invoices.fiscalAttempts`, `invoices.fiscalNextAttemptAt`, `invoices.fiscalExpectedNumber`, `invoices.fiscalLastError`, `invoices.fiscalCheckedAt`, `payments.fiscalAttempts`, `payments.fiscalNextAttemptAt`, `payments.fiscalExpectedPaid`, `payments.fiscalExpectedNumber`, `payments.fiscalLastError`, `projects.sentOutboxMessageId`, `project_files.contentType`, `project_files.sizeBytes`, `bank_statement_lines.fingerprint`, `unassigned_files.sizeBytes`, `unassigned_files.reportKey`, `leads.bookingKey`, `outbox.attempts`, `outbox.nextAttemptAt`, `outbox.lastError`, `outbox.dedupeKey`, `outbox.attachments`, `announcements.dedupeKey`, `sessions.familyId`, `audit_log.entityType`, `audit_log.entityId`, `audit_log.note`, `error_reports.fingerprint`, `error_reports.origin`, `error_reports.errorName`, `error_reports.message`, `error_reports.stack`, `error_reports.occurrences`, `agent_status.lastError` |
-| marcaj de timp al rândului | 30 | `users.createdAt`, `children.createdAt`, `enrollments.createdAt`, `waitlist_entries.createdAt`, `absence_notices.createdAt`, `session_count_overrides.createdAt`, `session_count_overrides.updatedAt`, `invoices.createdAt`, `payments.createdAt`, `projects.createdAt`, `project_versions.createdAt`, `project_files.uploadedAt`, `project_files.createdAt`, `project_links.createdAt`, `bank_statement_lines.importedAt`, `unassigned_files.reportedAt`, `leads.createdAt`, `leads.updatedAt`, `outbox.createdAt`, `announcements.createdAt`, `mail_templates.updatedAt`, `sessions.createdAt`, `password_resets.createdAt`, `account_claims.createdAt`, `email_confirmations.createdAt`, `audit_log.occurredAt`, `error_reports.firstSeenAt`, `error_reports.lastSeenAt`, `error_references.at`, `non_teaching_periods.createdAt` |
-| orar, sală, capacitate | 17 | `rooms.capacity`, `rooms.computers`, `rooms.hasProjector`, `rooms.hasWhiteboard`, `groups.name`, `groups.weekday`, `groups.startTime`, `groups.endTime`, `groups.capacity`, `groups.minAge`, `groups.maxAge`, `class_sessions.date`, `class_sessions.scheduledFor`, `class_sessions.startTime`, `class_sessions.endTime`, `non_teaching_periods.startDate`, `non_teaching_periods.endDate` |
+| marcaj de timp al rândului | 31 | `users.createdAt`, `children.createdAt`, `enrollments.createdAt`, `waitlist_entries.createdAt`, `absence_notices.createdAt`, `session_count_overrides.createdAt`, `session_count_overrides.updatedAt`, `invoices.createdAt`, `payments.createdAt`, `projects.createdAt`, `project_versions.createdAt`, `project_files.uploadedAt`, `project_files.createdAt`, `project_links.createdAt`, `bank_statement_lines.importedAt`, `unassigned_files.reportedAt`, `leads.createdAt`, `leads.updatedAt`, `outbox.createdAt`, `announcements.createdAt`, `mail_templates.updatedAt`, `push_subscriptions.createdAt`, `sessions.createdAt`, `password_resets.createdAt`, `account_claims.createdAt`, `email_confirmations.createdAt`, `audit_log.occurredAt`, `error_reports.firstSeenAt`, `error_reports.lastSeenAt`, `error_references.at`, `non_teaching_periods.createdAt` |
+| orar, sală, capacitate | 18 | `rooms.capacity`, `rooms.computers`, `rooms.hasProjector`, `rooms.hasWhiteboard`, `groups.name`, `groups.weekday`, `groups.startTime`, `groups.endTime`, `groups.capacity`, `groups.minAge`, `groups.maxAge`, `class_sessions.date`, `class_sessions.scheduledFor`, `class_sessions.startTime`, `class_sessions.endTime`, `non_teaching_periods.startDate`, `non_teaching_periods.endDate`, `non_teaching_periods.classesOptional` |
 | text scris de școală | 10 | `announcements.audience`, `announcements.kind`, `announcements.subject`, `announcements.bodyText`, `mail_templates.key`, `mail_templates.subject`, `mail_templates.bodyText`, `mail_templates.bodyHtml`, `class_sessions.notes`, `non_teaching_periods.name` |
-| starea rândului | 27 | `invoices.fiscalStatus`, `payments.fiscalStatus`, `projects.hasThumbnail`, `projects.thumbnailAttemptedAt`, `project_versions.versionNumber`, `bank_statement_lines.ignoredAt`, `unassigned_files.reason`, `unassigned_files.resolvedAt`, `leads.noSeats`, `outbox.status`, `outbox.undeliverableReason`, `announcements.recipientCount`, `announcements.declinedCount`, `mail_templates.version`, `sessions.expiresAt`, `password_resets.expiresAt`, `account_claims.expiresAt`, `email_confirmations.expiresAt`, `audit_log.action`, `error_reports.source`, `error_reports.statusCode`, `error_reports.code`, `error_reports.resolvedAt`, `class_sessions.status`, `class_sessions.isVacation`, `agent_status.lastSeenAt`, `agent_status.pendingFiles` |
+| starea rândului | 29 | `invoices.fiscalStatus`, `payments.fiscalStatus`, `projects.hasThumbnail`, `projects.thumbnailAttemptedAt`, `project_versions.versionNumber`, `bank_statement_lines.ignoredAt`, `unassigned_files.reason`, `unassigned_files.resolvedAt`, `leads.noSeats`, `outbox.status`, `outbox.undeliverableReason`, `announcements.recipientCount`, `announcements.declinedCount`, `mail_templates.version`, `sessions.expiresAt`, `password_resets.expiresAt`, `account_claims.expiresAt`, `email_confirmations.expiresAt`, `audit_log.action`, `error_reports.source`, `error_reports.statusCode`, `error_reports.code`, `error_reports.resolvedAt`, `class_sessions.status`, `class_sessions.isVacation`, `billing_settings.autoPreviewMonth`, `billing_settings.autoPreviewDay`, `agent_status.lastSeenAt`, `agent_status.pendingFiles` |
 
 ## Ce se ratează ușor
 
@@ -222,6 +232,7 @@ așa dinadins, iar motivul e la fiecare în „Ce se ratează ușor".
 - **`users.suspendedAt`** — Se golește la reactivare; cine și când a suspendat rămâne în jurnal, fără valoare.
 - **`users.suspensionReason`** — Spre deosebire de motivul respingerii, pleacă în emailul către familie. Se golește la reactivare.
 - **`profiles.emergencyContactName`** — Poate fi o a treia persoană, care nu are cont: datele ei ajung aici prin părinte.
+- **`profiles.secondFirstName`** — Datele lui ajung aici prin familie sau prin birou.
 - **`profiles.marketingOptIn`** — Implicit `false`. Gatează exclusiv `queueMarketing`; nicio factură și niciun anunț despre ore nu trece prin ea.
 - **`profiles.unsubscribeToken`** — Singura coloană de tip `credential` ținută în clar, și dinadins: linkul trimis prin e-mail trebuie să funcționeze peste luni, deci nu poate fi comparat cu un hash al unui secret pe care nu-l mai are nimeni. Ce face acceptabil compromisul e cât de puțin poate: oprește marketingul, niciodată nu-l pornește, și nu deschide nimic altceva. Nu apare în export și pe niciun ecran, iar ștergerea contului îl **rotește** (E07 S4) — altfel un link dintr-un mesaj de acum un an ar rămâne viu către rândul unei familii care a cerut să dispară.
 - **`profiles.erasureRequestedAt`** — O a doua cerere înainte ca prima să fie servită e aceeași cerere făcută de două ori: ziua dintâi rămâne.
@@ -265,6 +276,9 @@ așa dinadins, iar motivul e la fiecare în „Ce se ratează ușor".
 - **`outbox.dedupeKey`** — Conține identificatori (`receipt:412`), niciodată nume.
 - **`outbox.attachments`** — Chei de obiect, nu octeți: cheile sunt derivate din identificatori.
 - **`announcements.subject`** — Scris de școală. O verificare refuză să numească un copil fără confirmare explicită.
+- **`push_subscriptions.endpoint`** — Dată de browser, la Google, Apple sau Mozilla. Dispare când cineva oprește notificările.
+- **`push_subscriptions.p256dh`** — Cheie publică a browserului.
+- **`push_subscriptions.auth`** — Folosit doar la trimitere.
 - **`sessions.tokenHash`** — SHA-256, niciodată tokenul: un backup scurs nu trebuie să dea nimănui sesiuni valide.
 - **`sessions.familyId`** — Identifică lanțul de tokenuri al unui login, nu persoana.
 - **`sessions.userAgent`** — Trunchiat dinadins: cât să deosebești două sesiuni, nu cât să faci o amprentă.

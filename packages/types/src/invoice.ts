@@ -296,3 +296,21 @@ export interface PaymentDetails {
         bank: string | null;
     } | null;
 }
+
+/**
+ * Whether the month's invoices leave by themselves, and where the next month stands.
+ *
+ * `teaching`: nothing to issue yet. `held`: a class has no register, listed in `unmarked`.
+ * `ready`: everything is in, and the office has not been told yet (or the switch is off).
+ * `announced`: the office was told, and `issuesOn` is the morning they leave.
+ */
+export interface AutoInvoicingStatus {
+    enabled: boolean;
+    smartBillMode: SmartBillMode;
+    month: BillingMonth;
+    state: 'teaching' | 'held' | 'ready' | 'announced';
+    issuesOn: ISODate | null;
+    families: number;
+    total: number;
+    unmarked: { sessionId: number; groupName: string; date: ISODate; startTime: TimeOfDay }[];
+}

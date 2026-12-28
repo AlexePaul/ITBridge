@@ -1,7 +1,8 @@
 <template>
   <AdminPage
-    title="Proiectele elevilor"
-    subtitle="Agentul urcă ce salvează profesorii în folderele copiilor. Tu te uiți și trimiți."
+    title="Proiectele copiilor"
+    back-to="/admin/setari"
+    subtitle="Ce au salvat copiii la oră. Te uiți și trimiți părinților."
   >
     <!--
       The agent banner is the first thing on the screen, not a detail at the bottom. A single agent
@@ -18,7 +19,7 @@
       </div>
     </UCard>
 
-    <UCard v-else-if="agents.length" variant="subtle" class="border">
+    <UCard v-else-if="agents.length" variant="subtle">
       <div class="flex items-center gap-3">
         <UIcon name="i-lucide-check-circle" class="text-xl text-success" />
         <p class="text-sm">
@@ -71,7 +72,7 @@
       <UCard
         v-for="group in groups"
         :key="group.id"
-        class="border hover:border-primary transition-colors relative"
+        class="hover:ring-primary transition-shadow relative"
       >
         <div class="flex items-center justify-between gap-3">
           <div class="min-w-0">
@@ -133,7 +134,7 @@ import type { AgentStatus, UnassignedFile } from "~/types/project.types";
 definePageMeta({
   layout: "dashboard" as any,
   middleware: "admin-check" as any,
-  title: "Proiectele elevilor",
+  title: "Proiectele copiilor",
 });
 
 const { fetchPendingProjects } = useProjectsApi();

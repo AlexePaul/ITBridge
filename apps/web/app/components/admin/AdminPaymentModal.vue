@@ -13,11 +13,10 @@
         <div class="border border-muted rounded-lg p-3">
           <p class="font-medium">{{ row.parentName }}</p>
           <p class="text-sm text-muted tabular-nums">
-            Factura #{{ row.invoiceId }} · {{ formatMonth(row.monthIssued) }} ·
-            {{ formatLei(row.amount) }}
+            Factura pe {{ formatMonth(row.monthIssued) }}, {{ formatLei(row.amount) }}
           </p>
           <p v-if="row.paid > 0" class="text-sm text-muted tabular-nums">
-            A plătit deja {{ formatLei(row.paid) }} — rest {{ formatLei(row.outstanding) }}
+            A plătit deja {{ formatLei(row.paid) }}, mai are {{ formatLei(row.outstanding) }}
           </p>
         </div>
 
@@ -33,44 +32,53 @@
           <UInput v-model.number="amount" type="number" min="0.01" step="0.01" class="w-full" />
         </UFormField>
 
-        <UFormField label="Metodă" name="method">
-          <USelect v-model="method" :items="methodItems" class="w-full" />
-        </UFormField>
-
-        <UFormField
-          v-if="method === 'bank_transfer'"
-          label="Referință (nr. OP)"
-          name="externalReference"
-          help="Numărul ordinului de plată — singurul lucru după care încasarea se regăsește în extras."
-        >
-          <UInput
-            v-model="externalReference"
-            placeholder="OP 1234"
-            maxlength="100"
-            class="w-full"
-          />
-        </UFormField>
-
-        <!--
-          E16/S6: a transfer seen on a provisional statement is money on its way, not money in. Recorded
-          as announced, it settles nothing and tells the family nothing until somebody confirms it
-          from /admin/payments — and the reminders stay quiet for it meanwhile.
-        -->
-        <UCheckbox
-          v-if="method === 'bank_transfer'"
-          v-model="announcedOnly"
-          name="announcedOnly"
-          label="Doar anunțat — apare pe extrasul provizoriu, banii n-au intrat încă"
-          description="Factura rămâne de plată și familia nu primește încă confirmarea. Îl confirmi din Plăți când apare pe extras."
+        <URadioGroup
+          v-model="method"
+          :items="methodItems"
+          legend="Cum a plătit"
+          orientation="horizontal"
+          variant="card"
+          :ui="{ item: 'min-h-11 flex-1 items-center' }"
         />
 
         <UFormField label="Data plății" name="date" required :error="dateError">
           <UInput v-model="date" type="date" :max="today" class="w-full" />
         </UFormField>
 
-        <UFormField label="Observații" name="notes">
-          <UInput v-model="notes" placeholder="Opțional" maxlength="500" class="w-full" />
-        </UFormField>
+        <AdminAdvanced hint="Număr de ordin, transfer anunțat, observații">
+          <div class="space-y-4">
+            <UFormField
+              v-if="method === 'bank_transfer'"
+              label="Referință (nr. OP)"
+              name="externalReference"
+              help="După el găsești plata în extras."
+            >
+              <UInput
+                v-model="externalReference"
+                placeholder="OP 1234"
+                maxlength="100"
+                class="w-full"
+              />
+            </UFormField>
+
+            <!--
+          E16/S6: a transfer seen on a provisional statement is money on its way, not money in. Recorded
+          as announced, it settles nothing and tells the family nothing until somebody confirms it
+          from /admin/payments — and the reminders stay quiet for it meanwhile.
+        -->
+            <UCheckbox
+              v-if="method === 'bank_transfer'"
+              v-model="announcedOnly"
+              name="announcedOnly"
+              label="Doar anunțat, banii n-au intrat încă"
+              description="Factura rămâne de plată. Îl confirmi din Plăți când apare pe extras."
+            />
+
+            <UFormField label="Observații" name="notes">
+              <UInput v-model="notes" placeholder="Opțional" maxlength="500" class="w-full" />
+            </UFormField>
+          </div>
+        </AdminAdvanced>
 
         <p v-if="amount && amount > row.outstanding" class="text-sm text-warning">
           Suma depășește restul de plată cu {{ formatLei(round(amount - row.outstanding)) }}. Se

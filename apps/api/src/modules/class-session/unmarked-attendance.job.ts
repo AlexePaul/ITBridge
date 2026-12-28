@@ -6,7 +6,8 @@ import { officeAddress } from 'src/modules/mail/office-address';
 import { ClassSessionService } from './class-session.service';
 import { romanianWeekdayName } from 'src/modules/mail/romanian-date';
 import { addDays, isoWeekday, parseIsoDate, toIsoDate } from './class-session.dates';
-import { describeSession } from './class-session.text';
+import { describeSession, registerPath } from './class-session.text';
+import { PushService } from 'src/modules/push/push.service';
 import { countOf } from 'src/common/romanian-count';
 
 /**
@@ -81,6 +82,7 @@ export class UnmarkedAttendanceJob {
     constructor(
         private readonly classSessionService: ClassSessionService,
         private readonly outbox: OutboxService,
+        private readonly push: PushService,
     ) {}
 
     /**
@@ -136,6 +138,14 @@ export class UnmarkedAttendanceJob {
             this.logger.log(`A reminder for ${date} was already queued; ${sessions.length} unmarked session(s) not reported again.`);
             return { date, unmarked: sessions.length, queued: false };
         }
+
+        const [first] = sessions;
+        await this.push.notifyOffice({
+            title: sessions.length === 1 ? `${first.group?.name ?? 'O grupă'}: prezența de ieri lipsește` : 'Prezențe lipsă de ieri',
+            body: sessions.length === 1 ? 'Apasă și fă prezența.' : sessions.map((session) => session.group?.name ?? 'grupă').join(', '),
+            url: sessions.length === 1 ? registerPath(first) : '/admin/dashboard',
+            tag: `unmarked:${date}`,
+        });
 
         // The recipient stays out of the log, as everywhere else in the mail path; the outbox row
         // has it and is access-controlled.

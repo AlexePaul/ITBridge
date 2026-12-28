@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, Logger, NotFoundExc
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { FISCAL_DOCUMENT_MAY_EXIST, Invoice, InvoiceFiscalStatus, InvoiceStatus } from 'src/entities/invoice.entity';
+import { BillingSettings } from 'src/entities/billing-settings.entity';
 import { Profile } from 'src/entities/profile.entity';
 import { Child } from 'src/entities/child.entity';
 import { SessionCountOverride } from 'src/entities/session-count-override.entity';
@@ -591,7 +592,7 @@ export class InvoiceService {
             const listAmount = amountForSessions(children.map((child) => child.sessions));
             families.push({
                 parentId: parent.id,
-                parentName: `${parent.lastName} ${parent.firstName}`,
+                parentName: `${parent.firstName} ${parent.lastName}`,
                 email: parent.email ?? null,
                 alreadyInvoiced: invoicedAmountByParent.has(parent.id),
                 invoicedAmount: invoicedAmountByParent.get(parent.id) ?? null,
@@ -662,7 +663,7 @@ export class InvoiceService {
         // E15 S9: a month is issued once it has been taught, never before — the screen offered the
         // month in progress with its button enabled, and one press froze every family's October at
         // 0 lei (QA of 26 September 2026). And the date printed is a day that has happened: the
-        // family's fourteen days run from it (E16 S7).
+        // family's seven days run from it (E16 S7).
         const today = schoolDay(issuingNow());
         if (!monthIsTaught(dto.monthIssued, today)) {
             throw new ConflictException({
@@ -726,6 +727,9 @@ export class InvoiceService {
                     nil.push(persisted);
                 }
             }
+
+            // Whoever issued it, the announcement is spent: a family invoiced later is announced anew.
+            await manager.update(BillingSettings, { autoPreviewMonth: dto.monthIssued }, { autoPreviewMonth: null, autoPreviewDay: null });
 
             return { issued: created, waived: nil, skipped: passed, unmarked: worksheet.unmarked.length };
         });

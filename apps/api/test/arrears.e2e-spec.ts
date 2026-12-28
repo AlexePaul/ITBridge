@@ -69,7 +69,7 @@ describe('Arrears (e2e)', () => {
             const res = await arrears().expect(200);
 
             expect(res.body).toHaveLength(1);
-            expect(res.body[0]).toMatchObject({ invoiceId, outstanding: 350, dueOn: '2026-03-15' });
+            expect(res.body[0]).toMatchObject({ invoiceId, outstanding: 350, dueOn: '2026-03-08' });
             expect(res.body[0].daysOverdue).toBeGreaterThan(0);
         });
 
@@ -105,7 +105,7 @@ describe('Arrears (e2e)', () => {
         it('writes to the family on the weekly beat, and asks for what is left', async () => {
             await pay(200).expect(201);
 
-            // 22 March: seven days past the term.
+            // 22 March: fourteen days past the term.
             const result = await job.runFor(new Date(2026, 2, 22));
 
             expect(result.notified).toBe(1);
@@ -134,7 +134,7 @@ describe('Arrears (e2e)', () => {
         });
 
         it('says nothing on a day that is not on the calendar', async () => {
-            // 21 March: six days past, not a weekly beat.
+            // 21 March: thirteen days past, not a weekly beat.
             expect((await job.runFor(new Date(2026, 2, 21))).notified).toBe(0);
         });
     });

@@ -6,7 +6,8 @@ import { officeAddress } from 'src/modules/mail/office-address';
 import { schoolLocalStamp, sessionStartStamp } from 'src/modules/attendance/absence-notice.rules';
 import { ClassSessionService } from './class-session.service';
 import { toIsoDate } from './class-session.dates';
-import { describeSession, formatTime } from './class-session.text';
+import { describeSession, formatTime, registerPath } from './class-session.text';
+import { PushService } from 'src/modules/push/push.service';
 
 /**
  * The fifteen-minute alert E12/S7 actually asked for.
@@ -103,6 +104,7 @@ export class LateRegisterJob {
     constructor(
         private readonly classSessionService: ClassSessionService,
         private readonly outbox: OutboxService,
+        private readonly push: PushService,
     ) {}
 
     /**
@@ -176,6 +178,14 @@ export class LateRegisterJob {
             });
             if (message !== null) {
                 alerted += 1;
+                // Once per class, like the mail: the outbox key just said this one is new. A tap
+                // opens this class's register, not a list to look for it in.
+                await this.push.notifyOffice({
+                    title: `${session.group?.name ?? 'O grupă'}: prezența nu e făcută`,
+                    body: `Ora a început la ${formatTime(session.startTime)}. Apasă și fă prezența.`,
+                    url: registerPath(session),
+                    tag: `register:${session.id}`,
+                });
             }
         }
 

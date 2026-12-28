@@ -1,4 +1,5 @@
 import { ClassSession } from 'src/entities/class-session.entity';
+import { toIsoDate } from './class-session.dates';
 
 /**
  * How a class session is named to a person, in one line.
@@ -26,4 +27,9 @@ export function describeSession(session: ClassSession): string {
 /** A `time` column arrives as `16:00:00`; nobody needs the seconds. */
 export function formatTime(value: string): string {
     return value.slice(0, 5);
+}
+
+/** The screen that opens on this class's register: where a notification's tap lands. */
+export function registerPath(session: Pick<ClassSession, 'id' | 'date'>): string {
+    return `/admin/attendance/azi?zi=${toIsoDate(session.date)}&ora=${session.id}`;
 }

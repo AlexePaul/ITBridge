@@ -43,6 +43,12 @@ export function erasedProfileFields(now: Date): Record<string, unknown> {
         emergencyContactName: null,
         emergencyContactRelation: null,
         emergencyContactPhone: null,
+        relation: null,
+        secondFirstName: null,
+        secondLastName: null,
+        secondPhone: null,
+        secondEmail: null,
+        secondRelation: null,
         // A consent nobody can any longer give is not a consent that stays ticked.
         marketingOptIn: false,
         // Rotated rather than kept — E17/S4. The token is a credential that travelled in every

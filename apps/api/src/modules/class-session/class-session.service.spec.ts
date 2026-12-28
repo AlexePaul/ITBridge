@@ -45,6 +45,7 @@ describe('ClassSessionService', () => {
     let invoiceRepo: MockRepository;
     /** The school calendar. Every test but one runs with nothing closed. */
     let closedDates: jest.Mock;
+    const optionalDates = jest.fn().mockResolvedValue(new Set<string>());
     /** The transaction cancel, move and reinstate write inside — it hands back `sessionRepo`. */
     let manager: MockEntityManager;
     let notifier: { notifyCancelled: jest.Mock; notifyMoved: jest.Mock; notifyReinstated: jest.Mock };
@@ -83,6 +84,7 @@ describe('ClassSessionService', () => {
         replacements = { clearOn: jest.fn().mockResolvedValue(0) };
         enrollments = { expectedAt: jest.fn().mockResolvedValue(0), lockGroup: jest.fn().mockResolvedValue({ id: 7 }) };
         closedDates = jest.fn().mockResolvedValue(new Set<string>());
+        const vacationTickOn = jest.fn((_to: unknown, was: { isVacation: boolean } | null) => Promise.resolve(was?.isVacation ?? false));
         const module: TestingModule = await Test.createTestingModule({
             providers: [
                 ClassSessionService,
@@ -90,7 +92,7 @@ describe('ClassSessionService', () => {
                 provideMockRepository(Group, groupRepo),
                 provideMockRepository(Room, roomRepo),
                 provideMockRepository(Invoice, invoiceRepo),
-                { provide: NonTeachingPeriodService, useValue: { datesIn: closedDates } },
+                { provide: NonTeachingPeriodService, useValue: { datesIn: closedDates, optionalDatesIn: optionalDates, vacationTickOn } },
                 // The three effects of a cancellation, mute. What each one does is its own suite's
                 // business; here the question is that the timetable calls them, and with what.
                 { provide: ClassSessionNotifier, useValue: notifier },

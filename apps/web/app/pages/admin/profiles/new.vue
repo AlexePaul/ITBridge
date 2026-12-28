@@ -1,157 +1,183 @@
 <template>
-  <AdminPage
-    title="Adaugă profil nou"
-    subtitle="Familia introdusă de la telefon: toate câmpurile sunt opționale în afară de nume."
-    back-to="/admin/profiles"
-  >
-    <UCard variant="subtle" class="border">
-      <UForm :schema="schema" :state="state" class="space-y-5" @submit="handleSubmit">
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <UFormField name="lastName">
-            <template #label>Nume<span class="text-error">*</span></template>
-            <UInput v-model="state.lastName" />
-          </UFormField>
+  <AdminPage title="Familie nouă" back-to="/admin/profiles">
+    <UForm :schema="schema" :state="state" class="space-y-4" @submit="save" @error="showFirstError">
+      <UCard>
+        <AdminParentFields
+          v-model="state.main"
+          name="main"
+          title="Părinte"
+          hint="Pe numele lui se emit facturile."
+          required
+        />
+      </UCard>
 
-          <UFormField name="firstName">
-            <template #label>Prenume<span class="text-error">*</span></template>
-            <UInput v-model="state.firstName" />
-          </UFormField>
-        </div>
+      <UCard>
+        <AdminParentFields
+          v-model="state.second"
+          name="second"
+          title="Celălalt părinte"
+          hint="Opțional, ca să ai pe cine suna."
+        />
+      </UCard>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <UFormField name="email">
-            <template #label>Email</template>
-            <UInput v-model="state.email" type="email" placeholder="user@example.com" />
-          </UFormField>
+      <UCard v-for="(child, index) in state.children" :key="index">
+        <template #header>
+          <div class="flex items-center justify-between gap-3">
+            <h2 class="font-semibold">
+              {{ state.children.length > 1 ? `Copilul ${index + 1}` : "Copil" }}
+            </h2>
+            <UButton
+              color="neutral"
+              variant="ghost"
+              icon="i-lucide-x"
+              class="min-h-11 min-w-11 justify-center"
+              :aria-label="`Scoate copilul ${index + 1} din formular`"
+              @click="state.children.splice(index, 1)"
+            />
+          </div>
+        </template>
+        <AdminChildFields
+          v-model="state.children[index]!"
+          :groups="groups"
+          :name="`children.${index}`"
+          :number="index + 1"
+        />
+      </UCard>
 
-          <UFormField name="phone">
-            <template #label>Telefon</template>
-            <UInput v-model="state.phone" type="tel" placeholder="+40712345678" />
-          </UFormField>
-        </div>
+      <UButton variant="soft" icon="i-lucide-plus" class="min-h-11" @click="addChild">
+        {{ state.children.length > 0 ? "Încă un copil" : "Adaugă un copil" }}
+      </UButton>
 
-        <!-- Only when there is an account to attach. Registration always writes the family with the
-             account, so this list is nearly always empty, and an empty picker read as a step the
-             office had missed (QA of 26 September 2026). A family typed in here gets its own
-             account through the link on its page. -->
-        <UFormField v-if="usersWithoutProfile.length > 0" name="userId" class="w-full">
-          <template #label>Asociază utilizator (opțional)</template>
-          <USelectMenu
-            v-model="state.userId"
-            :items="userOptions"
-            value-key="id"
-            placeholder="Fără utilizator"
-            class="w-full"
-            aria-label="Asociază utilizator"
-          />
+      <UCard>
+        <UFormField name="address" label="Adresa" hint="apare pe factură">
+          <UInput v-model="state.address" autocomplete="off" class="w-full" />
         </UFormField>
+      </UCard>
 
-        <UFormField name="address">
-          <template #label>Adresă</template>
-          <UInput v-model="state.address" />
-        </UFormField>
-
-        <div class="flex gap-3 pt-2">
-          <UButton type="submit" size="lg" class="flex-1 justify-center" variant="solid">
-            Creează Profil
-          </UButton>
-          <UButton
-            type="button"
-            size="lg"
-            class="flex-1 justify-center"
-            variant="subtle"
-            @click="navigateTo('/admin/profiles')"
-          >
-            Anulează
-          </UButton>
-        </div>
-      </UForm>
-    </UCard>
+      <AdminFormActions
+        submit-label="Salvează familia"
+        cancel-to="/admin/profiles"
+        :loading="saving"
+      />
+    </UForm>
   </AdminPage>
 </template>
 
 <script setup lang="ts">
-import { apiErrorMessage } from "~/composables/useApiError";
 import * as z from "zod";
-import type { FormSubmitEvent, SelectMenuItem } from "@nuxt/ui";
-import { useUserApi } from "~/composables/api/useUserApi";
+import { useGroupsApi } from "~/composables/api/useGroupsApi";
 import { useProfileApi } from "~/composables/api/useProfileApi";
-import type { User } from "~/types/user.types";
-import type { Profile } from "~/types/profile.types";
+import { apiErrorMessage } from "~/composables/useApiError";
+import {
+  ageWarning,
+  childSchema,
+  emptyChild,
+  useChildSignup,
+  type ChildForm,
+} from "~/composables/useChildSignup";
+import {
+  emptyParent,
+  familyPayload,
+  mainParentSchema,
+  otherRelation,
+  secondParentSchema,
+} from "~/composables/useFamilyForm";
+import { showFirstError } from "~/composables/useFormErrors";
 import { useNotifications } from "~/composables/useNotifications";
-import { normalizeName } from "~/composables/useUtils";
+import type { Group } from "~/types/group.types";
 
+/**
+ * A family, typed once: the parents, the children, and the group each one joins. It used to be
+ * three screens — a profile, then a child, then the group's own page.
+ */
 definePageMeta({
   layout: "dashboard" as any,
   middleware: "admin-check" as any,
-  title: "Adaugă Profil Nou",
+  title: "Familie nouă",
 });
 
-const userApi = useUserApi();
 const profileApi = useProfileApi();
+const groupsApi = useGroupsApi();
+const { signUp } = useChildSignup();
 const { success, error } = useNotifications();
 
-const usersWithoutProfile: Ref<User[]> = ref([]);
-const userOptions: Ref<SelectMenuItem[]> = ref([{ label: "Fără utilizator", value: null }]);
+const groups = ref<Group[]>([]);
+const saving = ref(false);
+
+const schema = z.object({
+  main: mainParentSchema,
+  second: secondParentSchema,
+  children: z.array(childSchema),
+  address: z.string(),
+});
+
+const state = reactive({
+  main: emptyParent("mother"),
+  second: emptyParent("father"),
+  children: [emptyChild()] as ChildForm[],
+  address: "",
+});
+
+// The other parent is whoever the first one is not, until somebody says otherwise.
+watch(
+  () => state.main.relation,
+  (relation) => {
+    if (relation && state.second.relation === relation)
+      state.second.relation = otherRelation(relation);
+  }
+);
+
+// A child nearly always has the parent's name; it follows while it is typed, until it is changed.
+watch(
+  () => state.main.lastName,
+  (name, before) => {
+    for (const child of state.children) if (child.lastName === before) child.lastName = name;
+  }
+);
+
+const addChild = () => {
+  state.children.push(emptyChild(state.main.lastName));
+};
 
 onMounted(async () => {
   try {
-    const fetchedUsers = await userApi.fetchUsersWithoutProfile();
-
-    usersWithoutProfile.value = fetchedUsers;
-
-    const mappedOptions = usersWithoutProfile.value.map((u: any) => {
-      return {
-        id: Number(u.id),
-        label: `${u.username} (#${u.id})`,
-      };
-    });
-
-    userOptions.value = [{ id: null, label: "Fără utilizator" }, ...mappedOptions];
-  } catch (e: any) {
-    console.error("Error fetching users:", e);
-    error(apiErrorMessage(e, "Nu am putut încărca utilizatorii fără profil"));
+    groups.value = await groupsApi.fetchGroups();
+  } catch (err: unknown) {
+    error(apiErrorMessage(err, "Nu am putut încărca grupele. Familia se poate salva și fără."));
   }
 });
 
-const schema = z.object({
-  email: z.string().email("Adresa de email nu pare validă.").optional().or(z.literal("")),
-  phone: z.string().optional().or(z.literal("")),
-  firstName: z.string().min(1, "Prenumele este obligatoriu"),
-  lastName: z.string().min(1, "Numele este obligatoriu"),
-  address: z.string().optional().or(z.literal("")),
-  userId: z.number().nullable().optional(),
-});
-
-type Schema = z.output<typeof schema>;
-
-const state = reactive<Partial<Schema>>({
-  email: "",
-  phone: "",
-  firstName: "",
-  lastName: "",
-  address: "",
-  userId: null,
-});
-
-async function handleSubmit(event: FormSubmitEvent<Schema>) {
+async function save() {
+  saving.value = true;
   try {
-    const payload: Partial<Profile> & { userId?: number } = {
-      email: event.data.email || undefined,
-      phone: event.data.phone || undefined,
-      firstName: normalizeName(event.data.firstName),
-      lastName: normalizeName(event.data.lastName),
-      address: event.data.address || undefined,
-      userId: event.data.userId ?? undefined,
-    } as any;
-
-    const created = await profileApi.createProfile(payload);
-    if (created) {
-      success("Profil creat cu succes");
-      await navigateTo("/admin/profiles");
+    const family = await profileApi.createProfile(
+      familyPayload(state.main, state.second, state.address)
+    );
+    const problems: string[] = [];
+    for (const child of state.children) {
+      let created = false;
+      try {
+        await signUp(family.id, child, {
+          warned: !!ageWarning(
+            child,
+            groups.value.find((group) => group.id === child.groupId)
+          ),
+          onCreated: () => (created = true),
+        });
+      } catch (err: unknown) {
+        const what = created ? "nu e în grupă" : "nu s-a salvat";
+        problems.push(`${child.firstName} ${what}: ${apiErrorMessage(err)}`);
+      }
     }
-  } catch (e: any) {
-    error(apiErrorMessage(e, "Eroare la crearea profilului"));
+    // The family is on file either way, so the page that shows it is where the rest gets finished.
+    if (problems.length > 0)
+      error("Familia e salvată, dar mai e ceva de făcut", problems.join(" "));
+    else success("Familia a fost salvată.");
+    await navigateTo(`/admin/profiles/${family.id}`);
+  } catch (err: unknown) {
+    error(apiErrorMessage(err, "Nu am putut salva familia."));
+  } finally {
+    saving.value = false;
   }
 }
 </script>

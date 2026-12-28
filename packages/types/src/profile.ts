@@ -2,6 +2,8 @@ import type { Child } from './child';
 import type { ISODateTime } from './common';
 import type { ApprovalStatus } from './user';
 
+export type ParentRelation = 'mother' | 'father' | 'other';
+
 /**
  * Contact fields are nullable in `profile.entity.ts`. An admin can create a profile with nothing but
  * a first and last name, and `GET /users/without-profile` serves the later account linking.
@@ -21,6 +23,14 @@ export interface ProfileSummary {
     emergencyContactName?: string | null;
     emergencyContactRelation?: string | null;
     emergencyContactPhone?: string | null;
+    /** What the main contact is to the children. The main contact is who gets the invoices and the mail. */
+    relation?: ParentRelation | null;
+    /** The other parent: somebody to call, never a second account or a second invoice. */
+    secondFirstName?: string | null;
+    secondLastName?: string | null;
+    secondPhone?: string | null;
+    secondEmail?: string | null;
+    secondRelation?: ParentRelation | null;
     /**
      * Whether the family agreed to hear from the school beyond their own business — E17/S4.
      *

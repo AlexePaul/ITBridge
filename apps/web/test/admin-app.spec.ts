@@ -100,3 +100,62 @@ describe("the install button", () => {
     expect(isIos("Mozilla/5.0 (Linux; Android 15; Pixel 9)", 5)).toBe(false);
   });
 });
+
+describe("the worker's notifications", () => {
+  type Handler = (event: Record<string, unknown>) => void;
+
+  /** The worker itself, run with a stand-in for everything the browser gives it. */
+  const start = () => {
+    const handlers = new Map<string, Handler>();
+    const shown: { title: string; options: { data: { url: string } } }[] = [];
+    const opened: string[] = [];
+    const self = {
+      location: { origin: "https://app.example" },
+      addEventListener: (name: string, handler: Handler) => handlers.set(name, handler),
+      registration: {
+        showNotification: (title: string, options: { data: { url: string } }) =>
+          void shown.push({ title, options }),
+      },
+      clients: {
+        matchAll: () => Promise.resolve([]),
+        openWindow: (url: string) => void opened.push(url),
+      },
+    };
+    new Function("self", "caches", read("public/sw.js"))(self, {});
+    const fire = async (name: string, event: Record<string, unknown>) => {
+      let work: unknown;
+      handlers.get(name)!({ ...event, waitUntil: (promise: unknown) => (work = promise) });
+      await work;
+    };
+    return { fire, shown, opened };
+  };
+  const tap = (url: string) => ({ notification: { close: () => {}, data: { url } } });
+
+  it("opens the register the message is about", async () => {
+    const worker = start();
+    const url = "/admin/attendance/azi?zi=2026-12-18&ora=7";
+    await worker.fire("push", { data: { json: () => ({ title: "Scratch", url }) } });
+    expect(worker.shown[0]!.options.data.url).toBe(url);
+    await worker.fire("notificationclick", tap(url));
+    expect(worker.opened).toEqual([`https://app.example${url}`]);
+  });
+
+  it("opens nothing outside the app, whatever the message says", async () => {
+    const worker = start();
+    await worker.fire("notificationclick", tap("https://evil.example/admin/x"));
+    await worker.fire("notificationclick", tap("/auth/login"));
+    expect(new Set(worker.opened)).toEqual(new Set(["https://app.example/admin/dashboard"]));
+  });
+
+  it("shows something even for a message it cannot read", async () => {
+    const worker = start();
+    await worker.fire("push", {
+      data: {
+        json: () => {
+          throw new Error("not JSON");
+        },
+      },
+    });
+    expect(worker.shown[0]!.title).toBe("ITBridge");
+  });
+});

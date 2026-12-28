@@ -1,11 +1,11 @@
 <template>
   <AdminPage
-    title="Calendar școlar"
-    subtitle="Vacanțele și zilele libere. Generatorul de orar sare peste zilele de aici, iar ședințele deja programate în interval se anulează când adaugi intervalul."
+    title="Vacanțe"
+    subtitle="Vacanțele școlare și zilele libere. Orarul se potrivește singur după ele."
   >
     <UCard>
       <template #header>
-        <h2 class="text-xl font-semibold">Adaugă un interval</h2>
+        <h2 class="text-xl font-semibold">Adaugă o vacanță</h2>
       </template>
 
       <form class="space-y-4" @submit.prevent="handleSubmit">
@@ -13,7 +13,7 @@
           <UFormField label="Denumire" required>
             <UInput v-model="draft.name" placeholder="Vacanța de iarnă" class="w-full" />
           </UFormField>
-          <UFormField label="Locație">
+          <UFormField v-if="locationStore.locations.length > 1" label="Unde">
             <USelect v-model="draft.locationId" :items="locationItems" class="w-full" />
           </UFormField>
           <UFormField label="Prima zi" required>
@@ -28,6 +28,13 @@
           </UFormField>
         </div>
 
+        <URadioGroup
+          v-model="draft.classes"
+          legend="În zilele astea"
+          variant="card"
+          :items="classesItems"
+        />
+
         <!-- The safety net: what this would cancel, before it cancels it. -->
         <div v-if="datesReversed" class="flex items-start gap-2 text-sm text-error">
           <UIcon name="i-lucide-alert-triangle" class="mt-0.5 shrink-0" />
@@ -35,7 +42,7 @@
         </div>
 
         <div
-          v-else-if="rangeChosen"
+          v-else-if="rangeChosen && !optional"
           class="border border-muted rounded-lg p-4 space-y-3"
           :class="impact?.affected.length ? 'bg-warning/5' : ''"
         >
@@ -51,7 +58,7 @@
           <ul v-if="impact?.byGroup.length" class="space-y-1 text-sm text-muted">
             <li v-for="group in impact.byGroup" :key="group.groupId">
               <span class="font-medium text-default">{{ group.groupName }}</span>
-              pierde {{ countOf(group.count, "ședință", "ședințe") }} —
+              pierde {{ countOf(group.count, "oră", "ore") }}:
               <span class="tabular-nums">{{ group.dates.map(shortDate).join(", ") }}</span>
             </li>
           </ul>
@@ -59,10 +66,10 @@
 
         <div class="flex items-center gap-3">
           <UButton type="submit" color="primary" :loading="saving" :disabled="!canSubmit">
-            Adaugă intervalul
+            Adaugă
           </UButton>
-          <p v-if="impact?.affected.length" class="text-sm text-muted">
-            Ședințele se anulează, nu se șterg.
+          <p v-if="!optional && impact?.affected.length" class="text-sm text-muted">
+            Părinții nu primesc email despre vacanțe.
           </p>
         </div>
       </form>
@@ -82,8 +89,8 @@
     <AdminEmpty
       v-else-if="periods.length === 0"
       icon="i-lucide-calendar-off"
-      title="Niciun interval încă"
-      description="Orarul se generează pe toate săptămânile până nu există unul."
+      title="Nicio vacanță încă"
+      description="Până adaugi una, orarul are ore în toate săptămânile."
     />
 
     <div v-else class="space-y-6">
@@ -100,6 +107,9 @@
             <template #badges>
               <UBadge v-if="period.location" color="neutral" variant="soft" size="sm">
                 {{ period.location.name }}
+              </UBadge>
+              <UBadge v-if="period.classesOptional" color="info" variant="subtle" size="sm">
+                Ore opționale
               </UBadge>
               <UBadge v-if="isPast(period)" color="neutral" variant="subtle" size="sm">
                 Trecut
@@ -123,15 +133,17 @@
     <AdminConfirmModal
       v-model:open="deleteOpen"
       :title="`Ștergi „${toDelete?.name}\u201d?`"
-      confirm-label="Șterge intervalul"
+      confirm-label="Șterge"
       danger
       :loading="deleting"
       @confirm="handleDelete"
     >
       <template #body>
         <p class="text-sm">
-          Ședințele pe care le-a anulat rămân anulate — reactivarea se face per ședință, din orarul
-          grupei.
+          <template v-if="toDelete?.classesOptional">
+            Orele fără prezență redevin ore obișnuite și se plătesc de toată grupa.
+          </template>
+          <template v-else> Orele viitoare pe care le-a anulat se pun la loc în orar. </template>
         </p>
       </template>
     </AdminConfirmModal>
@@ -151,7 +163,7 @@ import type { NonTeachingImpact, NonTeachingPeriod } from "~/types/class-session
 definePageMeta({
   layout: "dashboard" as any,
   middleware: "admin-check" as any,
-  title: "Calendar școlar",
+  title: "Vacanțe",
 });
 
 const { success, error } = useNotifications();
@@ -169,7 +181,19 @@ const draft = reactive({
   startDate: "",
   endDate: "",
   locationId: null as number | null,
+  classes: "off" as "off" | "optional",
 });
+const optional = computed(() => draft.classes === "optional");
+
+/** The contract's two kinds of week: closed, and a school holiday where who comes pays. */
+const classesItems = [
+  { value: "off", label: "Nu se țin ore", description: "Orele se anulează și nu se plătesc." },
+  {
+    value: "optional",
+    label: "Se țin ore, vine cine vrea",
+    description: "Ca în vacanțele școlare: plătește doar cine vine.",
+  },
+];
 
 const locationItems = computed(() => [
   { value: null, label: "Toată școala" },
@@ -231,9 +255,9 @@ const impactIcon = computed(() =>
 const impactSummary = computed(() => {
   if (impactLoading.value) return "Se verifică orarul…";
   const count = impact.value?.affected.length ?? 0;
-  if (count === 0) return "Nicio ședință programată în acest interval.";
+  if (count === 0) return "Nicio oră programată în zilele astea.";
   const groups = impact.value?.byGroup.length ?? 0;
-  return `Se anulează ${countOf(count, "ședință", "ședințe")} din ${countOf(groups, "grupă", "grupe")}.`;
+  return `Se anulează ${countOf(count, "oră", "ore")} din ${countOf(groups, "grupă", "grupe")}.`;
 });
 
 // --- The list -------------------------------------------------------------------------------
@@ -326,27 +350,30 @@ const handleSubmit = async () => {
       startDate: draft.startDate,
       endDate: draft.endDate,
       locationId: draft.locationId,
+      classesOptional: optional.value,
     });
-    success(
-      result.cancelled === 0
-        ? `„${result.period.name}" a fost adăugat.`
-        : `„${result.period.name}" a fost adăugat. S-au anulat ${countOf(result.cancelled, "ședință", "ședințe")}.`
-    );
+    const changed =
+      result.cancelled > 0
+        ? `S-au anulat ${countOf(result.cancelled, "oră", "ore")}.`
+        : result.optional > 0
+          ? `${countOf(result.optional, "oră programată este", "ore programate sunt")} acum de vacanță.`
+          : undefined;
+    success(`Am adăugat „${result.period.name}".`, changed);
     draft.name = "";
     draft.startDate = "";
     draft.endDate = "";
     draft.locationId = null;
+    draft.classes = "off";
     impact.value = null;
     await load();
   } catch (err: unknown) {
-    error(apiErrorMessage(err, "Eroare la adăugarea intervalului"));
+    error(apiErrorMessage(err, "Nu am putut adăuga vacanța."));
   } finally {
     saving.value = false;
   }
 };
 
-// Worth confirming: the sessions the period cancelled do not come back, and that is not obvious
-// from a bin icon. The modal can say so; the browser `confirm()` it replaces could only shout.
+// Worth confirming: the classes the period cancelled come back, and a bin icon does not say it.
 const deleteOpen = ref(false);
 const deleting = ref(false);
 const toDelete = ref<NonTeachingPeriod | null>(null);
@@ -361,11 +388,16 @@ const handleDelete = async () => {
   deleting.value = true;
   try {
     const result = await classSessionsApi.deleteNonTeachingPeriod(toDelete.value.id);
-    success(result.message);
+    success(
+      "Vacanța a fost ștearsă.",
+      result.restored > 0
+        ? `${countOf(result.restored, "oră e", "ore sunt")} din nou în orar.`
+        : undefined
+    );
     deleteOpen.value = false;
     await load();
   } catch (err: unknown) {
-    error(apiErrorMessage(err, "Eroare la ștergerea intervalului"));
+    error(apiErrorMessage(err, "Nu am putut șterge vacanța."));
   } finally {
     deleting.value = false;
   }

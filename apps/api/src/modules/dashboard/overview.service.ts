@@ -25,6 +25,16 @@ export interface OverviewSession {
     locationName: string | null;
     /** Whether anybody has taken the register. The whole point of the row. */
     marked: boolean;
+    /** Every child of the group is on the register, not only the first ones tapped. */
+    finished: boolean;
+}
+
+/** A register begun in the last week and left with children missing from it. */
+export interface OverviewUnfinishedRegister {
+    sessionId: number;
+    groupName: string;
+    date: string;
+    startTime: string;
 }
 
 /** A group with no room left, or nearly none. */
@@ -47,6 +57,7 @@ export interface Overview {
     };
     /** Registers still missing from the week behind today. The backlog, not today's pending work. */
     unmarkedThisWeek: number;
+    unfinishedRegisters: OverviewUnfinishedRegister[];
     arrears: {
         families: number;
         outstanding: number;
@@ -122,37 +133,50 @@ export class OverviewService {
         const date = schoolDay(today);
         const day = parseIsoDate(date);
 
-        const [sessions, unmarked, arrearsRows, groupsNearlyFull, pendingProjects, pendingApprovals, messagesNotDelivered, withoutContract, followUp] =
-            await Promise.all([
-                // The admin view of the day: `findSessions` narrows for a parent and not for an admin,
-                // and this endpoint is admin-only, so it sees the whole school.
-                this.classSessions.findSessions({ dateFrom: date, dateTo: date }, Role.ADMIN, 0),
-                // The week behind today, today excluded: what is missing from the day in progress is
-                // not a backlog, it is work still being done.
-                this.classSessions.findUnmarkedSessions({ dateFrom: toIsoDate(addDays(day, -7)), dateTo: toIsoDate(addDays(day, -1)) }),
-                this.arrears.list(today),
-                this.nearlyFullGroups(),
-                // Asked of the service that owns the question, not counted here. A report deriving
-                // its own definition of "waiting" is the second definition that eventually diverges
-                // from the group screen's — and this one now carries an age, which a `count` cannot.
-                this.projects.pendingSummary(today),
-                this.userRepository.count({ where: { role: Role.PARENT, approvalStatus: ApprovalStatus.PENDING } }),
-                // Asked of the mail module, not counted here: E21's rule, and the reason this
-                // tile was wrong. It counted `undeliverable` alone, so a message the provider
-                // permanently refused — and a queue that had stopped running altogether — both
-                // showed as zero on a tile labelled „Mesaje nelivrate".
-                this.deliveries.health(today),
-                // E07/S8: the enrolments the office has no signed contract for. The list is the
-                // enrolment module's; the tile only counts what it is handed.
-                this.enrollments.withoutContract(),
-                // E20/S3: the lead module owns "who needs a call"; the tile counts what it is handed.
-                this.leads.followUp(today),
-            ]);
+        const [
+            sessions,
+            unmarked,
+            unfinished,
+            arrearsRows,
+            groupsNearlyFull,
+            pendingProjects,
+            pendingApprovals,
+            messagesNotDelivered,
+            withoutContract,
+            followUp,
+        ] = await Promise.all([
+            // The admin view of the day: `findSessions` narrows for a parent and not for an admin,
+            // and this endpoint is admin-only, so it sees the whole school.
+            this.classSessions.findSessions({ dateFrom: date, dateTo: date }, Role.ADMIN, 0),
+            // The week behind today, today excluded: what is missing from the day in progress is
+            // not a backlog, it is work still being done.
+            this.classSessions.findUnmarkedSessions({ dateFrom: toIsoDate(addDays(day, -7)), dateTo: toIsoDate(addDays(day, -1)) }),
+            // Today too: a register begun and left is not one somebody is going to get to.
+            this.classSessions.findUnfinishedRegisters({ dateFrom: toIsoDate(addDays(day, -7)), dateTo: date }),
+            this.arrears.list(today),
+            this.nearlyFullGroups(),
+            // Asked of the service that owns the question, not counted here. A report deriving
+            // its own definition of "waiting" is the second definition that eventually diverges
+            // from the group screen's — and this one now carries an age, which a `count` cannot.
+            this.projects.pendingSummary(today),
+            this.userRepository.count({ where: { role: Role.PARENT, approvalStatus: ApprovalStatus.PENDING } }),
+            // Asked of the mail module, not counted here: E21's rule, and the reason this
+            // tile was wrong. It counted `undeliverable` alone, so a message the provider
+            // permanently refused — and a queue that had stopped running altogether — both
+            // showed as zero on a tile labelled „Mesaje nelivrate".
+            this.deliveries.health(today),
+            // E07/S8: the enrolments the office has no signed contract for. The list is the
+            // enrolment module's; the tile only counts what it is handed.
+            this.enrollments.withoutContract(),
+            // E20/S3: the lead module owns "who needs a call"; the tile counts what it is handed.
+            this.leads.followUp(today),
+        ]);
 
         // A cancelled class is not one of today's, and it can never be marked: counted here it showed
         // "0 din N marcate" and a „Nemarcată" badge on every class of a day off (review of 25
         // September 2026). `findUnmarkedSessions`, which owns "unmarked", already leaves them out.
         const held = sessions.filter((session) => session.status !== ClassSessionStatus.CANCELLED);
+        const unfinishedIds = new Set(unfinished.map((session) => session.id));
         const todaySessions: OverviewSession[] = held.map((session) => ({
             id: session.id,
             groupName: session.group?.name ?? 'Grupă necunoscută',
@@ -160,6 +184,7 @@ export class OverviewService {
             endTime: session.endTime,
             locationName: session.room?.location?.name ?? null,
             marked: session.hasAttendance,
+            finished: session.hasAttendance && !unfinishedIds.has(session.id),
         }));
 
         return {
@@ -170,6 +195,14 @@ export class OverviewService {
                 total: todaySessions.length,
             },
             unmarkedThisWeek: unmarked.length,
+            unfinishedRegisters: unfinished
+                .filter((session) => toIsoDate(session.date) < date)
+                .map((session) => ({
+                    sessionId: session.id,
+                    groupName: session.group?.name ?? 'Grupă necunoscută',
+                    date: toIsoDate(session.date),
+                    startTime: session.startTime,
+                })),
             arrears: {
                 families: new Set(arrearsRows.map((row) => row.parentId)).size,
                 outstanding: Math.round(arrearsRows.reduce((sum, row) => sum + row.outstanding, 0) * 100) / 100,

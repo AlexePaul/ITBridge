@@ -219,11 +219,11 @@ două seturi de tipuri divergeau tăcut.
 
 ## Arhitectură
 
-**Backend** — douăzeci și cinci de module în `apps/api/src/modules/`, optsprezece după același
+**Backend** — douăzeci și șase de module în `apps/api/src/modules/`, optsprezece după același
 tipar `controller / service / module / dto/`: `auth`, `user`, `profile`, `child`, `enrollment`,
 `location`, `room`, `group`, `class-session`, `attendance`, `invoice`, `payment`, `discount`,
 `announcement`, `lead`, `reconciliation`, `audit`, `error-report`.
-Șapte ies din tipar: `storage` și `smartbill` n-au controller, fiindcă nimic din ele nu e expus pe HTTP — ce
+Opt ies din tipar: `push` n-are entitate proprie de domeniu, doar abonările telefoanelor; `storage` și `smartbill` n-au controller, fiindcă nimic din ele nu e expus pe HTTP — ce
 se cere SmartBill-ului decide modulul care deține rândul —, `mail` are unul singur
 și îngust — editorul de șabloane din E17 S2; trimiterea în sine rămâne neexpusă —, `health` are
 sondele publice și, pentru admin, starea configurației (`/admin/sistem`), fără servicii de domeniu, iar `project` are **două** controllere și patru servicii — audiențele sunt diferite
@@ -419,15 +419,20 @@ rând cu aceleași date la ambele capete. `location` gol înseamnă „toată ș
   fără locație și orice interval local golește orarul întregii școli, tăcut, fiindcă ședințele pe
   care le scoate pur și simplu nu apar. Testul unitar nu prinde asta: fixture-ul lui are relația
   oricum populată.
-- Adăugarea unui interval trece ședințele din el în `CANCELLED` și le scrie numele intervalului în
-  `notes`. Ștergerea intervalului **nu** le reactivează — o ședință anulată de vacanță și una anulată
-  fiindcă profesorul a fost bolnav arată la fel după aceea. Reactivarea e per ședință. **O ședință cu
-  prezențe nu se anulează** — s-a ținut, iar anulată ar ieși din numărătoarea lunii (E15 S9) cu
-  copiii marcați în ea —, iar **un copil mutat de birou într-o ședință anulată e eliberat**
-  (`clearOn`), ca la anularea de mână, și reapare printre cei de mutat. Nu se scrie nimănui, dinadins:
-  o vacanță nu e o veste.
-- Suprapunerile sunt refuzate simetric, indiferent de locație (`PERIOD_OVERLAPS`). Regula mai îngustă
-  ar face acceptarea să depindă de ordinea în care au fost tastate cele două intervale.
+- Adăugarea unui interval închis trece ședințele din el în `CANCELLED` și le scrie numele intervalului
+  în `notes`. **Ștergerea lui le pune la loc pe cele viitoare anulate de el** (28 decembrie 2026):
+  nota e cea după care se recunosc, deci o oră anulată fiindcă profesorul a fost bolnav rămâne
+  anulată, ca și una a cărei zi e acoperită de alt interval închis sau a cărei sală e ocupată între
+  timp. **O ședință cu prezențe nu se anulează** — s-a ținut, iar anulată ar ieși din numărătoarea
+  lunii (E15 S9) cu copiii marcați în ea —, iar **un copil mutat de birou într-o ședință anulată e
+  eliberat** (`clearOn`), ca la anularea de mână, și reapare printre cei de mutat. Nu se scrie nimănui,
+  dinadins: o vacanță nu e o veste.
+- **O vacanță poate avea ore opționale** (`classesOptional`), cum spune contractul: orele rămân în
+  orar cu bifa de vacanță, deci plătește doar cine vine. Bifa urmează ora când se mută, se reactivează
+  sau grupa își schimbă ziua (`vacationTickOn`, regula pură în `vacation-tick.ts`).
+- Suprapunerile sunt refuzate (`PERIOD_OVERLAPS`) doar între intervale de același fel, pentru aceeași
+  locație. O zi închisă înăuntrul unei vacanțe cu ore opționale e obișnuită, iar închis câștigă,
+  oricare ar fi fost tastat primul.
 
 **O oră schimbată e trei scrieri într-o singură tranzacție** (E12 S5). Anularea, mutarea și
 reactivarea trec prin `dataSource.transaction`: rândul, plasările copiilor mutați în ora aceea și
@@ -1302,6 +1307,25 @@ eroarea unui buton din modală apărea sub fundalul ei întunecat. Și dispărea
 când ajungea mouse-ul pe ea — tocmai când cineva voia să copieze codul erorii. Toaster-ul e teleportat,
 se oprește cât e ținut mouse-ul pe el și are buton de închidere; o eroare stă 15 secunde.
 
+**Meniul de admin are cinci intrări și rămâne la cinci** (28 decembrie 2026; `useAdminNav.ts`,
+ținut de `adminNav.spec.ts`): Azi, Grupe, Părinți, Facturi, Mai multe. Avusese treizeci, iar biroul se
+pierdea în el. Un ecran nou intră ca filă a unei secțiuni sau pe „Mai multe", iar ce se deschide de
+câteva ori pe an stă sub „Avansat" (`AdminAdvanced`), pe fiecare ecran la fel. Școala are o locație
+principală și una mică: principala e cea cu mai multe grupe active (`useMainLocation.ts`), merge prima
+peste tot, iar cealaltă se numește doar unde apare.
+
+**O familie are doi părinți pe același rând**: `Profile` și coloanele `second*`, cu `relation` (mamă,
+tată, altcineva). Primul e cel pe numele căruia se emite factura; `null` la relație înseamnă „n-a spus
+nimeni" și se arată nebifat, niciodată ghicit. WhatsApp e canalul principal către familii, prin
+`whatsappLink`; emailul e al doilea.
+
+**Telefoanele biroului primesc notificări** (`apps/api/src/modules/push/`), pe lângă email, niciodată în
+locul lui: serviciile de push pot pierde un mesaj fără să spună. Cheia VAPID se derivă din secretul
+JWT, deci nu e nicio variabilă de pus; endpoint-ul e acceptat doar de la serviciile browserelor. O
+notificare se citește pe ecranul blocat, deci numește grupe, ore și numere, niciodată un copil. Linkurile
+către ecrane de admin se construiesc cu `appBase()`, nu cu `siteBase()`: gazda publică răspunde 404 pe
+`/admin/**`.
+
 **Zona de admin se instalează ca aplicație de telefon, iar site-ul public nu** (14 decembrie 2026).
 Layout-ul `dashboard` înlocuiește manifestul site-ului cu `admin.webmanifest` (aceeași `key`), care
 pornește pe tabloul de bord, și înregistrează `public/sw.js` cu scopul `/admin/` — deci nicio pagină
@@ -2063,8 +2087,8 @@ digest-ul care o numise luni nu se mai putea verifica (revizuirea din 25 septemb
 de semnalat**, ca mementourile de prezență și de lead-uri. Un semnal nu declanșează nimic — nici
 reducere, nici transfer, nici mesaj către familie; e un motiv de telefon, cu numărul lângă el.
 
-**Restanța se derivă, iar `Invoice.status` e doar o memorie** (E16 S7). Termenul e 14 zile de la
-`dateIssued` — `arrears.rules.ts`, fără coloană `dueDate` — iar `ArrearsService.list` numără plățile
+**Restanța se derivă, iar `Invoice.status` e doar o memorie** (E16 S7). Termenul e 7 zile de la
+`dateIssued`, ca în contract — `arrears.rules.ts`, fără coloană `dueDate` — iar `ArrearsService.list` numără plățile
 **reușite**, nu se uită la coloana de stare: un ecran despre bani n-are voie să greșească o zi
 fiindcă n-a rulat un job. `markOverdue` ține coloana onestă pentru restul ecranelor. Consecința pe
 care se sprijină acceptanța: mementourile se opresc la încasare fiindcă factura plătită iese din
@@ -2697,7 +2721,15 @@ dintotdeauna cu calculatorul; codul factura 350 fix și supra-factura fiecare lu
 e toată regula: fără ea, suma ar depinde de ordinea rândurilor dintr-o interogare. Un copil cu zero
 ședințe nu consumă tariful întreg.
 
-**Emiterea se face din `/admin/invoices/emitere`, și numai de acolo**: un ecran cu familiile ca
+**Facturile pleacă singure, dacă biroul a pornit asta din „Facturi"** (`AutoInvoicingService`, 28
+decembrie 2026). Ruta e aceeași ca a butonului, `issueFromSessions`; automatizarea hotărăște doar
+când. Două dimineți, la 10:00: în prima biroul află totalul, în a doua pleacă. O oră fără prezență
+ține luna pe loc, iar notificarea deschide chiar prezența aceea. O lună anunțată care nu mai e întreagă
+se anunță din nou. Starea stă în `billing_settings`, un singur rând. **Prima lună pe care o facturează
+platforma e ianuarie 2027** (`FIRST_PLATFORM_MONTH`): decembrie 2026 și tot ce e înainte s-au emis de
+mână în SmartBill, deci automatizarea nu le atinge și nici nu le propune.
+
+**De mână se emite din `/admin/invoices/emitere`, și numai de acolo**: un ecran cu familiile ca
 arbore, o valoare per copil, total jos, un buton. **Valoarea e citită, nu tastată** (E15/S9):
 serverul numără ședințele lunii din cataloage — `billable-sessions.rules.ts` e regula,
 `BillableSessionsService` singura interogare — iar ecranul le arată, cu desfacerea lor și cu
@@ -2724,6 +2756,10 @@ avea o dată din viitor; serverul refuză acum o dată încă neajunsă (`INVOIC
 Suitele de integrare emit octombrie 2026 din cataloage scrise de ele, o lună la care ceasul mașinii
 n-a ajuns: `createTestApp` mută ceasul emiterii (`issuing-clock.ts`) după toate, iar regula are
 testele ei.
+
+**În vacanță fiecare marcaj e factura**, deci o oră de vacanță e „nemarcată" până e fiecare copil al
+grupei în catalog; la o oră obișnuită un marcaj ajunge, fiindcă plătește toată grupa. Iar o recuperare
+la care copilul a venit plătește, o singură dată, ora de vacanță pe care a sărit-o în săptămâna aceea.
 
 **O probă decisă rămâne gratuită, iar prima și ultima zi a unei înscrieri le decide catalogul**
 (revizuirea din 25 septembrie 2026). Regula citea statusul: `TRIAL` nu se factura, dar în clipa în

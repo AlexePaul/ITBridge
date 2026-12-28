@@ -1,7 +1,7 @@
 <template>
   <AdminPage
     title="Plăți"
-    subtitle="Încasările lunii, oricare ar fi metoda — și, din orice lună, ce mai așteaptă pe cineva"
+    subtitle="Ce s-a încasat în lună, plus transferurile care așteaptă confirmare."
     width="xl"
   >
     <template #actions>
@@ -13,11 +13,8 @@
         icon="i-lucide-circle-fading-plus"
         to="/admin/payments/new"
       >
-        Adaugă plată nouă
+        Plată nouă
       </UButton>
-      <UBadge color="primary" variant="subtle" size="lg" class="min-h-11 flex items-center px-4">
-        {{ payments.length }} pe ecran
-      </UBadge>
     </template>
 
     <!--
@@ -340,7 +337,7 @@ const formatTime = (iso: string) =>
  * reader's label is what a person hears.
  */
 const columns: AdminTableColumn<Payment>[] = [
-  { key: "id", label: "#", type: "id" },
+  { key: "id", wideOnly: true, label: "#", type: "id" },
   {
     key: "name",
     label: "Nume",
@@ -350,12 +347,14 @@ const columns: AdminTableColumn<Payment>[] = [
   },
   {
     key: "monthIssued",
+    wideOnly: true,
     label: "Luna",
     icon: "i-lucide-calendar",
     accessor: (payment) => payment.invoice?.monthIssued,
   },
   {
     key: "method",
+    wideOnly: true,
     label: "Metodă",
     icon: "i-lucide-wallet-minimal",
     type: "badge",
@@ -371,13 +370,13 @@ const columns: AdminTableColumn<Payment>[] = [
   },
   // The day the money moved — the screen is a month of them, and a row without its day could not
   // be matched against the bank's statement (QA of 26 September 2026).
-  { key: "date", label: "Data", icon: "i-lucide-calendar-days", type: "date" },
+  { key: "date", wideOnly: true, label: "Data", icon: "i-lucide-calendar-days", type: "date" },
   // The payment's own figure, not the invoice total — since E16/S1 the two can differ, and the
   // difference (an instalment) is exactly what this column exists to show.
   { key: "amount", label: "Sumă", type: "money" },
-  { key: "externalReference", label: "Referință" },
+  { key: "externalReference", wideOnly: true, label: "Referință" },
   // Drawn by the `#fiscal-cell` slot: a badge, the receipt number and SmartBill's own sentence.
-  { key: "fiscal", label: "SmartBill" },
+  { key: "fiscal", wideOnly: true, label: "SmartBill" },
 ];
 
 const holdsRecord = (payment: Payment) =>
