@@ -11,6 +11,12 @@
           și unul în care scrii tu cod. Se scrie în C/C++ sau în Pascal. Pregătirea care ține
           înseamnă variante rezolvate cap-coadă, pe timp, cu cineva care corectează.
         </p>
+        <p class="body-text measure-wide">
+          Cauți pe cineva care să lucreze cu elevul? Vezi cum arată la noi
+          <NuxtLink to="/cursuri/bac-informatica" class="link"
+            >pregătirea pentru Bacalaureatul la informatică</NuxtLink
+          >, la sală sau online.
+        </p>
         <p class="note">IT Bridge School · {{ updated }}</p>
       </section>
 
@@ -132,7 +138,9 @@
       </p>
       <div class="actions">
         <a :href="SCHOOL_PHONE_HREF" class="btn btn-primary tnum">{{ SCHOOL_PHONE }}</a>
-        <NuxtLink to="/cursuri" class="btn btn-ghost">Vezi cursurile</NuxtLink>
+        <NuxtLink to="/cursuri/bac-informatica" class="btn btn-ghost"
+          >Vezi pregătirea pentru BAC</NuxtLink
+        >
       </div>
     </section>
   </div>

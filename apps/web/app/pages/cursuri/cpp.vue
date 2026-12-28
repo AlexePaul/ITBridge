@@ -4,12 +4,13 @@
       <span class="kicker">Cursuri · C++</span>
       <h1 class="page-title">C++ pentru elevi: de la prima instrucțiune la Bacalaureat</h1>
       <p class="lede">
-        C++ e limbajul în care se dau olimpiada de informatică și Bacalaureatul, și limbajul în care
-        elevii de 13–19 ani învață la IT Bridge School să programeze cu adevărat: algoritmi,
-        vectori, structuri de date, probleme de concurs. Se predă la {{ levelsLine }}, cu un nivel
-        separat de pregătire pentru BAC, în grupe mici, la Drumul Taberei și la Străulești.
+        C++ e limbajul predat în cele mai multe licee, unul dintre cele două acceptate la
+        Bacalaureatul la informatică, și limbajul în care elevii de 13–19 ani învață la IT Bridge
+        School să programeze cu adevărat: algoritmi, vectori, structuri de date, probleme de
+        concurs. Se predă la {{ levelsLine }}, cu un nivel separat de pregătire pentru BAC, în grupe
+        mici, la Drumul Taberei și la Străulești.
       </p>
-      <p class="note">Actualizat: {{ CONTENT_UPDATED }}</p>
+      <p class="note">Actualizat: {{ updated }}</p>
       <div class="actions">
         <a :href="SCHOOL_PHONE_HREF" class="btn btn-primary tnum">{{ SCHOOL_PHONE }}</a>
         <NuxtLink to="/cursuri" class="btn btn-ghost">Toate nivelurile</NuxtLink>
@@ -123,7 +124,7 @@ import { useReveal } from "~/composables/useReveal";
 import { useSeo } from "~/composables/useSeo";
 import { useJsonLd } from "~/composables/useJsonLd";
 import { SCHOOL_PHONE, SCHOOL_PHONE_HREF } from "#shared/school";
-import { CONTENT_UPDATED, pageSeo } from "#shared/seo";
+import { monthAndYear, pageSeo, pageUpdated } from "#shared/seo";
 import { findSubject, subjectLevels, subjectLevelsLine } from "#shared/subjects";
 import {
   breadcrumbNode,
@@ -167,6 +168,7 @@ const faq = [
 ];
 
 const seo = pageSeo(`/cursuri/${subject.slug}`);
+const updated = monthAndYear(pageUpdated(seo));
 useSeo(seo);
 
 const site = String(useRuntimeConfig().public.siteUrl);
