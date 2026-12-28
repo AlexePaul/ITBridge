@@ -443,6 +443,11 @@ septembrie 2026): o oră de pe 6 octombrie mutată pe 24 septembrie era primită
 mută pe 24 septembrie", iar săptămâna aceea rămânea cu două ore. Comparația e pe ceasul școlii, ca
 text, ca toate celelalte „a început?".
 
+**După fiecare schimbare, biroul ajunge pe „Anunță pe WhatsApp"** (`/admin/orar/anunta/:id`, 28 decembrie
+2026): familiile anunțate, fiecare cu mesajul scris, întâi cele fără email. Lista se citește din mesajele
+puse în coadă de acea schimbare (`ClassAnnouncementService`), nu din grupă: numai ele mai știu familia
+vizitatoare după ce o anulare i-a eliberat copilul.
+
 **O oră care nu se poate ține se recuperează dintr-un singur act, cheiat pe grupă și zi** (E12 S9).
 `RescheduleService` (`apps/api/src/modules/class-session/reschedule.service.ts`) nu pornește de la
 un id de ședință, fiindcă ora poate să nu fie un rând: o sărbătoare trecută în `/admin/calendar`

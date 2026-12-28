@@ -3,6 +3,7 @@
 import type { ClassSession } from "@itbridge/types";
 
 export type {
+  ClassAnnouncement,
   ClassSession,
   ClassSessionWithAttendance,
   NonTeachingImpact,
