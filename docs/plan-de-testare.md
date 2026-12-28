@@ -220,10 +220,11 @@ trebuie pentru reparat — vezi [runbook.md](runbook.md), „Un bug". O captură
 - [ ] **B5.5 · Storno** — Plăți → stornează o plată. → Factura redevine datorată.
 - [ ] **B5.6 · Reduceri** — Reduceri: 50% pe luna viitoare pentru o familie; butonul de recomandare
       (+ / −) din pagina familiei. → Pe luna deja facturată, reducerea e refuzată.
-- [ ] **B5.7 · Extrasul bancar** — Reconciliere → importă un CSV de la bancă, cu o linie care scrie
-      la detalii ce cere emailul facturii (fără SmartBill: „factura nr. N", N fiind numărul
-      facturii din portal). → Linia e propusă sigur și se confirmă din apăsarea unică; una doar cu
-      numele plătitorului și suma exactă e propunere, câte una; confirmarea le face plăți.
+- [ ] **B5.7 · Extrasul bancar** — Facturi → Extras → încarcă CSV-ul din George. → Plățile cu numărul
+      facturii la detalii, sau cu numele unui părinte ori al copilului și suma exactă, se confirmă toate
+      dintr-o apăsare. Luna următoare, plățile din aceleași conturi se înregistrează singure la
+      încărcare și apar la „Înregistrate" cu „înregistrată singură". Până nu e încărcat un extras care
+      trece de termen, Azi cere extrasul, iar familiile nu primesc „neplătită".
 
 ### Comunicare
 

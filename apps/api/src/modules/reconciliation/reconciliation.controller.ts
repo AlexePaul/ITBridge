@@ -8,6 +8,7 @@ import { actorFrom } from 'src/modules/audit/actor';
 import type { AuthenticatedRequest } from 'src/types/authenticated-request';
 import { ReconciliationService } from './reconciliation.service';
 import { ImportStatementDto } from './dto/importStatement.dto';
+import { IgnoreStatementLineDto } from './dto/ignoreStatementLine.dto';
 import { MatchStatementLineDto } from './dto/matchStatementLine.dto';
 import { FilterStatementLinesDto } from './dto/filterStatementLines.dto';
 
@@ -24,10 +25,13 @@ export class ReconciliationController {
     @UseGuards(AuthGuard, RolesGuard)
     @Roles(Role.ADMIN)
     @ApiBearerAuth()
-    @ApiOperation({ summary: 'Importă un extras bancar (CSV)', description: 'Păstrează doar intrările; o linie deja importată nu se adaugă a doua oară.' })
+    @ApiOperation({
+        summary: 'Importă un extras bancar (CSV)',
+        description: 'Păstrează doar intrările și înregistrează singur plățile din conturile cunoscute; o linie deja importată nu se adaugă a doua oară.',
+    })
     @ApiResponse({ status: 400, description: 'STATEMENT_UNREADABLE — no header with a date and an amount column' })
-    async importStatement(@Body() dto: ImportStatementDto) {
-        return this.reconciliation.importStatement(dto.content);
+    async importStatement(@Body() dto: ImportStatementDto, @Request() req: AuthenticatedRequest) {
+        return this.reconciliation.importStatement(dto.content, req.user.sub, actorFrom(req));
     }
 
     @Get('lines')
@@ -48,7 +52,7 @@ export class ReconciliationController {
     @UseGuards(AuthGuard, RolesGuard)
     @Roles(Role.ADMIN)
     @ApiBearerAuth()
-    @ApiOperation({ summary: 'Confirmă toate potrivirile după referința facturii' })
+    @ApiOperation({ summary: 'Confirmă toate potrivirile sigure' })
     async confirmSuggested(@Request() req: AuthenticatedRequest) {
         return this.reconciliation.confirmSure(req.user.sub, actorFrom(req));
     }
@@ -68,8 +72,8 @@ export class ReconciliationController {
     @UseGuards(AuthGuard, RolesGuard)
     @Roles(Role.ADMIN)
     @ApiBearerAuth()
-    async ignore(@Param('id', ParseIntPipe) id: number) {
-        return this.reconciliation.ignore(id);
+    async ignore(@Param('id', ParseIntPipe) id: number, @Body() dto?: IgnoreStatementLineDto) {
+        return this.reconciliation.ignore(id, dto?.wholeAccount === true);
     }
 
     @Post('lines/:id/reopen')

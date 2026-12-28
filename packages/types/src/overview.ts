@@ -57,6 +57,8 @@ export interface Overview {
         /** Past the point where the platform stops writing and somebody has to phone. */
         over60: number;
     };
+    /** The bank side: lines to decide, and whether a due day has passed that no loaded statement reaches. */
+    statement: { waiting: number; statementNeeded: boolean };
     groupsNearlyFull: OverviewGroup[];
     /** Uploaded, reviewed by nobody, sent to nobody. */
     projectsAwaitingSend: number;

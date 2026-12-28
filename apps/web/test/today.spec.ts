@@ -9,6 +9,7 @@ import type { Overview } from "~/types/overview.types";
 
 const quiet = {
   arrears: { families: 0, outstanding: 0, over60: 0 },
+  statement: { waiting: 0, statementNeeded: false },
   projectsAwaitingSend: 0,
   pendingApprovals: 0,
   messagesNotDelivered: { failed: 0, undeliverable: 0, stuck: 0, stuckAfterMinutes: 15 },
@@ -45,6 +46,17 @@ describe("what „Azi” asks for", () => {
     });
     expect(rows.map((row) => row.key)).toEqual(["invoices", "absences", "arrears", "errors"]);
     expect(rows[2]!.note).toBe("de la 2 familii, 1 de sunat");
+  });
+
+  it("asks for the bank statement before it asks for the money", () => {
+    const due = {
+      ...quiet,
+      arrears: { families: 2, outstanding: 700, over60: 0 },
+      statement: { waiting: 3, statementNeeded: true },
+    } as Overview;
+    const rows = todoRows(due, nothing);
+    expect(rows.map((row) => row.key)).toEqual(["statement", "statement-lines", "arrears"]);
+    expect(rows[1]!.title).toBe("3 plăți din extras de decis");
   });
 
   it("says nothing of invoices that leave by themselves until the day is set", () => {

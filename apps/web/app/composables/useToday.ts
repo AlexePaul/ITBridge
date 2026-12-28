@@ -96,6 +96,23 @@ export function todoRows(
           to: "/admin/absente",
         }
       : null,
+    overview.statement.statementNeeded
+      ? {
+          key: "statement",
+          icon: "i-lucide-upload",
+          title: "Încarcă extrasul din George",
+          note: "ca să se vadă cine a plătit; până atunci nu primește nimeni reminder",
+          to: "/admin/reconciliere",
+        }
+      : null,
+    overview.statement.waiting > 0
+      ? {
+          key: "statement-lines",
+          icon: "i-lucide-landmark",
+          title: `${countOf(overview.statement.waiting, "plată", "plăți")} din extras de decis`,
+          to: "/admin/reconciliere",
+        }
+      : null,
     overview.arrears.families > 0
       ? {
           key: "arrears",

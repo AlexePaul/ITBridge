@@ -104,8 +104,8 @@ producției; secretele JWT scurte, egale sau implicite. Mesajul numește variabi
 
 - Prima emitere, după ce luna s-a predat: `/admin/invoices/emitere`. Cu `live`, facturile pleacă în
   SmartBill în câteva minute, iar familiile primesc emailul când factura are număr.
-- Primul extras de bancă (CSV) importat în `/admin/reconciliere`: parserul citește capul de tabel, nu o
-  bancă anume, dar primul extras real e prima verificare pe formatul băncii școlii.
+- Primul extras de bancă (CSV) din George, încărcat în Facturi → Extras: formatul e verificat pe
+  extrase reale; prima plată a fiecărei familii se confirmă, următoarele se înregistrează singure.
 - `/admin/livrari` și tabloul de bord arată dacă a rămas vreun mesaj nelivrat sau blocat — și cui:
   un mesaj fără adresă numește familia, de obicei una trecută de la telefon fără email. Adresa se
   completează în fișa familiei.

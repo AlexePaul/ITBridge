@@ -19,7 +19,7 @@ import { S3Service } from 'src/modules/storage/s3.service';
 import { EnrollmentService } from 'src/modules/enrollment/enrollment.service';
 import { projectFileKey, projectThumbnailKey } from 'src/modules/project/project.keys';
 import { ERASED_STATEMENT_TEXT, erasedProfileFields, isErased } from './erasure.rules';
-import { leadsOfFamily, messagesOfFamily, vouchedAddresses } from './family-rows';
+import { accountsOnlyOfFamily, leadsOfFamily, messagesOfFamily, vouchedAddresses } from './family-rows';
 import { PublicationConsentService } from './publication-consent.service';
 
 /**
@@ -312,12 +312,13 @@ export class ErasureService {
             // Two steps: an `UPDATE` cannot join, and the line reaches the family through the
             // payment and then the invoice.
             const payments = invoiceIds.length ? await manager.find(Payment, { where: { invoice: { id: In(invoiceIds) } }, select: { id: true } }) : [];
+            const accounts = await accountsOnlyOfFamily(manager, profileId);
             if (payments.length) {
-                await manager.update(
-                    BankStatementLine,
-                    { payment: { id: In(payments.map((payment) => payment.id)) } },
-                    { counterparty: null, description: ERASED_STATEMENT_TEXT },
-                );
+                await manager.update(BankStatementLine, [{ payment: { id: In(payments.map((payment) => payment.id)) } }, { payerIban: In(accounts) }], {
+                    counterparty: null,
+                    payerIban: null,
+                    description: ERASED_STATEMENT_TEXT,
+                });
             }
 
             // An account created from one of those links and still waiting for the office to attach

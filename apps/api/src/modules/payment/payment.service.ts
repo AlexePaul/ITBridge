@@ -23,7 +23,7 @@ import { paymentsUrl } from 'src/modules/auth/portal-urls';
 import { owesReceipt, receiptDedupeKey, receiptTemplate } from './payment-receipt.rules';
 import { editTouchesSmartBillRecord, nextPaymentFiscalState, owesSmartBillRecord } from './payment-fiscal.rules';
 import { schoolDay } from 'src/common/school-clock';
-import { daysOverdue } from 'src/modules/invoice/arrears.rules';
+import { daysOverdue, outstandingOf } from 'src/modules/invoice/arrears.rules';
 import { paymentForParent } from './payment-for-parent';
 import { issuingNow } from 'src/modules/invoice/issuing-clock';
 import { familyContact } from 'src/modules/mail/family-contact';
@@ -211,7 +211,8 @@ export class PaymentService {
             .getRawOne();
         const paid = Number(row?.paid ?? 0);
 
-        const covered = paid >= invoice.amount && invoice.amount > 0;
+        const outstanding = outstandingOf(invoice.amount, paid);
+        const covered = outstanding === 0 && invoice.amount > 0;
         const late = daysOverdue(invoice.dateIssued, parseIsoDate(schoolDay(new Date()))) > 0;
         const next = covered ? InvoiceStatus.PAID : late ? InvoiceStatus.OVERDUE : InvoiceStatus.PENDING;
 
@@ -219,7 +220,7 @@ export class PaymentService {
             await manager.update(Invoice, invoiceId, { status: next });
         }
 
-        return { paid, outstanding: Math.max(0, invoice.amount - paid), status: next };
+        return { paid, outstanding, status: next };
     }
 
     /**
