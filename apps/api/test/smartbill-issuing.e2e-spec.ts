@@ -23,6 +23,10 @@ import * as smartBillSettings from 'src/modules/smartbill/smartbill.config';
 import { ObjectNotFoundError, S3Service } from 'src/modules/storage/s3.service';
 import { PdfService } from 'src/modules/invoice/pdf.service';
 import { invoicePdfKey } from 'src/modules/invoice/invoice-pdf-key';
+import { ArrearsJob } from 'src/modules/invoice/arrears.job';
+import { OutboxMessage } from 'src/entities/outbox-message.entity';
+import { schoolDay } from 'src/common/school-clock';
+import { issuingNow } from 'src/modules/invoice/issuing-clock';
 import { Profile } from 'src/entities/profile.entity';
 import { Discount } from 'src/entities/discount.entity';
 import { FamilyMonthAmount } from 'src/entities/family-month-amount.entity';
@@ -222,7 +226,18 @@ describe('Issuing invoices through SmartBill (e2e)', () => {
             const missing = await request(app.getHttpServer()).get('/smartbill-clients/missing').set('Authorization', admin.auth).expect(200);
             expect(missing.body).toEqual([expect.objectContaining({ parentId: parent.id, name: 'Test familia1' })]);
 
+            // Nobody chases a family for an invoice it never got, however late.
+            await dataSource.getRepository(Invoice).update(first.id, { dateIssued: new Date(2026, 8, 1) });
+            await dataSource.getRepository(Invoice).update(second.id, { dateIssued: new Date(2026, 8, 1) });
+            await app.get(ArrearsJob).runFor(new Date(2026, 8, 8));
+            await app.get(ArrearsJob).runFor(new Date(2026, 8, 15));
+            expect([(await reload(first.id)).status, (await reload(second.id)).status]).toEqual(['pending', 'overdue']);
+            const reminders = await dataSource.getRepository(OutboxMessage).find({ where: { profile: { id: parent.id } } });
+            expect(reminders.filter((message) => message.dedupeKey?.startsWith('arrears'))).toEqual([]);
+
             await linkSmartBillClient(app, admin, parent.id);
+            const [{ day }] = await dataSource.query(`SELECT "dateIssued"::text AS day FROM invoices WHERE id = $1`, [first.id]);
+            expect(day).toBe(schoolDay(issuingNow()));
             await fiscal.drain();
             expect((await reload(first.id)).fiscalStatus).toBe(InvoiceFiscalStatus.ISSUED);
         });

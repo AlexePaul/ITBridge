@@ -486,6 +486,7 @@ Pagina: `apps/web/app/pages/admin/profiles/[profileId]/index.vue`
 | `GET /privacy/export/:profileId` | `PrivacyController.exportFor` în `apps/api/src/modules/privacy/privacy.controller.ts` | `ExportService.forProfile` în `apps/api/src/modules/privacy/export.service.ts` |
 | `GET /privacy/retention/:profileId` | `PrivacyController.familyRetention` în `apps/api/src/modules/privacy/privacy.controller.ts` | `RetentionService.forFamily` în `apps/api/src/modules/privacy/retention.service.ts` |
 | `GET /profiles` | `ProfileController.findProfiles` în `apps/api/src/modules/profile/profile.controller.ts` | `ProfileService.findProfiles` în `apps/api/src/modules/profile/profile.service.ts` |
+| `GET /smartbill-clients/missing` | `SmartBillClientController.missing` în `apps/api/src/modules/invoice/smartbill-client.controller.ts` | `SmartBillClientService.missing` în `apps/api/src/modules/invoice/smartbill-client.service.ts` |
 | `POST /discounts/referral` | `DiscountController.grantReferral` în `apps/api/src/modules/discount/discount.controller.ts` | `DiscountService.grantReferralMonth` în `apps/api/src/modules/discount/discount.service.ts` |
 | `POST /invoices/test` | `InvoiceController.issueTest` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.issueTest` în `apps/api/src/modules/invoice/invoice.service.ts` |
 | `POST /payments` | `PaymentController.createPayment` în `apps/api/src/modules/payment/payment.controller.ts` | `PaymentService.createPayment` în `apps/api/src/modules/payment/payment.service.ts` |

@@ -78,11 +78,13 @@ export class ArrearsJob {
     async runFor(day: Date): Promise<ArrearsRunResult> {
         const markedOverdue = await this.arrears.markOverdue(day);
         const rows = await this.arrears.list(day);
+        const undelivered = await this.arrears.awaitingDocument();
 
         let notified = 0;
         for (const row of rows) {
             // The rest is on its way, and the school knows it: nothing to remind anybody of.
             if (restIsAnnounced(row.outstanding, row.announced)) continue;
+            if (undelivered.has(row.invoiceId)) continue;
             const until = daysUntilDue(row.dateIssued, day);
             const kind = this.dueToday(until, row.daysOverdue);
             if (!kind) continue;

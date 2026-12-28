@@ -3,9 +3,11 @@
     <div class="space-y-3">
       <div>
         <h2 class="font-semibold">
-          {{ countOf(families.length, "părinte", "părinți") }} de adăugat în SmartBill
+          {{ countOf(families.length, "părinte", "părinți") }} fără client în SmartBill
         </h2>
-        <p class="text-sm text-muted">Factura lor așteaptă până atunci. Celelalte pleacă.</p>
+        <p class="text-sm text-muted">
+          Factura lor așteaptă. Dacă sunt deja în SmartBill, leagă-i dintr-o listă.
+        </p>
       </div>
       <ul class="divide-y divide-default">
         <li
@@ -19,10 +21,10 @@
           <UButton
             variant="soft"
             class="min-h-11 shrink-0"
-            :aria-label="`L-am adăugat în SmartBill: ${family.name}`"
+            :aria-label="`Pune clientul pentru ${family.name}`"
             @click="edit(family)"
           >
-            L-am adăugat
+            Pune clientul
           </UButton>
         </li>
       </ul>
@@ -36,13 +38,7 @@
         >
           Arată toți cei {{ families.length }}
         </UButton>
-        <UButton
-          color="neutral"
-          variant="ghost"
-          class="min-h-11"
-          icon="i-lucide-clipboard-paste"
-          @click="pasteOpen = true"
-        >
+        <UButton class="min-h-11" icon="i-lucide-clipboard-paste" @click="pasteOpen = true">
           Leagă-i dintr-o listă
         </UButton>
       </div>
@@ -61,8 +57,8 @@
       <template #body>
         <div class="space-y-4">
           <p class="text-muted">
-            În SmartBill, la Rapoarte, Facturi, exportă în Excel. Deschide fișierul, copiază tot
-            tabelul și lipește-l aici. Părinții se leagă singuri după nume.
+            De pe calculator: în SmartBill, la Rapoarte, Facturi, exportă în Excel. Deschide
+            fișierul, copiază tot tabelul și lipește-l aici. Părinții se leagă singuri după nume.
           </p>
           <UTextarea
             v-model="pasted"
@@ -112,6 +108,8 @@ const pasting = ref(false);
 /** Clients of the pasted list no family took by itself, offered in the form. */
 const left = ref<SmartBillClient[]>([]);
 
+const clientLabel = (client: SmartBillClient) => `${client.name}, ${client.address}`;
+
 const load = async () => {
   try {
     families.value = await fetchMissing();
@@ -126,7 +124,7 @@ const edit = (family: FamilyWithoutClient) => {
 };
 
 const linked = (client: SmartBillClient) => {
-  left.value = left.value.filter((choice) => choice.name !== client.name);
+  left.value = left.value.filter((choice) => clientLabel(choice) !== clientLabel(client));
   void load();
 };
 

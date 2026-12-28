@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, IsNull, Repository } from 'typeorm';
+import { DataSource, EntityManager, IsNull, Repository } from 'typeorm';
 import { Profile, type SmartBillClient } from 'src/entities/profile.entity';
 import { Enrollment } from 'src/entities/enrollment.entity';
 import { Invoice, InvoiceFiscalStatus } from 'src/entities/invoice.entity';
@@ -8,8 +8,11 @@ import { EnrollmentStatus } from 'src/enum/enrollment-status.enum';
 import { AuditAction } from 'src/enum/audit-action.enum';
 import { AuditService, type Actor } from 'src/modules/audit/audit.service';
 import { assertNotErased } from 'src/modules/privacy/erasure.rules';
+import { schoolDay } from 'src/common/school-clock';
+import { parseIsoDate, toIsoDate } from 'src/modules/class-session/class-session.dates';
+import { issuingNow } from './issuing-clock';
 import { smartBillMode } from 'src/modules/smartbill/smartbill.config';
-import { matchClients, normalizePlace, placeProblem, readPastedClients, suggestedClient } from './smartbill-client.rules';
+import { clientKey, matchClients, normalizePlace, placeProblem, readPastedClients, suggestedClient } from './smartbill-client.rules';
 
 export interface FamilyWithoutClient {
     parentId: number;
@@ -65,6 +68,12 @@ export class SmartBillClientService {
     }
 
     async link(parentId: number, typed: SmartBillClient, actor: Actor): Promise<SmartBillClient> {
+        const client = this.checked(typed);
+        await this.write(parentId, client, actor, false);
+        return client;
+    }
+
+    private checked(typed: SmartBillClient): SmartBillClient {
         const client = { name: typed.name, address: typed.address, ...normalizePlace(typed.city, typed.county) };
         if (placeProblem(client) !== null) {
             throw new BadRequestException({
@@ -72,17 +81,48 @@ export class SmartBillClientService {
                 error: 'SMARTBILL_CLIENT_NEEDS_SECTOR',
             });
         }
-        await this.dataSource.transaction(async (manager) => {
+        return client;
+    }
+
+    /** `onlyIfEmpty`: a client chosen by hand while the list was being read stays. False when nothing was written. */
+    private async write(parentId: number, client: SmartBillClient, actor: Actor, onlyIfEmpty: boolean): Promise<boolean> {
+        return this.dataSource.transaction(async (manager) => {
             const profile = await manager.findOne(Profile, { where: { id: parentId }, lock: { mode: 'pessimistic_write' } });
             if (!profile) throw new NotFoundException('Profile not found');
             assertNotErased(profile);
+            if (onlyIfEmpty && profile.smartBillClient) return false;
             await manager.update(Profile, parentId, { smartBillClient: client });
             await this.audit.recordPersonalDataChange(
                 { actor, action: AuditAction.UPDATED, entityType: 'Profile', entityId: parentId, fields: ['smartBillClient'] },
                 manager,
             );
+            await this.redateWaiting(parentId, actor, manager);
+            return true;
         });
-        return client;
+    }
+
+    /**
+     * An invoice that waited for its client leaves today, so it carries today's date: the seven days
+     * to pay it run from when the family gets it. Only in `live`; a draft or the platform's own PDF
+     * was there from the first day.
+     */
+    private async redateWaiting(parentId: number, actor: Actor, manager: EntityManager): Promise<void> {
+        if (smartBillMode() !== 'live') return;
+        const today = schoolDay(issuingNow());
+        const waiting = await manager.find(Invoice, {
+            where: { parent: { id: parentId }, fiscalStatus: InvoiceFiscalStatus.PENDING, fiscalAttempts: 0 },
+            lock: { mode: 'pessimistic_write' },
+            loadEagerRelations: false,
+        });
+        for (const invoice of waiting) {
+            const from = toIsoDate(invoice.dateIssued);
+            if (from >= today) continue;
+            await manager.update(Invoice, invoice.id, { dateIssued: parseIsoDate(today) });
+            await this.audit.record(
+                { actor, action: AuditAction.UPDATED, entityType: 'Invoice', entityId: invoice.id, changes: { dateIssued: { from, to: today } } },
+                manager,
+            );
+        }
     }
 
     /** Links every family the pasted list leaves no doubt about, and gives back the clients nobody took. */
@@ -94,24 +134,20 @@ export class SmartBillClientService {
                 error: 'SMARTBILL_CLIENTS_NOT_READ',
             });
         }
-        const taken = new Set(
-            (await this.profiles.createQueryBuilder('profile').andWhere('profile.smartBillClient IS NOT NULL').getMany()).map(
-                (profile) => profile.smartBillClient?.name,
-            ),
-        );
-        const free = clients.filter((client) => !taken.has(client.name));
+        const linked = await this.profiles.createQueryBuilder('profile').andWhere('profile.smartBillClient IS NOT NULL').getMany();
+        const taken = new Set(linked.flatMap((profile) => (profile.smartBillClient ? [clientKey(profile.smartBillClient)] : [])));
+        const free = clients.filter((client) => !taken.has(clientKey(client)));
         const families = await this.profiles.find({ where: { smartBillClient: IsNull(), erasedAt: IsNull() } });
         const matched = matchClients(families, free);
-        let linked = 0;
-        for (const [parentId, client] of matched) if (await this.linkOpenRow(parentId, client, actor)) linked++;
-        const used = new Set([...matched.values()].map((client) => client.name));
-        return { read: clients.length, linked, left: free.filter((client) => !used.has(client.name)) };
+        let count = 0;
+        for (const [parentId, client] of matched) if (await this.linkOpenRow(parentId, client, actor)) count++;
+        const used = new Set([...matched.values()].map(clientKey));
+        return { read: clients.length, linked: count, left: free.filter((client) => !used.has(clientKey(client))) };
     }
 
     private async linkOpenRow(parentId: number, client: SmartBillClient, actor: Actor): Promise<boolean> {
         try {
-            await this.link(parentId, client, actor);
-            return true;
+            return await this.write(parentId, client, actor, true);
         } catch (error: unknown) {
             // Erased while the list was being read: a closed row is left as it is.
             if (error instanceof ConflictException) return false;

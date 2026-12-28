@@ -2,7 +2,8 @@ import { familyContact } from 'src/modules/mail/family-contact';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository, Not, LessThanOrEqual } from 'typeorm';
-import { Invoice, InvoiceStatus } from 'src/entities/invoice.entity';
+import { Invoice, InvoiceFiscalStatus, InvoiceStatus } from 'src/entities/invoice.entity';
+import { smartBillMode } from 'src/modules/smartbill/smartbill.config';
 import { Payment } from 'src/entities/payment.entity';
 import { PaymentStatus } from 'src/enum/payment-status.enum';
 import { toIsoDate } from 'src/modules/class-session/class-session.dates';
@@ -165,6 +166,15 @@ export class ArrearsService {
     }
 
     /**
+     * Invoices SmartBill has not made yet: the family has not been told of them and has no document
+     * to pay, so nobody reminds them. Usually minutes; as long as it takes for a new client.
+     */
+    async awaitingDocument(): Promise<Set<number>> {
+        const pending = await this.invoiceRepository.find({ where: { fiscalStatus: InvoiceFiscalStatus.PENDING } });
+        return new Set(pending.filter(awaitsDocument).map((invoice) => invoice.id));
+    }
+
+    /**
      * Moves invoices past their term into `overdue` — the job's half.
      *
      * Only `pending` ones are touched, and only forward: an invoice that is `paid` or `waived` is
@@ -173,7 +183,7 @@ export class ArrearsService {
      */
     async markOverdue(today: Date = new Date()): Promise<number> {
         const pending = await this.invoiceRepository.find({ where: { status: InvoiceStatus.PENDING } });
-        const late = pending.filter((invoice) => daysOverdue(invoice.dateIssued, today) > 0);
+        const late = pending.filter((invoice) => !awaitsDocument(invoice) && daysOverdue(invoice.dateIssued, today) > 0);
         if (late.length === 0) return 0;
 
         // Still `pending` in the WHERE, not only in the read above: a payment committed between the
@@ -205,4 +215,9 @@ export class ArrearsService {
 
         return new Map(rows.map((row) => [Number(row.invoiceId), { paid: Number(row.paid), announced: Number(row.announced) }]));
     }
+}
+
+/** Only in `live` is the document SmartBill's; before that the platform's own is there from the start. */
+function awaitsDocument(invoice: Invoice): boolean {
+    return smartBillMode() === 'live' && invoice.fiscalStatus === InvoiceFiscalStatus.PENDING;
 }

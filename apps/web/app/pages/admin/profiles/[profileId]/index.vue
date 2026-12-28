@@ -430,13 +430,13 @@
               </span>
             </p>
             <p v-else class="text-muted">Niciunul încă. Facturile familiei așteaptă până îl pui.</p>
-            <UButton variant="subtle" class="min-h-11" @click="clientOpen = true">
+            <UButton variant="subtle" class="min-h-11" @click="openClient">
               {{ profile.smartBillClient ? "Schimbă" : "Pune clientul" }}
             </UButton>
             <AdminSmartBillClientModal
               v-model:open="clientOpen"
               :parent-id="profile.id"
-              :initial="invoicedAs(profile)"
+              :initial="clientStart"
               @saved="(client) => (profile = { ...profile!, smartBillClient: client })"
             />
           </section>
@@ -519,6 +519,7 @@
   </AdminPage>
 </template>
 <script setup lang="ts">
+import { useSmartBillClientsApi } from "~/composables/api/useSmartBillClientsApi";
 import { countOf } from "~/composables/useRomanianCount";
 import { useDiscountsApi } from "~/composables/api/useDiscountsApi";
 import {
@@ -563,14 +564,23 @@ const groupMoment = (group: Group) =>
 const invoiceApi = useInvoiceApi();
 const owed = ref<ArrearsRow[]>([]);
 const paymentOpen = ref(false);
+const { fetchMissing } = useSmartBillClientsApi();
 const clientOpen = ref(false);
-const invoicedAs = (family: Profile): SmartBillClient =>
-  family.smartBillClient ?? {
-    name: `${family.lastName} ${family.firstName}`,
-    address: family.address ?? "",
-    city: "",
-    county: "",
-  };
+const clientStart = ref<SmartBillClient>({ name: "", address: "", city: "", county: "" });
+/** The current client, or what the server reads off the family's address. */
+const openClient = async () => {
+  const family = profile.value;
+  if (!family) return;
+  const missing = family.smartBillClient ? [] : await fetchMissing().catch(() => []);
+  clientStart.value = family.smartBillClient ??
+    missing.find((row) => row.parentId === family.id)?.suggested ?? {
+      name: `${family.lastName} ${family.firstName}`,
+      address: family.address ?? "",
+      city: "",
+      county: "",
+    };
+  clientOpen.value = true;
+};
 const paymentRow = ref<ArrearsRow | null>(null);
 
 const loadOwed = async () => {

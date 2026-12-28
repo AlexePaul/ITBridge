@@ -8,7 +8,7 @@ import type { SmartBillClient } from 'src/entities/profile.entity';
  * it is given, so the platform keeps those of the real client and never its own version of them.
  */
 
-const SECTOR = /^sector(?:ul)?\s*([1-6])$/;
+const SECTOR = /\bsector(?:ul)?\s*([1-6])\b/;
 
 /**
  * The place as e-Factura wants it: in Bucharest the city is `Sector 1`…`Sector 6` and the county
@@ -24,12 +24,12 @@ export function normalizePlace(city: string, county: string): { city: string; co
 /** What stops the place from being accepted, or `null`. */
 export function placeProblem(place: { city: string; county: string }): 'missing' | 'sector' | null {
     if (!place.city || !place.county) return 'missing';
-    const inBucharest = [place.city, place.county].some((text) => foldDiacritics(text) === 'bucuresti');
-    return inBucharest && !place.city.startsWith('Sector ') ? 'sector' : null;
+    const inBucharest = [place.city, place.county].some((text) => /\b(bucuresti|sector)/.test(foldDiacritics(text)));
+    return inBucharest && !/^Sector [1-6]$/.test(place.city) ? 'sector' : null;
 }
 
 /** `Str. X 1, Loc.Sector 6, Jud. Bucuresti, Tara Romania`: how SmartBill's reports write an address. */
-const FULL_ADDRESS = /^(.*?),?\s*Loc\.\s*(.*?),\s*Jud\.\s*(.*?)(?:,\s*[TȚŢ]ara\b.*)?$/i;
+const FULL_ADDRESS = /^(?:(.*?),)?\s*Loc\.\s*(.*?),\s*Jud\.\s*(.*?)(?:,\s*[TȚŢ]ara\b.*)?$/i;
 
 const HEADERS = {
     name: ['client', 'denumire', 'nume', 'denumire client', 'nume client'],
@@ -68,17 +68,38 @@ export function readPastedClients(text: string): SmartBillClient[] | null {
         if (!name || !written) continue;
         const parts = FULL_ADDRESS.exec(written);
         const place = normalizePlace(cell(columns.city) || (parts?.[2] ?? ''), cell(columns.county) || (parts?.[3] ?? ''));
-        clients.set(name, { name, address: parts ? parts[1].trim() : written, ...place });
+        const client = { name, address: parts ? (parts[1] ?? '').trim() : written, ...place };
+        clients.set(clientKey(client), client);
     }
     return [...clients.values()];
 }
 
-export interface FamilyForMatching {
-    id: number;
+/** Two people may share a name in SmartBill; the address tells them apart. */
+export function clientKey(client: SmartBillClient): string {
+    return JSON.stringify([client.name, client.address, client.city, client.county]);
+}
+
+interface Parents {
     firstName: string;
     lastName: string;
     secondFirstName?: string | null;
     secondLastName?: string | null;
+}
+
+/**
+ * Whether the family is still invoiced as this client once its parents' names were edited. A typo
+ * corrected keeps it; the invoice moved to the other parent, or to somebody new, does not.
+ */
+export function keepsClient(clientName: string, before: Parents, after: Parents): boolean {
+    const main = (family: Parents) => `${family.lastName} ${family.firstName}`;
+    const second = (family: Parents) => `${family.secondLastName ?? ''} ${family.secondFirstName ?? ''}`;
+    if (samePerson(clientName, main(after))) return true;
+    if (!samePerson(clientName, main(before)) && samePerson(clientName, second(before))) return samePerson(clientName, second(after));
+    return samePerson(main(before), main(after)) || main(before) === main(after);
+}
+
+export interface FamilyForMatching extends Parents {
+    id: number;
 }
 
 /**
@@ -87,7 +108,7 @@ export interface FamilyForMatching {
  * carries the first one's name. Everything else is left for a person.
  */
 export function matchClients(families: FamilyForMatching[], clients: SmartBillClient[]): Map<number, SmartBillClient> {
-    const usable = clients.filter((client) => placeProblem(client) === null);
+    const usable = clients.filter((client) => client.address !== '' && placeProblem(client) === null);
     const candidates = families.map((family) => {
         const main = clients.filter((client) => samePerson(client.name, `${family.lastName} ${family.firstName}`));
         const other = clients.filter((client) => samePerson(client.name, `${family.secondLastName ?? ''} ${family.secondFirstName ?? ''}`));

@@ -16,7 +16,7 @@ import { createMockRepository, provideMockRepository } from 'src/testing/reposit
  */
 describe('ArrearsJob', () => {
     let job: ArrearsJob;
-    let arrears: { list: jest.Mock; markOverdue: jest.Mock };
+    let arrears: { list: jest.Mock; markOverdue: jest.Mock; awaitingDocument: jest.Mock };
     let outbox: { queueOrRecord: jest.Mock };
     let accountLookup: jest.Mock;
 
@@ -43,7 +43,11 @@ describe('ArrearsJob', () => {
     });
 
     beforeEach(async () => {
-        arrears = { list: jest.fn().mockResolvedValue([]), markOverdue: jest.fn().mockResolvedValue(0) };
+        arrears = {
+            list: jest.fn().mockResolvedValue([]),
+            markOverdue: jest.fn().mockResolvedValue(0),
+            awaitingDocument: jest.fn().mockResolvedValue(new Set()),
+        };
         outbox = { queueOrRecord: jest.fn().mockResolvedValue({ id: 1 }) };
         accountLookup = jest.fn().mockResolvedValue({ id: 4, user: null });
 

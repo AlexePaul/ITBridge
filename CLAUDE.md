@@ -2257,7 +2257,8 @@ regulile pure) și `apps/api/src/modules/invoice/fiscal-issuing.*` (coada):
   id de client pe factură, deci se trimit exact numele și adresa lui. Fără client, factura familiei
   așteaptă în coadă, iar restul pleacă; părinții ăștia apar pe Azi, în „Facturi" și în anunțul de dinaintea
   emiterii. În București localitatea e `Sector 1`…`Sector 6`, altfel e-Factura refuză. Altă persoană pe
-  factură înseamnă alt client, deci schimbarea numelui părintelui golește legătura.
+  factură înseamnă alt client, deci schimbarea numelui părintelui golește legătura. Cât așteaptă,
+  familia nu primește mementouri, iar când e legată factura ia data zilei, ca termenul să curgă de atunci.
 - **Extrasul bancar se potrivește cu propuneri, niciodată singur** (E16 S8,
   `apps/api/src/modules/reconciliation/`). CSV-ul băncii se citește după cuvintele din capul de
   tabel, nu după o bancă anume — preambul, `;` sau `,`, credit și debit sau o sumă cu semn,

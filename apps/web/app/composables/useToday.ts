@@ -82,7 +82,7 @@ export function todoRows(
       ? {
           key: "smartbill-clients",
           icon: "i-lucide-user-plus",
-          title: `${countOf(extra.clientsToAdd, "părinte", "părinți")} de adăugat în SmartBill`,
+          title: `${countOf(extra.clientsToAdd, "părinte", "părinți")} fără client în SmartBill`,
           note: "factura lor așteaptă până atunci",
           to: "/admin/invoices",
         }

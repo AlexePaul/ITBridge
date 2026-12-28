@@ -215,7 +215,7 @@ export class AutoInvoicingService {
                         // Names in the mail only: the push is read on a locked screen.
                         ...found.unusual.map((name) => `- ${name}`),
                         ...(missing.length > 0
-                            ? ['', 'De adăugat în SmartBill, factura lor așteaptă până atunci:', ...missing.map((family) => `- ${family.name}`)]
+                            ? ['', 'Fără client în SmartBill, factura lor așteaptă până îl pui din Facturi:', ...missing.map((family) => `- ${family.name}`)]
                             : []),
                         '',
                         'Dacă vrei să schimbi ceva, o faci azi din Facturi, „Vezi calculul".',
@@ -227,7 +227,7 @@ export class AutoInvoicingService {
         });
         await this.push.notifyOffice({
             title: `Mâine pleacă facturile pe ${month}`,
-            body: `${summary}${missing.length > 0 ? ` ${countOf(missing.length, 'părinte', 'părinți')} de adăugat în SmartBill.` : ''} Apasă ca să verifici.`,
+            body: `${summary}${missing.length > 0 ? ` ${countOf(missing.length, 'părinte', 'părinți')} fără client în SmartBill.` : ''} Apasă ca să verifici.`,
             url: `/admin/invoices/emitere?luna=${found.month}`,
             tag: `auto-invoicing:${found.month}`,
         });

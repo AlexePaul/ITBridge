@@ -9,7 +9,7 @@
         <UFormField v-if="choices.length > 0" name="choice" label="Alege din lista lipită">
           <USelectMenu
             :model-value="undefined"
-            :items="choices.map((client) => client.name)"
+            :items="choices.map(clientLabel)"
             placeholder="Caută clientul"
             :search-input="{ placeholder: 'Caută după nume' }"
             aria-label="Clientul din lista lipită"
@@ -75,8 +75,9 @@ const complete = computed(() =>
 
 watch(open, (isOpen) => isOpen && Object.assign(form, props.initial), { immediate: true });
 
-const choose = (name: string | undefined) => {
-  const client = props.choices.find((choice) => choice.name === name);
+const clientLabel = (client: SmartBillClient) => `${client.name}, ${client.address}`;
+const choose = (label: string | undefined) => {
+  const client = props.choices.find((choice) => clientLabel(choice) === label);
   if (client) Object.assign(form, client);
 };
 

@@ -80,6 +80,7 @@ describe('SmartBill clients (e2e)', () => {
     it('is the office’s alone', async () => {
         const parent = await registerUser(app, 'parinte');
         await request(server()).get('/smartbill-clients/missing').set('Authorization', parent.auth).expect(403);
+        await request(server()).post('/smartbill-clients/paste').set('Authorization', parent.auth).send({ text: 'x' }).expect(403);
         await request(server()).put('/smartbill-clients/1').set('Authorization', parent.auth).send(SMARTBILL_CLIENT).expect(403);
     });
 });
