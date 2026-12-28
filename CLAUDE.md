@@ -25,35 +25,32 @@ profesorii acolo (E14 S2). Se construiește cu `pnpm --filter agent build`; inst
 
 ## Cele două branch-uri
 
-**`release/prod` e site-ul public. `release/stage` e restul.**
+**`release/prod` e producția, întreagă. `release/stage` e locul unde se adună munca înainte de ea.**
 
-Vercel servește `release/prod` pe `itbridgeschool.com`, iar paginile publice nu ating backend-ul —
-de asta site-ul stă în producție deși API-ul de producție nu e deployat nicăieri. Tot ce e după
-autentificare — portalul, zona de admin, întreg `apps/api` de după E08 — trăiește pe `release/stage`,
-până la merge-ul de lansare. **API-ul se deployează numai din `release/prod`** (decembrie 2026):
-școala ține un singur backend, deci un push pe `release/stage` nu mai ajunge pe server; vezi
-„Infrastructură — stare reală" mai jos.
+Din 28 decembrie 2026 platforma e în producție: site-ul public pe `itbridgeschool.com` și aplicația
+biroului pe `app.itbridgeschool.com`, amândouă pe Vercel, din `release/prod`, iar API-ul pe
+`api.itbridgeschool.com`, pe EC2. **Nu mai există un mediu de stage**: în spatele lui `release/stage`
+nu rulează niciun API și niciun site — școala ține un singur backend. Un text mai vechi care spune „pe
+stage" vorbește fie despre branch, fie despre mediul care a rulat până în decembrie 2026.
 
-În `release/prod` intră doar ce afectează site-ul public și poate fi verificat fără backend:
-conținut, SEO, performanță, corecturi de interfață publică. Se aduc prin cherry-pick, nu prin merge
-din `release/stage` — un merge ar trage în producție jumătate de platformă care n-are unde să
-ruleze.
+O schimbare intră prin PR în `release/stage`, cu squash, după CI verde. În producție ajunge printr-un
+PR din `release/stage` în `release/prod`, unit **cu commit de merge, nu squash**: un squash păstrează
+conținutul și pierde istoria, deci următorul merge între cele două ar da conflicte pe tot. `release/stage`
+nu se șterge după. **Merge-ul în `release/prod` e deploy-ul**, cu migrările lui; vezi „Infrastructură —
+stare reală" mai jos.
 
 **Invers, ce se face direct pe `release/prod` se aduce pe `release/stage` printr-un merge**, nu
 printr-un cherry-pick (27 septembrie 2026). Paginile de sub `/cursuri/`, prerandarea tuturor
-paginilor publice și localizarea (#84, #218, #234) s-au scris direct pe `release/prod` și nu
-existau pe stage: `stage.itbridgeschool.com` arăta alt site public decât cel live, iar merge-ul de
-lansare din `docs/lansare-platforma.md` dădea șaisprezece conflicte, jumătate în fișierele
-site-ului, unde „ia partea stage-ului" ar fi șters exact paginile care aduc trafic. Un merge al lui
-`release/prod` în `release/stage` le-a adus pe toate — **cu commit de merge, nu squash**, fiindcă un
-squash păstrează conținutul și pierde istoria, deci conflictele s-ar fi întors la lansare. Starea se
-citește oricând cu `git merge-tree --write-tree origin/release/prod origin/release/stage`: fără
-conflicte, tipărește doar un hash.
+paginilor publice și localizarea (#84, #218, #234) se scriseseră direct pe `release/prod`, iar
+merge-ul de lansare dădea șaisprezece conflicte, jumătate în fișierele site-ului, unde „ia partea
+stage-ului" ar fi șters exact paginile care aduc trafic. Un merge al lui `release/prod` în
+`release/stage` le-a adus pe toate. Starea se citește oricând cu
+`git merge-tree --write-tree origin/release/prod origin/release/stage`: fără conflicte, tipărește
+doar un hash.
 
 **Documentația din `docs/` și fișierul ăsta sunt identice pe ambele branch-uri**, fiindcă descriu
-proiectul, nu ramura. Deci pe `release/prod` vei citi despre module care nu există în arborele de
-sub tine — `enrollment`, `project`, `storage` — și e în regulă: sunt pe `release/stage`. Ce **nu** e
-în regulă e ca cele două copii ale documentației să divergă; dacă atingi una, adu-o și pe cealaltă.
+proiectul, nu ramura. Între două lansări, `release/stage` e înainte; ce **nu** e în regulă e ca o
+schimbare făcută direct pe `release/prod` să rămână doar acolo.
 
 **Amândouă numele sunt noi: `main` → `release/prod` și `develop` → `release/stage`, septembrie 2026.** Sunt redenumiri, nu branch-uri noi — același istoric, aceleași SHA-uri — deci un mesaj de
 commit, un titlu de PR sau un paragraf mai vechi care spune `main` sau `develop` vorbește despre
@@ -165,27 +162,19 @@ admin de acolo vine din `pnpm admin:create` (`modules/user/admin-account.ts`), c
 cu urma lui, și nu șterge nimic; tot el e singura cale înapoi pentru un admin care și-a uitat parola —
 un admin n-are profil, deci nici linkul de resetare n-are unde pleca.
 
-**Seed-ul are două ținte, iar `seed-target.ts` e tot ce le desparte.** `pnpm seed` merge pe baza
-locală; `pnpm seed:stage` citește `.env.stage` și merge pe staging. Pe orice host care nu e
-localhost, `checkSeedTarget` cere două lucruri și le **refuză**, nu le avertizează:
-`SEED_ALLOW_NON_LOCAL` trebuie să fie **numele bazei**, nu `1` — un „da" rămas într-un fișier de
-mediu autorizează orice scrie `DB_NAME` data viitoare —, iar `SEED_PASSWORD` trebuie setată, fiindcă
-`parola123` e în repo și pe un host public ar fi un cont de admin publicat. Parola de pe staging nu
-se tipărește la final: ar ajunge în logul rulării. Regula e pură și are spec propriu; dacă adaugi o
-a treia țintă, treci prin ea, nu pe lângă.
+**Pe orice bază care nu e a laptopului, seed-ul refuză până i se spune pe nume**, iar regula e în
+`seed-target.ts`. Pe un host care nu e localhost, `checkSeedTarget` cere două lucruri și le **refuză**,
+nu le avertizează: `SEED_ALLOW_NON_LOCAL` trebuie să fie **numele bazei**, nu `1` — un „da" rămas
+într-un fișier de mediu autorizează orice scrie `DB_NAME` data viitoare —, iar `SEED_PASSWORD` trebuie
+setată, fiindcă `parola123` e în repo și pe un host public ar fi un cont de admin publicat. Parola aceea
+nu se tipărește la final: ar ajunge în logul rulării. Pe un backend deployat, Postgres stă lângă API și
+host-ul e tot `localhost`, deci decide și `NODE_ENV`: orice altceva decât nesetat, `development` sau
+`test` cere `SEED_PASSWORD`, oricare ar fi host-ul (27 septembrie 2026).
 
-**Pe instanța de stage baza e tot `localhost`**, fiindcă Postgres stă lângă API — deci regula de
-host singură ar fi dat seed-ului rulat acolo parola din repo. `NODE_ENV` decide acum și el: orice
-altceva decât nesetat, `development` sau `test` e un backend deployat, iar acolo `SEED_PASSWORD` e
-obligatorie oricare ar fi host-ul (27 septembrie 2026). Pașii, cu parola cerută fără ecou, sunt în
-[docs/runbook.md](docs/runbook.md), 3.14.
-
-**`seed:stage` trimite `SEED_TARGET=stage`, iar o bază locală de acolo e refuz.** `dotenv -e
-.env.stage` **nu dă eroare când fișierul lipsește** — încarcă nimic —, iar `data-source.ts` cade
-atunci pe `localhost`, deci comanda ar fi golit tăcut baza de dezvoltare a celui care aștepta să se
-umple staging-ul: exact greșeala de țintă pe care restul fișierului o oprește, intrată pe ușa din
-față. Dacă adaugi o comandă de seed pentru încă un mediu, dă-i și ei un `SEED_TARGET` — un flag de
-mediu care se pierde tăcut e mai rău decât unul care lipsește.
+**Dacă adaugi o comandă de seed pentru alt mediu, dă-i un refuz pe `localhost`.** `dotenv -e <fișier>`
+**nu dă eroare când fișierul lipsește** — încarcă nimic —, iar `data-source.ts` cade atunci pe
+`localhost`, deci comanda ar goli tăcut baza de dezvoltare. `pnpm seed:stage` avea refuzul ăsta și a
+plecat odată cu mediul de stage, în decembrie 2026.
 
 **O variabilă de mediu nouă trebuie declarată în `turbo.json`, la `globalEnv`.** Turbo rulează în
 mod `strict`: un task vede doar ce e declarat acolo, iar restul lipsesc fără niciun mesaj. E cea
@@ -392,8 +381,8 @@ altă săptămână** lasă săptămâna aia cu ora ei proprie, iar regula pe s�
 `UQ_class_sessions_group_slot` ține linia pentru două generări deodată; `scheduledFor` e `null` pe un
 rând pe care nu l-a scris generatorul, iar o recuperare (E12 S9) scrisă pe o zi goală primește ca loc
 ziua pe care o recuperează. **Seed-ul îl scrie și el**, fiindcă orele lui sunt ce ar fi scris
-generatorul — până la testarea din 25 septembrie 2026 nu-l scria, deci pe o bază populată, adică pe
-stage, fiecare oră arăta ca una pusă de mână, iar o grupă mutată pe altă zi își lăsa toate orele în
+generatorul — până la testarea din 25 septembrie 2026 nu-l scria, deci pe o bază populată cu seed
+fiecare oră arăta ca una pusă de mână, iar o grupă mutată pe altă zi își lăsa toate orele în
 urmă și căpăta câte una nouă lângă fiecare. O bază populată înainte de reparație se repopulează.
 
 **O grupă mutată pe altă zi, oră sau sală își ia orele viitoare cu ea** — `followGroup`, chemat din
@@ -1367,8 +1356,12 @@ cont, resetarea parolei — **nu se construiesc**: `nuxt.config.ts` le scoate ru
 sitemap, nici în `llms.txt`, iar `/api/legal/**` răspunde 404 odată cu ele. Butoanele site-ului duc
 la `/contact`, ca înainte de E20, iar formularul de autentificare n-are linkuri spre înregistrare.
 Fișierele rămân în repo: o pagină se deschide ștergându-i rândul din listă și punându-i linkurile
-la loc — `pnpm test:links` pică pe un link spre o pagină parcată. **API-ul nu e parcat de asta**:
-`POST /auth/register` și `POST /trial/bookings` răspund în continuare oricui le cheamă direct.
+la loc — `pnpm test:links` pică pe un link spre o pagină parcată. **API-ul își are
+lista lui**, `PARKED_ROUTES` din `apps/api/src/common/parked-routes.ts` (28 decembrie 2026):
+`POST /auth/register`, `GET /trial/slots` și `POST /trial/bookings` răspundeau oricui le chema direct,
+iar o programare ocupă un loc real. Acum dau 404-ul unei rute care nu există; când deschizi pagina,
+șterge și rândul de acolo. Suitele de integrare rulează cu ele deschise, în afară de
+`parked-routes.e2e-spec.ts` (`createTestApp({ parked: true })`).
 
 **Cinci parole greșite de la o adresă blochează autentificarea de la adresa aia**
 (`modules/auth/login-block.rules.ts`): 15 minute prima dată, dublu la fiecare repetare, cel mult o
@@ -1394,15 +1387,13 @@ manuală, iar cifrele de referință sunt în E18 S7.
 
 **Partea publică nu atinge backend-ul, cu două excepții declarate.** Cele șapte pagini publice
 vechi, cele șase de sub `/cursuri/`, formularul de contact, `robots.txt`, `sitemap.xml`, `llms.txt`
-și datele structurate funcționează fără `API_BASE` — de aceea site-ul stă în producție pe Vercel deși backend-ul de
-producție nu e deployat. Prima excepție e `/proba`, formularul de programare la lecția de probă
+și datele structurate funcționează fără `API_BASE` — deci un API căzut nu ia site-ul cu el. Prima excepție e `/proba`, formularul de programare la lecția de probă
 (E20/S2): el chiar are nevoie de API, fiindcă scrie un rând. E scris să pice moale — orele se cer
 doar din client, iar fără răspuns formularul tot se trimite și cititorul primește numărul de
 telefon. A doua e `/dezabonare` (E17/S4), pagina la care duce linkul din subsolul unui mesaj
 promoțional: acolo **pagina întreagă e scrierea**, deci nu poate pica moale la fel — ce face în loc
-e să spună că n-a mers și să dea adresa biroului. Niciuna **nu se aduce pe `release/prod`** până nu
-rulează un backend acolo; pe `release/stage` funcționează amândouă, pe
-`api-stage.itbridgeschool.com`. Faptele despre școală stau în `apps/web/shared/`, nu în
+e să spună că n-a mers și să dea adresa biroului. **Amândouă sunt parcate azi**
+(`apps/web/shared/parked-pages.ts`), deci răspund 404 până se deschid familiilor. Faptele despre școală stau în `apps/web/shared/`, nu în
 pagini: `school.ts` (nume, telefon, adrese, program), `courses.ts` (nivelurile și prețurile),
 `subjects.ts` (uneltele și examenul, câte o pagină sub `/cursuri/`; nivelurile la care se predă o
 unealtă se **derivă** din `teaches`, nu se listează, iar lucrările copiilor intră tot acolo, în
@@ -1611,18 +1602,16 @@ Ce **nu** rezolvă: rapoartele care citesc tot. Interogarea de restanțe atinge 
 neplătite și le împerechează cu toate plățile, iar acolo hash join peste scanare completă chiar e
 planul corect — a rămas la 2,3 ms și cu index, și fără. Un index ajută punctul, nu bilanțul.
 
-**Nu te chinui însă să păstrezi date: nu există niciunele.** Nici pe stage — baza de acolo e tot
-seed, refăcută dintr-o comandă —, n-a existat niciodată un utilizator real, iar în afara ei baza
-rulează doar pe mașinile de dezvoltare și în teste. Deci o migrare generată se ia ca atare, se
-rescriu liber migrările nepornite încă și nu se scrie cod de backfill pentru rânduri care nu există.
-Ce **rămâne** obligatoriu e ca migrările să existe și să corespundă entităților, fiindcă de asta
-depinde `check:schema` din CI — și fiindcă regula se schimbă în ziua în care există prima familie
-reală, nu în ziua în care a existat un deploy.
+**Din 28 decembrie 2026 există o bază de producție, deci o migrare rulează peste date de păstrat.**
+Până atunci regula era inversă — orice bază era seed, iar o migrare generată se lua ca atare —, și
+migrările scrise înainte arată așa. Acum: o migrare ajunsă în `release/prod` **nu se mai rescrie**, se
+corectează cu alta; un `DROP` plus `ADD` generat pentru o redenumire se rescrie de mână; o coloană
+obligatorie nouă are nevoie de o valoare pentru rândurile existente. Migrările nepornite încă în
+producție se rescriu liber, iar pe laptop baza se reface oricând din seed.
 
-Ce s-a schimbat de când există stage e **prețul greșelii, nu regula**: `deploy.sh` rulează
-`migration:run` între build și `pm2 reload`, deci o migrare care pică oprește deploy-ul și lasă pe
-`api-stage` versiunea dinainte. Costul nu mai e un `docker compose down -v` pe laptopul tău, e un
-branch care nu mai ajunge nicăieri până e reparat.
+`deploy.sh` rulează `migration:run` între build și `pm2 reload`, deci o migrare care pică oprește
+deploy-ul și lasă pe `api.itbridgeschool.com` versiunea dinainte — până e reparată, nimic din
+`release/prod` nu mai ajunge pe server.
 
 **Migrările nu rulează la boot.** `migrationsRun` e `false` intenționat: în deploy se rulează
 explicit, între build și `pm2 reload`, ca o migrare eșuată să oprească deploy-ul în loc să lase
@@ -2030,7 +2019,7 @@ din filtru): ieșea 500 și lăsa un rând pe ecran pentru oricine, fără auten
 adresă inventată. Limita JSON e `JSON_BODY_LIMIT`, 512 KB, pusă și în `main.ts`, și în teste: un
 extras bancar la plafonul paginii trece de cei 100 KB impliciți odată escapat.
 
-**Configurația se citește de pe server, la `/admin/sistem`** (27 septembrie 2026). Stage a rulat o zi
+**Configurația se citește de pe server, la `/admin/sistem`** (27 septembrie 2026). Stage-ul de atunci a rulat o zi
 cu `NODE_ENV=production` și fără `SITE_URL`, iar niciun ecran n-o spunea: primul semn ar fi fost un
 link de confirmare către site-ul public. `GET /system/status` (admin; lângă `/health` și `/ready`, în
 modulul `health`) răspunde cu mediul, ora școlii, adresa din linkuri, emailurile, modul SmartBill,
@@ -2043,7 +2032,7 @@ descrie o configurație pe care codul n-o are; și **o cheie apare doar ca „se
 valoarea. Dacă adaugi o setare de care depinde ce primește o familie, dă-i și ei o notă.
 
 **Și spune din ce commit rulează API-ul, iar fiecare apariție a unei erori îl poartă** (27 septembrie
-2026). „A ajuns reparația pe stage?" și „eroarea a revenit după reparație?" n-aveau răspuns pe niciun
+2026). „A ajuns reparația pe server?" și „eroarea a revenit după reparație?" n-aveau răspuns pe niciun
 ecran. `runningVersion` (`apps/api/src/common/running-version.ts`) întreabă **git-ul** din directorul
 procesului, **o dată, la pornire** — nu un fișier scris la build: turbo pune la loc un `dist/` din
 cache când sursele API-ului nu s-au schimbat, deci un fișier ar fi numit commit-ul vechi după fiecare
@@ -2182,11 +2171,11 @@ regulile pure) și `apps/api/src/modules/invoice/fiscal-issuing.*` (coada):
   local. `draft` trimite fiecare factură drept **ciornă** — fără număr, nu e document fiscal, nu
   ajunge în SPV: sandbox-ul pe care nu-l au. `live` emite de-adevăratelea și **refuză să pornească**
   fără două lucruri: `SMARTBILL_LIVE_DB` egal cu `DB_NAME` — regula lui `SEED_ALLOW_NON_LOCAL`,
-  pentru că baza de pe stage e seed — **și `NODE_ENV=production`**, spus explicit: un `NODE_ENV`
-  nesetat e un laptop. Prima singură nu ținea stage-ul departe — un fișier de stage cu `live` și
+  pentru că o bază populată cu seed are familii inventate — **și `NODE_ENV=production`**, spus explicit: un `NODE_ENV`
+  nesetat e un laptop. Prima singură nu ținea departe un mediu de test — un fișier cu `live` și
   numele propriei baze trece de ea, iar amândouă sunt setări SmartBill, tastate în aceeași
-  după-amiază de cine încearcă SmartBill. `NODE_ENV` spune ce e tot backend-ul, deci **stage
-  rulează cu `NODE_ENV=stage` și trimite cel mult ciorne.** Regula e una, `mayIssueFiscalDocuments`
+  după-amiază de cine încearcă SmartBill. `NODE_ENV` spune ce e tot backend-ul, deci **orice nu e
+  producție trimite cel mult ciorne.** Regula e una, `mayIssueFiscalDocuments`
   din `smartbill.config.ts`, verificată de trei ori: la pornire, de coadă înainte să revendice un
   rând, și în `SmartBillService.issueInvoice`, ușa pe care trece orice cerere — acolo orice nu e
   ciornă e refuzat în afara producției, pe orice drum ar veni. `test` trece de regulă fiindcă sub
@@ -2267,8 +2256,8 @@ regulile pure) și `apps/api/src/modules/invoice/fiscal-issuing.*` (coada):
   **după numele plătitorului și suma rămasă exact** — doar propunere, câte una. Referința e
   `paymentReference` (`invoice/payment-reference.ts`), aceeași pe care o tipăresc emailul facturii și
   portalul: numărul fiscal (`factura ITB 0041`) când l-a dat SmartBill, iar cât PDF-ul platformei e
-  factura (`off`, `draft`, adică stage-ul) numărul platformei, `factura nr. 28`. Până la testarea din
-  27 septembrie 2026 potrivirea știa doar forma fiscală, deci pe stage nicio linie care scria ce cerea
+  factura (`off`, `draft`) numărul platformei, `factura nr. 28`. Până la testarea din
+  27 septembrie 2026 potrivirea știa doar forma fiscală, deci fără `live` nicio linie care scria ce cerea
   emailul nu ajungea la apăsarea unică. Cele sigure se judecă
   **împreună**, cea mai veche întâi, fiecare față de ce au lăsat cele dinainte
   (`withRunningRemainder`): judecate una câte una, două linii care citează aceeași factură treceau
@@ -2428,7 +2417,7 @@ tot ce e între „cineva a întrebat" și „s-a înscris". Două lucruri o fac
 
 - **`GET /trial/slots` și `POST /trial/bookings` sunt singurele rute publice în afară de
   autentificare și health**, și sunt trecute pe nume în lista albă din `authorization.spec.ts`. Sunt
-  publice prin decizie: o programare la probă e un lead, nu o obligație, iar dacă ar cere cont,
+  publice prin decizie (parcate până se deschide `/proba`, `PARKED_ROUTES`): o programare la probă e un lead, nu o obligație, iar dacă ar cere cont,
   bariera pe care epicul o coboară ar fi exact bariera pusă la loc.
 - **Nu se creează niciun cont, dar locul e real.** Programarea scrie `Profile` (coajă, fără cont și
   **fără email și telefon** — coloanele alea sunt unice, iar un formular public n-are voie să scrie
@@ -2516,8 +2505,8 @@ Patru reguli pe care le încalci ușor:
 **Pagina `/proba` e una dintre cele două pagini publice care ating backend-ul** — cealaltă e
 `/dezabonare` din E17/S4 —, ceea ce contrazice regula de mai sus doar în aparență: orele se încarcă
 exclusiv în client, iar când nu se pot încărca, formularul tot se trimite și cititorul primește
-numărul de telefon. Consecința pentru cele două branch-uri: **nu se aduce pe `release/prod`** până
-nu rulează un backend (E01 S4) — acolo ar fi o pagină de conversie care nu poate afișa nicio oră.
+numărul de telefon. **E parcată azi**, ca restul paginilor pentru familii
+(`apps/web/shared/parked-pages.ts`): nu lipsa unui backend o ține închisă, ci decizia școlii.
 
 **Restanța de documente se măsoară cu vârstă, nu doar cu număr** (E17 S8). `pendingSummary` din
 `apps/api/src/modules/project/project.service.ts` e proprietarul întrebării „cât așteaptă și de cât
@@ -2886,29 +2875,33 @@ prețul unei luni pline, nu regula. Dacă atingi prețul, potrivește-le pe amâ
 
 ## Infrastructură — stare reală
 
-**Stage rulează întreg, dar nu mai primește deploy-uri. Din producție, doar site-ul.**
+**Producția rulează întreagă, din 28 decembrie 2026. Un al doilea mediu nu există.**
 
-|                 | web                                 | API                                  |
-| --------------- | ----------------------------------- | ------------------------------------ |
-| `release/stage` | `stage.itbridgeschool.com` (Vercel) | `api-stage.itbridgeschool.com` (EC2) |
-| `release/prod`  | `itbridgeschool.com` (Vercel)       | — până la lansare                    |
+| Ce                 | Adresa                                | Unde rulează | Din ce branch  |
+| ------------------ | ------------------------------------- | ------------ | -------------- |
+| Site-ul public     | `itbridgeschool.com`                  | Vercel       | `release/prod` |
+| Aplicația biroului | `app.itbridgeschool.com` (`APP_HOST`) | Vercel       | `release/prod` |
+| API-ul             | `api.itbridgeschool.com`              | EC2          | `release/prod` |
 
-Frontend-ul e pe **Vercel** pe amândouă branch-urile, configurat din dashboard — nu există
-`vercel.json`. Backend-ul e pe o singură instanță **EC2** în `eu-north-1`, cu Postgres 17 pe aceeași
-mașină, PM2 pentru proces și **Caddy** pentru TLS și proxy invers către `127.0.0.1` (nu `localhost`:
-`main.ts` ascultă pe IPv4, iar numele se rezolvă întâi la `::1`). `api.itbridgeschool.com` n-are
-nimic în spate până la lansare. `deploy.yml` ascultă **numai** de `release/prod` și trimite pe
-instanța din `EC2_INSTANCE_ID`, aceeași pe care a rulat stage-ul; jobul de deploy **așteaptă variabila
-de repository `PROD_API_DEPLOY=enabled`**, pusă după ce instanța e pregătită, iar până atunci un push
-rulează doar verificările. `api-stage` servește mai departe ultima versiune deployată, până e oprit de
-mână. Pașii lansării, cu toate
-conturile de adus, sunt în [docs/lansare-platforma.md](docs/lansare-platforma.md). **Ce faci când
-ceva nu merge** — API-ul căzut, un deploy de întors, discul plin, un bug de la codul de pe ecran
-până la fix, o corectură de date — e în [docs/runbook.md](docs/runbook.md). **Ce cod stă în spatele
-unui ecran** — pagina, cererile ei, controllerul și serviciul fiecăreia — e în
-[docs/harta-ecranelor.md](docs/harta-ecranelor.md), generat din surse de `pnpm --filter web
-screens:render`; `screen-map.spec.ts` pică dacă a rămas în urmă sau dacă un ecran cheamă o rută pe
-care API-ul n-o are.
+Frontend-ul e pe **Vercel**, configurat din dashboard — nu există `vercel.json`. Backend-ul e pe o
+singură instanță **EC2** în `eu-north-1`, cu Postgres 17 pe aceeași mașină, PM2 pentru proces și
+**Caddy** pentru TLS și proxy invers către `127.0.0.1` (nu `localhost`: `main.ts` ascultă pe IPv4, iar
+numele se rezolvă întâi la `::1`). **Instanța e împărțită cu altă aplicație**, sub același user PM2:
+nicio comandă `pm2 … all`; vezi [docs/a-doua-aplicatie.md](docs/a-doua-aplicatie.md).
+
+`deploy.yml` ascultă **numai** de `release/prod` și trimite pe instanța din `EC2_INSTANCE_ID`; jobul de
+deploy cere variabila de repository `PROD_API_DEPLOY=enabled`, iar scoasă, un push rulează doar
+verificările. **Mediul de stage a fost oprit în decembrie 2026**: a rulat pe aceeași instanță, ca
+`api-stage.itbridgeschool.com`, cu site-ul pe `stage.itbridgeschool.com`. Ce mai găsești cu numele lui —
+un proces, o bază, un parametru, un record DNS — e un rest, nu un mediu.
+
+Ce mai rămâne din lansare, cu conturile de adus, e în
+[docs/lansare-platforma.md](docs/lansare-platforma.md). **Ce faci când ceva nu merge** — API-ul căzut,
+un deploy de întors, discul plin, un bug de la codul de pe ecran până la fix, o corectură de date — e în
+[docs/runbook.md](docs/runbook.md). **Ce cod stă în spatele unui ecran** — pagina, cererile ei,
+controllerul și serviciul fiecăreia — e în [docs/harta-ecranelor.md](docs/harta-ecranelor.md), generat
+din surse de `pnpm --filter web screens:render`; `screen-map.spec.ts` pică dacă a rămas în urmă sau dacă
+un ecran cheamă o rută pe care API-ul n-o are.
 
 **Un push pe `release/prod` e un deploy, și numai acolo.** `.github/workflows/deploy.yml` cheamă `ci.yml` prin
 `workflow_call` — verificările și deploy-ul sunt o singură rulare în Actions, deci deploy-ul nu poate
@@ -2943,7 +2936,7 @@ citește JSON fără jq și se poartă la fel pe toate trei platformele — o si
 sunt secrete: o valoare cu ghilimele, spații sau `;` ajunge ca ea însăși, verificat octet cu octet.
 `scripts/redeploy.sh` e încă bash și n-a fost încă rulat de nimeni pe Windows.
 
-**Aceiași pași se pot rula de pe laptop, cu `pnpm redeploy stage`** (`scripts/redeploy.sh`), pentru
+**Aceiași pași se pot rula de pe laptop, cu `pnpm redeploy prod`** (`scripts/redeploy.sh`), pentru
 un deploy de reluat după ce cauza a fost reparată pe instanță — alternativa pe care o caută toată
 lumea e un commit gol, într-un branch al cărui istoric e evidența a ce s-a deployat. Trimite exact
 cele două comenzi ale workflow-ului, ca aceiași doi utilizatori. Două lucruri **nu** le face, și
@@ -2953,34 +2946,29 @@ starea lor pe commit și se oprește pe una roșie, dar aia e o amintire că poa
 pe care o are workflow-ul.
 
 **Configurația nu e în repo și nu e în GitHub.** Stă în **SSM Parameter Store** și ajunge pe instanță
-ca `/etc/itbridge/<env>.env` (640, `root:admin`), regenerat la fiecare deploy. O variabilă nouă se
+ca `/etc/itbridge/prod.env` (640, `root:admin`), regenerat la fiecare deploy. O variabilă nouă se
 scrie acolo — dacă aplicația n-o vede după un deploy, ori n-a fost pusă în Parameter Store, ori
 lipsește din lista lui `fetch-env.sh`.
 
-**`NODE_ENV` pe stage trebuie să fie `stage`, nu `production`.** Nu mai e o etichetă: e singurul
-lucru care oprește stage-ul să emită facturi fiscale reale prin SmartBill, care n-are sandbox (E16
-S2). Ce e setat acolo azi nu se vede din repo; se pune în Parameter Store ca orice altă variabilă,
-iar `ecosystem.config.js` n-are voie să-l suprascrie cu un `env: { NODE_ENV: 'production' }` — ar
-face din stage, pentru regula asta, o producție. Jurnalul de pornire spune ce a citit:
-`Mode draft under NODE_ENV=stage`.
+**`NODE_ENV` nu e o etichetă: `production` e ce dă voie facturilor fiscale reale** prin SmartBill, care
+n-are sandbox (E16 S2). Pe producție e `production`; orice alt backend pornit vreodată, de probă, își
+spune altfel și trimite cel mult ciorne. Se pune în Parameter Store ca orice altă variabilă, iar
+`ecosystem.config.js` n-are voie să-l suprascrie. Ce a citit procesul se vede în `/admin/sistem`.
 
-**Și azi nu e.** Pe 27 septembrie 2026, `api-stage` a pornit cu `NODE_ENV=production` — o spune
-refuzul de mai jos, citit din logul lui PM2 —, deci valoarea din Parameter Store (sau din
-`ecosystem.config.js`) trebuie corectată la `stage`. Până atunci, guard-ul de producție din #281
-(`productionProblems`) a refuzat pornirea fiindcă stage n-are, dinadins, cheie de email: **fiecare
-deploy de după #281 a lăsat API-ul de stage oprit**, fiindcă `pm2 reload` oprește procesul vechi
-înainte ca cel nou să refuze. Guard-ul cere acum cheile de email numai cât dispecerul trimite —
-`MAIL_OUTBOX_ENABLED=false`, pe care stage îl are, e decizia explicită că nu trimite. Lecția: **o
-regulă care refuză pornirea e o pană, nu un deploy oprit** — deci prinde o cheie uitată, niciodată o
-decizie luată, iar pe o schimbare de felul ăsta se urmărește și rularea Deploy de după merge, nu doar
-CI-ul PR-ului. **Remediul stă în `deploy.sh`, deci pe instanță, și se pune de mână**: o linie care
-citește fișierul de mediu cu build-ul nou înainte de `pm2 reload`, testată, e în
-[docs/lansare-platforma.md](docs/lansare-platforma.md), pasul 6. Cu ea, un refuz oprește deploy-ul și
-lasă versiunea veche să servească, ca verificarea lui `dist/main.js`.
+**O regulă care refuză pornirea e o pană, nu un deploy oprit.** Lecția e din septembrie 2026: guard-ul
+de producție din #281 (`productionProblems`) a refuzat pornirea pe stage-ul de atunci, care n-avea,
+dinadins, cheie de email, iar **fiecare deploy de după el a lăsat API-ul oprit**, fiindcă `pm2 reload`
+oprește procesul vechi înainte ca cel nou să refuze. Guard-ul cere acum cheile de email numai cât
+dispecerul trimite — `MAIL_OUTBOX_ENABLED=false` e decizia explicită că nu trimite. Deci o astfel de
+regulă prinde o cheie uitată, niciodată o decizie luată, iar pe o schimbare de felul ăsta se urmărește și
+rularea Deploy de după merge, nu doar CI-ul PR-ului. **Remediul stă în `deploy.sh`, deci pe instanță, și
+se pune de mână**: o linie care citește fișierul de mediu cu build-ul nou înainte de `pm2 reload`,
+testată, e în [docs/lansare-platforma.md](docs/lansare-platforma.md), pasul 6. Cu ea, un refuz oprește
+deploy-ul și lasă versiunea veche să servească, ca verificarea lui `dist/main.js`.
 
 **`ecosystem.config.js`, `deploy.sh`, `fetch-env.sh` și `backup.sh` nu sunt în repo.** Stau în
 `/srv/itbridge/` pe instanță. Dacă le cauți aici și nu le găsești, acolo sunt. Backup-ul e un
-`pg_dump` zilnic la 03:15 către S3, cu ținte separate pentru cele două medii.
+`pg_dump` zilnic la 03:15 către S3.
 
 `docker-compose.yml` conține Postgres și MinIO — infrastructura, și numai ea. Aplicația rulează
 direct pe Node, local și în producție. Nu adăuga servicii de aplicație acolo.
@@ -2988,7 +2976,7 @@ direct pe Node, local și în producție. Nu adăuga servicii de aplicație acol
 **Secretele stau în afara repo-ului, iar `pnpm secrets` o verifică la fiecare PR** (E07 S6). Scanarea
 e secretlint peste tot ce urmărește git — arborele, nu istoricul, din motivul paragrafului de mai
 jos. Unde stă fiecare secret și ce se întâmplă când se schimbă e în [`docs/secrete.md`](docs/secrete.md);
-pe scurt: stage-ul le citește din Parameter Store, site-ul din Vercel, iar pe EC2 nu există cheie
+pe scurt: API-ul le citește din Parameter Store, site-ul din Vercel, iar pe EC2 nu există cheie
 AWS — o pereche statică fără `AWS_S3_ENDPOINT` scrie un avertisment la pornire. Dacă adaugi un secret
 nou, adaugă-i și rândul în document.
 

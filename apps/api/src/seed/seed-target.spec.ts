@@ -36,21 +36,7 @@ describe('checkSeedTarget', () => {
             expect(checkSeedTarget(local, { SEED_PASSWORD: 'altceva' })).toEqual({ ok: true, password: 'altceva' });
         });
 
-        it('is refused when `pnpm seed:stage` is what asked for it', () => {
-            // The failure this catches is silent and destructive: `dotenv -e .env.stage` does not
-            // error on a missing file, it loads nothing, and `data-source.ts` falls back to
-            // localhost — so the command wipes the developer's own database while they wait for
-            // staging to fill up.
-            const verdict = checkSeedTarget(local, { SEED_TARGET: 'stage' });
-            expect(verdict.ok).toBe(false);
-            expect((verdict as { reason: string }).reason).toContain('.env.stage');
-        });
-
-        it('is allowed from the plain `pnpm seed`, which is what it is for', () => {
-            expect(checkSeedTarget(local, { SEED_TARGET: undefined }).ok).toBe(true);
-        });
-
-        // On the staging instance Postgres sits beside the API, so its host is `localhost` too —
+        // On a deployed backend Postgres sits beside the API, so its host is `localhost` too —
         // and the environment file the deploy writes says so. Without this, `pnpm seed` run there
         // without SEED_PASSWORD gave every account, the admin included, the password printed in
         // this repository, on a host the whole internet can reach.
