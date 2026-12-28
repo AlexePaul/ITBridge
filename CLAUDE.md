@@ -1343,8 +1343,12 @@ cont, resetarea parolei — **nu se construiesc**: `nuxt.config.ts` le scoate ru
 sitemap, nici în `llms.txt`, iar `/api/legal/**` răspunde 404 odată cu ele. Butoanele site-ului duc
 la `/contact`, ca înainte de E20, iar formularul de autentificare n-are linkuri spre înregistrare.
 Fișierele rămân în repo: o pagină se deschide ștergându-i rândul din listă și punându-i linkurile
-la loc — `pnpm test:links` pică pe un link spre o pagină parcată. **API-ul nu e parcat de asta**:
-`POST /auth/register` și `POST /trial/bookings` răspund în continuare oricui le cheamă direct.
+la loc — `pnpm test:links` pică pe un link spre o pagină parcată. **API-ul își are
+lista lui**, `PARKED_ROUTES` din `apps/api/src/common/parked-routes.ts` (28 decembrie 2026):
+`POST /auth/register`, `GET /trial/slots` și `POST /trial/bookings` răspundeau oricui le chema direct,
+iar o programare ocupă un loc real. Acum dau 404-ul unei rute care nu există; când deschizi pagina,
+șterge și rândul de acolo. Suitele de integrare rulează cu ele deschise, în afară de
+`parked-routes.e2e-spec.ts` (`createTestApp({ parked: true })`).
 
 **Cinci parole greșite de la o adresă blochează autentificarea de la adresa aia**
 (`modules/auth/login-block.rules.ts`): 15 minute prima dată, dublu la fiecare repetare, cel mult o
