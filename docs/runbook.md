@@ -273,8 +273,8 @@ branch. Două căi, în ordinea asta:
 - `pnpm redeploy prod`, de pe laptop: trimite exact cele două comenzi ale workflow-ului, prin
   SSM, și verifică `/ready` la final. Cere `ITBRIDGE_INSTANCE_ID_PROD` și credențiale AWS. Sare
   peste CI — de aia citește verificările commitului și se oprește pe una roșie — iar ce deployează
-  e capul lui `origin/release/prod`, ca orice deploy, nu ce ai în arborele de lucru. **Scrie mereu
-  `prod`**: fără argument, scriptul țintește încă stage-ul oprit, aflat pe aceeași instanță.
+  e capul lui `origin/release/prod`, ca orice deploy, nu ce ai în arborele de lucru. Fără
+  `prod` nu face nimic.
 
 ### 3.4 Baza de date
 

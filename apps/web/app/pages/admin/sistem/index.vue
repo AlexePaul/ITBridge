@@ -61,8 +61,8 @@
           (runbook, 1).
         </p>
         <p class="text-xs text-muted">
-          După un push pe release/stage, deploy-ul durează în jur de zece minute. Dacă și după aceea
-          aici e commit-ul vechi, deploy-ul s-a oprit: GitHub → Actions → Deploy.
+          După un merge în release/prod, deploy-ul durează zece-cincisprezece minute. Dacă și după
+          aceea aici e commit-ul vechi, deploy-ul s-a oprit: GitHub → Actions → Deploy.
         </p>
       </section>
 
