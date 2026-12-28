@@ -113,8 +113,8 @@ type _ProfileEmergency = Check<
     Pick<Serialized<Profile>, 'emergencyContactName' | 'emergencyContactRelation' | 'emergencyContactPhone'>
 >;
 type _ProfileSecondParent = Check<
-    Pick<Wire.ProfileSummary, 'relation' | 'secondFirstName' | 'secondLastName' | 'secondPhone' | 'secondEmail' | 'secondRelation'>,
-    Pick<Serialized<Profile>, 'relation' | 'secondFirstName' | 'secondLastName' | 'secondPhone' | 'secondEmail' | 'secondRelation'>
+    Pick<Wire.ProfileSummary, 'relation' | 'secondFirstName' | 'secondLastName' | 'secondPhone' | 'secondEmail' | 'secondRelation' | 'messagesToSecond'>,
+    Pick<Serialized<Profile>, 'relation' | 'secondFirstName' | 'secondLastName' | 'secondPhone' | 'secondEmail' | 'secondRelation' | 'messagesToSecond'>
 >;
 type _Child = Check<Pick<Wire.Child, 'id' | 'firstName' | 'lastName' | 'birthDate'>, Pick<Serialized<Child>, 'id' | 'firstName' | 'lastName' | 'birthDate'>>;
 type _Group = Check<Omit<Wire.Group, never>, Omit<Serialized<Group>, 'children'>>;

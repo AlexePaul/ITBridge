@@ -22,7 +22,8 @@ import { PaymentService } from 'src/modules/payment/payment.service';
 import { InvoiceAnnouncementService } from './invoice-announcement.service';
 import { Payment } from 'src/entities/payment.entity';
 import { PaymentStatus } from 'src/enum/payment-status.enum';
-import { setIssuingClock } from './issuing-clock';
+import { FIRST_PLATFORM_MONTH } from './auto-invoicing.rules';
+import { setFirstPlatformMonth, setIssuingClock } from './issuing-clock';
 
 /** When the fixtures' invoice row was written: its PDF key carries it (`invoicePdfKey`). */
 const CREATED_AT = new Date('2026-11-01T08:00:00Z');
@@ -31,8 +32,14 @@ const PDF_KEY = `invoices/2026-10/1-${CREATED_AT.getTime()}.pdf`;
 describe('InvoiceService', () => {
     // These cases issue months like October 2026, which the machine's clock may not have reached;
     // a month is only issued once taught (E15 S9, `billing-period.rules.spec.ts`).
-    beforeAll(() => setIssuingClock(() => new Date('2031-01-15T10:00:00Z')));
-    afterAll(() => setIssuingClock(() => new Date()));
+    beforeAll(() => {
+        setIssuingClock(() => new Date('2031-01-15T10:00:00Z'));
+        setFirstPlatformMonth('2020-01');
+    });
+    afterAll(() => {
+        setIssuingClock(() => new Date());
+        setFirstPlatformMonth(FIRST_PLATFORM_MONTH);
+    });
 
     /** E07/S3. What reached the trail, and with which manager. */
     let audit: { record: jest.Mock; recordUpdate: jest.Mock };
@@ -928,6 +935,11 @@ describe('InvoiceService', () => {
             expect(result.issued[0].fiscalStatus).toBe(InvoiceFiscalStatus.PENDING);
             expect(pdf.generateInvoicePdf).not.toHaveBeenCalled();
             expect(s3.putObject).not.toHaveBeenCalled();
+        });
+
+        it("refuses a test invoice in 'live', where it would be a fiscal document", async () => {
+            process.env.SMARTBILL_MODE = 'live';
+            await expect(service.issueTest({ parentId: 1, amount: 50 }, ACTOR)).rejects.toMatchObject({ response: { error: 'TEST_INVOICE_IN_LIVE' } });
         });
 
         // E15/S7: in live the PDF is SmartBill's. A second document for the month, with no series

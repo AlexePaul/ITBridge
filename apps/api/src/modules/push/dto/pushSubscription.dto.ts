@@ -17,7 +17,7 @@ class PushKeysDto {
     auth: string;
 }
 
-/** The browser's own `PushSubscription.toJSON()`, without the expiry nobody sets. */
+/** The browser's `PushSubscription.toJSON()` without `expirationTime`, which the client leaves out. */
 export class SubscribePushDto {
     @ApiProperty()
     @IsUrl({ protocols: ['https'], require_protocol: true, host_whitelist: PUSH_HOSTS })

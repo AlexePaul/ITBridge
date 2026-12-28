@@ -1,6 +1,6 @@
 import { useApi } from "./useApi";
 
-/** The browser's subscription, as `PushSubscription.toJSON()` gives it. */
+/** What the server stores of a browser's subscription. */
 export interface PushSubscriptionBody {
   endpoint: string;
   keys: { p256dh: string; auth: string };

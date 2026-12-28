@@ -42,6 +42,7 @@ import { actorFrom } from 'src/modules/audit/actor';
 import { FiscalIssuingService } from './fiscal-issuing.service';
 import { FiscalDivergenceService } from './fiscal-divergence.service';
 import { AutoInvoicingService } from './auto-invoicing.service';
+import { TestInvoiceDto } from './dto/testInvoice.dto';
 import { AutoInvoicingDto } from './dto/autoInvoicing.dto';
 import { ConfirmFiscalNumberDto } from './dto/confirmFiscalNumber.dto';
 
@@ -327,6 +328,19 @@ export class InvoiceController {
     @ApiResponse({ status: 400, description: 'A request that still sends session counts' })
     async issueFromSessions(@Body() dto: IssueMonthDto, @Request() req: AuthenticatedRequest) {
         return this.invoiceService.issueFromSessions(dto, actorFrom(req));
+    }
+
+    @Post('/test')
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
+    @ApiBearerAuth()
+    @ApiOperation({
+        summary: 'Emite o factură de probă pentru o familie',
+        description: 'Cu suma dată, pe luna de dinaintea platformei. Refuzată când SmartBill emite de-adevăratelea.',
+    })
+    @ApiResponse({ status: 409, description: 'TEST_INVOICE_IN_LIVE, TEST_INVOICE_EXISTS or PROFILE_ERASED' })
+    async issueTest(@Body() dto: TestInvoiceDto, @Request() req: AuthenticatedRequest) {
+        return this.invoiceService.issueTest(dto, actorFrom(req));
     }
 
     @Post('/preview')

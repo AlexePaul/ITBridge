@@ -11,7 +11,8 @@ export class SimplerOffice1792000000000 implements MigrationInterface {
             ADD "secondLastName" character varying(100),
             ADD "secondPhone" character varying(30),
             ADD "secondEmail" character varying(255),
-            ADD "secondRelation" character varying(20)`);
+            ADD "secondRelation" character varying(20),
+            ADD "messagesToSecond" boolean NOT NULL DEFAULT false`);
         await queryRunner.query(`ALTER TABLE "non_teaching_periods" ADD "classesOptional" boolean NOT NULL DEFAULT false`);
         await queryRunner.query(`CREATE TABLE "push_subscriptions" (
             "id" SERIAL NOT NULL,
@@ -42,7 +43,7 @@ export class SimplerOffice1792000000000 implements MigrationInterface {
         await queryRunner.query(`DROP TABLE "push_subscriptions"`);
         await queryRunner.query(`ALTER TABLE "non_teaching_periods" DROP COLUMN "classesOptional"`);
         await queryRunner.query(`ALTER TABLE "profiles"
-            DROP COLUMN "secondRelation", DROP COLUMN "secondEmail", DROP COLUMN "secondPhone",
+            DROP COLUMN "messagesToSecond", DROP COLUMN "secondRelation", DROP COLUMN "secondEmail", DROP COLUMN "secondPhone",
             DROP COLUMN "secondLastName", DROP COLUMN "secondFirstName", DROP COLUMN "relation"`);
     }
 }

@@ -69,38 +69,77 @@ export const secondParentSchema = z
     path: ["firstName"],
   });
 
+export type Which = "main" | "second";
+
+/**
+ * Whose name the invoice is on, and who gets the messages about it. Usually the same parent; a
+ * family where the father is invoiced and the mother reads the messages picks one of each.
+ */
+export interface Receivers {
+  invoice: Which;
+  messages: Which;
+}
+
+export const sameReceiver = (): Receivers => ({ invoice: "main", messages: "main" });
+
+/** An invoice needs a full name on it, and the second parent's surname is otherwise optional. */
+export const invoicedParentHasName = (state: { second: ParentForm; receivers: Receivers }) =>
+  state.receivers.invoice === "main" ||
+  !state.second.firstName.trim() ||
+  Boolean(state.second.lastName.trim());
+
+export const receiversSchema = z.object({
+  invoice: z.enum(["main", "second"]),
+  messages: z.enum(["main", "second"]),
+});
+
 const typed = (value: string): string | null => value.trim() || null;
 const typedName = (value: string): string | null => (value.trim() ? normalizeName(value) : null);
 
+const other = (which: Which): Which => (which === "main" ? "second" : "main");
+
 /**
- * What goes on the wire. The other parent is sent as `null` where nothing is typed, which is how a
- * number is taken off the family; the relation goes with the name, never on its own.
+ * What goes on the wire. What is not typed is sent as `null`, which is how a number or an address
+ * is taken off the family; the relation goes with the name, never on its own.
  */
 export function familyPayload(
   main: ParentForm,
   second: ParentForm,
-  address: string
+  address: string,
+  receivers: Receivers = sameReceiver()
 ): Partial<Profile> {
+  const hasSecond = Boolean(second.firstName.trim());
+  // The parent on the invoice is the family's main one, so choosing the other swaps the two.
+  if (hasSecond && receivers.invoice === "second") {
+    const swapped = { invoice: "main", messages: other(receivers.messages) } as const;
+    return familyPayload(second, main, address, swapped);
+  }
   const secondFirstName = typedName(second.firstName);
   return {
     firstName: normalizeName(main.firstName),
     lastName: normalizeName(main.lastName),
-    phone: typed(main.phone) ?? undefined,
-    email: typed(main.email) ?? undefined,
+    phone: typed(main.phone),
+    email: typed(main.email),
     relation: main.relation,
-    address: typed(address) ?? undefined,
+    address: typed(address),
     secondFirstName,
     // A mother and a father usually share the name; left empty, it is not guessed.
     secondLastName: secondFirstName ? typedName(second.lastName) : null,
     secondPhone: secondFirstName ? typed(second.phone) : null,
     secondEmail: secondFirstName ? typed(second.email) : null,
     secondRelation: secondFirstName ? second.relation : null,
+    messagesToSecond: hasSecond && receivers.messages === "second",
   };
 }
 
 /** The other way: a family on file, into the form. A relation nobody recorded opens unset. */
-export function familyForm(profile: Profile): { main: ParentForm; second: ParentForm } {
+export function familyForm(profile: Profile): {
+  main: ParentForm;
+  second: ParentForm;
+  receivers: Receivers;
+} {
   return {
+    receivers: { invoice: "main", messages: profile.messagesToSecond ? "second" : "main" },
     main: {
       relation: profile.relation ?? null,
       firstName: profile.firstName ?? "",
@@ -126,6 +165,8 @@ export interface FamilyContact {
   label: string | null;
   phone: string | null;
   email: string | null;
+  /** What this parent gets, said only where there are two to tell apart. */
+  receives?: string | null;
 }
 
 /** Who the family is, in the order the office calls: the main contact, then the other parent. */
@@ -142,11 +183,14 @@ export function familyContacts(profile: Profile): FamilyContact[] {
   ];
   const second = full(profile.secondFirstName, profile.secondLastName);
   if (second || profile.secondPhone || profile.secondEmail) {
+    const toSecond = Boolean(profile.messagesToSecond);
+    contacts[0]!.receives = toSecond ? "Factura e pe acest nume" : "Primește factura și mesajele";
     contacts.push({
       name: second,
       label: profile.secondRelation ? RELATION_LABELS[profile.secondRelation] : "Celălalt părinte",
       phone: profile.secondPhone || null,
       email: profile.secondEmail || null,
+      receives: toSecond ? "Primește mesajele despre facturi" : null,
     });
   }
   return contacts;

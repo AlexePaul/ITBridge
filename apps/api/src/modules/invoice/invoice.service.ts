@@ -1,3 +1,6 @@
+import { assertNotErased } from 'src/modules/privacy/erasure.rules';
+import { TestInvoiceDto } from './dto/testInvoice.dto';
+import { TEST_INVOICE_MONTH } from './auto-invoicing.rules';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
@@ -40,7 +43,7 @@ import { parseIsoDate } from 'src/modules/class-session/class-session.dates';
 import { lockInvoiceMonth } from './invoice-month-lock';
 import { schoolDay, schoolLocalStamp } from 'src/common/school-clock';
 import { monthIsTaught, teachingMonthRange } from './billing-period.rules';
-import { issuingNow } from './issuing-clock';
+import { issuingNow, predatesPlatform } from './issuing-clock';
 
 /** One family's row on the issuing screen, with the children whose sessions have to be counted. */
 export interface InvoiceWorksheetRow {
@@ -93,6 +96,8 @@ export interface InvoiceWorksheet {
     to: string;
     /** Whether `issueFromSessions` would take the month today (E15 S9). */
     issuable: boolean;
+    /** From before the platform billed: that month's invoices were issued by hand in SmartBill. */
+    issuedElsewhere: boolean;
     /**
      * The month's sessions that could have had a register and have none: the money not being asked
      * for. Shown first. Only sessions that have started — see `notYetHeld`.
@@ -105,6 +110,16 @@ export interface InvoiceWorksheet {
 
 // Re-exported: the seed and older callers import it from here.
 export { invoicePdfKey };
+
+/** Refused on every door that writes an invoice: a second one for classes already billed by hand. */
+function assertPlatformMonth(month: string): void {
+    if (predatesPlatform(month)) {
+        throw new ConflictException({
+            message: `${month} was invoiced by hand in SmartBill, before the platform.`,
+            error: 'MONTH_BEFORE_PLATFORM',
+        });
+    }
+}
 
 @Injectable()
 export class InvoiceService {
@@ -159,6 +174,7 @@ export class InvoiceService {
      * database work only and storage has no say in whether a month exists.
      */
     async createInvoice(createInvoiceDto: CreateInvoiceDto, actor: Actor) {
+        assertPlatformMonth(createInvoiceDto.monthIssued);
         // Resolved before the transaction opens: a missing parent should fail the request without
         // having held a transaction across an S3 round trip first.
         const parents = await Promise.all(
@@ -625,7 +641,8 @@ export class InvoiceService {
             from: month.from,
             to: month.to,
             // The same rule `issueFromSessions` refuses by, so the screen can say so before the press.
-            issuable: monthIsTaught(monthIssued, schoolDay(now)),
+            issuable: !predatesPlatform(monthIssued) && monthIsTaught(monthIssued, schoolDay(now)),
+            issuedElsewhere: predatesPlatform(monthIssued),
             unmarked: month.unmarked.filter((session) => !notYetStarted(session, nowStamp)),
             notYetHeld: ahead.length,
             families,
@@ -665,6 +682,7 @@ export class InvoiceService {
         // 0 lei (QA of 26 September 2026). And the date printed is a day that has happened: the
         // family's seven days run from it (E16 S7).
         const today = schoolDay(issuingNow());
+        assertPlatformMonth(dto.monthIssued);
         if (!monthIsTaught(dto.monthIssued, today)) {
             throw new ConflictException({
                 message: `${dto.monthIssued} is taught until ${teachingMonthRange(dto.monthIssued).to}; it can be issued after that.`,
@@ -738,6 +756,41 @@ export class InvoiceService {
             `Month ${dto.monthIssued}: issued ${issued.length} invoice(s), waived ${waived.length}, skipped ${skipped.length} already invoiced; ${unmarked} session(s) had no register.`,
         );
         return { issued, waived, skipped };
+    }
+
+    /**
+     * One invoice for one family, with the amount typed in: the office's way to walk an invoice from
+     * end to end — the draft in SmartBill, the message, the payment — before the first real month.
+     *
+     * Never while SmartBill issues for real, and always on `TEST_INVOICE_MONTH`, so a forgotten one
+     * cannot stand where a family's real invoice belongs. It is deleted like any other invoice.
+     */
+    async issueTest(dto: TestInvoiceDto, actor: Actor): Promise<Invoice> {
+        const mode = smartBillMode();
+        if (mode === 'live') {
+            throw new ConflictException({ message: 'SmartBill issues real invoices; a test one would be a fiscal document.', error: 'TEST_INVOICE_IN_LIVE' });
+        }
+        const parent = await this.profileRepository.findOne({ where: { id: dto.parentId } });
+        if (!parent) throw new NotFoundException('Parent profile not found');
+        assertNotErased(parent);
+
+        return this.dataSource.transaction(async (manager) => {
+            await lockInvoiceMonth(manager, TEST_INVOICE_MONTH);
+            if (await manager.exists(Invoice, { where: { parent: { id: parent.id }, monthIssued: TEST_INVOICE_MONTH } })) {
+                throw new ConflictException({ message: `Family ${parent.id} already has an invoice on ${TEST_INVOICE_MONTH}.`, error: 'TEST_INVOICE_EXISTS' });
+            }
+            const invoice = new Invoice();
+            invoice.amount = dto.amount;
+            invoice.dateIssued = parseIsoDate(schoolDay(issuingNow()));
+            invoice.monthIssued = TEST_INVOICE_MONTH;
+            invoice.status = InvoiceStatus.PENDING;
+            invoice.parent = parent;
+            Object.assign(invoice, fiscalStateAtIssue(dto.amount, mode, new Date()));
+            const saved = await manager.save(invoice);
+            await this.recordInvoice(saved, AuditAction.CREATED, actor, manager);
+            await this.announcement.announce(saved, manager);
+            return saved;
+        });
     }
 
     /**

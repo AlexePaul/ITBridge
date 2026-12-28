@@ -20,6 +20,9 @@ export function nextMonth(month: string): string {
     return number === 12 ? `${year + 1}-01` : `${year}-${String(number + 1).padStart(2, '0')}`;
 }
 
+/** The month a test invoice sits on: billed by hand already, so it never takes a real invoice's place. */
+export const TEST_INVOICE_MONTH = previousMonth(FIRST_PLATFORM_MONTH);
+
 /** Never earlier than the first month the platform bills. */
 export function notBeforePlatform(month: string): string {
     return month < FIRST_PLATFORM_MONTH ? FIRST_PLATFORM_MONTH : month;

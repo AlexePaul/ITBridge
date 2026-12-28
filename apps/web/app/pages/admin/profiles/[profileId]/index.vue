@@ -117,7 +117,7 @@
         <p v-else class="text-muted">Familia nu are încă niciun copil.</p>
       </UCard>
 
-      <AdminAdvanced hint="Recomandare, plecare, acorduri, datele familiei">
+      <AdminAdvanced hint="Recomandare, plecare, acorduri, factură de probă, datele familiei">
         <div class="-my-6 divide-y divide-default">
           <section v-if="profile.account" class="space-y-3 py-6">
             <h2 class="font-semibold">Cont</h2>
@@ -420,6 +420,7 @@
               </div>
             </div>
           </section>
+          <AdminTestInvoice v-if="!profile.erasedAt" :parent-id="profile.id" />
           <section class="py-6">
             <UButton
               variant="outline"

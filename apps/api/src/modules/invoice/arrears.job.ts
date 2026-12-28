@@ -88,7 +88,7 @@ export class ArrearsJob {
             if (!kind) continue;
 
             const mail = await this.mailTemplates.render(kind === 'notice' ? 'payment-due-soon' : 'payment-overdue', {
-                firstName: row.parentName.split(' ')[0] ?? row.parentName,
+                firstName: row.contactName,
                 month: romanianMonth(row.monthIssued),
                 // The outstanding amount, not the invoice total: a family who has paid half is
                 // owed a number they recognise, and being asked for the whole of it again reads as

@@ -5,6 +5,7 @@ import {
   familyForm,
   familyMatches,
   familyPayload,
+  invoicedParentHasName,
   isPhone,
   secondParentSchema,
 } from "~/composables/useFamilyForm";
@@ -59,6 +60,40 @@ describe("a family as the office types it", () => {
       secondFirstName: null,
       secondPhone: null,
       secondRelation: null,
+    });
+  });
+
+  it("puts the invoiced parent first, and says when the messages go to the other", () => {
+    const { main, second } = familyForm(family({ secondLastName: "Marin" }));
+    const both = familyPayload(main, second, "", { invoice: "second", messages: "second" });
+    expect(both).toMatchObject({
+      firstName: "Mihai",
+      relation: "father",
+      secondFirstName: "Ioana",
+      secondPhone: "+40722000111",
+      messagesToSecond: false,
+    });
+    const apart = familyPayload(main, second, "", { invoice: "second", messages: "main" });
+    expect(apart).toMatchObject({ firstName: "Mihai", messagesToSecond: true });
+    expect(familyPayload(main, second, "").messagesToSecond).toBe(false);
+  });
+
+  it("asks for the surname of the parent on the invoice", () => {
+    const { second } = familyForm(family());
+    expect(
+      invoicedParentHasName({ second, receivers: { invoice: "second", messages: "main" } })
+    ).toBe(false);
+    expect(
+      invoicedParentHasName({ second, receivers: { invoice: "main", messages: "second" } })
+    ).toBe(true);
+  });
+
+  it("sends an emptied number as taken off, not as untouched", () => {
+    const { main, second } = familyForm(family());
+    expect(familyPayload({ ...main, phone: "", email: "" }, second, "")).toMatchObject({
+      phone: null,
+      email: null,
+      address: null,
     });
   });
 

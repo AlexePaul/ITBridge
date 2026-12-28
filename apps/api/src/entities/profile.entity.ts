@@ -90,6 +90,13 @@ export class Profile {
     @Column({ type: 'varchar', length: 20, nullable: true })
     secondRelation?: ParentRelation | null;
 
+    /**
+     * The invoice is written to one parent and sent to the other: `true` when the second parent is
+     * the one who gets the messages about the family's money. Read through `moneyContact`.
+     */
+    @Column({ type: 'boolean', default: false })
+    messagesToSecond: boolean;
+
     @OneToMany(() => Child, (child) => child.parent)
     children: Child[];
 

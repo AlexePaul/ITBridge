@@ -1,4 +1,4 @@
-import { IsEmail, IsInt, IsNotEmpty, IsOptional, IsPhoneNumber, IsString, Length, IsIn } from 'class-validator';
+import { IsBoolean, IsEmail, IsInt, IsNotEmpty, IsOptional, IsPhoneNumber, IsString, Length, IsIn } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
 import { EmptyToUndefined } from 'src/common/empty-to-undefined';
@@ -10,7 +10,7 @@ export class CreateProfileDto {
     @EmptyToUndefined()
     @IsOptional()
     @IsEmail({}, { message: 'Adresa de email nu pare validă' })
-    email?: string;
+    email?: string | null;
 
     // `'RO'` rather than no region. Without it `@IsPhoneNumber()` demands E.164, so `0712345678` —
     // the way every parent in the country writes their own number, and the exact shape the setup
@@ -21,7 +21,7 @@ export class CreateProfileDto {
     @IsOptional()
     @IsString()
     @IsPhoneNumber('RO', { message: 'Numărul de telefon nu pare valid' })
-    phone?: string;
+    phone?: string | null;
 
     @ApiProperty({ example: 'John' })
     @IsString()
@@ -40,7 +40,7 @@ export class CreateProfileDto {
     @IsOptional()
     @IsString()
     @Length(1, 255, { message: 'Adresa are cel mult 255 de caractere' })
-    address?: string;
+    address?: string | null;
 
     /*
      * Who to call when a child is hurt and the parent does not answer — E11/S2.
@@ -116,6 +116,11 @@ export class CreateProfileDto {
     @IsOptional()
     @IsIn(PARENT_RELATIONS, { message: 'Alege mama, tata sau altcineva' })
     secondRelation?: ParentRelation | null;
+
+    @ApiProperty({ required: false, description: 'The second parent gets the messages about invoices' })
+    @IsOptional()
+    @IsBoolean()
+    messagesToSecond?: boolean;
 
     // `@IsInt` was missing entirely: the only field in any DTO with no type decorator at all, so
     // `userId: "abc"` sailed past the pipe and failed in Postgres as a 22P02 instead.

@@ -2,13 +2,7 @@
   <AdminPage title="Familie nouă" back-to="/admin/profiles">
     <UForm :schema="schema" :state="state" class="space-y-4" @submit="save" @error="showFirstError">
       <UCard>
-        <AdminParentFields
-          v-model="state.main"
-          name="main"
-          title="Părinte"
-          hint="Pe numele lui se emit facturile."
-          required
-        />
+        <AdminParentFields v-model="state.main" name="main" title="Părinte" required />
       </UCard>
 
       <UCard>
@@ -19,6 +13,7 @@
           hint="Opțional, ca să ai pe cine suna."
         />
       </UCard>
+      <AdminReceivers v-model="state.receivers" :main="state.main" :second="state.second" />
 
       <UCard v-for="(child, index) in state.children" :key="index">
         <template #header>
@@ -78,7 +73,10 @@ import {
 import {
   emptyParent,
   familyPayload,
+  invoicedParentHasName,
   mainParentSchema,
+  receiversSchema,
+  sameReceiver,
   otherRelation,
   secondParentSchema,
 } from "~/composables/useFamilyForm";
@@ -104,16 +102,23 @@ const { success, error } = useNotifications();
 const groups = ref<Group[]>([]);
 const saving = ref(false);
 
-const schema = z.object({
-  main: mainParentSchema,
-  second: secondParentSchema,
-  children: z.array(childSchema),
-  address: z.string(),
-});
+const schema = z
+  .object({
+    main: mainParentSchema,
+    second: secondParentSchema,
+    children: z.array(childSchema),
+    address: z.string(),
+    receivers: receiversSchema,
+  })
+  .refine(invoicedParentHasName, {
+    message: "Scrie și numele, fiindcă factura e pe numele lui",
+    path: ["second", "lastName"],
+  });
 
 const state = reactive({
   main: emptyParent("mother"),
   second: emptyParent("father"),
+  receivers: sameReceiver(),
   children: [emptyChild()] as ChildForm[],
   address: "",
 });
@@ -151,7 +156,7 @@ async function save() {
   saving.value = true;
   try {
     const family = await profileApi.createProfile(
-      familyPayload(state.main, state.second, state.address)
+      familyPayload(state.main, state.second, state.address, state.receivers)
     );
     const problems: string[] = [];
     for (const child of state.children) {

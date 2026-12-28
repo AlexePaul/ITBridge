@@ -9,7 +9,7 @@ export class UpdateProfileDto {
     @EmptyToUndefined()
     @IsOptional()
     @IsEmail({}, { message: 'Adresa de email nu pare validă' })
-    email?: string;
+    email?: string | null;
 
     /** `'RO'`, so the local `07xxxxxxxx` form is accepted alongside `+407xxxxxxxx`. */
     @ApiProperty({ example: '0712345678', required: false })
@@ -18,7 +18,7 @@ export class UpdateProfileDto {
     @IsOptional()
     @IsString()
     @IsPhoneNumber('RO', { message: 'Numărul de telefon nu pare valid' })
-    phone?: string;
+    phone?: string | null;
 
     @ApiProperty({ example: 'John' })
     @EmptyToUndefined()
@@ -39,7 +39,7 @@ export class UpdateProfileDto {
     @IsOptional()
     @IsString()
     @Length(1, 255, { message: 'Adresa are cel mult 255 de caractere' })
-    address?: string;
+    address?: string | null;
 
     /**
      * Whether the family wants to hear from the school about anything beyond their own business —
@@ -133,4 +133,9 @@ export class UpdateProfileDto {
     @IsOptional()
     @IsIn(PARENT_RELATIONS, { message: 'Alege mama, tata sau altcineva' })
     secondRelation?: ParentRelation | null;
+
+    @ApiProperty({ required: false, description: 'The second parent gets the messages about invoices' })
+    @IsOptional()
+    @IsBoolean()
+    messagesToSecond?: boolean;
 }

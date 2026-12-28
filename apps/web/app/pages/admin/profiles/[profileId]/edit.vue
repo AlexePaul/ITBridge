@@ -11,13 +11,7 @@
       @error="showFirstError"
     >
       <UCard>
-        <AdminParentFields
-          v-model="state.main"
-          name="main"
-          title="Părinte"
-          hint="Pe numele lui se emit facturile."
-          required
-        />
+        <AdminParentFields v-model="state.main" name="main" title="Părinte" required />
       </UCard>
       <UCard>
         <AdminParentFields
@@ -27,6 +21,7 @@
           hint="Opțional, ca să ai pe cine suna."
         />
       </UCard>
+      <AdminReceivers v-model="state.receivers" :main="state.main" :second="state.second" />
       <UCard>
         <UFormField name="address" label="Adresa" hint="apare pe factură">
           <UInput v-model="state.address" autocomplete="off" class="w-full" />
@@ -45,7 +40,10 @@ import {
   emptyParent,
   familyForm,
   familyPayload,
+  invoicedParentHasName,
   mainParentSchema,
+  receiversSchema,
+  sameReceiver,
   secondParentSchema,
 } from "~/composables/useFamilyForm";
 import { showFirstError } from "~/composables/useFormErrors";
@@ -67,14 +65,21 @@ const loading = ref(true);
 const loadError = ref<string | null>(null);
 const saving = ref(false);
 
-const schema = z.object({
-  main: mainParentSchema,
-  second: secondParentSchema,
-  address: z.string(),
-});
+const schema = z
+  .object({
+    main: mainParentSchema,
+    second: secondParentSchema,
+    address: z.string(),
+    receivers: receiversSchema,
+  })
+  .refine(invoicedParentHasName, {
+    message: "Scrie și numele, fiindcă factura e pe numele lui",
+    path: ["second", "lastName"],
+  });
 const state = reactive({
   main: emptyParent("mother"),
   second: emptyParent("father"),
+  receivers: sameReceiver(),
   address: "",
 });
 
@@ -101,7 +106,7 @@ async function save() {
   saving.value = true;
   try {
     await profileApi.updateProfile(
-      familyPayload(state.main, state.second, state.address),
+      familyPayload(state.main, state.second, state.address, state.receivers),
       familyId
     );
     success("Familia a fost salvată.");

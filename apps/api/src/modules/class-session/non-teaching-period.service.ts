@@ -68,6 +68,17 @@ export class NonTeachingPeriodService {
     }
 
     private async datesOf(classesOptional: boolean, from: Date, until: Date, locationId?: number | null, manager?: EntityManager): Promise<Set<string>> {
+        return new Set((await this.namesByDate(classesOptional, from, until, locationId, manager)).keys());
+    }
+
+    /** Each covered day, with the name of a period covering it. */
+    private async namesByDate(
+        classesOptional: boolean,
+        from: Date,
+        until: Date,
+        locationId?: number | null,
+        manager?: EntityManager,
+    ): Promise<Map<string, string>> {
         const repository = manager ? manager.getRepository(NonTeachingPeriod) : this.periodRepository;
         const qb = repository
             .createQueryBuilder('period')
@@ -80,12 +91,12 @@ export class NonTeachingPeriodService {
             qb.andWhere('(location.id IS NULL OR location.id = :locationId)', { locationId });
         }
 
-        const dates = new Set<string>();
+        const dates = new Map<string, string>();
         for (const period of await qb.getMany()) {
             let cursor = parseIsoDate(period.startDate);
             const last = parseIsoDate(period.endDate);
             while (cursor <= last) {
-                dates.add(toIsoDate(cursor));
+                dates.set(toIsoDate(cursor), period.name);
                 cursor = addDays(cursor, 1);
             }
         }
@@ -268,6 +279,9 @@ export class NonTeachingPeriodService {
             .andWhere('session.status = :cancelled', { cancelled: ClassSessionStatus.CANCELLED })
             .andWhere('session.notes = :note', { note: cancelledBy(period.name) })
             .andWhere('group.isActive = true')
+            // The group moved to another hour or room meanwhile, and its cancelled classes stayed where
+            // they were: put back, one would stand at an hour nobody comes at.
+            .andWhere('session.startTime = group.startTime AND session.endTime = group.endTime AND session.room = group.room')
             .andWhere('(session.scheduledFor IS NULL OR session.scheduledFor = session.date)')
             .andWhere(
                 `NOT EXISTS (
@@ -284,11 +298,16 @@ export class NonTeachingPeriodService {
         const until = addDays(parseIsoDate(period.endDate), 1);
         let restored = 0;
         for (const locationId of new Set(sessions.map((session) => session.room.location.id))) {
-            const closed = await this.datesOf(false, from, until, locationId, manager);
+            const closed = await this.namesByDate(false, from, until, locationId, manager);
             const optional = await this.optionalDatesIn(from, until, locationId, manager);
             for (const session of sessions.filter((row) => row.room.location.id === locationId)) {
                 const day = toIsoDate(session.date);
-                if (closed.has(day)) continue;
+                const stillClosedBy = closed.get(day);
+                if (stillClosedBy) {
+                    // The other period takes the class over, or removing it later would find nothing.
+                    await manager.update(ClassSession, { id: session.id }, { notes: cancelledBy(stillClosedBy) });
+                    continue;
+                }
                 await manager.update(
                     ClassSession,
                     { id: session.id, status: ClassSessionStatus.CANCELLED },
@@ -334,11 +353,12 @@ export class NonTeachingPeriodService {
     private async tickOptional(manager: EntityManager, period: NonTeachingPeriod, isVacation: boolean): Promise<number> {
         const qb = manager
             .createQueryBuilder(ClassSession, 'session')
-            .leftJoin('session.room', 'room')
+            .leftJoinAndSelect('session.room', 'room')
+            .leftJoinAndSelect('room.location', 'location')
             .andWhere('session.date BETWEEN :start AND :end', { start: period.startDate, end: period.endDate })
             .andWhere('session.status <> :cancelled', { cancelled: ClassSessionStatus.CANCELLED });
         if (period.location) {
-            qb.andWhere('room.location_id = :locationId', { locationId: period.location.id });
+            qb.andWhere('location.id = :locationId', { locationId: period.location.id });
         }
         if (!isVacation) {
             qb.andWhere('NOT EXISTS (SELECT 1 FROM attendances marked WHERE marked.class_session_id = session.id)');
@@ -346,13 +366,13 @@ export class NonTeachingPeriodService {
         let sessions = await qb.getMany();
         if (!isVacation && sessions.length > 0) {
             // A day another holiday with optional classes still covers keeps its tick.
-            const still = await this.optionalDatesIn(
-                parseIsoDate(period.startDate),
-                addDays(parseIsoDate(period.endDate), 1),
-                period.location?.id ?? null,
-                manager,
-            );
-            sessions = sessions.filter((session) => !still.has(toIsoDate(session.date)));
+            // Asked per address: a holiday of one address says nothing about the other's classes.
+            const from = parseIsoDate(period.startDate);
+            const until = addDays(parseIsoDate(period.endDate), 1);
+            const locationOf = (session: ClassSession) => session.room.location.id;
+            const still = new Map<number, Set<string>>();
+            for (const id of new Set(sessions.map(locationOf))) still.set(id, await this.optionalDatesIn(from, until, id, manager));
+            sessions = sessions.filter((session) => !still.get(locationOf(session))?.has(toIsoDate(session.date)));
         }
 
         const monthOf = new Map(sessions.map((session) => [session.id, teachingMonthOf(session.date)]));

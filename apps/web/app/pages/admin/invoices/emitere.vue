@@ -25,7 +25,15 @@
         The server refuses it too; this says why before anybody presses.
       -->
       <UAlert
-        v-if="!worksheet.issuable"
+        v-if="worksheet.issuedElsewhere"
+        color="info"
+        variant="subtle"
+        icon="i-lucide-file-check"
+        title="Luna asta e facturată deja în SmartBill"
+        description="Facturile de dinainte de ianuarie 2027 sunt emise de mână. Aici nu mai ai ce emite pe ea."
+      />
+      <UAlert
+        v-else-if="!worksheet.issuable"
         color="info"
         variant="subtle"
         icon="i-lucide-calendar-clock"
@@ -418,10 +426,14 @@ const previousMonth = (now: Date = new Date()): string => {
   const first = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   return `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, "0")}`;
 };
-/** `?luna=2026-12`, from „Azi" and from the automation's card. */
+/** Everything before it was issued by hand in SmartBill; the server refuses it too. */
+const FIRST_PLATFORM_MONTH = "2027-01";
+/** `?luna=2027-01`, from „Azi" and from the automation's card. */
 const asked = useRoute().query.luna;
 const monthIssued = ref(
-  typeof asked === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(asked) ? asked : previousMonth()
+  typeof asked === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(asked)
+    ? asked
+    : [previousMonth(), FIRST_PLATFORM_MONTH].sort()[1]!
 );
 
 /** By group, not alphabetically — see `useInvoiceWorksheetOrder` for why. */

@@ -270,6 +270,12 @@ const MESSAGES: Record<string, string> = {
   // A free month is recorded as a 0-lei row with nothing to print (E15/S6).
   STATEMENT_LINE_EXCEEDS_REMAINDER:
     "Linia plătește mai mult decât mai are de plată factura — probabil a fost încasată între timp.",
+  TEST_INVOICE_IN_LIVE:
+    "SmartBill emite acum facturi adevărate, deci facturile de probă sunt oprite.",
+  TEST_INVOICE_EXISTS:
+    "Familia are deja o factură de probă. Șterge-o întâi, din Facturi, decembrie 2026.",
+  MONTH_BEFORE_PLATFORM:
+    "Facturile lunii ăsteia sunt emise de mână în SmartBill. Platforma emite din ianuarie 2027.",
   MONTH_NOT_TAUGHT_YET:
     "Luna nu s-a terminat încă: facturile ei se emit după ultima ei săptămână de cursuri.",
   INVOICE_DATE_IN_FUTURE: "Data emiterii nu poate fi în viitor.",

@@ -186,6 +186,8 @@ export interface InvoiceWorksheet {
      * school's today. The button reads this rather than working the calendar out a second time.
      */
     issuable: boolean;
+    /** From before the platform billed: that month's invoices were issued by hand in SmartBill. */
+    issuedElsewhere: boolean;
     /** Sessions that have started and have no register. One still ahead is counted in `notYetHeld`. */
     unmarked: InvoiceWorksheetUnmarked[];
     /**
@@ -229,6 +231,8 @@ export interface ArrearsRow {
     parentId: number;
     parentName: string;
     email: string | null;
+    /** The parent who gets the messages about the family's money; `email` and `phone` are theirs. */
+    contactName: string;
     /** Carried because chasing a payment is a phone call, not a second screen. */
     phone: string | null;
     monthIssued: BillingMonth;

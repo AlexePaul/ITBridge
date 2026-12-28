@@ -142,7 +142,12 @@ export const useInvoiceApi = () => {
       headers: { Authorization: `Bearer ${tokenStore.accessToken}` },
     });
 
+  /** One invoice with a typed amount, for trying the whole way out. Refused once SmartBill is live. */
+  const issueTestInvoice = async (parentId: number, amount: number) =>
+    api<Invoice>("/invoices/test", { method: "POST", body: { parentId, amount } });
+
   return {
+    issueTestInvoice,
     fetchAutomation,
     setAutomation,
     fetchPaymentDetails,

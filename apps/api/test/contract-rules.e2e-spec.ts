@@ -158,6 +158,29 @@ describe('The contract, as a month of invoices (e2e)', () => {
             const again = await holiday({ name: 'Altă vacanță', startDate: '2027-12-30', endDate: '2028-01-05' }).expect(409);
             expect(again.body.code).toBe('PERIOD_OVERLAPS');
         });
+
+        it('a class two closed periods cover comes back when the second goes too', async () => {
+            const locationId = (await dataSource.query<{ id: number }[]>('SELECT id FROM locations'))[0].id;
+            const session = await createClassSession(dataSource, groupId, { date: HOLIDAY_1 });
+            const closed = { startDate: HOLIDAY_1, endDate: HOLIDAY_1, classesOptional: false };
+            const school = await holiday({ ...closed, name: 'Toată școala' }).expect(201);
+            const here = await holiday({ ...closed, name: 'Doar aici', locationId }).expect(201);
+
+            await api('delete', `/class-sessions/non-teaching/${school.body.period.id as number}`).expect(200);
+            expect(await statusOf(session)).toBe('cancelled');
+            await api('delete', `/class-sessions/non-teaching/${here.body.period.id as number}`).expect(200);
+            expect(await statusOf(session)).toBe('scheduled');
+        });
+
+        it('a class at the hour the group no longer keeps stays off', async () => {
+            const session = await createClassSession(dataSource, groupId, { date: HOLIDAY_1 });
+            const typed = await holiday({ startDate: HOLIDAY_1, endDate: HOLIDAY_1, classesOptional: false }).expect(201);
+            await dataSource.query(`UPDATE groups SET "startTime" = '19:00', "endTime" = '20:30' WHERE id = $1`, [groupId]);
+
+            const removed = await api('delete', `/class-sessions/non-teaching/${typed.body.period.id as number}`).expect(200);
+            expect(removed.body.restored).toBe(0);
+            expect(await statusOf(session)).toBe('cancelled');
+        });
     });
 
     it('today’s screen names a register begun and not finished', async () => {
@@ -173,6 +196,34 @@ describe('The contract, as a month of invoices (e2e)', () => {
 
         await mark(session, tudor, false);
         expect((await api('get', '/overview').expect(200)).body.unfinishedRegisters).toEqual([]);
+    });
+
+    it('the invoice is on one parent’s name and the message goes to the other', async () => {
+        await api('put', `/profiles/${parentId}`, {
+            secondFirstName: 'Radu',
+            secondPhone: '0722 000 333',
+            secondEmail: 'radu@example.com',
+            messagesToSecond: true,
+        }).expect(200);
+        await createClassSession(dataSource, groupId, { date: SCHOOL_1 });
+        await dataSource.query('UPDATE profiles SET phone = $1 WHERE id = $2', ['+40722000444', parentId]);
+        const session = (await dataSource.query<{ id: number }[]>('SELECT id FROM class_sessions'))[0].id;
+        await mark(session, mara, true);
+        await api('post', '/invoices/issue', { monthIssued: '2027-12', dateIssued: '2028-01-03' }).expect(201);
+
+        const [mail] = await dataSource.query<{ recipient: string; bodyText: string }[]>(
+            `SELECT "to" AS recipient, "bodyText" FROM outbox WHERE "dedupeKey" LIKE 'invoice-issued:%'`,
+        );
+        expect(mail.recipient).toBe('radu@example.com');
+        expect(mail.bodyText).toContain('Radu');
+        const [owed] = (await api('get', '/invoices/arrears').expect(200)).body as object[];
+        expect(owed).toMatchObject({ contactName: 'Radu', email: 'radu@example.com', phone: '+40722000333' });
+    });
+
+    it('the office can take a number and an address off a family', async () => {
+        const created = await api('post', '/profiles', { firstName: 'Ioana', lastName: 'Marin', phone: '0722000111', email: null }).expect(201);
+        const saved = await api('put', `/profiles/${created.body.id as number}`, { phone: null, email: null, address: null }).expect(200);
+        expect(saved.body).toMatchObject({ phone: null, email: null, address: null });
     });
 
     it('a family keeps both parents, and the second can be taken off again', async () => {

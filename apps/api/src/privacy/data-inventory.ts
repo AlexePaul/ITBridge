@@ -266,6 +266,15 @@ export const DATA_INVENTORY: Record<string, EntityInventory> = {
                 retention: 'account',
                 readableBy: ['admin', 'parent'],
             },
+            messagesToSecond: {
+                personal: true,
+                about: 'parent',
+                category: 'contact',
+                purpose: 'Care dintre părinți primește mesajele despre facturi.',
+                basis: 'contract',
+                retention: 'account',
+                readableBy: ['admin', 'parent'],
+            },
             marketingOptIn: {
                 personal: true,
                 about: 'parent',

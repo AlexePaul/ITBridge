@@ -10,6 +10,7 @@
       <p class="text-sm break-words text-muted">
         {{ [contact.phone, contact.email].filter(Boolean).join(" · ") || "Fără telefon și email" }}
       </p>
+      <p v-if="contact.receives" class="text-sm text-muted">{{ contact.receives }}</p>
     </div>
     <div class="flex gap-2">
       <UButton

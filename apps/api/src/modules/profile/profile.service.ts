@@ -86,6 +86,9 @@ export class ProfileService {
         }
         const profile = this.profileRepository.create({
             ...createProfileDto,
+            phone: createProfileDto.phone ?? undefined,
+            email: createProfileDto.email ?? undefined,
+            address: createProfileDto.address ?? undefined,
             user: (createProfileDto.userId ? { id: createProfileDto.userId } : null) as User,
         });
         // Row and trail in one transaction — E07/S3. They were two loose statements, so a failure
@@ -229,10 +232,8 @@ export class ProfileService {
             profile.user = account;
             if (addressChanged && profile.user) {
                 await manager.update(User, profile.user.id, { emailConfirmedAt: null });
-                // The link goes only where there is somewhere to send it. Clearing the address
-                // cannot happen through `UpdateProfileDto` today — `@IsEmail()` refuses an empty
-                // value — but the gate closing and the link going out are two facts, not one, and
-                // writing them as one is how the second silently swallows the first.
+                // The link goes only where there is somewhere to send it: the office can clear an
+                // address (`email: null`), and that closes the gate with nothing to send.
                 if (saved.email) {
                     await this.confirmations.issueAndSend(
                         profile.user,

@@ -32,6 +32,15 @@ export const keyBytes = (key: string): Uint8Array<ArrayBuffer> => {
   return bytes;
 };
 
+/** Only what the server stores: browsers also send `expirationTime`, which the API refuses. */
+export const bodyOf = (subscription: Pick<PushSubscription, "toJSON">): PushSubscriptionBody => {
+  const { endpoint, keys } = subscription.toJSON();
+  return {
+    endpoint: endpoint ?? "",
+    keys: { p256dh: keys?.p256dh ?? "", auth: keys?.auth ?? "" },
+  };
+};
+
 const sameKey = (held: ArrayBuffer | null | undefined, key: Uint8Array): boolean => {
   if (!held) return false;
   const bytes = new Uint8Array(held);
@@ -79,10 +88,13 @@ export const useOfficePush = () => {
         state.value = "off";
         return;
       }
-      await pushApi.subscribe(subscription.toJSON() as PushSubscriptionBody);
+      await pushApi.subscribe(bodyOf(subscription));
       confirmed = true;
-    } catch {
-      // No network, or the server is down: asked again the next time the screen is opened.
+    } catch (err: unknown) {
+      // No network, or the server is down: asked again the next time the screen is opened. An
+      // answer that refuses it is different: this phone will not ring, so the screen says „oprite".
+      const status = (err as { statusCode?: number }).statusCode ?? 0;
+      if (status >= 400 && status < 500 && status !== 401 && status !== 429) state.value = "off";
     }
   };
 
@@ -107,7 +119,13 @@ export const useOfficePush = () => {
       const subscription =
         (await active.pushManager.getSubscription()) ??
         (await active.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
-      await pushApi.subscribe(subscription.toJSON() as PushSubscriptionBody);
+      try {
+        await pushApi.subscribe(bodyOf(subscription));
+      } catch (err: unknown) {
+        // A subscription only the browser knows about would read as „pornite" and never ring.
+        await subscription.unsubscribe();
+        throw err;
+      }
       confirmed = true;
     } finally {
       busy.value = false;
