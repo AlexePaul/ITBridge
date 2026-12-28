@@ -350,6 +350,7 @@ Pagina: `apps/web/app/pages/admin/invoices/[month].vue`
 | `GET /invoices/fiscal-queue` | `InvoiceController.fiscalQueue` în `apps/api/src/modules/invoice/invoice.controller.ts` | `FiscalIssuingService.status` în `apps/api/src/modules/invoice/fiscal-issuing.service.ts` |
 | `POST /invoices/:id/fiscal/confirm` | `InvoiceController.confirmFiscal` în `apps/api/src/modules/invoice/invoice.controller.ts` | `FiscalIssuingService.confirmIssued` în `apps/api/src/modules/invoice/fiscal-issuing.service.ts` |
 | `POST /invoices/:id/fiscal/retry` | `InvoiceController.retryFiscal` în `apps/api/src/modules/invoice/invoice.controller.ts` | `FiscalIssuingService.retry` în `apps/api/src/modules/invoice/fiscal-issuing.service.ts` |
+| `POST /invoices/:id/whatsapp` | `InvoiceController.whatsappOpened` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.markWhatsappOpened` în `apps/api/src/modules/invoice/invoice.service.ts` |
 
 ### `/admin/invoices/emitere` — Emitere facturi
 
@@ -915,6 +916,14 @@ Pagina: `apps/web/app/pages/ghid/scratch-python-sau-cpp.vue`
 
 Nu face nicio cerere către API.
 
+### `/invoices/:publicId` — Factura dumneavoastră de la IT Bridge School
+
+Pagina: `apps/web/app/pages/invoices/[publicId].vue`
+
+| Cerere | Răspunde | Serviciile |
+| --- | --- | --- |
+| `GET /public-invoices/:publicId` | `PublicInvoiceController.read` în `apps/api/src/modules/invoice/public-invoice.controller.ts` | `PublicInvoiceService.read` în `apps/api/src/modules/invoice/public-invoice.service.ts` |
+
 ### `/locatii`
 
 Pagina: `apps/web/app/pages/locatii/index.vue`
@@ -973,6 +982,7 @@ pe un ecran.
 - `GET /leads/undecided` — `LeadController.undecided`
 - `GET /locations/:id` — `LocationController.getLocationById`
 - `GET /payments/:id` — `PaymentController.findOne`
+- `GET /public-invoices/:publicId/pdf` — `PublicInvoiceController.pdf`
 - `GET /ready` — `HealthController.ready`
 - `GET /rooms/:id` — `RoomController.getRoomById`
 - `GET /users` — `UserController.getAllUsers`

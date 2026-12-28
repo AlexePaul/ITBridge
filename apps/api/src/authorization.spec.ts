@@ -51,6 +51,10 @@ const PUBLIC_ALLOWLIST = new Set([
     // checkbox that started them. The token is the whole credential, it only ever turns the
     // preference off, and the answer is the same whether or not it named anybody.
     'UnsubscribeController.unsubscribe',
+    // The invoice link the office sends on WhatsApp. The families have no account, so the random id
+    // is the credential, and each answers for that one invoice only.
+    'PublicInvoiceController.read',
+    'PublicInvoiceController.pdf',
 ]);
 
 interface Handler {

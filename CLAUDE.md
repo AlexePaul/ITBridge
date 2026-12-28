@@ -1390,7 +1390,7 @@ rămăseseră 10 apăsabili, iar o atingere în centrul hamburgerului deschidea 
 accesibilitate — S6 o amână deliberat până se rescrie portalul în S4/S5 — deci verificarea e
 manuală, iar cifrele de referință sunt în E18 S7.
 
-**Partea publică nu atinge backend-ul, cu două excepții declarate.** Cele șapte pagini publice
+**Partea publică nu atinge backend-ul, cu trei excepții declarate.** Cele șapte pagini publice
 vechi, cele șase de sub `/cursuri/`, formularul de contact, `robots.txt`, `sitemap.xml`, `llms.txt`
 și datele structurate funcționează fără `API_BASE` — deci un API căzut nu ia site-ul cu el. Prima excepție e `/proba`, formularul de programare la lecția de probă
 (E20/S2): el chiar are nevoie de API, fiindcă scrie un rând. E scris să pice moale — orele se cer
@@ -2095,6 +2095,14 @@ acum `paid` și `outstanding`, atașate de `ArrearsService.withBalances` din ace
 reușite și aceeași scădere (`outstandingOf`) ca lista de restanțe — nu o a doua definiție. În web,
 `leftToPay` citește `outstanding`; un ecran nou care arată cât datorează o familie îl folosește pe el,
 nu `amount`.
+
+**Factura are o pagină publică, `/invoices/<publicId>`, fără cont** (28 decembrie 2026), a treia excepție
+de la „partea publică nu atinge backend-ul". Linkul pleacă pe WhatsApp, apăsat de birou din pagina lunii
+(`useInvoiceMessage.ts`), și în emailul facturii. Adresa aleatoare e tot ce o păzește, deci
+`GET /public-invoices/:publicId` dă doar factura aceea: niciun copil, niciun contact, nicio altă lună. O
+lună fără plată și o familie ștearsă răspund 404. Pagina se citește **pe server**: CORS-ul din producție
+primește doar gazda aplicației, deci o cerere din browser ar fi refuzată. `whatsappOpenedAt` înseamnă
+„deschis", niciodată „trimis": platforma nu vede ce se întâmplă în WhatsApp.
 
 **Factura lunii e anunțată familiei pe email, o dată, când există pentru ea** (termenii §11.2 și
 §13; revizuirea din 26 septembrie 2026). Termenii promiteau „ești anunțat pe email când apare", iar

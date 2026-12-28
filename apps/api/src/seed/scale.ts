@@ -130,8 +130,8 @@ async function load(dataSource: DataSource, shape: ScaleShape): Promise<void> {
     );
 
     await q(
-        `INSERT INTO invoices (parent_id, "monthIssued", "dateIssued", amount, status)
-         SELECT p.id,
+        `INSERT INTO invoices ("publicId", parent_id, "monthIssued", "dateIssued", amount, status)
+         SELECT gen_random_uuid(), p.id,
                 to_char(($3::date - (m || ' month')::interval)::date, 'YYYY-MM'),
                 -- A week into the next month, after the month's last teaching week; never later than today.
                 LEAST(($3::date - (m || ' month')::interval + interval '1 month 7 days')::date, CURRENT_DATE),

@@ -83,6 +83,18 @@ export class Invoice {
     @PrimaryGeneratedColumn('increment')
     id: number;
 
+    /**
+     * The invoice's address on the public site, `/invoices/<publicId>`: the link the office sends on
+     * WhatsApp. It opens without an account, so it is random and says nothing about the row. Filled
+     * in by `InvoicePublicIdSubscriber`.
+     */
+    @Column({ type: 'uuid', unique: true })
+    publicId: string;
+
+    /** When the office last opened WhatsApp with this invoice's message. Opened, not sent: WhatsApp does not say. */
+    @Column({ type: 'timestamptz', nullable: true })
+    whatsappOpenedAt: Date | null;
+
     // link to parent profile (owner side). map to profile.invoices (was incorrectly profile.children)
     @ManyToOne(() => Profile, (profile) => profile.invoices, { onDelete: 'CASCADE' })
     @JoinColumn({ name: 'parent_id' })

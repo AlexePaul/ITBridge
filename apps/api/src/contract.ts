@@ -18,6 +18,7 @@ import type { Profile } from './entities/profile.entity';
 import type { Child } from './entities/child.entity';
 import type { Group } from './entities/group.entity';
 import type { Enrollment } from './entities/enrollment.entity';
+import type { PublicInvoice } from './modules/invoice/public-invoice.service';
 import type { InvoiceWorksheet, InvoiceWorksheetRow } from './modules/invoice/invoice.service';
 import type { Overview } from './modules/dashboard/overview.service';
 import type { FinanceReport } from './modules/dashboard/finance-report.service';
@@ -128,6 +129,7 @@ type _Room = Check<Omit<Wire.Room, never>, Omit<Serialized<Room>, 'groups'>>;
 // check here is that the two descriptions of it agree — the backend's own interface against the
 // wire's. Without it the screen and the endpoint could drift a field apart in silence.
 type _InvoiceWorksheetRow = Check<Wire.InvoiceWorksheetRow, InvoiceWorksheetRow>;
+type _PublicInvoice = Check<Wire.PublicInvoice, PublicInvoice>;
 type _InvoiceWorksheet = Check<Wire.InvoiceWorksheet, InvoiceWorksheet>;
 // E12/S2. The dates are `date` columns, which the driver hands back as strings — the same shape the
 // wire has — so this check is about the fields existing, not about `Serialized` converting them.
@@ -201,8 +203,8 @@ type _RoleBack = Check<Role, Wire.Role>;
 // `date` and `startTime` used to be checked here. They are on the session now, not on the mark.
 type _Attendance = Check<Pick<Wire.Attendance, 'id' | 'type' | 'present'>, Pick<Serialized<Attendance>, 'id' | 'type' | 'present'>>;
 type _Invoice = Check<
-    Pick<Wire.Invoice, 'id' | 'amount' | 'dateIssued' | 'monthIssued' | 'status'>,
-    Pick<Serialized<Invoice>, 'id' | 'amount' | 'dateIssued' | 'monthIssued' | 'status'>
+    Pick<Wire.Invoice, 'id' | 'publicId' | 'whatsappOpenedAt' | 'amount' | 'dateIssued' | 'monthIssued' | 'status'>,
+    Pick<Serialized<Invoice>, 'id' | 'publicId' | 'whatsappOpenedAt' | 'amount' | 'dateIssued' | 'monthIssued' | 'status'>
 >;
 // E16/S2. The fiscal status is a union on the wire and an enum here, compared through the template
 // literal like every other pair; the reference fields are compared as they serialise.

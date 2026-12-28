@@ -25,6 +25,7 @@ describe('ArrearsJob', () => {
     /** An invoice issued on 1 March, so the term ran out on the 15th. */
     const row = (overrides: Partial<ArrearsRow> = {}): ArrearsRow => ({
         invoiceId: 7,
+        publicId: '3f2a9c1d-7b1e-4c58-9a36-0d5e8f1b2c47',
         parentId: 1,
         contactName: 'Ana',
         parentName: 'Ana Popescu',

@@ -242,6 +242,10 @@ export default defineNuxtConfig({
     // The link in the email about a child's work. Same layout, same portal chrome, same reason —
     // and on the server it rendered a signed-in shell for a visitor nobody had signed in.
     "/files/**": { ssr: false },
+    // A family's invoice, opened from WhatsApp: rendered per request, kept by nobody.
+    "/invoices/**": {
+      headers: { "cache-control": "private, no-store", "x-robots-tag": "noindex, nofollow" },
+    },
     // The public pages are rendered once, at build, and served as files from
     // the CDN edge instead of through a serverless function on every request.
     // Nothing on them varies per request — the header's login state is filled

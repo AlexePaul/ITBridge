@@ -27,6 +27,9 @@ const SENSITIVE_QUERY_KEYS = [
     'search',
 ];
 
+/** An invoice's public address opens it by itself; eight characters are enough to trace a request. */
+const INVOICE_LINK = /(\/public-invoices\/[^/?]{1,8})[^/?]*/;
+
 function isSensitive(rawKey: string): boolean {
     let key = rawKey;
     try {
@@ -44,7 +47,8 @@ function isSensitive(rawKey: string): boolean {
  * and the error body echoed the raw URL back to the caller, which is the wider audience of the two,
  * since a response body reaches the browser console and any frontend error reporter.
  */
-export function redactUrl(url: string): string {
+export function redactUrl(rawUrl: string): string {
+    const url = rawUrl.replace(INVOICE_LINK, '$1[redacted]');
     // Split once: a second `?` is legal inside a query string, and `const [path, query] = split('?')`
     // silently dropped everything after it — so the recorded path stopped matching the request that
     // was actually made, which is the one property a correlation id needs.
