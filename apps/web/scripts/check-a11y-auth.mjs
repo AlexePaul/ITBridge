@@ -318,6 +318,24 @@ async function signOutByKeyboard(context, base) {
   }
 }
 
+/**
+ * Prints a build file the browser asked for and did not get, with the network's reason.
+ *
+ * "Failed to fetch dynamically imported module" and "did not report that it had finished hydrating"
+ * are both what a lost file looks like from the page, and neither says why it was lost. This is the
+ * line to read when one of them turns up. It fails nothing by itself: a file that arrived on the
+ * second attempt is a screen that works. On the context, not the page: the service worker makes
+ * most of these requests, and only its own carries the real reason.
+ */
+function noteLostScripts(context) {
+  context.on("requestfailed", (request) => {
+    if (!new URL(request.url()).pathname.startsWith("/_nuxt/")) return;
+    console.log(
+      `      lost ${request.url()}: ${request.failure()?.errorText ?? "no reason given"}`
+    );
+  });
+}
+
 async function violationsOn(context, base, path, { keyboard = false } = {}) {
   const page = await context.newPage();
   // Collected from the moment the page exists, because the ones worth catching happen during
@@ -635,6 +653,7 @@ async function main() {
 
     for (const colorScheme of ["light", "dark"]) {
       const context = await browser.newContext({ colorScheme, reducedMotion: "reduce" });
+      noteLostScripts(context);
       // The keyboard is checked once, in the light pass: what it reaches and in what order does
       // not change with the palette, and a walk of every screen is the slowest thing here.
       const keyboard = colorScheme === "light";

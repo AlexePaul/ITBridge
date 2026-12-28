@@ -2,7 +2,7 @@
 #
 # Re-run a deploy from here, without pushing anything.
 #
-# This is the deploy job of `.github/workflows/deploy.yml` with the runner taken out: the same two
+# This is the deploy job of `.github/workflows/deploy.yml` with the runner taken out: the same three
 # SSM commands, as the same two users, followed by the same `/ready` check. Use it when the push
 # that should have deployed is already on the branch and the deploy itself needs running again -
 # a fix made on the instance, a transient SSM failure, a deploy somebody cancelled. The
@@ -140,17 +140,21 @@ if [ "$ASSUME_YES" != true ]; then
     fi
 fi
 
-# The two commands, in this order and as these users, exactly as the workflow sends them.
+# The three commands, in this order and as these users, exactly as the workflow sends them.
 # `fetch-env.sh` regenerates /etc/itbridge/$ENV.env from Parameter Store and must run as root,
 # because /etc/itbridge is 750. `deploy.sh` then runs as `admin`, the login user that owns the
 # checkout: SSM runs commands as root, and a root-owned node_modules or a second PM2 daemon under
 # root breaks every later deploy while this one reports success.
+#
+# Between them the database is dumped and the dump read back; a backup that fails stops the chain
+# before any migration. `tr` rather than `base64 -w0`, which macOS does not have.
+BACKUP=$(base64 < "$(dirname "$0")/backup-before-deploy.sh" | tr -d '\n')
 COMMAND_ID=$(aws ssm send-command \
     --instance-ids "$INSTANCE" \
     --document-name AWS-RunShellScript \
     --comment "redeploy $ENV ${SHA:0:7} by hand" \
     --timeout-seconds 1800 \
-    --parameters "commands=/srv/itbridge/fetch-env.sh $ENV && sudo -iu admin /srv/itbridge/deploy.sh $ENV" \
+    --parameters "commands=/srv/itbridge/fetch-env.sh $ENV && echo $BACKUP | base64 -d | bash -s $ENV && sudo -iu admin /srv/itbridge/deploy.sh $ENV" \
     --query Command.CommandId --output text --region "$REGION")
 
 echo "SSM command: $COMMAND_ID"
