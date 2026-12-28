@@ -1,42 +1,64 @@
 <template>
-  <div class="w-full max-w-lg mx-auto px-4 py-6 space-y-6">
-    <!-- No page heading of its own: the navbar above already renders "Prezența de azi" as the
-         page's `h1`, and repeating it cost the top of a phone screen to say the same thing twice.
-         What is left is the one fact the bar does not carry — which day is being marked. -->
-    <div class="space-y-3">
-      <div class="flex items-center justify-between gap-4">
+  <div class="w-full max-w-lg mx-auto space-y-6 sm:px-4 sm:py-2">
+    <div class="flex items-start justify-between gap-3">
+      <div class="min-w-0">
+        <h1 class="text-2xl font-bold">
+          {{ selectedSessionId && register ? register.session.groupName : "Prezența" }}
+        </h1>
         <p class="text-muted text-sm tabular-nums">
-          {{ dayText }}<template v-if="!isToday"> · zi trecută</template>
+          {{ dayText
+          }}<template v-if="selectedSessionId && register"
+            >, {{ register.session.startTime.slice(0, 5) }}–{{
+              register.session.endTime.slice(0, 5)
+            }}</template
+          >
         </p>
-        <UButton to="/admin/attendance" variant="outline" class="min-h-11 shrink-0">Înapoi</UButton>
       </div>
-      <!-- Any day up to today, not today only (review of 26 September 2026): this is the one
-           screen that can finish or correct a register already begun, so yesterday's forgotten
-           one is finished here too. No later day — a mark is about a class that took place. -->
-      <div class="flex items-center gap-2">
-        <UButton
-          icon="i-lucide-chevron-left"
-          variant="outline"
-          class="min-h-11 min-w-11 justify-center shrink-0"
-          aria-label="Ziua anterioară"
-          @click="goToDay(shiftDay(day, -1))"
-        />
-        <AdminDateField
-          :model-value="day"
-          :max="today"
-          label="ziua catalogului"
-          class="flex-1"
-          @update:model-value="(value: string | undefined) => value && goToDay(value)"
-        />
-        <UButton
-          icon="i-lucide-chevron-right"
-          variant="outline"
-          class="min-h-11 min-w-11 justify-center shrink-0"
-          aria-label="Ziua următoare"
-          :disabled="isToday"
-          @click="goToDay(shiftDay(day, 1))"
-        />
-      </div>
+      <UButton
+        v-if="selectedSessionId"
+        color="neutral"
+        variant="outline"
+        class="min-h-11 shrink-0"
+        @click="pickAnother"
+      >
+        Altă oră
+      </UButton>
+      <UButton
+        v-else
+        to="/admin/dashboard"
+        color="neutral"
+        variant="outline"
+        class="min-h-11 shrink-0"
+      >
+        Înapoi
+      </UButton>
+    </div>
+    <!-- Any day up to today, not today only (review of 26 September 2026): this is the one screen
+         that can finish or correct a register already begun, so yesterday's forgotten one is
+         finished here too. No later day — a mark is about a class that took place. -->
+    <div v-if="!selectedSessionId" class="flex items-center gap-2">
+      <UButton
+        icon="i-lucide-chevron-left"
+        variant="outline"
+        class="min-h-11 min-w-11 justify-center shrink-0"
+        aria-label="Ziua anterioară"
+        @click="goToDay(shiftDay(day, -1))"
+      />
+      <AdminDateField
+        :model-value="day"
+        :max="today"
+        label="ziua catalogului"
+        class="flex-1"
+        @update:model-value="(value: string | undefined) => value && goToDay(value)"
+      />
+      <UButton
+        icon="i-lucide-chevron-right"
+        variant="outline"
+        class="min-h-11 min-w-11 justify-center shrink-0"
+        aria-label="Ziua următoare"
+        :disabled="isToday"
+        @click="goToDay(shiftDay(day, 1))"
+      />
     </div>
 
     <!-- Signed out, not refused: a 401 says nothing about the marks, so they stay on the phone and
@@ -101,7 +123,7 @@
           :key="session.id"
           type="button"
           class="w-full flex items-center justify-between gap-4 p-4 border border-muted rounded-lg hover:bg-muted transition-colors text-left"
-          @click="openSession(session.id)"
+          @click="choose(session.id)"
         >
           <div>
             <p class="font-medium text-lg">{{ session.group.name }}</p>
@@ -119,39 +141,42 @@
       <div v-if="loadingRegister" class="py-12 text-center text-muted">Se încarcă…</div>
 
       <template v-else-if="register">
+        <!-- Most days everybody is there, so that is one tap, and the absent ones are the
+             exceptions to correct. A child whose family announced the absence is left alone. -->
         <div class="flex items-center justify-between gap-3">
-          <div>
-            <p class="font-semibold text-lg">{{ register.session.groupName }}</p>
-            <p class="text-muted text-sm tabular-nums">
-              {{ register.session.startTime.slice(0, 5) }}–{{
-                register.session.endTime.slice(0, 5)
-              }}
-              · {{ markedCount }}/{{ register.entries.length }} marcați
-            </p>
-            <!--
-              E12/S8. The teacher in the room is the one who knows this was a holiday hour, and
-              today is when they know it — so the tick lives here, not on the issuing screen three
-              weeks later. It changes nothing about the register; it changes what the hour costs
-              (E15/S9: only the children marked present pay for it).
-            -->
-            <label class="mt-2 flex items-center gap-2 min-h-11 text-sm cursor-pointer select-none">
-              <UCheckbox
-                :model-value="register.session.isVacation"
-                :disabled="savingVacation"
-                @update:model-value="(value) => setVacation(value === true)"
-              />
-              <span>Oră de vacanță — se facturează doar cine a venit</span>
-            </label>
-          </div>
+          <p class="text-muted text-sm tabular-nums">
+            {{ markedCount }} din {{ countOf(register.entries.length, "copil", "copii") }}
+          </p>
           <UButton
-            v-if="daySessions.length > 1"
-            variant="ghost"
-            class="min-h-11 shrink-0"
-            @click="selectedSessionId = null"
+            v-if="unmarkedPresent.length > 0"
+            icon="i-lucide-check-check"
+            variant="soft"
+            class="min-h-11"
+            @click="markAllPresent"
           >
-            Altă grupă
+            {{ markedCount === 0 ? "Toți prezenți" : "Restul prezenți" }}
           </UButton>
         </div>
+        <UAlert
+          v-if="register.session.isVacation"
+          color="info"
+          variant="subtle"
+          icon="i-lucide-palmtree"
+          title="Oră de vacanță"
+          description="Se plătește doar pentru copiii prezenți."
+        />
+        <UButton
+          v-if="register.session.isVacation && markedCount === 0 && register.entries.length > 0"
+          color="neutral"
+          variant="outline"
+          class="min-h-11 w-full justify-center"
+          @click="markNobodyCame"
+        >
+          N-a venit nimeni
+        </UButton>
+        <p v-if="register.entries.length === 0" class="py-8 text-center text-muted">
+          Niciun copil în grupă la ora asta.
+        </p>
 
         <div class="space-y-2">
           <div
@@ -234,26 +259,69 @@
                  announced has already answered the question the call would ask. Today only: the
                  call is for a child who may be on the way, and on a past day the class is over and
                  a correction to the register is not news to ring a family with. -->
-            <UButton
-              v-if="
-                isToday && entry.present === false && entry.parentPhone && !entry.announcedAbsence
-              "
-              :to="`tel:${entry.parentPhone}`"
-              variant="soft"
-              color="warning"
-              class="min-h-11 w-full justify-center"
-              icon="i-lucide-phone"
+            <div
+              v-if="isToday && entry.present === false && !entry.announcedAbsence"
+              class="flex gap-2 empty:hidden"
             >
-              Sună părintele
-            </UButton>
+              <UButton
+                v-for="call in callsFor(entry)"
+                :key="call.phone"
+                :to="`tel:${call.phone}`"
+                variant="soft"
+                color="warning"
+                class="min-h-11 flex-1 justify-center"
+                icon="i-lucide-phone"
+              >
+                {{ call.label }}
+              </UButton>
+            </div>
           </div>
         </div>
+
+        <AdminAdvanced>
+          <div class="space-y-4">
+            <!-- E12/S8. The person in the room is the one who knows this was a holiday hour. It
+                 changes nothing about the register, only what the hour costs (E15/S9). A week set
+                 as optional in „Vacanțe" arrives already ticked. -->
+            <label class="flex min-h-11 cursor-pointer select-none items-center gap-3">
+              <UCheckbox
+                :model-value="register.session.isVacation"
+                :disabled="savingVacation"
+                @update:model-value="(value) => setVacation(value === true)"
+              />
+              <span>Oră de vacanță, plătește doar cine vine</span>
+            </label>
+            <div v-if="markedCount === 0">
+              <UButton color="error" variant="outline" class="min-h-11" @click="cancelOpen = true">
+                Ora nu se ține
+              </UButton>
+              <p class="mt-2 text-sm text-muted">
+                O oră anulată nu se facturează. Părinții cu email sunt anunțați.
+              </p>
+            </div>
+          </div>
+        </AdminAdvanced>
       </template>
 
       <UCard v-else variant="subtle" class="border border-error">
         <p class="font-medium">{{ registerError }}</p>
       </UCard>
     </template>
+
+    <AdminConfirmModal
+      v-model:open="cancelOpen"
+      title="Ora nu se ține?"
+      confirm-label="Anulează ora"
+      danger
+      :loading="cancelling"
+      @confirm="cancelClass"
+    >
+      <template #body>
+        <UFormField label="Motivul" help="Îl citesc părinții, în email.">
+          <UInput v-model="cancelReason" maxlength="500" class="w-full" />
+        </UFormField>
+      </template>
+    </AdminConfirmModal>
   </div>
 </template>
 
@@ -274,7 +342,8 @@ import type { SessionRegister, SessionRegisterEntry } from "~/types/attendance.t
  * The tap-to-mark screen — E12/S6.
  *
  * A phone in a classroom: today's classes, the children of the chosen one, two thumb-sized targets
- * per child, and a save on every tap. Any earlier day too, from `?zi=` (`useRegisterDay`): the
+ * per child, and a save on every tap. `?ora=` opens one class directly: it is what a notification
+ * and the rows of „Azi" link to. Any earlier day too, from `?zi=` (`useRegisterDay`): the
  * per-child save is what a half-taken register needs, so this is where one is finished.
  *
  * A tap that the network refuses goes into the local queue (`useMarkQueue`, over the storage in
@@ -287,15 +356,21 @@ import type { SessionRegister, SessionRegisterEntry } from "~/types/attendance.t
 definePageMeta({
   layout: "dashboard" as any,
   middleware: "admin-check" as any,
-  title: "Prezența de azi",
+  title: "Prezența",
 });
 
 const attendanceApi = useAttendanceApi();
 const classSessionsApi = useClassSessionsApi();
-const { error } = useNotifications();
+const { error, success } = useNotifications();
 
 const route = useRoute();
 const router = useRouter();
+
+/** The class a notification or a row of „Azi" names: `?ora=<id>` opens straight on it. */
+const classFrom = (query: unknown): number | null => {
+  const id = Number(Array.isArray(query) ? query[0] : query);
+  return Number.isInteger(id) && id > 0 ? id : null;
+};
 
 const today = todayKey();
 /** The day on screen: `?zi=` when it names today or a day before; today otherwise. */
@@ -337,7 +412,46 @@ const markedCount = computed(
   () => register.value?.entries.filter((entry) => entry.present !== null).length ?? 0
 );
 
-/** The day's classes; with only one, straight into its register, no picking. */
+/** Everybody nobody said anything about yet: not marked, and not announced as missing. */
+const unmarkedPresent = computed(
+  () =>
+    register.value?.entries.filter((entry) => entry.present === null && !entry.announcedAbsence) ??
+    []
+);
+
+const markAllPresent = () => {
+  for (const entry of unmarkedPresent.value) void mark(entry, true);
+};
+
+/** A holiday class nobody came to: every child absent, so the class is done and costs nothing. */
+const markNobodyCame = () => {
+  for (const entry of register.value?.entries ?? []) void mark(entry, false);
+};
+
+const RELATION_CALLS = { mother: "Sună mama", father: "Sună tata" } as const;
+
+/** Both parents, by who they are; one button when there is one number. */
+const callsFor = (entry: SessionRegisterEntry) => {
+  const label = (relation: SessionRegisterEntry["parentRelation"], fallback: string) =>
+    relation === "mother" || relation === "father" ? RELATION_CALLS[relation] : fallback;
+  const calls: { phone: string; label: string }[] = [];
+  if (entry.parentPhone)
+    calls.push({ phone: entry.parentPhone, label: label(entry.parentRelation, "Sună părintele") });
+  if (entry.secondParentPhone && entry.secondParentPhone !== entry.parentPhone)
+    calls.push({
+      phone: entry.secondParentPhone,
+      label: label(entry.secondParentRelation, "Sună celălalt părinte"),
+    });
+  return calls;
+};
+
+/** Picking by hand: the list and the days, even when the day has a single class. */
+const picking = ref(false);
+
+/**
+ * The day's classes. The one named in the address opens by itself, and so does the only class of a
+ * day — unless somebody is picking.
+ */
 const loadDay = async () => {
   const requested = day.value;
   loadingSessions.value = true;
@@ -354,9 +468,11 @@ const loadDay = async () => {
     daySessions.value = sessions
       .filter((session) => session.status !== SessionStatus.CANCELLED)
       .sort((a, b) => a.startTime.localeCompare(b.startTime));
-    if (daySessions.value.length === 1) {
-      await openSession(daySessions.value[0]!.id);
-    }
+    const named = classFrom(route.query.ora);
+    const target =
+      daySessions.value.find((session) => session.id === named) ??
+      (daySessions.value.length === 1 && !picking.value ? daySessions.value[0] : undefined);
+    if (target) await openSession(target.id);
   } catch (err: unknown) {
     if (requested !== day.value) return;
     daySessions.value = [];
@@ -370,17 +486,38 @@ const loadDay = async () => {
 const goToDay = (next: string) => {
   const target = registerDay(next, today);
   if (target === day.value) return;
-  void router.replace({ query: { ...route.query, zi: target === today ? undefined : target } });
+  picking.value = true;
+  void router.replace({ query: { zi: target === today ? undefined : target } });
+};
+
+const choose = (sessionId: number) => {
+  void router.replace({ query: { ...route.query, ora: String(sessionId) } });
+};
+
+const pickAnother = () => {
+  picking.value = true;
+  selectedSessionId.value = null;
+  register.value = null;
+  registerError.value = "";
+  void router.replace({ query: { ...route.query, ora: undefined } });
 };
 
 // The query is the source of truth, so the browser's back button walks the days as well.
+// The class with it: a notification tapped while the screen is open only changes the address.
 watch(
-  () => route.query.zi,
-  (zi) => {
+  () => [route.query.zi, route.query.ora] as const,
+  ([zi, ora]) => {
     const next = registerDay(zi, today);
-    if (next === day.value) return;
-    day.value = next;
-    void loadDay();
+    const named = classFrom(ora);
+    if (next !== day.value) {
+      day.value = next;
+      void loadDay();
+      return;
+    }
+    if (named === null || named === selectedSessionId.value) return;
+    // A class the loaded list does not hold — moved, or added since — is worth asking about again.
+    if (daySessions.value.some((session) => session.id === named)) void openSession(named);
+    else void loadDay();
   }
 );
 
@@ -414,6 +551,34 @@ const setVacation = async (isVacation: boolean) => {
     error(apiErrorMessage(err, "Nu am putut salva bifa de vacanță"));
   } finally {
     savingVacation.value = false;
+  }
+};
+
+const cancelOpen = ref(false);
+const cancelling = ref(false);
+const cancelReason = ref("Ora nu s-a putut ține");
+
+const cancelClass = async () => {
+  const session = register.value?.session;
+  const reason = cancelReason.value.trim();
+  if (!session || cancelling.value) return;
+  if (reason.length < 3) {
+    error("Scrie motivul: îl citesc părinții.");
+    return;
+  }
+  cancelling.value = true;
+  try {
+    await classSessionsApi.cancelSession(session.id, { reason });
+    cancelOpen.value = false;
+    success(
+      "Ora a fost anulată.",
+      "Părinții cu email sunt anunțați. Celorlalți scrie-le pe WhatsApp."
+    );
+    await navigateTo("/admin/dashboard");
+  } catch (err: unknown) {
+    error(apiErrorMessage(err, "Nu am putut anula ora."));
+  } finally {
+    cancelling.value = false;
   }
 };
 

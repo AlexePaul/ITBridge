@@ -1,6 +1,7 @@
 import type { ClassSession, ClassSessionStatus } from './class-session';
 import type { ISODate, ISODateTime, TimeOfDay } from './common';
 import type { Group } from './group';
+import type { ParentRelation } from './profile';
 
 /**
  * What kind of session an attendance record belongs to — `regular` is the child's own group,
@@ -56,6 +57,11 @@ export interface SessionRegisterEntry {
      * whose shell profile has none — the number the booking left. `null` when neither exists.
      */
     parentPhone: string | null;
+    /** The other parent's number, for when the first one does not answer. */
+    secondParentPhone: string | null;
+    /** Who answers at each number, so the two buttons can say „Mama" and „Tata". */
+    parentRelation: ParentRelation | null;
+    secondParentRelation: ParentRelation | null;
     type: AttendanceType;
     /** On a trial in this group on the class's day (E11/S4): the register marks them „Probă". */
     trial: boolean;

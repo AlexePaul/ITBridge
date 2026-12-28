@@ -15,6 +15,21 @@ export function siteBase(): string {
     return (process.env.SITE_URL?.trim() || DEFAULT_SITE_URL).replace(/\/+$/, '');
 }
 
+/** Where the office's app answers in production: its own host, since the public site has no `/admin`. */
+export const DEFAULT_APP_URL = 'https://app.itbridgeschool.com';
+
+/**
+ * The base of every link to an admin screen.
+ *
+ * In production the public host answers 404 on `/admin/**` (`APP_HOST` in `apps/web`), so a link
+ * built on `siteBase()` took the office to a missing page from its own notification mail. Anywhere
+ * else one host serves both halves, so `SITE_URL` is right as it is.
+ */
+export function appBase(): string {
+    const site = siteBase();
+    return site === DEFAULT_SITE_URL ? DEFAULT_APP_URL : site;
+}
+
 /** The link mailed to a parent. The token travels in the query string, which is where the page reads it. */
 export function emailConfirmationUrl(token: string): string {
     return `${siteBase()}/auth/confirm-email?token=${encodeURIComponent(token)}`;
@@ -85,12 +100,12 @@ export function paymentsUrl(): string {
 
 /** One family's page on the admin side — where the office records or withdraws a consent (E07 S2). */
 export function adminFamilyUrl(profileId: number): string {
-    return `${siteBase()}/admin/profiles/${profileId}`;
+    return `${appBase()}/admin/profiles/${profileId}`;
 }
 
 /** The admin screen the internal "somebody is waiting" mail points at. */
 export function approvalsUrl(): string {
-    return `${siteBase()}/admin/approvals`;
+    return `${appBase()}/admin/approvals`;
 }
 
 /**
@@ -126,5 +141,5 @@ export function projectGalleryUrl(): string {
 
 /** The group screen an admin reviews uploads on, for the internal "something needs looking at" mail. */
 export function adminGroupProjectsUrl(groupId: number): string {
-    return `${siteBase()}/admin/proiecte/grupa/${groupId}`;
+    return `${appBase()}/admin/proiecte/grupa/${groupId}`;
 }

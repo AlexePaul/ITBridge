@@ -1,7 +1,8 @@
 <template>
   <AdminPage
-    title="Șabloane de email"
-    subtitle="Formularea mesajelor pe care le trimite platforma. Se modifică de aici, fără deploy; ce nu atingi rămâne pe textul din cod."
+    title="Textele emailurilor"
+    back-to="/admin/setari"
+    subtitle="Textele emailurilor pe care le trimite platforma."
   >
     <AdminLoading v-if="loading" />
     <AdminError v-else-if="loadError" :message="loadError" @retry="load" />
@@ -50,7 +51,7 @@
               <UTextarea v-model="draft.bodyHtml" :rows="10" class="w-full font-mono text-sm" />
             </UFormField>
 
-            <UCard variant="subtle" class="border">
+            <UCard variant="subtle">
               <p class="text-sm font-semibold mb-2">Variabile</p>
               <ul class="space-y-1 text-sm text-muted">
                 <li v-for="variable in selected.variables" :key="variable.name">
@@ -90,15 +91,15 @@
               />
             </div>
             <template v-if="preview">
-              <UCard variant="subtle" class="border">
+              <UCard variant="subtle">
                 <p class="text-xs text-muted mb-1">Subiect</p>
                 <p class="font-medium">{{ preview.subject }}</p>
               </UCard>
-              <UCard variant="subtle" class="border">
+              <UCard variant="subtle">
                 <p class="text-xs text-muted mb-2">Text</p>
                 <pre class="text-sm whitespace-pre-wrap font-sans">{{ preview.bodyText }}</pre>
               </UCard>
-              <UCard v-if="preview.bodyHtml" variant="subtle" class="border">
+              <UCard v-if="preview.bodyHtml" variant="subtle">
                 <p class="text-xs text-muted mb-2">HTML</p>
                 <!-- Sandboxed and script-less: the content is the admin's own draft, but there is
                      no reason to let a pasted snippet run anything here. -->
@@ -146,7 +147,7 @@ import type {
 definePageMeta({
   layout: "dashboard" as any,
   middleware: "admin-check" as any,
-  title: "Șabloane de email",
+  title: "Textele emailurilor",
 });
 
 const api = useMailTemplatesApi();

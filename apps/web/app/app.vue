@@ -1,5 +1,5 @@
 <template>
-  <UApp :locale="ro" :toaster="{ label: 'Notificare' }">
+  <UApp :locale="ro" :toaster="{ label: 'Notificare', position: 'top-center', max: 2 }">
     <UTheme :props="themeProps">
       <NuxtLayout>
         <NuxtPage />

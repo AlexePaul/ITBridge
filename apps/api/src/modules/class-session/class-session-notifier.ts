@@ -1,3 +1,4 @@
+import { familyContact } from 'src/modules/mail/family-contact';
 import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager, In, Like } from 'typeorm';
 import { ClassSession } from 'src/entities/class-session.entity';
@@ -242,8 +243,8 @@ export class ClassSessionNotifier {
             if (!parent || recipients.has(parent.id)) continue;
             recipients.set(parent.id, {
                 parentId: parent.id,
-                email: parent.email ?? null,
-                firstName: parent.firstName,
+                email: familyContact(parent).email,
+                firstName: familyContact(parent).firstName,
                 visiting: false,
                 ...accountFacts(parent),
             });
@@ -303,8 +304,8 @@ export class ClassSessionNotifier {
             if (!parent || recipients.has(parent.id)) continue;
             recipients.set(parent.id, {
                 parentId: parent.id,
-                email: parent.email ?? null,
-                firstName: parent.firstName,
+                email: familyContact(parent).email,
+                firstName: familyContact(parent).firstName,
                 visiting: false,
                 ...accountFacts(parent),
             });
@@ -322,8 +323,8 @@ export class ClassSessionNotifier {
                 if (!parent || recipients.has(parent.id)) continue;
                 recipients.set(parent.id, {
                     parentId: parent.id,
-                    email: parent.email ?? null,
-                    firstName: parent.firstName,
+                    email: familyContact(parent).email,
+                    firstName: familyContact(parent).firstName,
                     visiting: true,
                     ...accountFacts(parent),
                 });

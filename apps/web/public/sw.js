@@ -94,3 +94,51 @@ self.addEventListener("fetch", (event) => {
   if (isShell(request, url)) event.respondWith(shell(event));
   else if (isAsset(url)) event.respondWith(asset(request));
 });
+
+/*
+ * Notifications for the office. The server sends `{ title, body, url, tag }`; the address is a
+ * path of the app, and tapping opens exactly that screen — a register, not the dashboard. The same
+ * `tag` replaces the previous notification instead of stacking a second one.
+ */
+self.addEventListener("push", (event) => {
+  let message = {};
+  try {
+    message = event.data ? event.data.json() : {};
+  } catch {
+    // Not ours to read; the browser still requires something to be shown for a push.
+  }
+  event.waitUntil(
+    self.registration.showNotification(message.title || "ITBridge", {
+      body: message.body || "",
+      tag: message.tag,
+      renotify: Boolean(message.tag),
+      icon: "/android-chrome-192x192.png",
+      data: { url: message.url || "/admin/dashboard" },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || "/admin/dashboard", self.location.origin);
+  // Only a screen of the app, whatever the payload says.
+  const url =
+    target.origin === self.location.origin && target.pathname.startsWith("/admin/")
+      ? target.href
+      : new URL("/admin/dashboard", self.location.origin).href;
+
+  event.waitUntil(
+    (async () => {
+      const open = await self.clients.matchAll({ type: "window" });
+      for (const client of open) {
+        try {
+          const moved = await client.navigate(url);
+          return await (moved || client).focus();
+        } catch {
+          // That window cannot be steered; try the next one, or open a new one.
+        }
+      }
+      return self.clients.openWindow(url);
+    })()
+  );
+});

@@ -1,7 +1,8 @@
 <template>
   <AdminPage
     title="Cereri și probe"
-    subtitle="Fiecare familie care a întrebat, până la înscriere sau până la un refuz scris. Nimic nu iese de aici pentru că a trecut timpul."
+    back-to="/admin/setari"
+    subtitle="Familiile care au întrebat, până se înscriu sau refuză."
     width="xl"
   >
     <template #actions>
@@ -20,7 +21,7 @@
 
     <template v-else-if="followUp">
       <!-- The screen this story is built around. -->
-      <UCard class="border">
+      <UCard>
         <template #header>
           <div class="flex items-center justify-between gap-4">
             <div>
@@ -81,7 +82,7 @@
       </UCard>
 
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <UCard v-for="panel in panels" :key="panel.title" class="border">
+        <UCard v-for="panel in panels" :key="panel.title">
           <template #header>
             <h3 class="font-semibold">{{ panel.title }}</h3>
             <p class="text-sm text-muted">{{ panel.hint }}</p>

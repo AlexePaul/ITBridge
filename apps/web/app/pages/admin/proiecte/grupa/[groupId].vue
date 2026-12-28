@@ -25,7 +25,7 @@
         a document proves somebody saved a file, not that a child was in the room — but the reverse
         is useful while the class is still there.
       -->
-      <UCard v-if="withoutToday.length" variant="subtle" class="border">
+      <UCard v-if="withoutToday.length" variant="subtle">
         <p class="text-sm">
           <span class="font-medium">Fără niciun document azi:</span>
           {{ withoutToday.map((child) => child.firstName).join(", ") }}
@@ -47,7 +47,7 @@
           </UButton>
         </div>
 
-        <UCard v-for="project in pending" :key="project.id" class="border">
+        <UCard v-for="project in pending" :key="project.id">
           <div class="flex gap-4">
             <!-- Which document it selects, or a screen reader hears "checkbox" once per row. -->
             <UCheckbox
@@ -83,7 +83,7 @@
 
       <template v-if="sent.length">
         <h2 class="text-xl font-semibold pt-2">Trimise ({{ sent.length }})</h2>
-        <UCard v-for="project in sent" :key="project.id" class="border" variant="subtle">
+        <UCard v-for="project in sent" :key="project.id" variant="subtle">
           <div class="flex gap-4 items-center">
             <ProjectThumbnail
               :project-id="project.id"

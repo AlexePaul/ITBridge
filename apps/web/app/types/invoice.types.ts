@@ -1,4 +1,5 @@
 export type {
+  AutoInvoicingStatus,
   FiscalQueueStatus,
   Invoice,
   InvoiceFiscalStatus,

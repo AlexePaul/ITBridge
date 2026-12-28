@@ -1,5 +1,17 @@
 <template>
-  <AdminPage title="Editare copil" back-to="/admin/children">
+  <AdminPage :title="fullName || 'Copil'" :back-to="backTo">
+    <template v-if="!notFound" #actions>
+      <UButton
+        :to="`/admin/attendance/children/${route.params.childId}`"
+        variant="outline"
+        color="neutral"
+        icon="i-lucide-calendar-check"
+        class="min-h-11"
+      >
+        Prezențe
+      </UButton>
+    </template>
+
     <!-- A child id that is not there showed an empty form and "Copilul nu a fost înscris în nicio
          grupă", having asked for the history of child NaN (QA of 27 September 2026). -->
     <AdminEmpty
@@ -9,33 +21,6 @@
       icon="i-lucide-user-x"
     />
     <template v-else>
-      <UCard variant="subtle">
-        <UForm :schema="schema" :state="state" class="space-y-5 w-full" @submit="handleSubmit">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <UFormField name="firstName">
-              <template #label>Prenume<span class="text-error">*</span></template>
-              <UInput v-model="state.firstName" placeholder="ex. Maria" />
-            </UFormField>
-
-            <UFormField name="lastName">
-              <template #label>Nume<span class="text-error">*</span></template>
-              <UInput v-model="state.lastName" placeholder="ex. Popescu" />
-            </UFormField>
-          </div>
-
-          <UFormField name="birthDate">
-            <template #label>Data Nașterii<span class="text-error">*</span></template>
-            <AdminDateField v-model="state.birthDate" :max="today" label="data nașterii" />
-          </UFormField>
-
-          <AdminFormActions
-            submit-label="Salvează modificări"
-            cancel-to="/admin/children"
-            :loading="saving"
-          />
-        </UForm>
-      </UCard>
-
       <!--
     E11/S1. The history is the answer to "which group was this child in last October" — the question
     the old single foreign key on `Child` could not answer at all, and the one that comes up when a
@@ -45,7 +30,7 @@
         <template #header>
           <div class="flex items-center gap-2">
             <UIcon name="i-lucide-history" class="text-primary" />
-            <h2 class="text-xl font-bold">Istoricul înscrierilor</h2>
+            <h2 class="text-xl font-bold">Grupa</h2>
           </div>
         </template>
 
@@ -62,7 +47,7 @@
           <div
             v-for="entry in history"
             :key="entry.id"
-            class="flex items-start justify-between gap-4 p-4 border border-muted rounded-lg"
+            class="flex flex-col gap-3 rounded-lg border border-default p-4 sm:flex-row sm:items-start sm:justify-between"
           >
             <div>
               <p class="font-semibold">
@@ -86,7 +71,7 @@
              without a detour through the list — a trial has no contract, so it shows nothing. -->
             <div
               v-else-if="entry.status === 'ACTIVE' && entry.endDate === null"
-              class="flex items-end gap-2 shrink-0"
+              class="flex flex-wrap items-end gap-2 sm:shrink-0"
             >
               <UFormField label="Contract semnat la" name="contractSignedAt">
                 <AdminDateField
@@ -103,37 +88,47 @@
                 :disabled="recordingContract || !DATE_KEY_PATTERN.test(contractDay ?? '')"
                 @click="recordContractFor(entry)"
               >
-                Fără contract — consemnează
+                Notează contractul
               </UButton>
             </div>
           </div>
         </div>
 
-        <template v-if="inForce" #footer>
-          <!--
-        E11/S5. A transfer is the only way a child changes group, because D6 forbids a second
-        enrolment in force — so this is a move, not an add, and it says so.
-      -->
-          <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+        <template v-if="!historyLoading" #footer>
+          <!-- A child is in one group at a time (D6): in one, this moves them; in none, it seats
+               them. -->
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
             <USelect
               v-model="transferTargetId"
               :items="transferOptions"
-              placeholder="Mută în altă grupă…"
-              aria-label="Grupa în care se mută copilul"
+              :placeholder="inForce ? 'Mută în altă grupă…' : 'Alege grupa…'"
+              :aria-label="inForce ? 'Grupa în care se mută copilul' : 'Grupa copilului'"
               class="flex-1"
             />
             <UButton
-              color="primary"
+              class="min-h-11 justify-center"
               :disabled="!transferTargetId || transferring"
               :loading="transferring"
               @click="handleTransfer()"
             >
-              Transferă
+              {{ inForce ? "Mută" : "Înscrie" }}
+            </UButton>
+            <UButton
+              v-if="inForce"
+              color="error"
+              variant="ghost"
+              class="min-h-11 justify-center"
+              @click="leaveOpen = true"
+            >
+              Scoate din grupă
             </UButton>
           </div>
-          <p class="text-sm text-muted mt-2">
-            Închide înscrierea curentă și o deschide pe cea nouă, într-o singură operațiune.
-            Istoricul păstrează ambele perioade.
+          <p class="mt-2 text-sm text-muted">
+            {{
+              inForce
+                ? "Se mută de azi. Orele de până acum rămân la grupa veche."
+                : "Vine de azi. Pentru probă sau altă zi de început, înscrie-l din pagina grupei."
+            }}
           </p>
         </template>
       </UCard>
@@ -143,10 +138,28 @@
       second family nobody could remove (QA of 26 September 2026). The server refuses a family that
       has invoices, where a move would split what was billed.
     -->
-      <UCard class="border rounded-lg" variant="subtle">
-        <template #header>
-          <h2 class="text-lg font-semibold">Familia</h2>
-        </template>
+      <AdminAdvanced hint="Numele, data nașterii, mutat în altă familie">
+        <UForm :schema="schema" :state="state" class="space-y-5 w-full" @submit="handleSubmit">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <UFormField name="firstName">
+              <template #label>Prenume<span class="text-error">*</span></template>
+              <UInput v-model="state.firstName" placeholder="ex. Maria" />
+            </UFormField>
+
+            <UFormField name="lastName">
+              <template #label>Nume<span class="text-error">*</span></template>
+              <UInput v-model="state.lastName" placeholder="ex. Popescu" />
+            </UFormField>
+          </div>
+
+          <UFormField name="birthDate">
+            <template #label>Data nașterii<span class="text-error">*</span></template>
+            <AdminDateField v-model="state.birthDate" :max="today" label="data nașterii" />
+          </UFormField>
+
+          <AdminFormActions submit-label="Salvează" :cancel-to="backTo" :loading="saving" />
+        </UForm>
+        <h2 class="mb-2 mt-6 font-semibold">Altă familie</h2>
         <p v-if="currentFamily" class="mb-3">
           Acum în familia
           <NuxtLink :to="`/admin/profiles/${currentFamily.id}`" class="underline"
@@ -176,7 +189,7 @@
           Pentru frații programați separat la probă: copilul trece cu înscrierile, prezențele și
           lucrările lui, iar familia rămasă goală se poate șterge din pagina ei.
         </p>
-      </UCard>
+      </AdminAdvanced>
       <AdminConfirmModal
         v-model:open="familyConfirmOpen"
         title="Muți copilul în altă familie?"
@@ -191,9 +204,24 @@
         </template>
       </AdminConfirmModal>
       <AdminConfirmModal
+        v-model:open="leaveOpen"
+        title="Scoți copilul din grupă?"
+        confirm-label="Scoate din grupă"
+        danger
+        :loading="leaving"
+        @confirm="leaveGroup"
+      >
+        <template #body>
+          <p>
+            {{ fullName }} iese de azi din {{ inForce?.group?.name ?? "grupă" }}. Orele de până acum
+            rămân, iar locul se oferă primei familii de pe lista de așteptare.
+          </p>
+        </template>
+      </AdminConfirmModal>
+      <AdminConfirmModal
         v-model:open="transferWarningOpen"
-        title="Transferi totuși?"
-        confirm-label="Transferă oricum"
+        :title="inForce ? 'Îl muți totuși?' : 'Îl înscrii totuși?'"
+        :confirm-label="inForce ? 'Mută oricum' : 'Înscrie oricum'"
         :loading="transferring"
         @confirm="handleTransfer(true)"
       >
@@ -220,6 +248,8 @@ import { useGroupsApi } from "~/composables/api/useGroupsApi";
 import { useGroupsStore } from "~/stores/groupsStore";
 import { apiErrorCode, apiErrorMessage } from "~/composables/useApiError";
 import { DATE_KEY_PATTERN } from "~/composables/useDateField";
+import { groupItems } from "~/composables/useMainLocation";
+import type { Group } from "~/types/group.types";
 import { todayKey } from "~/composables/useAttendanceCalendar";
 import { useProfileApi } from "~/composables/api/useProfileApi";
 import type { Profile } from "~/types/profile.types";
@@ -270,9 +300,7 @@ const inForce = computed(() => history.value.find((entry) => entry.endDate === n
 
 /** Every other active group — a transfer into the group the child is already in is refused anyway. */
 const transferOptions = computed(() =>
-  groupsStore.groups
-    .filter((group) => group.isActive && group.id !== inForce.value?.group?.id)
-    .map((group) => ({ label: group.name, value: group.id }))
+  groupItems(groupsStore.groups.filter((group) => group.id !== inForce.value?.group?.id) as Group[])
 );
 
 const formatDate = (value: string) => new Intl.DateTimeFormat("ro-RO").format(new Date(value));
@@ -286,7 +314,7 @@ const periodOf = (entry: Enrollment) =>
 definePageMeta({
   layout: "dashboard" as any,
   middleware: "admin-check" as any,
-  title: "Editare copil",
+  title: "Copil",
 });
 
 const schema = z.object({
@@ -319,6 +347,11 @@ const state = reactive<{
 const profileApi = useProfileApi();
 const families = ref<Profile[]>([]);
 const currentFamily = ref<{ id: number; firstName: string; lastName: string } | null>(null);
+/** Back to the family, which is where a child is opened from. */
+const backTo = computed(() =>
+  currentFamily.value ? `/admin/profiles/${currentFamily.value.id}` : "/admin/children"
+);
+const fullName = ref("");
 const familyTargetId = ref<number | undefined>(undefined);
 const familyConfirmOpen = ref(false);
 const movingFamily = ref(false);
@@ -370,6 +403,7 @@ onMounted(async () => {
     state.id = child.id;
     state.firstName = child.firstName;
     state.lastName = child.lastName;
+    fullName.value = `${child.firstName} ${child.lastName}`;
     state.birthDate = child.birthDate;
     state.createdAt = child.createdAt;
     currentFamily.value = child.parent ?? null;
@@ -400,17 +434,36 @@ onMounted(async () => {
 const transferWarning = ref<string | null>(null);
 const transferWarningOpen = ref(false);
 
+const leaveOpen = ref(false);
+const leaving = ref(false);
+
+async function leaveGroup() {
+  if (!inForce.value || leaving.value) return;
+  leaving.value = true;
+  try {
+    await enrollmentsApi.closeEnrollment(inForce.value.id, { status: "WITHDRAWN" });
+    leaveOpen.value = false;
+    success("Copilul nu mai e în grupă");
+    history.value = (await enrollmentsApi.fetchHistory(Number(route.params.childId))) ?? [];
+  } catch (err: unknown) {
+    notifyError("Copilul nu s-a putut scoate din grupă", apiErrorMessage(err));
+  } finally {
+    leaving.value = false;
+  }
+}
+
 async function handleTransfer(acknowledgeWarnings = false) {
   if (!transferTargetId.value) return;
   transferring.value = true;
   try {
-    await enrollmentsApi.transfer({
-      childId: Number(route.params.childId),
-      toGroupId: transferTargetId.value,
-      ...(acknowledgeWarnings ? { acknowledgeWarnings: true } : {}),
-    });
+    const childId = Number(route.params.childId);
+    const warned = acknowledgeWarnings ? { acknowledgeWarnings: true } : {};
+    const moved = Boolean(inForce.value);
+    if (moved)
+      await enrollmentsApi.transfer({ childId, toGroupId: transferTargetId.value, ...warned });
+    else await enrollmentsApi.enrol({ childId, groupId: transferTargetId.value, ...warned });
     transferWarningOpen.value = false;
-    success("Copilul a fost transferat");
+    success(moved ? "Copilul a fost mutat" : "Copilul e în grupă");
     transferTargetId.value = undefined;
     history.value = (await enrollmentsApi.fetchHistory(Number(route.params.childId))) ?? [];
   } catch (err) {
@@ -421,7 +474,7 @@ async function handleTransfer(acknowledgeWarnings = false) {
     }
     // A full group, an inactive group — the server names each, and `useApiError` has the
     // Romanian sentence.
-    notifyError("Transferul nu s-a putut face", apiErrorMessage(err));
+    notifyError("Copilul nu s-a putut muta", apiErrorMessage(err));
   } finally {
     transferring.value = false;
   }
@@ -439,7 +492,7 @@ async function handleSubmit(event: FormSubmitEvent<Schema>) {
       birthDate: event.data.birthDate,
     });
     success("Copilul a fost actualizat cu succes");
-    await navigateTo("/admin/children");
+    await navigateTo(backTo.value);
   } catch (err) {
     notifyError("Copilul nu s-a putut salva", apiErrorMessage(err));
   } finally {

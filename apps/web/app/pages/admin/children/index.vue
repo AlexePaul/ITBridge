@@ -1,15 +1,9 @@
 <template>
-  <AdminPage title="Copii" :subtitle="subtitle" width="xl">
-    <template #actions>
-      <UBadge color="primary" variant="subtle" size="lg" class="min-h-11 items-center px-4">
-        {{ countOf(filteredChildren.length, "copil", "copii") }}
-      </UBadge>
-    </template>
-
+  <AdminPage title="Copii" width="xl">
     <AdminSearchInput
       v-model="search"
       label="Căutare"
-      placeholder="Caută după copil, părinte, telefon, email sau #grupă"
+      placeholder="Copil, părinte, telefon, email sau grupă"
       size="lg"
       clear-label="Șterge căutarea"
       class="max-w-xl"
@@ -25,7 +19,9 @@
       empty-icon="i-lucide-baby"
       :empty-text="search ? 'Niciun copil nu se potrivește.' : 'Niciun copil încă.'"
       :empty-description="
-        search ? 'Încearcă alt nume, telefon sau email.' : 'Copiii apar aici după înregistrare.'
+        search
+          ? 'Încearcă alt nume, telefon sau email.'
+          : 'Copiii apar aici după ce treci familia, din Părinți.'
       "
       :to="(child) => `/admin/children/${child.id}/edit`"
     />
@@ -33,12 +29,13 @@
 </template>
 
 <script setup lang="ts">
-import { countOf } from "~/composables/useRomanianCount";
 import type { DropdownMenuItem } from "@nuxt/ui";
 import type { Child } from "~/types/child.types";
 import { useChildrenApi } from "~/composables/api/useChildrenApi";
 import { apiErrorMessage } from "~/composables/useApiError";
 import { formatAge } from "~/composables/useAdminFormat";
+import { familyMatches } from "~/composables/useFamilyForm";
+import type { Profile } from "~/types/profile.types";
 import { formatTime, getWeekdayName } from "~/composables/useUtils";
 import { useLocationStore } from "~/stores/locationStore";
 import type { AdminTableColumn } from "~/types/admin-ui.types";
@@ -103,12 +100,6 @@ const childrenInSelection = computed(() =>
   )
 );
 
-const subtitle = computed(() =>
-  locationStore.isShowingAll
-    ? "Toți copiii, din toate locațiile"
-    : `Copiii din ${locationStore.selectedLocation?.name ?? ""}, plus cei fără grupă`
-);
-
 const filteredChildren = computed(() => {
   const term = search.value.trim().toLowerCase();
   if (!term) return childrenInSelection.value;
@@ -123,13 +114,11 @@ const filteredChildren = computed(() => {
   }
 
   return childrenInSelection.value.filter((child) => {
-    const parent = child.parent;
     return (
       `${child.firstName} ${child.lastName}`.toLowerCase().includes(term) ||
-      `${parent?.firstName ?? ""} ${parent?.lastName ?? ""}`.toLowerCase().includes(term) ||
-      (parent?.email ?? "").toLowerCase().includes(term) ||
-      (parent?.phone ?? "").includes(term) ||
-      (child.group?.name ?? "").toLowerCase().includes(term)
+      (child.group?.name ?? "").toLowerCase().includes(term) ||
+      // Either parent, by name, number or address: the same search as „Părinți".
+      (child.parent ? familyMatches(child.parent as Profile, term) : false)
     );
   });
 });
@@ -143,12 +132,14 @@ const columns: AdminTableColumn<Child>[] = [
   },
   {
     key: "age",
+    wideOnly: true,
     label: "Vârstă",
     icon: "i-lucide-cake",
     accessor: (child) => (child.birthDate ? formatAge(child.birthDate) : null),
   },
   {
     key: "parent",
+    wideOnly: true,
     label: "Părinte",
     icon: "i-lucide-user",
     accessor: (child) => {
@@ -169,6 +160,7 @@ const columns: AdminTableColumn<Child>[] = [
   },
   {
     key: "when",
+    wideOnly: true,
     label: "Când",
     icon: "i-lucide-clock",
     accessor: (child) => {
@@ -179,6 +171,7 @@ const columns: AdminTableColumn<Child>[] = [
   },
   {
     key: "where",
+    wideOnly: true,
     label: "Unde",
     icon: "i-lucide-map-pin",
     accessor: (child) => {

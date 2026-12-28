@@ -1,5 +1,6 @@
 import type { ArrearsRow } from "~/types/arrears.types";
 import type {
+  AutoInvoicingStatus,
   FiscalQueueStatus,
   Invoice,
   InvoiceWorksheet,
@@ -9,7 +10,6 @@ import type {
 } from "~/types/invoice.types";
 import { useApi } from "./useApi";
 import { useTokenStore } from "~/stores/tokenStore";
-import { date } from "zod";
 
 export const useInvoiceApi = () => {
   const api = useApi();
@@ -98,6 +98,15 @@ export const useInvoiceApi = () => {
       headers: { Authorization: `Bearer ${tokenStore.accessToken}` },
     });
 
+  /** Whether the month's invoices leave by themselves, and where the next month stands. ADMIN. */
+  const fetchAutomation = async () => api<AutoInvoicingStatus>("/invoices/automation");
+
+  const setAutomation = async (enabled: boolean, withTaughtMonth = false) =>
+    api<AutoInvoicingStatus>("/invoices/automation", {
+      method: "PUT",
+      body: { enabled, withTaughtMonth },
+    });
+
   /**
    * Where the SmartBill queue stands — E16/S3 — with the mode beside the counts, because "în
    * coadă" means one thing when the platform is sending and another when it is switched off.
@@ -133,7 +142,14 @@ export const useInvoiceApi = () => {
       headers: { Authorization: `Bearer ${tokenStore.accessToken}` },
     });
 
+  /** One invoice with a typed amount, for trying the whole way out. Refused once SmartBill is live. */
+  const issueTestInvoice = async (parentId: number, amount: number) =>
+    api<Invoice>("/invoices/test", { method: "POST", body: { parentId, amount } });
+
   return {
+    issueTestInvoice,
+    fetchAutomation,
+    setAutomation,
     fetchPaymentDetails,
     deleteInvoice,
     fetchFiscalQueue,

@@ -1,3 +1,4 @@
+import { familyContact } from 'src/modules/mail/family-contact';
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull, Repository } from 'typeorm';
@@ -418,5 +419,5 @@ function channelOf(requester: ConsentRequester): ConsentChannel {
  * school was told to use — the rule the announcements already follow.
  */
 function familyRecipient(parent: Profile): { email: string | null; confirmed: boolean } {
-    return { email: parent.email ?? null, confirmed: !parent.user || parent.user.emailConfirmedAt !== null };
+    return { email: familyContact(parent).email, confirmed: !parent.user || parent.user.emailConfirmedAt !== null };
 }

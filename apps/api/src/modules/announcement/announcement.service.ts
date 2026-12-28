@@ -1,3 +1,4 @@
+import { familyContact } from 'src/modules/mail/family-contact';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { createHash } from 'crypto';
@@ -452,9 +453,9 @@ export class AnnouncementService {
             if (!parent || byParent.has(parent.id)) continue;
             byParent.set(parent.id, {
                 parentId: parent.id,
-                firstName: parent.firstName,
+                firstName: familyContact(parent).firstName,
                 lastName: parent.lastName,
-                email: parent.email ?? null,
+                email: familyContact(parent).email,
                 // No account at all is not "unconfirmed": that is the family an admin typed in from
                 // a phone call, and the address they gave is the one the school was told to use.
                 confirmed: !parent.user || parent.user.emailConfirmedAt !== null,

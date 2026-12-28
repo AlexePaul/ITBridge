@@ -1,115 +1,70 @@
 <template>
-  <AdminPage title="Grupe" :subtitle="subtitle" width="xl">
+  <AdminPage title="Grupe" width="xl">
     <template #actions>
-      <UButton
-        color="secondary"
-        variant="subtle"
-        icon="i-lucide-plus"
-        class="min-h-11"
-        to="/admin/groups/new"
-      >
-        Adaugă grup nou
-      </UButton>
-      <UBadge color="primary" variant="subtle" size="lg" class="h-11 flex items-center px-4">
-        {{ visibleGroups.length }} total
-      </UBadge>
+      <UButton icon="i-lucide-plus" class="min-h-11" to="/admin/groups/new"> Grupă nouă </UButton>
     </template>
 
     <AdminError v-if="loadError" :message="loadError" @retry="load" />
 
     <AdminLoading v-else-if="loading" />
 
-    <!--
-      Schedule generation, on the page where groups are born.
+    <template v-else>
+      <AdminEmpty
+        v-if="visibleGroups.length === 0"
+        title="Nicio grupă încă."
+        description="Apasă „Grupă nouă”. Orarul ei se scrie singur."
+        icon="i-lucide-calendar"
+      />
 
-      A group with no class sessions cannot have its attendance taken, so a brand new group is
-      unusable until this runs - and this list is where the admin already is one click after
-      creating it. Every active group at once, which is the API's own default: the admin does not
-      have to work out which group has run out of horizon, and the run is harmless for the ones
-      that have not.
-    -->
-    <div
-      class="flex flex-wrap items-center gap-4 rounded-lg border border-dashed border-muted px-4 py-4"
-    >
-      <UIcon name="i-lucide-calendar-plus" class="text-primary text-2xl" />
-      <div class="min-w-0 flex-1">
-        <p class="font-semibold">Orarul ședințelor</p>
-        <p class="text-sm text-muted">
-          Scrie următoarele 8 săptămâni de ore pentru toate grupele active ale școlii, din ambele
-          locații, începând de azi. O grupă fără ore programate nu poate primi prezență. Poți apăsa
-          de câte ori vrei: orele care există deja rămân neatinse, iar cele anulate nu sunt
-          reînviate.
-        </p>
-      </div>
-      <UButton
-        color="primary"
-        variant="solid"
-        size="lg"
-        class="h-11 flex items-center"
-        :loading="isGeneratingSchedule"
-        :disabled="isGeneratingSchedule"
-        @click="handleGenerateSchedule"
-      >
-        Generează orarul
-      </UButton>
-    </div>
-
-    <!-- Days Layout -->
-    <div class="space-y-10">
-      <template v-for="day in days" :key="day.id">
-        <div>
-          <!-- Day Header -->
-          <div class="flex items-center gap-3 mb-4">
-            <UBadge color="primary" variant="subtle" size="lg" class="px-4 py-2">
-              {{ day.label }}
-            </UBadge>
-            <div class="text-sm text-muted">
-              {{ groupsByDay(day.id).length }} grup{{ groupsByDay(day.id).length !== 1 ? "e" : "" }}
-            </div>
-          </div>
-
-          <!-- Groups Grid -->
-          <template v-if="groupsByDay(day.id).length > 0">
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              <template v-for="group in groupsByDay(day.id)" :key="group.id">
-                <GroupCard
-                  :group="group"
-                  :occupancy="occupancyByGroup.get(group.id)"
-                  @edit="handleEditGroup"
-                  @manage-children="handleManageChildren"
-                />
-              </template>
-            </div>
-          </template>
-
-          <!-- Empty State -->
-          <template v-else>
-            <AdminEmpty title="Nu sunt grupe pentru această zi" />
-          </template>
+      <!-- Only the days with something on them: seven headings for four busy days is scrolling. -->
+      <section v-for="day in busyDays" :key="day.id" class="space-y-3">
+        <h2 class="font-semibold">{{ day.label }}</h2>
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <GroupCard
+            v-for="group in groupsByDay(day.id)"
+            :key="group.id"
+            :group="group"
+            :occupancy="occupancyByGroup.get(group.id)"
+            :location-note="noteFor(group)"
+          />
         </div>
-      </template>
-    </div>
+      </section>
+
+      <AdminAdvanced hint="Orarul se scrie singur în fiecare noapte">
+        <div class="flex flex-wrap items-center gap-4">
+          <p class="min-w-48 flex-1 text-sm text-muted">
+            Scrie acum următoarele 8 săptămâni de ore pentru grupele active. Orele care există deja
+            rămân cum sunt.
+          </p>
+          <UButton
+            variant="soft"
+            class="min-h-11"
+            :loading="isGeneratingSchedule"
+            @click="handleGenerateSchedule"
+          >
+            Scrie orarul acum
+          </UButton>
+        </div>
+      </AdminAdvanced>
+    </template>
   </AdminPage>
 </template>
 <script setup lang="ts">
 import { WEEKDAYS_IN_ORDER, WEEKDAY_LABELS } from "~/types/group.types";
-import { useChildrenApi } from "~/composables/api/useChildrenApi";
 import { useClassSessionsApi } from "~/composables/api/useClassSessionsApi";
 import { useGroupsApi } from "~/composables/api/useGroupsApi";
 import { useReportsApi } from "~/composables/api/useReportsApi";
 import { apiErrorMessage } from "~/composables/useApiError";
 import { generatedScheduleMessage } from "~/composables/useClassSessionSchedule";
 import { useNotifications } from "~/composables/useNotifications";
-import { formatTime } from "~/composables/useUtils";
-import { useChildrenStore } from "~/stores/childrenStore";
-import { useGroupsStore } from "~/stores/groupsStore";
+import { byMainLocation, mainLocationId } from "~/composables/useMainLocation";
 import { useLocationStore } from "~/stores/locationStore";
 import type { Group } from "~/types/group.types";
 
 definePageMeta({
   layout: "dashboard" as any,
   middleware: "admin-check" as any,
-  title: "Gestionarea Grupelor",
+  title: "Grupe",
   locationScoped: true,
 });
 
@@ -117,9 +72,6 @@ definePageMeta({
 // group — which the API and both group forms accept — rendered in no section at all.
 const days = WEEKDAYS_IN_ORDER.map((id) => ({ id, label: WEEKDAY_LABELS[id] }));
 const groupsApi = useGroupsApi();
-const childrenStore = useChildrenStore();
-const groupsStore = useGroupsStore();
-const childrenApi = useChildrenApi();
 const reportsApi = useReportsApi();
 
 const groups: Ref<Group[]> = ref([]);
@@ -155,7 +107,6 @@ const load = async () => {
   loadError.value = null;
   try {
     groups.value = await groupsApi.fetchGroups();
-    await childrenApi.fetchChildren();
   } catch (err: unknown) {
     loadError.value = apiErrorMessage(err, "Nu am putut încărca grupele.");
     return;
@@ -183,17 +134,19 @@ const visibleGroups = computed(() =>
   groups.value.filter((group) => locationStore.matchesSelection(group.room?.location.id ?? null))
 );
 
-const subtitle = computed(() =>
-  locationStore.isShowingAll
-    ? "Toate grupele școlii, din toate locațiile, după zi și oră"
-    : `Grupele din ${locationStore.selectedLocation?.name ?? ""}, după zi și oră`
-);
+/** The main location's groups first, within each day. */
+const groupsByDay = (dayId: number) =>
+  byMainLocation(groups.value).filter(
+    (group) => group.weekday === dayId && visibleGroups.value.includes(group)
+  );
 
-const groupsByDay = (dayId: number) => {
-  return visibleGroups.value
-    .filter((g) => g.weekday === dayId)
-    .sort((a, b) => a.startTime.localeCompare(b.startTime));
-};
+const busyDays = computed(() => days.filter((day) => groupsByDay(day.id).length > 0));
+
+/** The address is said only where it is the other one: the main one goes without saying. */
+const noteFor = (group: Group) =>
+  group.room && group.room.location.id !== mainLocationId(groups.value)
+    ? group.room.location.name
+    : undefined;
 
 /**
  * Eight weeks of timetable for every active group, with the API's own defaults: no `groupId`, no
@@ -213,13 +166,5 @@ const handleGenerateSchedule = async () => {
   } finally {
     isGeneratingSchedule.value = false;
   }
-};
-
-const handleEditGroup = (groupId: number) => {
-  navigateTo(`/admin/groups/${groupId}/edit`);
-};
-
-const handleManageChildren = (groupId: number) => {
-  navigateTo(`/admin/groups/${groupId}/children`);
 };
 </script>

@@ -1,7 +1,8 @@
 <template>
   <AdminPage
     title="Erori"
-    subtitle="Ce s-a stricat în platformă, unde și de câte ori. Codul de pe ecranul cuiva găsește eroarea aici, cu contul care a întâlnit-o și locul din cod."
+    back-to="/admin/setari"
+    subtitle="Ce s-a stricat, unde și de câte ori."
     width="xl"
   >
     <form class="flex flex-wrap items-end gap-3" @submit.prevent="load">

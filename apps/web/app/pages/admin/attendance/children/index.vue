@@ -1,8 +1,8 @@
 <template>
   <AdminPage
-    title="Evidență copil"
+    title="Istoricul unui copil"
     subtitle="Prezența unui singur copil, căutat după nume"
-    back-to="/admin/attendance"
+    back-to="/admin/setari"
   >
     <UCard>
       <div class="space-y-3">

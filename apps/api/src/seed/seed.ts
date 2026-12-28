@@ -789,7 +789,7 @@ export async function seed(dataSource: DataSource): Promise<void> {
 
             // The older month paid, the newest one mixed — and a month that comes to nothing is
             // `waived`, as issuing writes it. What is unpaid is `overdue`, not `pending`: both months
-            // are past their fourteen days (`seededInvoiceMonths` issues them weeks back), and
+            // are past their seven days (`seededInvoiceMonths` issues them weeks back), and
             // `markOverdue` would have said so the morning after. The `pending` state comes from the
             // test plan's own issuing (B5.1), of the month the seed leaves open.
             let status = InvoiceStatus.PAID;

@@ -5,6 +5,7 @@ import { NonTeachingPeriod } from 'src/entities/non-teaching-period.entity';
 import { ClassSession } from 'src/entities/class-session.entity';
 import { Location } from 'src/entities/location.entity';
 import { ClassSessionStatus } from 'src/enum/class-session-status.enum';
+import { parseIsoDate } from './class-session.dates';
 import { ReplacementService } from 'src/modules/attendance/replacement.service';
 import {
     createMockEntityManager,
@@ -197,19 +198,39 @@ describe('NonTeachingPeriodService', () => {
     });
 
     describe('remove', () => {
-        it('leaves the cancelled sessions cancelled', async () => {
-            periodRepo.delete!.mockResolvedValue({ affected: 1 });
+        const closed = { id: 1, name: 'Vacanța', startDate: '2099-12-21', endDate: '2099-12-31', classesOptional: false, location: null };
+
+        it('puts back only the classes this period cancelled', async () => {
+            periodRepo.findOne!.mockResolvedValue(closed);
+            const qb = createMockQueryBuilder({
+                many: [{ id: 5, date: parseIsoDate('2099-12-21'), room: { location: { id: 1 } } }] as never[],
+            });
+            manager.createQueryBuilder = jest.fn(() => qb) as never;
+            manager.getRepository.mockReturnValue({ createQueryBuilder: () => createMockQueryBuilder({ many: [] }) });
 
             const result = await service.remove(1);
 
-            // Reinstating automatically would be a guess: a class cancelled for the holiday and one
-            // cancelled because the teacher was ill look identical afterwards.
-            expect(result.message).toContain('rămân anulate');
-            expect(sessionRepo.update).not.toHaveBeenCalled();
+            // The period's own note is what tells its classes from one called off because the teacher was ill.
+            expect(qb.andWhereCalls).toContainEqual(['session.notes = :note', { note: 'Anulată automat: Vacanța' }]);
+            expect(manager.update).toHaveBeenCalledWith(
+                ClassSession,
+                { id: 5, status: ClassSessionStatus.CANCELLED },
+                { status: ClassSessionStatus.SCHEDULED, notes: null, isVacation: false },
+            );
+            expect(result.restored).toBe(1);
+        });
+
+        it('leaves the classes of a period already behind us cancelled', async () => {
+            periodRepo.findOne!.mockResolvedValue({ ...closed, startDate: '2020-12-21', endDate: '2020-12-31' });
+
+            const result = await service.remove(1);
+
+            expect(result.restored).toBe(0);
+            expect(manager.update).not.toHaveBeenCalled();
         });
 
         it('404s on a period that is not there', async () => {
-            periodRepo.delete!.mockResolvedValue({ affected: 0 });
+            periodRepo.findOne!.mockResolvedValue(null);
             await expect(service.remove(99)).rejects.toThrow(NotFoundException);
         });
     });

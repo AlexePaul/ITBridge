@@ -4,6 +4,10 @@ import { Child } from './child.entity';
 import { Invoice } from './invoice.entity';
 import { Discount } from './discount.entity';
 
+/** What a parent is to the children of the family. A value on the row, labelled in Romanian by the screens. */
+export const PARENT_RELATIONS = ['mother', 'father', 'other'] as const;
+export type ParentRelation = (typeof PARENT_RELATIONS)[number];
+
 @Entity('profiles')
 export class Profile {
     @PrimaryGeneratedColumn('increment')
@@ -58,6 +62,40 @@ export class Profile {
     /** Not unique, unlike `phone`: two siblings' families may well name the same grandparent. */
     @Column({ type: 'varchar', length: 30, nullable: true })
     emergencyContactPhone?: string;
+
+    /** What the main contact is to the children: `mother`, `father` or `other`. Null when nobody said. */
+    @Column({ type: 'varchar', length: 20, nullable: true })
+    relation?: ParentRelation | null;
+
+    /**
+     * The other parent. A family is one row with two people on it, not two rows: the children, the
+     * invoices and the discounts belong to the family, and a second row would split them.
+     *
+     * The main contact above stays the one invoices are written to and mail is sent to. The second
+     * parent is somebody to call, so nothing here is unique or required: separated parents with
+     * children in two families may well share a number.
+     */
+    @Column({ type: 'varchar', length: 100, nullable: true })
+    secondFirstName?: string | null;
+
+    @Column({ type: 'varchar', length: 100, nullable: true })
+    secondLastName?: string | null;
+
+    @Column({ type: 'varchar', length: 30, nullable: true })
+    secondPhone?: string | null;
+
+    @Column({ type: 'varchar', length: 255, nullable: true })
+    secondEmail?: string | null;
+
+    @Column({ type: 'varchar', length: 20, nullable: true })
+    secondRelation?: ParentRelation | null;
+
+    /**
+     * The invoice is written to one parent and sent to the other: `true` when the second parent is
+     * the one the school writes to. Read through `familyContact`.
+     */
+    @Column({ type: 'boolean', default: false })
+    messagesToSecond: boolean;
 
     @OneToMany(() => Child, (child) => child.parent)
     children: Child[];

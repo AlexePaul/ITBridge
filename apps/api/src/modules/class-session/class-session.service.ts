@@ -13,6 +13,7 @@ import { FilterClassSessionDto } from './dto/filterClassSession.dto';
 import { GenerateClassSessionsDto } from './dto/generateClassSessions.dto';
 import { UnmarkedClassSessionsDto } from './dto/unmarkedClassSessions.dto';
 import { addDays, isoWeekday, occurrencesOf, parseIsoDate, startOfIsoWeek, startOfToday, toIsoDate } from './class-session.dates';
+import { vacationTick } from './vacation-tick';
 import { schoolDay, schoolLocalStamp } from 'src/common/school-clock';
 import { romanianDayAndDate, romanianWeekdayName } from 'src/modules/mail/romanian-date';
 import { Weekday } from 'src/enum/weekday.enum';
@@ -198,14 +199,57 @@ export class ClassSessionService {
     async findUnmarkedSessions(range: UnmarkedClassSessionsDto): Promise<ClassSession[]> {
         this.assertInterval(range.dateFrom, range.dateTo);
 
+        return (
+            this.classSessionRepository
+                .createQueryBuilder('session')
+                .leftJoinAndSelect('session.group', 'group')
+                .leftJoinAndSelect('session.room', 'room')
+                .leftJoinAndSelect('room.location', 'location')
+                .leftJoin('session.attendances', 'attendance')
+                .andWhere('attendance.id IS NULL')
+                .andWhere('session.status = :status', { status: ClassSessionStatus.SCHEDULED })
+                // Somebody has to be expected: a group made before its children are typed in has eight
+                // weeks of classes and nobody to mark, and an alert about an empty room is one the
+                // office learns to ignore. A child moved in for the week counts (E12/S4).
+                .andWhere(
+                    `(EXISTS (
+                    SELECT 1 FROM enrollments member
+                    WHERE member.group_id = session.group_id AND member."startDate" <= session.date
+                      AND (member."endDate" IS NULL OR member."endDate" > session.date)
+                ) OR EXISTS (SELECT 1 FROM absence_notices visit WHERE visit.replacement_session_id = session.id))`,
+                )
+                .andWhere('session.date >= :dateFrom', { dateFrom: range.dateFrom })
+                .andWhere('session.date <= :dateTo', { dateTo: range.dateTo })
+                .orderBy('session.date', 'ASC')
+                .addOrderBy('session.startTime', 'ASC')
+                .getMany()
+        );
+    }
+
+    /**
+     * Classes with a register begun and not finished: a mark in it, and a child of the group without
+     * one. Not "unmarked" — the class was held and is billed — but a child who was in the room is not
+     * on it, and in a holiday week that child would go unbilled. A child whose first day in the group
+     * is the class's own is left out: the register may have been taken before they were enrolled.
+     */
+    async findUnfinishedRegisters(range: UnmarkedClassSessionsDto): Promise<ClassSession[]> {
+        this.assertInterval(range.dateFrom, range.dateTo);
+
         return this.classSessionRepository
             .createQueryBuilder('session')
             .leftJoinAndSelect('session.group', 'group')
-            .leftJoinAndSelect('session.room', 'room')
-            .leftJoinAndSelect('room.location', 'location')
-            .leftJoin('session.attendances', 'attendance')
-            .andWhere('attendance.id IS NULL')
-            .andWhere('session.status = :status', { status: ClassSessionStatus.SCHEDULED })
+            .andWhere('session.status <> :cancelled', { cancelled: ClassSessionStatus.CANCELLED })
+            .andWhere('EXISTS (SELECT 1 FROM attendances begun WHERE begun.class_session_id = session.id)')
+            .andWhere(
+                `EXISTS (
+                    SELECT 1 FROM enrollments member
+                    WHERE member.group_id = session.group_id AND member."startDate" < session.date
+                      AND (member."endDate" IS NULL OR member."endDate" > session.date)
+                      AND NOT EXISTS (
+                        SELECT 1 FROM attendances mark WHERE mark.class_session_id = session.id AND mark."childId" = member.child_id
+                      )
+                )`,
+            )
             .andWhere('session.date >= :dateFrom', { dateFrom: range.dateFrom })
             .andWhere('session.date <= :dateTo', { dateTo: range.dateTo })
             .orderBy('session.date', 'ASC')
@@ -403,10 +447,12 @@ export class ClassSessionService {
         // The note keeps where the class used to be, because that is the question a parent asks.
         const note = `Mutată (de pe ${romanianDayAndDate(session.date)}, ${session.startTime.slice(0, 5)}): ${dto.reason}`;
         session.notes = session.notes === null || session.notes.trim() === '' ? note : `${session.notes}\n\n${note}`;
+        const was = { date: session.date, locationId: session.room?.location?.id ?? null, isVacation: session.isVacation };
         session.date = targetDay;
         session.startTime = `${targetStart}:00`;
         session.endTime = `${targetEnd}:00`;
         session.room = targetRoom;
+        session.isVacation = await this.nonTeachingPeriodService.vacationTickOn({ date: targetDay, locationId: targetRoom.location?.id ?? null }, was);
 
         return this.dataSource.transaction(async (manager) => {
             // A class going into another room has to fit in it, counted behind the group's lock —
@@ -500,6 +546,10 @@ export class ClassSessionService {
             });
         }
 
+        // Cancelled before the holiday became one with optional classes, it never got the tick.
+        const place = { date: session.date, locationId: session.room?.location?.id ?? null };
+        session.isVacation = await this.nonTeachingPeriodService.vacationTickOn(place, { ...place, isVacation: session.isVacation });
+
         const note = 'Reactivată.';
         session.notes = session.notes === null || session.notes.trim() === '' ? note : `${session.notes}\n\n${note}`;
         session.status = ClassSessionStatus.SCHEDULED;
@@ -553,6 +603,8 @@ export class ClassSessionService {
         const occupiedSlots = new Set(future.flatMap((row) => (row.scheduledFor ? [toIsoDate(row.scheduledFor)] : [])));
         const horizonEnd = future.length > 0 ? addDays(parseIsoDate(toIsoDate(future[future.length - 1].date)), 7) : addDays(tomorrow, 7);
         const closed = await this.nonTeachingPeriodService.datesIn(tomorrow, horizonEnd, group.room?.location?.id ?? null);
+        const optional = await this.nonTeachingPeriodService.optionalDatesIn(tomorrow, horizonEnd, group.room?.location?.id ?? null);
+        const wasOptional = await this.nonTeachingPeriodService.optionalDatesIn(tomorrow, horizonEnd, before.room.location?.id ?? null);
 
         const movedTo: Date[] = [];
         /** Where each class that followed was, for the families visiting it — see below. */
@@ -593,6 +645,12 @@ export class ClassSessionService {
                     startTime: group.startTime,
                     endTime: group.endTime,
                     room: { id: group.room.id },
+                    isVacation: vacationTick({
+                        isVacation: row.isVacation,
+                        sameDay: newSlot === slot,
+                        isOptional: optional.has(newSlot),
+                        wasOptional: wasOptional.has(slot),
+                    }),
                 });
                 movedTo.push(newDay);
                 followed.push({
@@ -732,6 +790,10 @@ export class ClassSessionService {
             return { created: [], existing: wanted.length, skipped };
         }
 
+        // A school holiday the groups still meet through: the class is on, and it is optional
+        // (contract 3.4), so it carries the vacation tick from the start.
+        const optional = await this.nonTeachingPeriodService.optionalDatesIn(from, until, group.room?.location?.id ?? null);
+
         const rows = missing.map((date) =>
             repository.create({
                 group,
@@ -743,6 +805,7 @@ export class ClassSessionService {
                 startTime: group.startTime,
                 endTime: group.endTime,
                 status: ClassSessionStatus.SCHEDULED,
+                isVacation: optional.has(toIsoDate(date)),
                 notes: null,
             }),
         );

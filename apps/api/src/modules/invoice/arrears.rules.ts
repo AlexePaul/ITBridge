@@ -3,7 +3,7 @@ import { addDays, parseIsoDate, toIsoDate } from 'src/modules/class-session/clas
 /**
  * When a family is late, and how late — E16/S7.
  *
- * **Fourteen days from the day the invoice was issued.** `Invoice` has no `dueDate` column and does
+ * **Seven days from the day the invoice was issued**, the term in the enrolment contract (3.6). `Invoice` has no `dueDate` column and does
  * not get one here: the school issues every invoice for a month after counting the sessions that
  * month held, so the issue date is the day a family learns what they owe, and a term measured from
  * it is the same promise to everybody. A stored per-invoice date would be a field nobody varies,
@@ -12,7 +12,7 @@ import { addDays, parseIsoDate, toIsoDate } from 'src/modules/class-session/clas
  * If the school ever wants a different term — or a fixed day of the month — this is the line to
  * change, and the day it becomes per-invoice is the day the column earns its place.
  */
-export const PAYMENT_TERM_DAYS = 14;
+export const PAYMENT_TERM_DAYS = 7;
 
 /**
  * What is left to pay on an invoice, given what arrived against it — the one subtraction. The

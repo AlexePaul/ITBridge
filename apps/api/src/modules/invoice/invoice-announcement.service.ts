@@ -12,6 +12,7 @@ import { dueDateFor, outstandingOf } from './arrears.rules';
 import { formatLeiRo, romanianDay, romanianMonth } from './money-words';
 import { paymentReference } from './payment-reference';
 import { paymentInstructions, transferDetails } from './school-identity';
+import { familyContact } from 'src/modules/mail/family-contact';
 import { familyAccount, familyLink } from 'src/modules/mail/portal-line';
 import { PaymentStatus } from 'src/enum/payment-status.enum';
 
@@ -19,7 +20,7 @@ import { PaymentStatus } from 'src/enum/payment-status.enum';
 export const INVOICE_ISSUED_DEDUPE_PREFIX = 'invoice-issued:';
 
 export type AnnouncedInvoice = Pick<Invoice, 'id' | 'amount' | 'monthIssued' | 'dateIssued' | 'fiscalSeries' | 'fiscalNumber' | 'fiscalStatus'> & {
-    parent: Pick<Profile, 'id' | 'firstName' | 'email'>;
+    parent: Pick<Profile, 'id' | 'firstName' | 'email'> & Partial<Pick<Profile, 'secondFirstName' | 'secondEmail' | 'messagesToSecond'>>;
 };
 
 /**
@@ -66,8 +67,9 @@ export class InvoiceAnnouncementService {
         const reference = paymentReference(invoice, smartBillMode());
 
         const account = await familyAccount(reader, invoice.parent.id);
+        const contact = familyContact(invoice.parent);
         const mail = await this.mailTemplates.render('invoice-issued', {
-            firstName: invoice.parent.firstName ?? '',
+            firstName: contact.firstName,
             month: romanianMonth(invoice.monthIssued),
             amount: formatLeiRo(outstanding),
             dueOn: romanianDay(toIsoDate(dueDateFor(invoice.dateIssued))),
@@ -85,7 +87,7 @@ export class InvoiceAnnouncementService {
         // The address gate (E11/S2): an amount, a reference and an account number do not go to an
         // address the family has not proven since it last changed it.
         await this.outbox.queueOrRecord(
-            { email: invoice.parent.email, confirmed: account.addressProven },
+            { email: contact.email, confirmed: account.addressProven },
             {
                 subject: mail.subject,
                 bodyText: mail.bodyText,

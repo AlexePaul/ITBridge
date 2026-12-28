@@ -1,12 +1,14 @@
 <template>
-  <AdminPage
-    title="Adaugă grup nou"
-    subtitle="Completează detaliile pentru a crea un nou grup."
-    back-to="/admin/groups"
-  >
+  <AdminPage title="Grupă nouă" back-to="/admin/groups">
     <!-- Form Card -->
     <UCard class="hover:shadow-lg transition-shadow">
-      <UForm :schema="schema" :state="state" class="space-y-6" @submit="handleSubmit">
+      <UForm
+        :schema="schema"
+        :state="state"
+        class="space-y-6"
+        @submit="handleSubmit"
+        @error="showFirstError"
+      >
         <!-- Name -->
         <UFormField name="name">
           <template #label>Numele grupei<span class="text-error">*</span></template>
@@ -14,7 +16,7 @@
         </UFormField>
 
         <!-- Room -->
-        <UFormField name="roomId" help="Locația rezultă din sală.">
+        <UFormField name="roomId">
           <template #label>Sala<span class="text-error">*</span></template>
           <USelect v-model="state.roomId" :items="roomOptions" class="w-full" />
         </UFormField>
@@ -47,36 +49,43 @@
         <div class="grid grid-cols-2 gap-6">
           <UFormField name="minAge">
             <template #label>Vârsta minimă<span class="text-error">*</span></template>
-            <UInput type="number" v-model="state.minAge" icon="i-lucide-users" />
+            <UInput type="number" v-model.number="state.minAge" icon="i-lucide-users" />
           </UFormField>
           <UFormField name="maxAge">
             <template #label>Vârsta maximă<span class="text-error">*</span></template>
-            <UInput type="number" v-model="state.maxAge" icon="i-lucide-users" />
+            <UInput type="number" v-model.number="state.maxAge" icon="i-lucide-users" />
           </UFormField>
         </div>
 
-        <AdminFormActions submit-label="Creează grup" cancel-to="/admin/groups" :loading="saving" />
+        <AdminFormActions
+          submit-label="Salvează grupa"
+          cancel-to="/admin/groups"
+          :loading="saving"
+        />
       </UForm>
     </UCard>
   </AdminPage>
 </template>
 
 <script setup lang="ts">
-import { countOf } from "~/composables/useRomanianCount";
+import { mainLocationId, roomItems } from "~/composables/useMainLocation";
 import { WEEKDAYS_IN_ORDER, WEEKDAY_LABELS } from "~/types/group.types";
 import { apiErrorMessage } from "~/composables/useApiError";
+import { classEnd } from "~/composables/useClassSessionSchedule";
 import * as z from "zod";
 import type { FormSubmitEvent } from "@nuxt/ui";
+import { showFirstError } from "~/composables/useFormErrors";
 import { useNotifications } from "~/composables/useNotifications";
 import { useGroupsApi } from "~/composables/api/useGroupsApi";
 import { useLocationsApi } from "~/composables/api/useLocationsApi";
+import { useClassSessionsApi } from "~/composables/api/useClassSessionsApi";
 import { useRoomsApi } from "~/composables/api/useRoomsApi";
 import { useLocationStore } from "~/stores/locationStore";
 
 definePageMeta({
   layout: "dashboard" as any,
   middleware: "admin-check" as any,
-  title: "Adaugă Grup Nou",
+  title: "Grupă nouă",
   locationScoped: true,
 });
 
@@ -99,16 +108,17 @@ const saving = ref(false);
 const locationStore = useLocationStore();
 const locationsApi = useLocationsApi();
 const roomsApi = useRoomsApi();
+const classSessionsApi = useClassSessionsApi();
 
 const schema = z.object({
   name: z.string().min(1, "Numele grupei este obligatoriu").max(120),
   roomId: z.number({ error: "Sala este obligatorie" }).min(1, "Sala este obligatorie"),
   weekday: z.number().min(1, "Ziua săptămânii este obligatorie"),
-  startTime: z.string().min(1, "Ora de începent este obligatorie"),
-  endTime: z.string().min(1, "Ora de sfârșit este obligatorie"),
-  capacity: z.number().min(1, "Numărul maxim de copii este obligatoriu"),
-  minAge: z.number().min(1, "Vârsta minimă este obligatorie"),
-  maxAge: z.number().min(1, "Vârsta maximă este obligatorie"),
+  startTime: z.string().min(1, "Scrie ora de început"),
+  endTime: z.string().min(1, "Scrie ora de sfârșit"),
+  capacity: z.number({ error: "Scrie câți copii încap" }).min(1, "Scrie câți copii încap"),
+  minAge: z.number({ error: "Scrie vârsta minimă" }).min(1, "Scrie vârsta minimă"),
+  maxAge: z.number({ error: "Scrie vârsta maximă" }).min(1, "Scrie vârsta maximă"),
 });
 
 type Schema = z.output<typeof schema>;
@@ -127,25 +137,27 @@ const state = reactive<Partial<Schema>>({
 // Every open room, each labelled with its address: a group is created *somewhere*, and "Sala 1"
 // alone does not say where — both locations have one. Closed rooms are left out because the API
 // refuses them (`ROOM_INACTIVE`), so offering one would only produce a form that fails on submit.
-const roomOptions = computed(() =>
-  locationStore.usableRooms.map((room) => ({
-    value: room.id,
-    label: `${room.location.name} · ${room.name} (${countOf(room.capacity, "loc", "locuri")})`,
-  }))
-);
+const main = ref<number | null>(null);
+const roomOptions = computed(() => roomItems(locationStore.usableRooms, main.value));
 
 onMounted(async () => {
   try {
-    if (locationStore.rooms.length === 0) {
-      await Promise.all([locationsApi.fetchLocations(), roomsApi.fetchRooms()]);
-    }
+    const [groups] = await Promise.all([
+      groupsApi.fetchGroups(),
+      ...(locationStore.rooms.length === 0
+        ? [locationsApi.fetchLocations(), roomsApi.fetchRooms()]
+        : []),
+    ]);
+    main.value = mainLocationId(groups);
   } catch (err: unknown) {
-    error(apiErrorMessage(err, "Eroare la încărcarea sălilor"));
+    error(apiErrorMessage(err, "Nu am putut încărca sălile."));
   }
-  // Preselect a room at whatever location the header is showing, so the common case is one click.
+  // The location in the header, if somebody picked one; otherwise the school's main one.
   const preferred =
-    locationStore.roomsInSelection.find((room) => locationStore.isUsable(room)) ??
-    locationStore.usableRooms[0];
+    (locationStore.isShowingAll
+      ? undefined
+      : locationStore.roomsInSelection.find((room) => locationStore.isUsable(room))) ??
+    locationStore.usableRooms.find((room) => room.id === roomOptions.value[0]?.value);
   if (preferred) {
     state.roomId = preferred.id;
     state.capacity = preferred.capacity;
@@ -161,6 +173,17 @@ watch(
     if (room && (state.capacity === undefined || state.capacity > room.capacity)) {
       state.capacity = room.capacity;
     }
+  }
+);
+
+// A class is an hour and a half; the end follows the start until somebody types another one.
+let filledEnd = "";
+watch(
+  () => state.startTime,
+  (start) => {
+    if (!start || (state.endTime && state.endTime !== filledEnd)) return;
+    filledEnd = classEnd(start);
+    state.endTime = filledEnd;
   }
 );
 
@@ -181,13 +204,18 @@ async function handleSubmit(event: FormSubmitEvent<Schema>) {
       maxAge: event.data.maxAge,
     };
 
-    await groupsApi.createGroup(payload);
-    success("Grup creat cu succes");
+    const group = await groupsApi.createGroup(payload);
+    try {
+      // Its classes, now: the nightly run would write them tomorrow, and a group with no classes
+      // cannot have its register taken today.
+      await classSessionsApi.generateSessions({ groupId: group.id });
+      success("Grupa a fost salvată.", "Orarul ei e scris pe următoarele 8 săptămâni.");
+    } catch {
+      success("Grupa a fost salvată.", "Orarul ei se scrie la noapte.");
+    }
     await navigateTo("/admin/groups");
   } catch (err: unknown) {
-    // The composable rethrows now, so this branch is reachable — it used to be dead, and a
-    // rejected create still showed "Grup creat cu succes" and navigated away.
-    error(apiErrorMessage(err, "Eroare la crearea grupului"));
+    error(apiErrorMessage(err, "Nu am putut salva grupa."));
   } finally {
     saving.value = false;
   }

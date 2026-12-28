@@ -7,7 +7,7 @@ import { Enrollment } from 'src/entities/enrollment.entity';
 import { EnrollmentStatus } from 'src/enum/enrollment-status.enum';
 import { toIsoDate } from 'src/modules/class-session/class-session.dates';
 import { teachingMonthRange } from './billing-period.rules';
-import { BillableCount, BillableSession, billableSessionsFor, unmarkedSessions } from './billable-sessions.rules';
+import { BillableCount, BillableEnrollment, BillableMark, BillableSession, billableSessionsFor, unmarkedSessions } from './billable-sessions.rules';
 
 /** One session of the month with nobody marked — the list above the issuing screen. */
 export interface UnmarkedSession {
@@ -111,18 +111,22 @@ export class BillableSessionsService {
             status: session.status,
         }));
 
-        const counts = billableSessionsFor(
-            billableSessions,
-            marks.map((mark) => ({ sessionId: mark.classSession.id, childId: mark.child.id, present: mark.present, type: mark.type })),
-            enrollments.map((enrollment) => ({
-                childId: enrollment.child.id,
-                groupId: enrollment.group.id,
-                status: enrollment.status,
-                startDate: toIsoDate(enrollment.startDate),
-                endDate: enrollment.endDate === null ? null : toIsoDate(enrollment.endDate),
-                trialUntil: enrollment.trialUntil === null ? null : toIsoDate(enrollment.trialUntil),
-            })),
-        );
+        const billableEnrollments: BillableEnrollment[] = enrollments.map((enrollment) => ({
+            childId: enrollment.child.id,
+            groupId: enrollment.group.id,
+            status: enrollment.status,
+            startDate: toIsoDate(enrollment.startDate),
+            endDate: enrollment.endDate === null ? null : toIsoDate(enrollment.endDate),
+            trialUntil: enrollment.trialUntil === null ? null : toIsoDate(enrollment.trialUntil),
+        }));
+        const billableMarks: BillableMark[] = marks.map((mark) => ({
+            sessionId: mark.classSession.id,
+            childId: mark.child.id,
+            present: mark.present,
+            type: mark.type,
+        }));
+
+        const counts = billableSessionsFor(billableSessions, billableMarks, billableEnrollments);
 
         const children = new Map<number, BillableChild>();
         for (const enrollment of enrollments) {
@@ -140,10 +144,18 @@ export class BillableSessionsService {
 
         const groupName = new Map(sessions.map((session) => [session.id, session.group.name]));
         const startTime = new Map(sessions.map((session) => [session.id, session.startTime]));
-        const unmarked = unmarkedSessions(
-            billableSessions,
-            marks.map((mark) => ({ sessionId: mark.classSession.id, childId: mark.child.id, present: mark.present, type: mark.type })),
-        ).map((session) => ({
+        // Only the classes somebody would be billed for: one of a group with no child enrolled on its
+        // day has no register to take, and would hold the month's invoices for ever.
+        const expected = billableSessions.filter((session) =>
+            enrollments.some(
+                (enrollment) =>
+                    enrollment.group.id === session.groupId &&
+                    toIsoDate(enrollment.startDate) <= session.date &&
+                    (enrollment.endDate === null || toIsoDate(enrollment.endDate) > session.date) &&
+                    (enrollment.trialUntil === null || toIsoDate(enrollment.trialUntil) < session.date),
+            ),
+        );
+        const unmarked = unmarkedSessions(expected, billableMarks, billableEnrollments).map((session) => ({
             sessionId: session.id,
             groupId: session.groupId,
             groupName: groupName.get(session.id) ?? '',

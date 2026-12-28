@@ -204,7 +204,7 @@ describe('Early signals (e2e)', () => {
             const january = await issue('2026-01', '2026-01-05');
             await issue('2026-02', '2026-02-02');
 
-            // Both invoices are past their fourteen days by the end of March; neither was in January.
+            // Both invoices are past their seven days by the end of March; neither was in January.
             const march = await signalsAt('2026-03-24');
             expect((march.body.families as { parentId: number; invoices: number }[]).map((family) => [family.parentId, family.invoices]).sort()).toEqual(
                 [
@@ -223,7 +223,7 @@ describe('Early signals (e2e)', () => {
                 .expect(201);
 
             const after = await signalsAt('2026-03-24');
-            expect(after.body.families).toEqual([expect.objectContaining({ parentId: profileB, invoices: 2, outstanding: 1200, oldestDaysOverdue: 64 })]);
+            expect(after.body.families).toEqual([expect.objectContaining({ parentId: profileB, invoices: 2, outstanding: 1200, oldestDaysOverdue: 71 })]);
 
             // Asked about a day before that payment, family A was still two behind: the check is
             // retrospective, and the digest that named them on the Monday has to stay checkable.

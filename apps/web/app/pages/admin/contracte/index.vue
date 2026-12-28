@@ -1,7 +1,8 @@
 <template>
   <AdminPage
     title="Contracte nesemnate"
-    subtitle="Înscrieri active pentru care nu e consemnat niciun contract semnat. Contractul e pe hârtie, în dosar; aici se reține doar că există și din ce zi."
+    back-to="/admin/setari"
+    subtitle="Copii înscriși pentru care nu ai notat contractul semnat."
   >
     <template #actions>
       <UBadge color="warning" variant="subtle" size="lg" class="min-h-11 flex items-center px-4">
@@ -12,7 +13,7 @@
     <AdminError v-if="loadError" :message="loadError" @retry="load" />
     <AdminLoading v-else-if="loading" />
 
-    <UCard v-else-if="rows.length === 0" class="border" variant="subtle">
+    <UCard v-else-if="rows.length === 0" variant="subtle">
       <div class="py-8 text-center space-y-2">
         <UIcon name="i-lucide-check-circle" class="text-3xl text-success" />
         <p class="font-medium">Toate înscrierile active au contract consemnat.</p>
@@ -33,7 +34,7 @@
       <p v-if="query && matching.length === 0" class="text-sm text-muted">
         Nicio înscriere fără contract nu se potrivește cu „{{ query }}".
       </p>
-      <UCard v-for="row in visible" :key="row.id" class="border">
+      <UCard v-for="row in visible" :key="row.id">
         <div class="flex flex-col md:flex-row md:items-center gap-4">
           <div class="flex-1 space-y-1 min-w-0">
             <div class="flex items-center gap-2 flex-wrap">

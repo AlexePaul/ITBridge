@@ -72,7 +72,7 @@ describe('PaymentService', () => {
             id: 5,
             amount: 350,
             status: InvoiceStatus.PENDING,
-            // Issued today, so still inside its fourteen days: `pending` is what an unpaid rest is.
+            // Issued today, so still inside its seven days: `pending` is what an unpaid rest is.
             dateIssued: new Date(),
             monthIssued: '2026-03',
             fiscalStatus: null,

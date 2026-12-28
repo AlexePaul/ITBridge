@@ -1,6 +1,7 @@
 import { AttendanceType } from 'src/enum/attendance-type.enum';
 import { ClassSessionStatus } from 'src/enum/class-session-status.enum';
 import { EnrollmentStatus } from 'src/enum/enrollment-status.enum';
+import { parseIsoDate, startOfIsoWeek, toIsoDate } from 'src/modules/class-session/class-session.dates';
 
 /**
  * How many sessions each child is billed for in a month — E15/S9, the rule itself.
@@ -47,9 +48,11 @@ import { EnrollmentStatus } from 'src/enum/enrollment-status.enum';
  *   was billed — the review of 25 September 2026. The decision day is free whole, even when the
  *   office decides before that day's class: charging a class the family was promised free is the
  *   worse of the two mistakes.
- * - **A make-up mark never counts.** A child the office moved into another group for a week
- *   carries `AttendanceType.MAKE_UP` there, and is already paying for the hour in their own group.
- *   Only `REGULAR` marks are read, so a visitor on a vacation day is not billed twice.
+ * - **A make-up mark never adds a class of its own.** A child the office moved into another group
+ *   for a week carries `AttendanceType.MAKE_UP` there, and is already paying for the hour in their
+ *   own group. The one case where they are not is a vacation class they skipped: it is free because
+ *   they stayed home, and they did not. So a make-up they came to pays for the vacation class it
+ *   replaces — their own line of that week, once.
  */
 
 export interface BillableSession {
@@ -93,7 +96,7 @@ export interface BillableLine {
     isVacation: boolean;
     /** The child's own mark at that session; `null` when the register has no row for them. */
     present: boolean | null;
-    /** False only for a vacation session the child was not marked present at. */
+    /** False only for a vacation session the child neither came to nor made up that week. */
     counted: boolean;
 }
 
@@ -145,6 +148,8 @@ function covers(enrollment: BillableEnrollment, date: string, onRegister: boolea
     return !sharedDay || onRegister;
 }
 
+const weekOf = (date: string): string => toIsoDate(startOfIsoWeek(parseIsoDate(date)));
+
 /**
  * The count per child.
  *
@@ -186,6 +191,17 @@ export function billableSessionsFor(sessions: BillableSession[], marks: Billable
         counts.set(enrollment.childId, entry);
     }
 
+    const dateOf = new Map(sessions.filter((session) => session.status !== ClassSessionStatus.CANCELLED).map((session) => [session.id, session.date]));
+    for (const mark of marks) {
+        const date = mark.type === AttendanceType.MAKE_UP && mark.present ? dateOf.get(mark.sessionId) : undefined;
+        const entry = date === undefined ? undefined : counts.get(mark.childId);
+        if (date === undefined || !entry) continue;
+        const missed = entry.lines.find((line) => !line.counted && weekOf(line.date) === weekOf(date));
+        if (!missed) continue;
+        missed.counted = true;
+        entry.sessions += 1;
+    }
+
     for (const entry of counts.values()) {
         entry.lines.sort((a, b) => a.date.localeCompare(b.date) || a.sessionId - b.sessionId);
     }
@@ -199,10 +215,28 @@ export function billableSessionsFor(sessions: BillableSession[], marks: Billable
  * property of any family: it is 87,50 lei of every child in the group, and it is the one thing the
  * person about to press the button must see first. Cancelled sessions are not unmarked, they are
  * cancelled — that is the explicit door for an hour that really did not happen.
+ *
+ * **A vacation session is missing its register until every child of the group is on it.** On any
+ * other class one mark bills everybody; here each mark is the bill, so a child who came and was not
+ * tapped would leave without paying and nothing would say so.
  */
-export function unmarkedSessions(sessions: BillableSession[], marks: BillableMark[]): BillableSession[] {
+export function unmarkedSessions(sessions: BillableSession[], marks: BillableMark[], enrollments: BillableEnrollment[] = []): BillableSession[] {
     const held = heldSessions(sessions, marks);
-    return sessions.filter((session) => session.status !== ClassSessionStatus.CANCELLED && !held.has(session.id));
+    const onRegister = new Set(marks.map((mark) => `${mark.sessionId}:${mark.childId}`));
+    return sessions.filter((session) => {
+        if (session.status === ClassSessionStatus.CANCELLED) return false;
+        if (!held.has(session.id)) return true;
+        return (
+            session.isVacation &&
+            enrollments.some(
+                (enrollment) =>
+                    enrollment.groupId === session.groupId &&
+                    enrollment.status !== EnrollmentStatus.TRIAL &&
+                    covers(enrollment, session.date, false) &&
+                    !onRegister.has(`${session.id}:${enrollment.childId}`),
+            )
+        );
+    });
 }
 
 /**

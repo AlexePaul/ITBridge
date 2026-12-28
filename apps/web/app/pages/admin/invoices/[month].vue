@@ -1,10 +1,5 @@
 <template>
-  <AdminPage
-    :title="`Facturi — ${formatMonth(month)}`"
-    :subtitle="`Facturile pe luna ${formatMonth(month)}, oricând au fost emise`"
-    back-to="/admin/invoices"
-    width="xl"
-  >
+  <AdminPage :title="`Facturile pe ${formatMonth(month)}`" back-to="/admin/invoices" width="xl">
     <AdminLoading v-if="loading" />
 
     <AdminError v-else-if="loadError" :message="loadError" @retry="load" />
@@ -12,7 +7,7 @@
     <AdminEmpty
       v-else-if="filteredInvoices.length === 0"
       title="Nu sunt facturi pentru această lună."
-      description="Se emit din „Emitere facturi”, pe luna aleasă acolo."
+      description="Apar aici după ce pleacă."
       icon="i-lucide-file-text"
     />
 
@@ -37,147 +32,131 @@
 
       <p v-if="actionError" class="mb-4 text-sm text-error" role="alert">{{ actionError }}</p>
 
-      <div class="overflow-x-auto">
-        <table class="w-full border-collapse">
-          <thead>
-            <tr class="border-b border-primary">
-              <th class="text-left py-3 px-4 font-semibold">ID</th>
-              <th class="text-left py-3 px-4 font-semibold">Nume</th>
-              <th class="text-left py-3 px-4 font-semibold">Suma</th>
-              <th class="text-left py-3 px-4 font-semibold">Data Emiterii</th>
-              <th class="text-left py-3 px-4 font-semibold">Stare</th>
-              <th class="text-left py-3 px-4 font-semibold">SmartBill</th>
-              <th class="text-center py-3 px-4 font-semibold">Acțiuni</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="invoice in filteredInvoices"
-              :key="invoice.id"
-              class="border-b border-muted hover:border-primary"
-            >
-              <td class="py-3 px-4">{{ invoice.id }}</td>
-              <td class="py-3 px-4">
-                {{ invoice.parent?.firstName }} {{ invoice.parent?.lastName }}
-              </td>
-              <td class="py-3 px-4">{{ formatLei(invoice.amount) }}</td>
-              <td class="py-3 px-4">{{ formatDate(invoice.dateIssued) }}</td>
-              <td class="py-3 px-4">
-                <UBadge :color="getStatusColor(invoice.status)" variant="outline">
+      <!-- One card per family: a seven-column table hid its buttons off the side of a phone. -->
+      <ul class="space-y-2">
+        <li
+          v-for="invoice in filteredInvoices"
+          :key="invoice.id"
+          class="rounded-lg border border-muted p-4"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+            <div class="min-w-0">
+              <p class="flex flex-wrap items-center gap-2 font-medium">
+                {{ familyName(invoice) }}
+                <UBadge :color="getStatusColor(invoice.status)" variant="subtle" size="sm">
                   {{ formatStatus(invoice.status) }}
                 </UBadge>
-              </td>
-              <td class="py-3 px-4 align-top">
-                <span v-if="!invoice.fiscalStatus" class="text-muted">—</span>
-                <div v-else class="flex flex-col gap-1">
-                  <UBadge
-                    :color="FISCAL_STATUS_COLORS[invoice.fiscalStatus]"
-                    variant="subtle"
-                    class="self-start"
-                  >
-                    {{ FISCAL_STATUS_LABELS[invoice.fiscalStatus] }}
-                    <template v-if="invoice.fiscalNumber">
-                      &nbsp;{{ invoice.fiscalSeries }} {{ invoice.fiscalNumber }}
-                    </template>
-                  </UBadge>
-                  <a
-                    v-if="invoice.fiscalDocumentUrl"
-                    :href="invoice.fiscalDocumentUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="text-xs underline"
-                    :aria-label="`Deschide în SmartBill documentul familiei ${familyName(invoice)}`"
-                  >
-                    Deschide în SmartBill
-                  </a>
-                  <p v-if="invoice.fiscalLastError" class="text-xs text-muted max-w-xs">
-                    {{ invoice.fiscalLastError }}
-                  </p>
+              </p>
+              <p class="mt-0.5 text-sm text-muted tabular-nums">
+                nr. {{ invoice.id }} · emisă {{ formatDate(invoice.dateIssued) }}
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <p class="mr-2 text-lg font-bold tabular-nums">{{ formatLei(invoice.amount) }}</p>
+              <!-- A free month is a 0-lei row with nothing to print (E15/S6): no button that can
+                   only lead to "there is no invoice". -->
+              <UButton
+                v-if="invoice.status !== 'waived'"
+                variant="soft"
+                icon="i-lucide-file-text"
+                class="min-h-11"
+                :aria-label="`Vezi PDF-ul facturii familiei ${familyName(invoice)}`"
+                @click="() => visualisePDF(invoice.id)"
+              >
+                PDF
+              </UButton>
+              <!--
+                The way out of a month issued by mistake, which two refusals already pointed to and
+                no screen offered (QA of 26 September 2026). Not for a fiscal document: that is
+                corrected in SmartBill, by a reversal.
+              -->
+              <UButton
+                v-if="!hasFiscalDocument(invoice)"
+                variant="ghost"
+                color="error"
+                icon="i-lucide-trash"
+                class="min-h-11 min-w-11 justify-center"
+                :aria-label="`Șterge factura familiei ${familyName(invoice)}`"
+                @click="askDelete(invoice)"
+              />
+            </div>
+          </div>
+          <div v-if="invoice.fiscalStatus" class="mt-3 flex flex-col gap-1">
+            <UBadge
+              :color="FISCAL_STATUS_COLORS[invoice.fiscalStatus]"
+              variant="subtle"
+              class="self-start"
+            >
+              {{ FISCAL_STATUS_LABELS[invoice.fiscalStatus] }}
+              <template v-if="invoice.fiscalNumber">
+                &nbsp;{{ invoice.fiscalSeries }} {{ invoice.fiscalNumber }}
+              </template>
+            </UBadge>
+            <a
+              v-if="invoice.fiscalDocumentUrl"
+              :href="invoice.fiscalDocumentUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-xs underline"
+              :aria-label="`Deschide în SmartBill documentul familiei ${familyName(invoice)}`"
+            >
+              Deschide în SmartBill
+            </a>
+            <p v-if="invoice.fiscalLastError" class="text-xs text-muted max-w-xs">
+              {{ invoice.fiscalLastError }}
+            </p>
 
-                  <!-- Refused: fixed somewhere else, then sent again from here. -->
-                  <UButton
-                    v-if="invoice.fiscalStatus === 'failed'"
-                    size="sm"
-                    variant="outline"
-                    class="self-start min-h-11"
-                    :loading="busy === invoice.id"
-                    :aria-label="`Retrimite în SmartBill factura familiei ${familyName(invoice)}`"
-                    @click="retry(invoice)"
-                  >
-                    Retrimite
-                  </UButton>
+            <!-- Refused: fixed somewhere else, then sent again from here. -->
+            <UButton
+              v-if="invoice.fiscalStatus === 'failed'"
+              size="sm"
+              variant="outline"
+              class="self-start min-h-11"
+              :loading="busy === invoice.id"
+              :aria-label="`Retrimite în SmartBill factura familiei ${familyName(invoice)}`"
+              @click="retry(invoice)"
+            >
+              Retrimite
+            </UButton>
 
-                  <!--
+            <!--
                     Under review: the answer was lost and the series moved. The platform does not
                     adopt a fiscal number it never saw come back — somebody reads it in SmartBill.
                   -->
-                  <div v-if="invoice.fiscalStatus === 'review'" class="flex flex-col gap-1">
-                    <UInput
-                      v-model="confirmNumbers[invoice.id]"
-                      size="sm"
-                      inputmode="numeric"
-                      :placeholder="suggestedNumber(invoice)"
-                      :aria-label="`Numărul fiscal din SmartBill pentru factura familiei ${familyName(invoice)}`"
-                    />
-                    <div class="flex gap-2 flex-wrap">
-                      <UButton
-                        size="sm"
-                        class="min-h-11"
-                        :loading="busy === invoice.id"
-                        :disabled="!confirmNumberFor(invoice)"
-                        :aria-label="`Confirmă numărul fiscal al facturii familiei ${familyName(invoice)}`"
-                        @click="confirm(invoice)"
-                      >
-                        E emisă cu numărul ăsta
-                      </UButton>
-                      <UButton
-                        size="sm"
-                        variant="outline"
-                        class="min-h-11"
-                        :loading="busy === invoice.id"
-                        :aria-label="`Nu există în SmartBill, retrimite factura familiei ${familyName(invoice)}`"
-                        @click="retry(invoice)"
-                      >
-                        Nu există, retrimite
-                      </UButton>
-                    </div>
-                  </div>
-                </div>
-              </td>
-              <td class="py-3 px-4 text-center">
-                <div class="flex flex-wrap justify-center gap-2">
-                  <!-- A free month is a 0-lei row with nothing to print (E15/S6): no button that
-                       can only lead to "there is no invoice". -->
-                  <UButton
-                    v-if="invoice.status !== 'waived'"
-                    size="sm"
-                    variant="outline"
-                    @click="() => visualisePDF(invoice.id)"
-                  >
-                    Vizualizează PDF
-                  </UButton>
-                  <span v-else class="text-sm text-muted">Fără factură</span>
-                  <!--
-                    The way out of a month issued by mistake, which two refusals already pointed to
-                    and no screen offered (QA of 26 September 2026). Not for a fiscal document: that
-                    is corrected in SmartBill, by a reversal.
-                  -->
-                  <UButton
-                    v-if="!hasFiscalDocument(invoice)"
-                    size="sm"
-                    variant="ghost"
-                    color="error"
-                    :aria-label="`Șterge factura familiei ${familyName(invoice)}`"
-                    @click="askDelete(invoice)"
-                  >
-                    Șterge
-                  </UButton>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+            <div v-if="invoice.fiscalStatus === 'review'" class="flex flex-col gap-1">
+              <UInput
+                v-model="confirmNumbers[invoice.id]"
+                size="sm"
+                inputmode="numeric"
+                :placeholder="suggestedNumber(invoice)"
+                :aria-label="`Numărul fiscal din SmartBill pentru factura familiei ${familyName(invoice)}`"
+              />
+              <div class="flex gap-2 flex-wrap">
+                <UButton
+                  size="sm"
+                  class="min-h-11"
+                  :loading="busy === invoice.id"
+                  :disabled="!confirmNumberFor(invoice)"
+                  :aria-label="`Confirmă numărul fiscal al facturii familiei ${familyName(invoice)}`"
+                  @click="confirm(invoice)"
+                >
+                  E emisă cu numărul ăsta
+                </UButton>
+                <UButton
+                  size="sm"
+                  variant="outline"
+                  class="min-h-11"
+                  :loading="busy === invoice.id"
+                  :aria-label="`Nu există în SmartBill, retrimite factura familiei ${familyName(invoice)}`"
+                  @click="retry(invoice)"
+                >
+                  Nu există, retrimite
+                </UButton>
+              </div>
+            </div>
+          </div>
+        </li>
+      </ul>
     </div>
 
     <AdminConfirmModal
@@ -191,8 +170,8 @@
       <template #body>
         <p v-if="deleteTarget">
           Factura familiei {{ familyName(deleteTarget) }} pe {{ formatMonth(month) }} dispare, iar
-          luna se poate emite din nou pentru familie, din Emitere facturi. O factură cu plăți pe ea
-          nu se șterge.
+          luna se poate emite din nou pentru familie, din Facturi. O factură cu plăți pe ea nu se
+          șterge.
         </p>
       </template>
     </AdminConfirmModal>
@@ -247,7 +226,7 @@ const formatDate = (date: string) => {
 const formatStatus = (status: string) => {
   const statusMap: Record<string, string> = {
     paid: "Plătit",
-    pending: "În așteptare",
+    pending: "Neplătită",
     overdue: "Depășit",
     waived: "Fără plată",
   };

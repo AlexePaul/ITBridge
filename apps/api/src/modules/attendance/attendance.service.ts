@@ -204,6 +204,9 @@ export class AttendanceService {
                 // nothing rather than a button that dials nowhere. A `/proba` family's number is
                 // filled in below, from the booking.
                 parentPhone: child.parent?.phone ?? null,
+                secondParentPhone: child.parent?.secondPhone ?? null,
+                parentRelation: child.parent?.relation ?? null,
+                secondParentRelation: child.parent?.secondRelation ?? null,
                 type,
                 // In the group on a trial that day, E11/S4 — sitting there, and deciding.
                 trial: trialChildIds.has(child.id),

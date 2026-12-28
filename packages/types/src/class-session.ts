@@ -69,6 +69,8 @@ export interface NonTeachingPeriod {
     /** Inclusive. */
     endDate: ISODate;
     location?: Location | null;
+    /** The groups still meet, optionally: only the children who came are billed. */
+    classesOptional: boolean;
     createdAt: ISODateTime;
 }
 

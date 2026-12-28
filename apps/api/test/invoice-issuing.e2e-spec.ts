@@ -4,7 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { createClassSession, createRoom, createTestApp, groupBody, ownProfileId, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
 import { schoolToday } from 'src/modules/enrollment/enrollment.service';
-import { setIssuingClock } from 'src/modules/invoice/issuing-clock';
+import { setFirstPlatformMonth, setIssuingClock } from 'src/modules/invoice/issuing-clock';
 
 /**
  * Issuing a month from the registers — E15/S9, against a real database.
@@ -631,7 +631,7 @@ describe('Issuing invoices from the registers (e2e)', () => {
             const [message] = await told();
             expect(message).toMatchObject({ to: 'ana@example.com', dedupeKey: `invoice-issued:${invoiceId}` });
             expect(message.bodyText).toContain('87,50 lei');
-            expect(message.bodyText).toContain('15 noiembrie');
+            expect(message.bodyText).toContain('8 noiembrie');
             expect(message.bodyText).toContain('RO49 AAAA 1B31 0075 9384 0000');
             expect(message.bodyText).toContain(`factura nr. ${invoiceId}`);
         });
@@ -703,6 +703,38 @@ describe('Issuing invoices from the registers (e2e)', () => {
                 .set('Authorization', admin.auth)
                 .send({ monthIssued: '2026-10', dateIssued: '2026-11-01', families: [{ parentId, children: [{ childId, sessions: 4 }] }] })
                 .expect(400);
+        });
+
+        it('issues a test invoice on the month before the platform, once, and lets it be deleted', async () => {
+            const parentId = await ownProfileId(app, parent);
+            const post = (body: object) => request(app.getHttpServer()).post('/invoices/test').set('Authorization', admin.auth).send(body);
+            const made = await post({ parentId, amount: 120.5 }).expect(201);
+            expect(made.body).toMatchObject({ monthIssued: '2026-12', amount: 120.5, status: 'pending' });
+            expect((await post({ parentId, amount: 90 }).expect(409)).body.code).toBe('TEST_INVOICE_EXISTS');
+            await request(app.getHttpServer()).post('/invoices/test').set('Authorization', parent.auth).send({ parentId, amount: 90 }).expect(403);
+
+            await request(app.getHttpServer())
+                .delete(`/invoices/${made.body.id as number}`)
+                .set('Authorization', admin.auth)
+                .expect((res) => expect([200, 204]).toContain(res.status));
+            await post({ parentId, amount: 90 }).expect(201);
+        });
+
+        // December 2026 and everything before it was issued by hand in SmartBill.
+        it('refuses a month from before the platform billed', async () => {
+            await makeChild();
+            setFirstPlatformMonth('2027-01');
+            try {
+                const refused = await issue('2026-12').expect(409);
+                expect(refused.body.code).toBe('MONTH_BEFORE_PLATFORM');
+                const worksheet = await request(app.getHttpServer())
+                    .get('/invoices/worksheet?monthIssued=2026-12')
+                    .set('Authorization', admin.auth)
+                    .expect(200);
+                expect(worksheet.body).toMatchObject({ issuable: false, issuedElsewhere: true });
+            } finally {
+                setFirstPlatformMonth('2020-01');
+            }
         });
 
         // E15 S9. The QA of 26 September 2026 issued October on the 26th of September: every family

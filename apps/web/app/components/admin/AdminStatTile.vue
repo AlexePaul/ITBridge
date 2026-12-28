@@ -1,6 +1,6 @@
 <template>
   <component :is="element" v-bind="elementProps" :class="classes">
-    <p class="text-2xl font-semibold tabular-nums">{{ value }}</p>
+    <p class="text-lg sm:text-2xl font-semibold tabular-nums">{{ value }}</p>
     <p class="text-sm text-muted mt-0.5">{{ label }}</p>
     <p v-if="note" class="text-xs text-muted mt-1 tabular-nums">{{ note }}</p>
   </component>
@@ -75,7 +75,7 @@ const elementProps = computed(() => {
 });
 
 const classes = computed(() => [
-  "border rounded-lg p-4",
+  "border rounded-lg p-3 sm:p-4",
   // Only what can be pressed reacts to the pointer. A hover on a tile that does nothing reads as
   // an invitation, and the reader who accepts it learns nothing happens.
   isLink.value || isButton.value ? "transition-colors hover:bg-muted text-left w-full block" : "",

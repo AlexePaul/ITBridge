@@ -1,5 +1,5 @@
 <template>
-  <UCard class="border">
+  <UCard>
     <div
       :class="
         layout === 'grid'

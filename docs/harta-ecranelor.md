@@ -121,15 +121,7 @@ Pagina: `apps/web/app/pages/admin/approvals/index.vue`
 | `POST /users/:id/reactivate` | `UserController.reactivateAccount` în `apps/api/src/modules/user/user.controller.ts` | `AccountSuspensionService.reactivate` în `apps/api/src/modules/user/account-suspension.service.ts` |
 | `POST /users/:id/reject` | `UserController.rejectAccount` în `apps/api/src/modules/user/user.controller.ts` | `AccountApprovalService.reject` în `apps/api/src/modules/user/account-approval.service.ts` |
 
-### `/admin/attendance` — Prezența
-
-Pagina: `apps/web/app/pages/admin/attendance/index.vue`
-
-| Cerere | Răspunde | Serviciile |
-| --- | --- | --- |
-| `GET /class-sessions/unmarked` | `ClassSessionController.getUnmarkedSessions` în `apps/api/src/modules/class-session/class-session.controller.ts` | `ClassSessionService.findUnmarkedSessions` în `apps/api/src/modules/class-session/class-session.service.ts` |
-
-### `/admin/attendance/azi` — Prezența de azi
+### `/admin/attendance/azi` — Prezența
 
 Pagina: `apps/web/app/pages/admin/attendance/azi.vue`
 
@@ -138,6 +130,7 @@ Pagina: `apps/web/app/pages/admin/attendance/azi.vue`
 | `GET /attendance/session/:classSessionId/register` | `AttendanceController.sessionRegister` în `apps/api/src/modules/attendance/attendance.controller.ts` | `AttendanceService.sessionRegister` în `apps/api/src/modules/attendance/attendance.service.ts` |
 | `GET /class-sessions` | `ClassSessionController.getSessions` în `apps/api/src/modules/class-session/class-session.controller.ts` | `ClassSessionService.findSessions` în `apps/api/src/modules/class-session/class-session.service.ts` |
 | `PUT /attendance/session/:classSessionId/child/:childId` | `AttendanceController.upsertMark` în `apps/api/src/modules/attendance/attendance.controller.ts` | `AttendanceService.upsertMark` în `apps/api/src/modules/attendance/attendance.service.ts` |
+| `PUT /class-sessions/:id/cancel` | `ClassSessionController.cancelSession` în `apps/api/src/modules/class-session/class-session.controller.ts` | `ClassSessionService.cancelSession` în `apps/api/src/modules/class-session/class-session.service.ts` |
 | `PUT /class-sessions/:id/vacation` | `ClassSessionController.setVacation` în `apps/api/src/modules/class-session/class-session.controller.ts` | `ClassSessionService.setVacation` în `apps/api/src/modules/class-session/class-session.service.ts` |
 
 ### `/admin/attendance/children` — Gestionarea Prezenței Copiilor
@@ -157,14 +150,13 @@ Pagina: `apps/web/app/pages/admin/attendance/children/[childId].vue`
 | `GET /attendance/child/:childId` | `AttendanceController.getAttendanceByChild` în `apps/api/src/modules/attendance/attendance.controller.ts` | `AttendanceService.getAttendanceByChild` în `apps/api/src/modules/attendance/attendance.service.ts` |
 | `GET /children` | `ChildController.findChildren` în `apps/api/src/modules/child/child.controller.ts` | `ChildService.findChildren` în `apps/api/src/modules/child/child.service.ts` |
 
-### `/admin/attendance/group` — Prezența unei grupe
+### `/admin/attendance/group` — Catalog cu un copil în plus
 
 Pagina: `apps/web/app/pages/admin/attendance/group/index.vue`
 
 | Cerere | Răspunde | Serviciile |
 | --- | --- | --- |
 | `GET /groups` | `GroupController.getGroups` în `apps/api/src/modules/group/group.controller.ts` | `GroupService.getGroups` în `apps/api/src/modules/group/group.service.ts` |
-| `GET /reports/occupancy` | `ReportsController.occupancyReport` în `apps/api/src/modules/dashboard/reports.controller.ts` | `OccupancyReportService.build` în `apps/api/src/modules/dashboard/occupancy-report.service.ts` |
 
 ### `/admin/attendance/group/:groupId` — Înregistrarea Prezenței pe Grup
 
@@ -180,7 +172,7 @@ Pagina: `apps/web/app/pages/admin/attendance/group/[groupId].vue`
 | `POST /attendance/session/:classSessionId` | `AttendanceController.createAttendance` în `apps/api/src/modules/attendance/attendance.controller.ts` | `AttendanceService.createAttendance` în `apps/api/src/modules/attendance/attendance.service.ts` |
 | `POST /class-sessions/generate` | `ClassSessionController.generateSessions` în `apps/api/src/modules/class-session/class-session.controller.ts` | `ClassSessionService.generateSessions` în `apps/api/src/modules/class-session/class-session.service.ts` |
 
-### `/admin/calendar` — Calendar școlar
+### `/admin/calendar` — Vacanțe
 
 Pagina: `apps/web/app/pages/admin/calendar/index.vue`
 
@@ -208,7 +200,7 @@ Pagina: `apps/web/app/pages/admin/children/[childId]/confirmation.vue`
 | --- | --- | --- |
 | `DELETE /children/:childId` | `ChildController.deleteChild` în `apps/api/src/modules/child/child.controller.ts` | `ChildService.deleteChild` în `apps/api/src/modules/child/child.service.ts` |
 
-### `/admin/children/:childId/edit` — Editare copil
+### `/admin/children/:childId/edit` — Copil
 
 Pagina: `apps/web/app/pages/admin/children/[childId]/edit.vue`
 
@@ -218,9 +210,11 @@ Pagina: `apps/web/app/pages/admin/children/[childId]/edit.vue`
 | `GET /enrollments/child/:childId` | `EnrollmentController.historyFor` în `apps/api/src/modules/enrollment/enrollment.controller.ts` | `EnrollmentService.historyFor` în `apps/api/src/modules/enrollment/enrollment.service.ts` |
 | `GET /groups` | `GroupController.getGroups` în `apps/api/src/modules/group/group.controller.ts` | `GroupService.getGroups` în `apps/api/src/modules/group/group.service.ts` |
 | `GET /profiles` | `ProfileController.findProfiles` în `apps/api/src/modules/profile/profile.controller.ts` | `ProfileService.findProfiles` în `apps/api/src/modules/profile/profile.service.ts` |
+| `POST /enrollments` | `EnrollmentController.enrol` în `apps/api/src/modules/enrollment/enrollment.controller.ts` | `EnrollmentService.enrol` în `apps/api/src/modules/enrollment/enrollment.service.ts` |
 | `POST /enrollments/transfer` | `EnrollmentController.transfer` în `apps/api/src/modules/enrollment/enrollment.controller.ts` | `EnrollmentService.transfer` în `apps/api/src/modules/enrollment/enrollment.service.ts` |
 | `PUT /children/:childId` | `ChildController.updateChild` în `apps/api/src/modules/child/child.controller.ts` | `ChildService.updateChild` în `apps/api/src/modules/child/child.service.ts` |
 | `PUT /children/:childId/family` | `ChildController.moveToFamily` în `apps/api/src/modules/child/child.controller.ts` | `ChildService.moveToFamily` în `apps/api/src/modules/child/child.service.ts` |
+| `PUT /enrollments/:id/close` | `EnrollmentController.close` în `apps/api/src/modules/enrollment/enrollment.controller.ts` | `EnrollmentService.close` în `apps/api/src/modules/enrollment/enrollment.service.ts` |
 | `PUT /enrollments/:id/contract` | `EnrollmentController.recordContract` în `apps/api/src/modules/enrollment/enrollment.controller.ts` | `EnrollmentService.recordContract` în `apps/api/src/modules/enrollment/enrollment.service.ts` |
 
 ### `/admin/contracte` — Contracte nesemnate
@@ -232,15 +226,20 @@ Pagina: `apps/web/app/pages/admin/contracte/index.vue`
 | `GET /enrollments/without-contract` | `EnrollmentController.withoutContract` în `apps/api/src/modules/enrollment/enrollment.controller.ts` | `EnrollmentService.withoutContract` în `apps/api/src/modules/enrollment/enrollment.service.ts` |
 | `PUT /enrollments/:id/contract` | `EnrollmentController.recordContract` în `apps/api/src/modules/enrollment/enrollment.controller.ts` | `EnrollmentService.recordContract` în `apps/api/src/modules/enrollment/enrollment.service.ts` |
 
-### `/admin/dashboard` — Cum stăm
+### `/admin/dashboard` — Azi
 
 Pagina: `apps/web/app/pages/admin/dashboard.vue`
 
 | Cerere | Răspunde | Serviciile |
 | --- | --- | --- |
+| `GET /class-sessions/unmarked` | `ClassSessionController.getUnmarkedSessions` în `apps/api/src/modules/class-session/class-session.controller.ts` | `ClassSessionService.findUnmarkedSessions` în `apps/api/src/modules/class-session/class-session.service.ts` |
+| `GET /invoices/automation` | `InvoiceController.automationStatus` în `apps/api/src/modules/invoice/invoice.controller.ts` | `AutoInvoicingService.status` în `apps/api/src/modules/invoice/auto-invoicing.service.ts` |
 | `GET /overview` | `OverviewController.overview` în `apps/api/src/modules/dashboard/overview.controller.ts` | `OverviewService.build` în `apps/api/src/modules/dashboard/overview.service.ts` |
+| `GET /push/key` | `PushController.key` în `apps/api/src/modules/push/push.controller.ts` | `PushService.publicKey` în `apps/api/src/modules/push/push.service.ts` |
+| `POST /push/subscribe` | `PushController.subscribe` în `apps/api/src/modules/push/push.controller.ts` | `PushService.subscribe` în `apps/api/src/modules/push/push.service.ts` |
+| `POST /push/unsubscribe` | `PushController.unsubscribe` în `apps/api/src/modules/push/push.controller.ts` | `PushService.unsubscribe` în `apps/api/src/modules/push/push.service.ts` |
 
-### `/admin/emailuri` — Șabloane de email
+### `/admin/emailuri` — Textele emailurilor
 
 Pagina: `apps/web/app/pages/admin/emailuri/index.vue`
 
@@ -272,18 +271,17 @@ Pagina: `apps/web/app/pages/admin/formare/index.vue`
 | `GET /enrollments/trials/unresolved` | `EnrollmentController.unresolvedTrials` în `apps/api/src/modules/enrollment/enrollment.controller.ts` | `EnrollmentService.unresolvedTrials` în `apps/api/src/modules/enrollment/enrollment.service.ts` |
 | `PUT /enrollments/:id/resolve-trial` | `EnrollmentController.resolveTrial` în `apps/api/src/modules/enrollment/enrollment.controller.ts` | `EnrollmentService.resolveTrial` în `apps/api/src/modules/enrollment/enrollment.service.ts` |
 
-### `/admin/groups` — Gestionarea Grupelor
+### `/admin/groups` — Grupe
 
 Pagina: `apps/web/app/pages/admin/groups/index.vue`
 
 | Cerere | Răspunde | Serviciile |
 | --- | --- | --- |
-| `GET /children` | `ChildController.findChildren` în `apps/api/src/modules/child/child.controller.ts` | `ChildService.findChildren` în `apps/api/src/modules/child/child.service.ts` |
 | `GET /groups` | `GroupController.getGroups` în `apps/api/src/modules/group/group.controller.ts` | `GroupService.getGroups` în `apps/api/src/modules/group/group.service.ts` |
 | `GET /reports/occupancy` | `ReportsController.occupancyReport` în `apps/api/src/modules/dashboard/reports.controller.ts` | `OccupancyReportService.build` în `apps/api/src/modules/dashboard/occupancy-report.service.ts` |
 | `POST /class-sessions/generate` | `ClassSessionController.generateSessions` în `apps/api/src/modules/class-session/class-session.controller.ts` | `ClassSessionService.generateSessions` în `apps/api/src/modules/class-session/class-session.service.ts` |
 
-### `/admin/groups/:groupId/children` — Gestionează Copii
+### `/admin/groups/:groupId/children` — Grupa
 
 Pagina: `apps/web/app/pages/admin/groups/[groupId]/children.vue`
 
@@ -299,7 +297,7 @@ Pagina: `apps/web/app/pages/admin/groups/[groupId]/children.vue`
 | `POST /children/:childId/groups/:groupId` | `ChildController.assignChildToGroup` în `apps/api/src/modules/child/child.controller.ts` | `ChildService.assignChildToGroup` în `apps/api/src/modules/child/child.service.ts` |
 | `POST /enrollments/waitlist` | `EnrollmentController.addToWaitlist` în `apps/api/src/modules/enrollment/enrollment.controller.ts` | `EnrollmentService.addToWaitlist` în `apps/api/src/modules/enrollment/enrollment.service.ts` |
 
-### `/admin/groups/:groupId/edit` — Editează Grup
+### `/admin/groups/:groupId/edit` — Editează grupa
 
 Pagina: `apps/web/app/pages/admin/groups/[groupId]/edit.vue`
 
@@ -310,14 +308,16 @@ Pagina: `apps/web/app/pages/admin/groups/[groupId]/edit.vue`
 | `GET /rooms` | `RoomController.getRooms` în `apps/api/src/modules/room/room.controller.ts` | `RoomService.findRooms` în `apps/api/src/modules/room/room.service.ts` |
 | `PUT /groups/:id` | `GroupController.updateGroup` în `apps/api/src/modules/group/group.controller.ts` | `GroupService.updateGroup` în `apps/api/src/modules/group/group.service.ts` |
 
-### `/admin/groups/new` — Adaugă Grup Nou
+### `/admin/groups/new` — Grupă nouă
 
 Pagina: `apps/web/app/pages/admin/groups/new.vue`
 
 | Cerere | Răspunde | Serviciile |
 | --- | --- | --- |
+| `GET /groups` | `GroupController.getGroups` în `apps/api/src/modules/group/group.controller.ts` | `GroupService.getGroups` în `apps/api/src/modules/group/group.service.ts` |
 | `GET /locations` | `LocationController.getLocations` în `apps/api/src/modules/location/location.controller.ts` | `LocationService.findLocations` în `apps/api/src/modules/location/location.service.ts` |
 | `GET /rooms` | `RoomController.getRooms` în `apps/api/src/modules/room/room.controller.ts` | `RoomService.findRooms` în `apps/api/src/modules/room/room.service.ts` |
+| `POST /class-sessions/generate` | `ClassSessionController.generateSessions` în `apps/api/src/modules/class-session/class-session.controller.ts` | `ClassSessionService.generateSessions` în `apps/api/src/modules/class-session/class-session.service.ts` |
 | `POST /groups` | `GroupController.createGroup` în `apps/api/src/modules/group/group.controller.ts` | `GroupService.createGroup` în `apps/api/src/modules/group/group.service.ts` |
 
 ### `/admin/invoices` — Facturi
@@ -326,8 +326,10 @@ Pagina: `apps/web/app/pages/admin/invoices/index.vue`
 
 | Cerere | Răspunde | Serviciile |
 | --- | --- | --- |
+| `GET /invoices/automation` | `InvoiceController.automationStatus` în `apps/api/src/modules/invoice/invoice.controller.ts` | `AutoInvoicingService.status` în `apps/api/src/modules/invoice/auto-invoicing.service.ts` |
 | `GET /invoices/months` | `InvoiceController.issuedMonths` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.issuedMonths` în `apps/api/src/modules/invoice/invoice.service.ts` |
 | `GET /reports/finance` | `ReportsController.financeReport` în `apps/api/src/modules/dashboard/reports.controller.ts` | `FinanceReportService.build` în `apps/api/src/modules/dashboard/finance-report.service.ts` |
+| `PUT /invoices/automation` | `InvoiceController.setAutomation` în `apps/api/src/modules/invoice/invoice.controller.ts` | `AutoInvoicingService.setEnabled` în `apps/api/src/modules/invoice/auto-invoicing.service.ts` |
 
 ### `/admin/invoices/:invoiceId/pdf` — Factura PDF
 
@@ -373,7 +375,7 @@ Pagina: `apps/web/app/pages/admin/leads/index.vue`
 | `POST /leads/:id/contacted` | `LeadController.markContacted` în `apps/api/src/modules/lead/lead.controller.ts` | `LeadService.markContacted` în `apps/api/src/modules/lead/lead.service.ts` |
 | `POST /leads/:id/lost` | `LeadController.markLost` în `apps/api/src/modules/lead/lead.controller.ts` | `LeadService.markLost` în `apps/api/src/modules/lead/lead.service.ts` |
 
-### `/admin/livrari` — Livrări
+### `/admin/livrari` — Emailuri trimise
 
 Pagina: `apps/web/app/pages/admin/livrari/index.vue`
 
@@ -450,7 +452,7 @@ Pagina: `apps/web/app/pages/admin/payments/new.vue`
 | `GET /invoices/arrears` | `InvoiceController.arrears` în `apps/api/src/modules/invoice/invoice.controller.ts` | `ArrearsService.list` în `apps/api/src/modules/invoice/arrears.service.ts` |
 | `POST /payments` | `PaymentController.createPayment` în `apps/api/src/modules/payment/payment.controller.ts` | `PaymentService.createPayment` în `apps/api/src/modules/payment/payment.service.ts` |
 
-### `/admin/profiles` — Profiluri de Utilizatori
+### `/admin/profiles` — Părinți
 
 Pagina: `apps/web/app/pages/admin/profiles/index.vue`
 
@@ -458,7 +460,7 @@ Pagina: `apps/web/app/pages/admin/profiles/index.vue`
 | --- | --- | --- |
 | `GET /profiles` | `ProfileController.findProfiles` în `apps/api/src/modules/profile/profile.controller.ts` | `ProfileService.findProfiles` în `apps/api/src/modules/profile/profile.service.ts` |
 
-### `/admin/profiles/:profileId` — Profil
+### `/admin/profiles/:profileId` — Familie
 
 Pagina: `apps/web/app/pages/admin/profiles/[profileId]/index.vue`
 
@@ -469,28 +471,34 @@ Pagina: `apps/web/app/pages/admin/profiles/[profileId]/index.vue`
 | `DELETE /privacy/erasure/:profileId/request` | `PrivacyController.withdrawErasureForFamily` în `apps/api/src/modules/privacy/privacy.controller.ts` | `ErasureService.withdrawRequest` în `apps/api/src/modules/privacy/erasure.service.ts` |
 | `DELETE /privacy/retention/:profileId` | `PrivacyController.reinstate` în `apps/api/src/modules/privacy/privacy.controller.ts` | `RetentionService.reinstate` în `apps/api/src/modules/privacy/retention.service.ts` |
 | `GET /discounts/referral/:parentId` | `DiscountController.readReferral` în `apps/api/src/modules/discount/discount.controller.ts` | `DiscountService.referralReward` în `apps/api/src/modules/discount/discount.service.ts` |
+| `GET /invoices/arrears` | `InvoiceController.arrears` în `apps/api/src/modules/invoice/invoice.controller.ts` | `ArrearsService.list` în `apps/api/src/modules/invoice/arrears.service.ts` |
+| `GET /invoices/automation` | `InvoiceController.automationStatus` în `apps/api/src/modules/invoice/invoice.controller.ts` | `AutoInvoicingService.status` în `apps/api/src/modules/invoice/auto-invoicing.service.ts` |
 | `GET /privacy/consents/profile/:profileId` | `ConsentController.familyConsents` în `apps/api/src/modules/privacy/consent.controller.ts` | `PublicationConsentService.forProfile` în `apps/api/src/modules/privacy/publication-consent.service.ts` |
 | `GET /privacy/export/:profileId` | `PrivacyController.exportFor` în `apps/api/src/modules/privacy/privacy.controller.ts` | `ExportService.forProfile` în `apps/api/src/modules/privacy/export.service.ts` |
 | `GET /privacy/retention/:profileId` | `PrivacyController.familyRetention` în `apps/api/src/modules/privacy/privacy.controller.ts` | `RetentionService.forFamily` în `apps/api/src/modules/privacy/retention.service.ts` |
 | `GET /profiles` | `ProfileController.findProfiles` în `apps/api/src/modules/profile/profile.controller.ts` | `ProfileService.findProfiles` în `apps/api/src/modules/profile/profile.service.ts` |
 | `POST /discounts/referral` | `DiscountController.grantReferral` în `apps/api/src/modules/discount/discount.controller.ts` | `DiscountService.grantReferralMonth` în `apps/api/src/modules/discount/discount.service.ts` |
+| `POST /invoices/test` | `InvoiceController.issueTest` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.issueTest` în `apps/api/src/modules/invoice/invoice.service.ts` |
+| `POST /payments` | `PaymentController.createPayment` în `apps/api/src/modules/payment/payment.controller.ts` | `PaymentService.createPayment` în `apps/api/src/modules/payment/payment.service.ts` |
 | `POST /privacy/erasure/:profileId/request` | `PrivacyController.recordErasureRequest` în `apps/api/src/modules/privacy/privacy.controller.ts` | `ErasureService.request` în `apps/api/src/modules/privacy/erasure.service.ts` |
 | `POST /privacy/retention/:profileId` | `PrivacyController.withdraw` în `apps/api/src/modules/privacy/privacy.controller.ts` | `RetentionService.withdraw` în `apps/api/src/modules/privacy/retention.service.ts` |
-| `POST /profiles/:profileId/account-claim` | `ProfileController.sendAccountClaim` în `apps/api/src/modules/profile/profile.controller.ts` | `AccountClaimService.sendForProfile` în `apps/api/src/modules/auth/account-claim.service.ts` |
 | `POST /users/:id/approve` | `UserController.approveAccount` în `apps/api/src/modules/user/user.controller.ts` | `AccountApprovalService.approve` în `apps/api/src/modules/user/account-approval.service.ts` |
 | `POST /users/:id/reactivate` | `UserController.reactivateAccount` în `apps/api/src/modules/user/user.controller.ts` | `AccountSuspensionService.reactivate` în `apps/api/src/modules/user/account-suspension.service.ts` |
 | `POST /users/:id/suspend` | `UserController.suspendAccount` în `apps/api/src/modules/user/user.controller.ts` | `AccountSuspensionService.suspend` în `apps/api/src/modules/user/account-suspension.service.ts` |
 | `PUT /privacy/consents/:childId/:purpose` | `ConsentController.grant` în `apps/api/src/modules/privacy/consent.controller.ts` | `PublicationConsentService.grant` în `apps/api/src/modules/privacy/publication-consent.service.ts` |
 
-### `/admin/profiles/:profileId/children/new` — Adaugă copil
+### `/admin/profiles/:profileId/children/new` — Copil nou
 
 Pagina: `apps/web/app/pages/admin/profiles/[profileId]/children/new.vue`
 
 | Cerere | Răspunde | Serviciile |
 | --- | --- | --- |
+| `GET /groups` | `GroupController.getGroups` în `apps/api/src/modules/group/group.controller.ts` | `GroupService.getGroups` în `apps/api/src/modules/group/group.service.ts` |
+| `GET /profiles` | `ProfileController.findProfiles` în `apps/api/src/modules/profile/profile.controller.ts` | `ProfileService.findProfiles` în `apps/api/src/modules/profile/profile.service.ts` |
 | `POST /children` | `ChildController.createChild` în `apps/api/src/modules/child/child.controller.ts` | `ChildService.createChild` în `apps/api/src/modules/child/child.service.ts` |
+| `POST /enrollments` | `EnrollmentController.enrol` în `apps/api/src/modules/enrollment/enrollment.controller.ts` | `EnrollmentService.enrol` în `apps/api/src/modules/enrollment/enrollment.service.ts` |
 
-### `/admin/profiles/:profileId/confirmation` — Confirmare Ștergere Profil
+### `/admin/profiles/:profileId/confirmation` — Șterge familia
 
 Pagina: `apps/web/app/pages/admin/profiles/[profileId]/confirmation.vue`
 
@@ -498,7 +506,7 @@ Pagina: `apps/web/app/pages/admin/profiles/[profileId]/confirmation.vue`
 | --- | --- | --- |
 | `DELETE /profiles/:profileId` | `ProfileController.deleteProfile` în `apps/api/src/modules/profile/profile.controller.ts` | `ProfileService.deleteProfile` în `apps/api/src/modules/profile/profile.service.ts` |
 
-### `/admin/profiles/:profileId/edit` — Editează Profil
+### `/admin/profiles/:profileId/edit` — Editează familia
 
 Pagina: `apps/web/app/pages/admin/profiles/[profileId]/edit.vue`
 
@@ -507,16 +515,18 @@ Pagina: `apps/web/app/pages/admin/profiles/[profileId]/edit.vue`
 | `GET /profiles` | `ProfileController.findProfiles` în `apps/api/src/modules/profile/profile.controller.ts` | `ProfileService.findProfiles` în `apps/api/src/modules/profile/profile.service.ts` |
 | `PUT /profiles/:profileId` | `ProfileController.updateProfile` în `apps/api/src/modules/profile/profile.controller.ts` | `ProfileService.updateProfile` în `apps/api/src/modules/profile/profile.service.ts` |
 
-### `/admin/profiles/new` — Adaugă Profil Nou
+### `/admin/profiles/new` — Familie nouă
 
 Pagina: `apps/web/app/pages/admin/profiles/new.vue`
 
 | Cerere | Răspunde | Serviciile |
 | --- | --- | --- |
-| `GET /users/without-profile` | `UserController.getUsersWithoutProfile` în `apps/api/src/modules/user/user.controller.ts` | `UserService.getUsersWithoutProfile` în `apps/api/src/modules/user/user.service.ts` |
+| `GET /groups` | `GroupController.getGroups` în `apps/api/src/modules/group/group.controller.ts` | `GroupService.getGroups` în `apps/api/src/modules/group/group.service.ts` |
+| `POST /children` | `ChildController.createChild` în `apps/api/src/modules/child/child.controller.ts` | `ChildService.createChild` în `apps/api/src/modules/child/child.service.ts` |
+| `POST /enrollments` | `EnrollmentController.enrol` în `apps/api/src/modules/enrollment/enrollment.controller.ts` | `EnrollmentService.enrol` în `apps/api/src/modules/enrollment/enrollment.service.ts` |
 | `POST /profiles` | `ProfileController.createProfile` în `apps/api/src/modules/profile/profile.controller.ts` | `ProfileService.createProfile` în `apps/api/src/modules/profile/profile.service.ts` |
 
-### `/admin/proiecte` — Proiectele elevilor
+### `/admin/proiecte` — Proiectele copiilor
 
 Pagina: `apps/web/app/pages/admin/proiecte/index.vue`
 
@@ -553,7 +563,7 @@ Pagina: `apps/web/app/pages/admin/rapoarte/index.vue`
 | `GET /reports/occupancy` | `ReportsController.occupancyReport` în `apps/api/src/modules/dashboard/reports.controller.ts` | `OccupancyReportService.build` în `apps/api/src/modules/dashboard/occupancy-report.service.ts` |
 | `GET /reports/signals` | `ReportsController.signalsReport` în `apps/api/src/modules/dashboard/reports.controller.ts` | `EarlySignalsService.build` în `apps/api/src/modules/dashboard/early-signals.service.ts` |
 
-### `/admin/reconciliere` — Reconciliere
+### `/admin/reconciliere` — Extras bancar și SmartBill
 
 Pagina: `apps/web/app/pages/admin/reconciliere/index.vue`
 
@@ -581,7 +591,7 @@ Pagina: `apps/web/app/pages/admin/reduceri/index.vue`
 | `POST /discounts` | `DiscountController.createDiscount` în `apps/api/src/modules/discount/discount.controller.ts` | `DiscountService.createDiscount` în `apps/api/src/modules/discount/discount.service.ts` |
 | `PUT /discounts/:id` | `DiscountController.updateDiscount` în `apps/api/src/modules/discount/discount.controller.ts` | `DiscountService.updateDiscount` în `apps/api/src/modules/discount/discount.service.ts` |
 
-### `/admin/restante` — Restanțe
+### `/admin/restante` — De încasat
 
 Pagina: `apps/web/app/pages/admin/restante/index.vue`
 
@@ -589,6 +599,16 @@ Pagina: `apps/web/app/pages/admin/restante/index.vue`
 | --- | --- | --- |
 | `GET /invoices/arrears` | `InvoiceController.arrears` în `apps/api/src/modules/invoice/invoice.controller.ts` | `ArrearsService.list` în `apps/api/src/modules/invoice/arrears.service.ts` |
 | `POST /payments` | `PaymentController.createPayment` în `apps/api/src/modules/payment/payment.controller.ts` | `PaymentService.createPayment` în `apps/api/src/modules/payment/payment.service.ts` |
+
+### `/admin/setari` — Mai multe
+
+Pagina: `apps/web/app/pages/admin/setari/index.vue`
+
+| Cerere | Răspunde | Serviciile |
+| --- | --- | --- |
+| `GET /push/key` | `PushController.key` în `apps/api/src/modules/push/push.controller.ts` | `PushService.publicKey` în `apps/api/src/modules/push/push.service.ts` |
+| `POST /push/subscribe` | `PushController.subscribe` în `apps/api/src/modules/push/push.controller.ts` | `PushService.subscribe` în `apps/api/src/modules/push/push.service.ts` |
+| `POST /push/unsubscribe` | `PushController.unsubscribe` în `apps/api/src/modules/push/push.controller.ts` | `PushService.unsubscribe` în `apps/api/src/modules/push/push.service.ts` |
 
 ### `/admin/sistem` — Starea platformei
 
@@ -955,16 +975,16 @@ pe un ecran.
 - `GET /rooms/:id` — `RoomController.getRoomById`
 - `GET /users` — `UserController.getAllUsers`
 - `GET /users/:id` — `UserController.getUserById`
+- `GET /users/without-profile` — `UserController.getUsersWithoutProfile`
 - `PATCH /attendance/:attendanceId` — `AttendanceController.updateAttendance`
 - `POST /agent/heartbeat` — `AgentController.heartbeat`
 - `POST /agent/unassigned` — `AgentController.reportUnassigned`
-- `POST /enrollments` — `EnrollmentController.enrol`
 - `POST /invoices` — `InvoiceController.createInvoice`
 - `POST /invoices/preview` — `InvoiceController.previewInvoicePdf`
+- `POST /profiles/:profileId/account-claim` — `ProfileController.sendAccountClaim`
 - `POST /projects` — `ProjectController.createProject`
 - `POST /projects/files/:fileId/complete` — `ProjectController.completeUpload`
 - `POST /projects/ingest` — `ProjectController.ingest`
 - `POST /projects/uploads/register` — `ProjectController.registerLargeFile`
-- `PUT /enrollments/:id/close` — `EnrollmentController.close`
 - `PUT /invoices/:id` — `InvoiceController.update`
 - `PUT /users/:id` — `UserController.updateUser`

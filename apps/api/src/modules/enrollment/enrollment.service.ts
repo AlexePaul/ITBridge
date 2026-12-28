@@ -1,3 +1,4 @@
+import { familyContact } from 'src/modules/mail/family-contact';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull, LessThan, Not, Repository } from 'typeorm';
@@ -982,7 +983,7 @@ export class EnrollmentService {
                 // `queueOrRecord`, so a family with no address leaves a row saying so rather than
                 // being skipped in silence — E17/S5. They are the ones who most need the phone call.
                 await this.outbox.queueOrRecord(
-                    { email: entry.child.parent?.email },
+                    { email: entry.child.parent ? familyContact(entry.child.parent).email : null },
                     { subject: mail.subject, bodyText: mail.bodyText, profileId: entry.child.parent?.id },
                     manager,
                 );
@@ -1084,7 +1085,7 @@ export class EnrollmentService {
             // the row is what tells the office to phone.
             const mail = composeWaitlistOffer(entry.child.firstName, entry.group.name, respondBy);
             await this.outbox.queueOrRecord(
-                { email: entry.child.parent?.email },
+                { email: entry.child.parent ? familyContact(entry.child.parent).email : null },
                 { subject: mail.subject, bodyText: mail.bodyText, profileId: entry.child.parent?.id },
                 manager,
             );

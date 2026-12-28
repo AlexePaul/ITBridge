@@ -1,7 +1,7 @@
 <template>
   <AdminPage
     title="Absențe anunțate"
-    subtitle="Părinții sună, biroul notează. Copiii anunțați în termen se mută la altă grupă din aceeași săptămână, iar familia află prin email unde."
+    subtitle="Notezi cine a anunțat că lipsește, apoi îl muți la o altă grupă din aceeași săptămână."
     width="xl"
   >
     <template #actions>
@@ -161,20 +161,9 @@
             <USelect v-else v-model="announceSessionId" :items="sessionItems" class="w-full" />
           </UFormField>
 
-          <UFormField
-            label="Motivul"
-            name="reason"
-            required
-            help="Așa cum l-a spus familia. Îl vede și ea, în portal."
-          >
+          <UFormField label="Motivul" name="reason" hint="opțional">
             <UInput v-model="announceReason" placeholder="Răcit, îl ținem acasă" class="w-full" />
           </UFormField>
-
-          <p class="text-sm text-muted">
-            Termenul e luni la 12:00 din săptămâna orei. Un anunț notat după el rămâne consemnat și
-            „după termen" — dar dacă familia a sunat la timp și noi am tastat târziu, mutarea e tot
-            a ta de făcut.
-          </p>
         </div>
       </template>
     </AdminConfirmModal>
@@ -184,6 +173,7 @@
       v-model:open="moving"
       title="Mută copilul la altă grupă"
       confirm-label="Mută"
+      cancel-label="Nu acum"
       :loading="saving"
       @confirm="confirmMove"
     >
@@ -204,10 +194,6 @@
               {{ NO_OPTIONS_SENTENCE }}
             </p>
             <div v-else class="space-y-3 max-h-72 overflow-y-auto pr-1">
-              <p class="text-xs text-muted">
-                Aceeași săptămână, altă grupă, banda lui de vârstă, un loc liber. „Liber" înseamnă
-                scaunul, nu profesorul.
-              </p>
               <div v-for="day in optionsByDay" :key="day.date">
                 <p class="text-sm font-medium mb-1 first-letter:uppercase">{{ day.label }}</p>
                 <div class="flex flex-wrap gap-2">
@@ -411,6 +397,8 @@ const sessionItems = computed(() =>
   }))
 );
 
+const NO_REASON = "Motiv nespus";
+
 const startAnnounce = async () => {
   today.value = todayKey();
   announceChildId.value = undefined;
@@ -462,29 +450,23 @@ const confirmAnnounce = async () => {
     error("Alege copilul și ora", "Anunțul e despre o oră anume din orarul grupei lui.");
     return;
   }
-  if (announceReason.value.trim().length < 3) {
-    error("Scrie motivul", "Familia îl vede în portal, deci nu poate lipsi.");
-    return;
-  }
   saving.value = true;
   try {
     const saved = await attendanceApi.announceAbsence({
       childId: announceChildId.value,
       classSessionId: announceSessionId.value,
-      reason: announceReason.value.trim(),
+      // The server keeps a sentence for the register; a family that gave none is not asked for one.
+      reason: announceReason.value.trim().length < 3 ? NO_REASON : announceReason.value.trim(),
     });
     announcing.value = false;
     await load(true);
     if (saved.inTime) {
-      success("Absența e notată, în termen", "Alege acum ora la care se mută copilul.");
+      success("Absența e notată, în termen", "Alege la ce oră vine în loc.");
       // The row from the reloaded list, which carries the group the way the list does; the saved
       // one is the fallback for the second it takes the list to catch up.
       void startMove(unplaced.notices.find((notice) => notice.id === saved.id) ?? saved);
     } else {
-      success(
-        "Absența e notată, după termen",
-        "Rămâne consemnată. Dacă familia a sunat la timp și doar noi am întârziat, mutarea e tot pe listă."
-      );
+      success("Absența e notată, după termen", "O găsești pe listă, dacă vrei să muți copilul.");
     }
   } catch (err: unknown) {
     error("Nu s-a putut nota absența", apiErrorMessage(err));

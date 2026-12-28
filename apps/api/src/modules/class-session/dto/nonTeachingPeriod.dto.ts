@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsDateString, IsInt, IsOptional, IsString, Length } from 'class-validator';
+import { IsBoolean, IsDateString, IsInt, IsOptional, IsString, Length } from 'class-validator';
 import { EmptyToUndefined } from 'src/common/empty-to-undefined';
 
 export class CreateNonTeachingPeriodDto {
@@ -29,4 +29,10 @@ export class CreateNonTeachingPeriodDto {
     @Type(() => Number)
     @IsInt()
     locationId?: number;
+
+    /** The groups still meet, for whoever wants to come; only the children who came are billed. */
+    @ApiPropertyOptional({ example: false, description: 'Cursurile se țin, dar sunt opționale' })
+    @IsOptional()
+    @IsBoolean()
+    classesOptional?: boolean;
 }
