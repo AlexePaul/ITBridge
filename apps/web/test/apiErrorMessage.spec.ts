@@ -95,4 +95,21 @@ describe("apiErrorMessage", () => {
     const err = { data: { statusCode: 409, code: "PROFILE_EMAIL_TAKEN", requestId: "3f2a9c1d-x" } };
     expect(apiErrorMessage(err, "x")).toBe("Adresa de email este deja trecută la altă familie.");
   });
+
+  it("says the app is updating when the address itself is missing, not a record", () => {
+    // Nest's answer for a route the API does not have: the site and the API are two releases.
+    const missingRoute = {
+      data: {
+        statusCode: 404,
+        code: "NOT_FOUND",
+        message: "Cannot GET /smartbill-clients/missing",
+      },
+    };
+    const missingRecord = {
+      data: { statusCode: 404, code: "NOT_FOUND", message: "Child not found" },
+    };
+
+    expect(apiErrorMessage(missingRoute, "x")).toContain("se actualizează");
+    expect(apiErrorMessage(missingRecord, "x")).toBe("Nu am găsit ce ai cerut.");
+  });
 });

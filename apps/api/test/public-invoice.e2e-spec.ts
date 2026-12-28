@@ -67,8 +67,17 @@ describe('Public invoice link (e2e)', () => {
             outstanding: 350,
             paymentReference: `factura nr. ${invoice.id}`,
             transfer: { beneficiary: 'IT Bridge School SRL', iban: 'RO49 AAAA 1B31 0075 9384 0000', bank: 'BCR' },
+            isTest: false,
         });
         expect(res.headers['cache-control']).toBe('no-store');
+    });
+
+    it('says it is a test when SmartBill only has a draft', async () => {
+        await dataSource.query(`UPDATE invoices SET "fiscalStatus" = 'draft' WHERE id = $1`, [invoice.id]);
+
+        const res = await open(invoice.publicId).expect(200);
+
+        expect(res.body).toMatchObject({ isTest: true });
     });
 
     it('shows what is left after a payment', async () => {

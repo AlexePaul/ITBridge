@@ -355,4 +355,6 @@ export interface PublicInvoice {
     paymentReference: string | null;
     /** `null` until the school's account is configured. */
     transfer: PaymentDetails['transfer'];
+    /** Sent to SmartBill as a draft: the page and its PDF are a test, not an invoice. */
+    isTest: boolean;
 }

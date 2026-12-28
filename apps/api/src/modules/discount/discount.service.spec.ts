@@ -164,7 +164,7 @@ describe('DiscountService', () => {
 
     /**
      * E15/S6. The invoice was computed from the month's discounts when it was issued and never
-     * again, so a change afterwards would reach nothing — and the PDF, drawn on its first download,
+     * again, so a change afterwards would reach nothing — and the PDF, drawn on download,
      * would describe discounts the amount was not computed from.
      */
     describe('on a month already invoiced', () => {

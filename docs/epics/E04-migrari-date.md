@@ -192,6 +192,11 @@ suprascrie un backup bun, nici să blocheze backup-ul care contează.
 datează. Un backup care n-a fost restaurat niciodată e o presupunere, nu o siguranță — iar acum
 există și ce restaura, și pe ce. Story-ul rămâne deschis până se face.
 
+**Proba se face singură din 28 decembrie 2026**, prin workflow-ul „Backup check" (`scripts/check-backup.sh`,
+[runbook](../runbook.md) 3.13), în fiecare dimineață după backup, nu o dată la șase luni. Judecă ce e în
+bucket, nu codul de ieșire al lui `backup.sh`, care sare peste un dump gol fără eroare. Story-ul se
+închide la prima rulare reușită, cu durata ei notată aici.
+
 **Forma e însă decisă (septembrie 2026): `pg_dump` zilnic, urcat în același bucket S3** în care stau
 facturile și proiectele. Nu snapshot-uri de volum, nu un serviciu gestionat, nu replicare — o
 comandă și o linie de cron pe instanța din [E01](E01-infrastructura-medii.md) S4, cu cele 30 de zile
