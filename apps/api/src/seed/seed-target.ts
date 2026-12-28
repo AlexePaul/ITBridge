@@ -6,7 +6,7 @@
  * unreasonable anywhere else: it **truncates every table**, and it sets every account's password to
  * a constant that is checked into this repository.
  *
- * Staging is the first target that is neither. It is a real host, reachable over a network, holding
+ * A deployed test backend is neither. It is a real host, reachable over a network, holding
  * data that looks like a school's — so both assumptions have to be made explicit rather than
  * inherited from the localhost case.
  */

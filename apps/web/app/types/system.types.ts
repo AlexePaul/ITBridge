@@ -36,7 +36,7 @@ export const SYSTEM_NOTE_TEXT: Record<
   PRODUCTION_WITHOUT_MAIL: () => ({
     title: "Emailurile sunt oprite în producție",
     detail:
-      "MAIL_OUTBOX_ENABLED=false: niciun email nu pleacă, nici spre familii, nici spre birou. Înainte să-l scoți, citește ce s-a adunat în Livrări, fiindcă pleacă tot deodată (runbook, 3.8).",
+      "MAIL_OUTBOX_ENABLED=false: niciun email nu pleacă, nici spre familii, nici spre birou. Înainte să scoți variabila, pune MAIL_RESEND_API_KEY și MAIL_FROM, altfel API-ul nu mai pornește, și citește ce s-a adunat în Livrări, fiindcă pleacă tot deodată (runbook, 3.8).",
   }),
   MAIL_KEY_MISSING: () => ({
     title: "Emailurile se scriu, dar nu pleacă",
