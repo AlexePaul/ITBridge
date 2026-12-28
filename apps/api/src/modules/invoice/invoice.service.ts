@@ -3,7 +3,7 @@ import { TestInvoiceDto } from './dto/testInvoice.dto';
 import { TEST_INVOICE_MONTH } from './auto-invoicing.rules';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, LessThanOrEqual, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, IsNull, LessThanOrEqual, Repository } from 'typeorm';
 import { FISCAL_DOCUMENT_MAY_EXIST, Invoice, InvoiceFiscalStatus, InvoiceStatus } from 'src/entities/invoice.entity';
 import { BillingSettings } from 'src/entities/billing-settings.entity';
 import { Profile } from 'src/entities/profile.entity';
@@ -34,7 +34,7 @@ import { AuditAction } from 'src/enum/audit-action.enum';
 import { invoicePdfKey } from './invoice-pdf-key';
 import { FiscalIssuingService } from './fiscal-issuing.service';
 import { InvoiceAnnouncementService } from './invoice-announcement.service';
-import { fiscalStateAtIssue, servesLocalPdf } from './fiscal-issuing.rules';
+import { fiscalStateAtIssue, servesLocalPdf, isLeftoverDraft } from './fiscal-issuing.rules';
 import { smartBillMode } from 'src/modules/smartbill/smartbill.config';
 import { Payment } from 'src/entities/payment.entity';
 import { PaymentStatus } from 'src/enum/payment-status.enum';
@@ -54,6 +54,8 @@ export interface InvoiceWorksheetRow {
     alreadyInvoiced: boolean;
     /** What the family's invoice for the month says, when there is one — `amount` is what the registers come to now. */
     invoicedAmount: number | null;
+    /** That invoice is a draft from before SmartBill went `live`: nothing was issued, and it stands in the way. */
+    draft: boolean;
     /** What the family will be billed after the month's discounts — read, so the screen shows what the server will write. */
     amount: number;
     /** The sum somebody set for this family and month, in place of `calculatedAmount`; `null` when nobody did. */
@@ -321,10 +323,10 @@ export class InvoiceService {
             const balance = changes.amount !== undefined ? await this.payments.recomputeInvoiceStatus(id, manager) : null;
 
             // A month without charge turned into one with a sum has an invoice the family was never
-            // told about: a waived month is not announced (E15). In `off` and `draft` the platform's
-            // document exists now, so the email goes now, as at issue; in `live` it goes when
-            // SmartBill's number is recorded, like any other (review of 27 September 2026).
-            if (derived.status === InvoiceStatus.PENDING && smartBillMode() !== 'live') {
+            // told about: a waived month is not announced (E15). In `off` the platform's document
+            // exists now, so the email goes now, as at issue; in `live` it goes when SmartBill's
+            // number is recorded, and of a draft the family never hears.
+            if (derived.status === InvoiceStatus.PENDING && smartBillMode() === 'off') {
                 await this.announcement.announce({ ...invoice, ...derived }, manager);
             }
 
@@ -378,8 +380,57 @@ export class InvoiceService {
             await manager.delete(Invoice, id);
             await this.recordInvoice(invoice, AuditAction.DELETED, actor, manager);
         });
-        // Drawings were kept until 28 December 2026, and once the row is gone nothing can name the
-        // key. Best effort: the invoice is already deleted.
+        await this.forgetKeptPdf(invoice);
+    }
+
+    /**
+     * Clears a month's drafts in one act, so the month can be issued again: the way from the
+     * rehearsal to the real invoices. Never one with payments on it, which is counted in `kept`. The sums set by hand, the corrections and the discounts are
+     * the month's, not the invoice's, so they stay. The drafts in SmartBill stay too: its API
+     * deletes an invoice by series and number, and a draft has neither.
+     *
+     * While SmartBill is on drafts the whole month is the rehearsal, so what is still queued or was
+     * refused goes too: kept, it would become a real invoice at the rehearsal's sum after the switch.
+     * In `live` a queued row may be real. The 0-lei rows go in both: they were counted from the same
+     * unfinished registers, and one left behind is a family that is never billed. Issuing writes them
+     * again where they still hold.
+     */
+    async deleteDrafts(monthIssued: string, actor: Actor): Promise<{ deleted: number; kept: number }> {
+        const { deleted, kept } = await this.dataSource.transaction(async (manager) => {
+            await lockInvoiceMonth(manager, monthIssued);
+            const rehearsed =
+                smartBillMode() === 'draft'
+                    ? [InvoiceFiscalStatus.DRAFT, InvoiceFiscalStatus.PENDING, InvoiceFiscalStatus.FAILED]
+                    : [InvoiceFiscalStatus.DRAFT];
+            if (!(await manager.exists(Invoice, { where: { monthIssued, fiscalStatus: In(rehearsed) } }))) return { deleted: [], kept: 0 };
+            const locked = await manager.find(Invoice, {
+                where: [
+                    { monthIssued, fiscalStatus: In(rehearsed) },
+                    { monthIssued, status: InvoiceStatus.WAIVED, fiscalStatus: IsNull() },
+                ],
+                lock: { mode: 'pessimistic_write' },
+            });
+            const drafts = await manager.find(Invoice, { where: { id: In(locked.map((invoice) => invoice.id)) }, relations: { parent: true } });
+
+            const gone: Invoice[] = [];
+            for (const invoice of drafts) {
+                if (await this.holdsPayments(invoice.id, manager)) continue;
+                const snapshot = { ...invoice };
+                await manager.delete(Invoice, invoice.id);
+                await this.recordInvoice(snapshot, AuditAction.DELETED, actor, manager);
+                gone.push(snapshot);
+            }
+            return { deleted: gone, kept: drafts.length - gone.length };
+        });
+        for (const invoice of deleted) await this.forgetKeptPdf(invoice);
+        return { deleted: deleted.length, kept };
+    }
+
+    /**
+     * Drawings were kept until 28 December 2026, and once the row is gone nothing can name the key.
+     * Best effort: the invoice is already deleted.
+     */
+    private async forgetKeptPdf(invoice: Pick<Invoice, 'id' | 'monthIssued' | 'createdAt'>): Promise<void> {
         try {
             await this.s3Service.deleteObject(invoicePdfKey(invoice));
         } catch (error: unknown) {
@@ -451,6 +502,13 @@ export class InvoiceService {
         // at the key SmartBill's PDF belongs at, and was served in its place while that was missing.
         if (servesLocalPdf(invoice.fiscalStatus, smartBillMode())) {
             return this.pdfService.generateInvoicePdf(invoice);
+        }
+        // Before the store is asked: a drawing kept there while it was a rehearsal is not an invoice.
+        if (isLeftoverDraft(invoice.fiscalStatus, smartBillMode())) {
+            throw new NotFoundException({
+                message: 'This is a draft from before SmartBill issued for real; it is not an invoice',
+                error: 'INVOICE_IS_A_DRAFT',
+            });
         }
 
         if (invoice.fiscalStatus !== InvoiceFiscalStatus.ISSUED || !invoice.fiscalSeries || !invoice.fiscalNumber) {
@@ -551,7 +609,8 @@ export class InvoiceService {
         const month = estimated ? await this.billable.countForMonth(monthIssued, { planned: true }) : await this.billable.countForMonth(monthIssued);
 
         const invoiced = await this.invoiceRepository.find({ where: { monthIssued }, relations: { parent: true } });
-        const invoicedAmountByParent = new Map(invoiced.map((invoice) => [invoice.parent?.id, invoice.amount]));
+        const invoiceByParent = new Map(invoiced.map((invoice) => [invoice.parent?.id, invoice]));
+        const mode = smartBillMode();
 
         const overrides = await this.overrideRepository.find({ where: { monthIssued }, relations: { child: true } });
         const overrideByChild = new Map(overrides.map((row) => [row.child.id, row]));
@@ -603,8 +662,9 @@ export class InvoiceService {
                 parentId: parent.id,
                 parentName: `${parent.firstName} ${parent.lastName}`,
                 email: parent.email ?? null,
-                alreadyInvoiced: invoicedAmountByParent.has(parent.id),
-                invoicedAmount: invoicedAmountByParent.get(parent.id) ?? null,
+                alreadyInvoiced: invoiceByParent.has(parent.id),
+                invoicedAmount: invoiceByParent.get(parent.id)?.amount ?? null,
+                draft: isLeftoverDraft(invoiceByParent.get(parent.id)?.fiscalStatus ?? null, mode),
                 amount: customAmount ?? calculatedAmount,
                 customAmount,
                 calculatedAmount,
@@ -700,7 +760,7 @@ export class InvoiceService {
             const prepared: { parent: Profile; amount: number }[] = [];
             for (const family of worksheet.families) {
                 if (family.alreadyInvoiced) {
-                    passed.push({ parentId: family.parentId, reason: 'ALREADY_INVOICED' });
+                    passed.push({ parentId: family.parentId, reason: family.draft ? 'DRAFT_LEFT' : 'ALREADY_INVOICED' });
                     continue;
                 }
                 const parent = await this.profileRepository.findOne({ where: { id: family.parentId } });
@@ -728,9 +788,9 @@ export class InvoiceService {
 
                 if (amount > 0) {
                     created.push(persisted);
-                    // `off` and `draft`: the platform's invoice is the document, and it exists now.
-                    // In `live` it waits for SmartBill's number — `FiscalIssuingService` sends it then.
-                    if (mode !== 'live') await this.announcement.announce(persisted, manager);
+                    // `off`: the platform's invoice is the document, and it exists now. In `live` the
+                    // family hears once SmartBill gave the number; of a draft it never hears.
+                    if (mode === 'off') await this.announcement.announce(persisted, manager);
                 } else {
                     // Never a document: there is nothing to print, nobody to ask for money, and an
                     // empty one in the family's file would only ever confuse whoever opened it.

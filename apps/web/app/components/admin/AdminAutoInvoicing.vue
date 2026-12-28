@@ -16,11 +16,17 @@
           <p v-if="words.note" class="text-sm text-muted">{{ words.note }}</p>
         </div>
         <UButton
-          :to="`/admin/invoices/emitere?luna=${status.month}`"
+          :to="
+            status.drafts > 0
+              ? `/admin/invoices/${status.month}`
+              : `/admin/invoices/emitere?luna=${status.month}`
+          "
           :variant="words.issue ? 'solid' : 'soft'"
           class="min-h-11"
         >
-          {{ words.issue ? "Vezi și emite" : "Vezi calculul" }}
+          {{
+            status.drafts > 0 ? "Vezi ciornele" : words.issue ? "Vezi și emite" : "Vezi calculul"
+          }}
         </UButton>
       </div>
 

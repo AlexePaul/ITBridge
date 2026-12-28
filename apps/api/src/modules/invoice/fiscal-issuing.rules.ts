@@ -1,5 +1,6 @@
-import { FISCAL_DOCUMENT_MAY_EXIST, InvoiceFiscalStatus } from 'src/entities/invoice.entity';
+import { FISCAL_DOCUMENT_MAY_EXIST, InvoiceFiscalStatus, type Invoice } from 'src/entities/invoice.entity';
 import type { SmartBillMode } from 'src/modules/smartbill/smartbill.config';
+import { TEST_INVOICE_MONTH } from './auto-invoicing.rules';
 
 /**
  * The fiscal queue's arithmetic — E16/S2 and S3. Pure, so the timing can be asserted without a
@@ -69,7 +70,9 @@ export function fiscalStateAtIssue(
  * Asked at download time, not at issue: the PDF is drawn on every download, so issuing
  * a month is database work only. The answer follows what issuing used to decide once and for all:
  *
- *  - no fiscal state, or a draft — the platform's document, since there is no other;
+ *  - no fiscal state — the platform's document, since there is no other;
+ *  - a draft — the platform's while the school is trying things out, and nobody's once it is `live`:
+ *    a rehearsal left behind is not an invoice, so it has no document, no number and no message;
  *  - issued, or possibly issued (`uncertain`, `review`) — SmartBill's, and never a second one with no
  *    series and no number beside it: that is the "document that is not an invoice" E16 opens with;
  *  - still on its way (`pending`, `failed`) — the platform's, unless the backend is `live`, where
@@ -77,7 +80,7 @@ export function fiscalStateAtIssue(
  *    PDF from the moment of issue before this story, and still does.
  */
 export function servesLocalPdf(fiscalStatus: InvoiceFiscalStatus | null, mode: SmartBillMode): boolean {
-    if (fiscalStatus === null || fiscalStatus === InvoiceFiscalStatus.DRAFT) return true;
+    if (fiscalStatus === null) return true;
     if (FISCAL_DOCUMENT_MAY_EXIST.includes(fiscalStatus)) return false;
     return mode !== 'live';
 }
@@ -90,4 +93,29 @@ export function servesLocalPdf(fiscalStatus: InvoiceFiscalStatus | null, mode: S
 export function isTestDocument(fiscalStatus: InvoiceFiscalStatus | null, mode: SmartBillMode): boolean {
     if (fiscalStatus === InvoiceFiscalStatus.DRAFT) return true;
     return fiscalStatus !== null && mode === 'draft' && servesLocalPdf(fiscalStatus, mode);
+}
+
+/** A draft from the rehearsal, still standing where a real invoice belongs now that SmartBill is `live`. */
+export function isLeftoverDraft(fiscalStatus: InvoiceFiscalStatus | null, mode: SmartBillMode): boolean {
+    return mode === 'live' && fiscalStatus === InvoiceFiscalStatus.DRAFT;
+}
+
+type FiscalInvoice = Pick<Invoice, 'fiscalStatus' | 'monthIssued'>;
+
+/**
+ * An invoice made while SmartBill is on drafts: a month tried out on real families, who must not
+ * hear of it — an email or a link now would be followed by a second one about the real invoice.
+ * Not the single test invoice on `TEST_INVOICE_MONTH`: walking the whole way, messages included,
+ * is what that one is for.
+ */
+export function isRehearsal({ fiscalStatus, monthIssued }: FiscalInvoice, mode: SmartBillMode): boolean {
+    if (monthIssued === TEST_INVOICE_MONTH || fiscalStatus === null) return false;
+    if (fiscalStatus === InvoiceFiscalStatus.DRAFT) return true;
+    return mode === 'draft' && !FISCAL_DOCUMENT_MAY_EXIST.includes(fiscalStatus);
+}
+
+/** Whether the family has not been told of the invoice, so nobody reminds them of it: in `live` it hears when SmartBill numbered it. */
+export function isUntoldToFamily(invoice: FiscalInvoice, mode: SmartBillMode): boolean {
+    if (mode === 'live') return invoice.fiscalStatus !== null && invoice.fiscalStatus !== InvoiceFiscalStatus.ISSUED;
+    return isRehearsal(invoice, mode);
 }

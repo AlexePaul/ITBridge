@@ -281,6 +281,16 @@ export class InvoiceController {
         await this.invoiceService.deleteInvoice(id, actorFrom(req));
     }
 
+    @Delete('/drafts/:month')
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
+    @ApiBearerAuth()
+    @ApiOperation({ summary: "Deletes a month's drafts, so the month can be issued again; an invoice with payments stays" })
+    async deleteDrafts(@Param('month') month: string, @Request() req: AuthenticatedRequest) {
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BadRequestException('month must be YYYY-MM');
+        return this.invoiceService.deleteDrafts(month, actorFrom(req));
+    }
+
     @Post('/:id/whatsapp')
     @UseGuards(AuthGuard, RolesGuard)
     @Roles(Role.ADMIN)

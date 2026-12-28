@@ -30,7 +30,8 @@ import { Profile } from 'src/entities/profile.entity';
 import { Discount } from 'src/entities/discount.entity';
 import { FamilyMonthAmount } from 'src/entities/family-month-amount.entity';
 import { DiscountType } from 'src/enum/discount-type.enum';
-import { Invoice, InvoiceFiscalStatus } from 'src/entities/invoice.entity';
+import { Payment } from 'src/entities/payment.entity';
+import { Invoice, InvoiceFiscalStatus, InvoiceStatus } from 'src/entities/invoice.entity';
 import { FISCAL_LEASE_MS } from 'src/modules/invoice/fiscal-issuing.rules';
 
 /**
@@ -288,6 +289,106 @@ describe('Issuing invoices through SmartBill (e2e)', () => {
             // on download (E15/S6).
             await request(app.getHttpServer()).get(`/invoices/${invoice.id}/pdf`).set('Authorization', admin.auth).expect(200);
             expect(pdf.generateInvoicePdf).toHaveBeenCalledTimes(1);
+        });
+
+        it('never writes to the family: not when it is issued, not when its term passes', async () => {
+            process.env.SMARTBILL_MODE = 'draft';
+            const [invoice] = await issueOctober();
+            await fiscal.drain();
+
+            await dataSource.getRepository(Invoice).update(invoice.id, { dateIssued: new Date(2026, 8, 1) });
+            await app.get(ArrearsJob).runFor(new Date(2026, 8, 5));
+            await app.get(ArrearsJob).runFor(new Date(2026, 8, 15));
+
+            expect((await reload(invoice.id)).status).toBe('pending');
+            const written = await dataSource.getRepository(OutboxMessage).find();
+            expect(written.filter((message) => /^(arrears|invoice-issued):/.test(message.dedupeKey ?? ''))).toEqual([]);
+        });
+    });
+
+    describe('from the drafts to the real invoices', () => {
+        const get = (path: string) => request(app.getHttpServer()).get(path).set('Authorization', admin.auth);
+        const clear = () => request(app.getHttpServer()).delete('/invoices/drafts/2026-10').set('Authorization', admin.auth).expect(200);
+        const drafted = async (families: number) => {
+            process.env.SMARTBILL_MODE = 'draft';
+            const invoices = await issueOctober(families);
+            await fiscal.drain();
+            process.env.SMARTBILL_MODE = 'live';
+            return invoices;
+        };
+
+        it('a draft left behind is no invoice in live: no reference, no PDF even if one was kept, no debt', async () => {
+            const [draft] = await drafted(1);
+
+            const [row] = (await get('/invoices?monthIssued=2026-10').expect(200)).body as { paymentReference: string | null }[];
+            expect(row.paymentReference).toBeNull();
+            const pdfAnswer = await get(`/invoices/${draft.id}/pdf`).expect(404);
+            expect((pdfAnswer.body as { code: string }).code).toBe('INVOICE_IS_A_DRAFT');
+            expect((await get('/invoices/arrears').expect(200)).body).toEqual([]);
+            const sheet = (await get('/invoices/worksheet?monthIssued=2026-10').expect(200)).body as { families: { draft: boolean }[] };
+            expect(sheet.families.map((family) => family.draft)).toEqual([true]);
+        });
+
+        it('one press clears them, and the month then issues for real at the sum set by hand', async () => {
+            const [first] = await drafted(2);
+            const { parent } = await dataSource.getRepository(Invoice).findOneOrFail({ where: { id: first.id }, relations: { parent: true } });
+            await dataSource.getRepository(FamilyMonthAmount).save({ parent, monthIssued: '2026-10', amount: 123 });
+
+            expect((await clear()).body).toEqual({ deleted: 2, kept: 0 });
+            expect(await dataSource.getRepository(Invoice).count()).toBe(0);
+
+            await request(app.getHttpServer())
+                .post('/invoices/issue')
+                .set('Authorization', admin.auth)
+                .send({ monthIssued: '2026-10', dateIssued: '2026-11-01' })
+                .expect(201);
+            expect(await fiscal.drain()).toMatchObject({ issued: 2, stoppedBy: null });
+            const real = await dataSource.getRepository(Invoice).find({ relations: { parent: true } });
+            expect(real.every((invoice) => invoice.fiscalStatus === InvoiceFiscalStatus.ISSUED)).toBe(true);
+            expect(real.find((invoice) => invoice.parent.id === parent.id)?.amount).toBe(123);
+        });
+
+        it('takes the 0-lei rows and what is still queued with them, so no family is left unbilled', async () => {
+            process.env.SMARTBILL_MODE = 'draft';
+            const [draft, queued, free] = await issueOctober(3);
+            const rows = dataSource.getRepository(Invoice);
+            await rows.update(draft.id, { fiscalStatus: InvoiceFiscalStatus.DRAFT });
+            await rows.update(free.id, { amount: 0, status: InvoiceStatus.WAIVED, fiscalStatus: null });
+
+            // In live a queued row may be a real invoice on its way, so only the other two go.
+            process.env.SMARTBILL_MODE = 'live';
+            expect((await clear()).body).toEqual({ deleted: 2, kept: 0 });
+            expect((await rows.find()).map((invoice) => invoice.id)).toEqual([queued.id]);
+
+            process.env.SMARTBILL_MODE = 'draft';
+            expect((await clear()).body).toEqual({ deleted: 1, kept: 0 });
+        });
+
+        it('a payment on a draft writes nothing to the family, and its link answers 404 in live', async () => {
+            process.env.SMARTBILL_MODE = 'draft';
+            const [draft] = await issueOctober();
+            await fiscal.drain();
+            const row = (await get('/invoices?monthIssued=2026-10').expect(200)).body as { paymentReference: string | null }[];
+            expect(row[0].paymentReference).toBeNull();
+            await request(app.getHttpServer())
+                .post('/payments')
+                .set('Authorization', admin.auth)
+                .send({ invoiceId: draft.id, amount: 10, method: 'cash', date: '2026-11-02' })
+                .expect(201);
+            const written = await dataSource.getRepository(OutboxMessage).find();
+            expect(written.filter((message) => message.dedupeKey?.startsWith('receipt:'))).toEqual([]);
+
+            process.env.SMARTBILL_MODE = 'live';
+            await request(app.getHttpServer()).get(`/public-invoices/${draft.publicId}`).expect(404);
+        });
+
+        it('never touches a real invoice, nor a draft with money on it', async () => {
+            const [real, draft] = await drafted(2);
+            await dataSource.getRepository(Invoice).update(real.id, { fiscalStatus: InvoiceFiscalStatus.ISSUED });
+            await dataSource.getRepository(Payment).save({ invoice: { id: draft.id }, amount: 10, date: new Date(2026, 10, 1) });
+
+            expect((await clear()).body).toEqual({ deleted: 0, kept: 1 });
+            expect(await dataSource.getRepository(Invoice).count()).toBe(2);
         });
     });
 

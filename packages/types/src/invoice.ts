@@ -115,6 +115,8 @@ export interface InvoiceWorksheetRow {
      * was issued — the screen shows both, since only one of them is on the invoice.
      */
     invoicedAmount: number | null;
+    /** That invoice is a draft from before SmartBill issued for real: not issued, and in the way until deleted. */
+    draft: boolean;
     /** What the family will be billed, after this month's discounts — the same number the server writes. */
     amount: number;
     /** The sum set by hand for this family and month, in place of `calculatedAmount`; `null` when nobody did. */
@@ -331,6 +333,8 @@ export interface AutoInvoicingStatus {
     families: number;
     total: number;
     unmarked: { sessionId: number; groupName: string; date: ISODate; startTime: TimeOfDay }[];
+    /** Families whose month is only a leftover draft; `held` until those are deleted. */
+    drafts: number;
 }
 
 /** `GET /public-invoices/:publicId` — one invoice, for whoever holds its link. */
