@@ -20,6 +20,7 @@ import { AuditAction } from 'src/enum/audit-action.enum';
 import { toIsoDate } from 'src/modules/class-session/class-session.dates';
 import { dueDateFor } from './arrears.rules';
 import { CONFIGURATION_RETRY_MS, FISCAL_BATCH_SIZE, FISCAL_LEASE_MS, FISCAL_MAX_ATTEMPTS, fiscalBackoffFrom } from './fiscal-issuing.rules';
+import { discountsInInvoice } from './invoice-discounts';
 import { invoicePdfKey } from './invoice-pdf-key';
 import { InvoiceAnnouncementService } from './invoice-announcement.service';
 
@@ -306,7 +307,7 @@ export class FiscalIssuingService {
             return { stop: false, expected };
         }
 
-        const discounts = await this.discountRepository.find({ where: { parent: { id: withParent.parent.id }, monthIssued: withParent.monthIssued } });
+        const discounts = await discountsInInvoice(this.discountRepository, withParent.parent.id, withParent.monthIssued);
         const payload = invoicePayload(
             {
                 invoiceId: withParent.id,

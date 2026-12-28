@@ -16,7 +16,7 @@
       <p v-if="!worksheet.issuedElsewhere" class="text-sm text-muted">
         Săptămânile
         <strong>{{ formatDateKey(worksheet.from) }} – {{ formatDateKey(worksheet.to) }}</strong
-        >, numărate din prezențe. Apasă pe numărul de ore ca să vezi ce zile intră.
+        >, numărate din prezențe. Apasă pe un copil ca să vezi zilele.
       </p>
 
       <!--
@@ -89,6 +89,22 @@
       </UCard>
 
       <template v-else-if="!worksheet.issuedElsewhere">
+        <!-- The sums agreed on earlier and not set for this month: one press for all of them. -->
+        <UCard v-if="missingSums.length > 0" class="border border-warning" variant="subtle">
+          <p class="font-semibold">
+            {{ countOf(missingSums.length, "familie avea", "familii aveau") }} altă sumă
+          </p>
+          <ul class="mt-1 text-sm">
+            <li v-for="row in missingSums" :key="row.parentId">
+              {{ row.parentName }}: {{ formatLei(row.lastCustom!.amount) }} în
+              {{ monthName(row.lastCustom!.month) }}, acum {{ formatLei(row.amount) }}
+            </li>
+          </ul>
+          <UButton class="mt-3 min-h-11" :loading="amountBusy" @click="putLastSums">
+            Pune și luna asta
+          </UButton>
+        </UCard>
+
         <!--
           A tree, not a table: the invoice is per family and the sessions are per child, so the two
           levels have to be visible at once. Flattening it would hide which children share a bill,
@@ -108,7 +124,6 @@
             <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 mb-3">
               <div class="min-w-0">
                 <p class="font-semibold text-lg">{{ family.parentName }}</p>
-                <p v-if="family.email" class="text-sm text-muted">{{ family.email }}</p>
               </div>
               <div class="text-right shrink-0">
                 <template v-if="family.alreadyInvoiced">
@@ -135,7 +150,7 @@
                 <template v-else>
                   <p class="font-bold text-lg tabular-nums">{{ formatLei(family.amount) }}</p>
                   <p
-                    v-if="family.discounts.length > 0"
+                    v-if="family.discounts.length > 0 && family.customAmount === null"
                     class="text-xs text-muted tabular-nums mt-1"
                   >
                     din {{ formatLei(family.listAmount) }}, după reduceri
@@ -146,70 +161,38 @@
 
             <div class="space-y-2 pl-4 border-l-2 border-muted">
               <div v-for="child in family.children" :key="child.childId">
-                <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
-                  <div class="flex-1 min-w-0">
-                    <p class="truncate">{{ child.childName }}</p>
-                    <p class="text-sm text-muted truncate">
-                      {{ child.groupName }}
-                      <template v-if="child.weekday"> · {{ weekdayLabel(child.weekday) }}</template>
-                      <template v-if="earlierGroupsOf(child).length > 0">
-                        · înainte în {{ earlierGroupsOf(child).join(", ") }}
-                      </template>
-                    </p>
-                  </div>
-
-                  <!-- The count, read from the registers. The button unfolds the sessions behind it. -->
-                  <UButton
-                    variant="ghost"
-                    color="neutral"
-                    size="sm"
-                    class="tabular-nums"
-                    :icon="
+                <!-- One line per child, and it opens: the days behind the number, and the correction.
+                     Every number used to stand twice on every card, open or not. -->
+                <button
+                  type="button"
+                  class="flex min-h-11 w-full items-center gap-2 text-left"
+                  :aria-expanded="isOpen(child.childId)"
+                  @click="toggle(child.childId)"
+                >
+                  <UIcon
+                    :name="
                       isOpen(child.childId) ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'
                     "
-                    :disabled="child.lines.length === 0"
-                    @click="toggle(child.childId)"
-                  >
-                    {{ countOf(child.counted, "oră", "ore") }}
-                  </UButton>
-
-                  <!--
-                    The one number that still enters by hand. Prefilled with what will be billed;
-                    typing something else records a correction for this child and month, typing
-                    the count back clears it. Saved on blur or Enter, then the sheet reloads so the
-                    family total is the server's, not this screen's arithmetic.
-                  -->
-                  <div class="flex items-center gap-2 shrink-0">
-                    <UInput
-                      type="number"
-                      min="0"
-                      step="1"
-                      class="w-20"
-                      :model-value="String(draftFor(child))"
-                      :disabled="family.alreadyInvoiced || saving.has(child.childId)"
-                      :color="child.override ? 'warning' : undefined"
-                      :aria-label="`Ședințe facturate pentru ${child.childName}`"
-                      @update:model-value="(value) => (drafts[child.childId] = value)"
-                      @blur="commit(family, child)"
-                      @keydown.enter.prevent="commit(family, child)"
-                    />
-                    <span class="text-sm text-muted">{{
-                      nounFor(child.sessions, "ședință", "ședințe")
-                    }}</span>
-                  </div>
-
-                  <p
-                    class="text-sm w-44 shrink-0 tabular-nums"
-                    :class="child.sessions === 0 ? 'text-warning' : 'text-muted'"
-                  >
-                    <template v-if="family.alreadyInvoiced">—</template>
-                    <template v-else-if="child.sessions === 0">nu se taxează</template>
-                    <template v-else>
-                      × {{ formatLei(rateFor(family, child.childId)) }} =
+                    class="shrink-0 text-muted"
+                  />
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate">{{ child.childName }}</span>
+                    <span v-if="groupNoteFor(family, child)" class="block text-sm text-muted">
+                      {{ groupNoteFor(family, child) }}
+                    </span>
+                  </span>
+                  <span class="shrink-0 text-right text-sm tabular-nums">
+                    <span :class="child.sessions === 0 ? 'text-warning' : ''">
+                      {{ countOf(child.sessions, "oră", "ore") }}
+                    </span>
+                    <span
+                      v-if="!family.alreadyInvoiced && child.sessions > 0"
+                      class="block text-muted"
+                    >
                       {{ formatLei(lineTotal(family, child.childId)) }}
-                    </template>
-                  </p>
-                </div>
+                    </span>
+                  </span>
+                </button>
 
                 <!-- A correction on file says so, and carries its reason — editable until issued. -->
                 <div
@@ -262,6 +245,103 @@
                     </span>
                   </li>
                 </ul>
+                <!--
+                  The one number that still enters by hand. Typing something else records a
+                  correction for this child and month, typing the count back clears it. Saved on
+                  blur or Enter, then the sheet reloads so the family total is the server's.
+                -->
+                <label
+                  v-if="isOpen(child.childId) && !family.alreadyInvoiced"
+                  class="mt-2 ml-2 flex items-center gap-2 text-sm text-muted"
+                >
+                  Se facturează
+                  <UInput
+                    type="number"
+                    min="0"
+                    step="1"
+                    class="w-20"
+                    :model-value="String(draftFor(child))"
+                    :disabled="saving.has(child.childId)"
+                    :color="child.override ? 'warning' : undefined"
+                    :aria-label="`Ore facturate pentru ${child.childName}`"
+                    @update:model-value="(value) => (drafts[child.childId] = value)"
+                    @blur="commit(family, child)"
+                    @keydown.enter.prevent="commit(family, child)"
+                  />
+                  {{ nounFor(child.sessions, "oră", "ore") }}
+                </label>
+              </div>
+            </div>
+
+            <!-- „Altă sumă": a few families agreed on their own, and it is typed here, month by month.
+                 It replaces the calculation above, so that is what it says next to it. -->
+            <div v-if="!family.alreadyInvoiced && !worksheet.issuedElsewhere" class="mt-3 pl-4">
+              <form
+                v-if="editingAmount === family.parentId"
+                class="flex flex-wrap items-center gap-2"
+                @submit.prevent="saveAmount(family)"
+              >
+                <UInput
+                  v-model="amountDraft"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  inputmode="decimal"
+                  autofocus
+                  class="w-32"
+                  :aria-label="`Suma pe factură pentru ${family.parentName}, în lei`"
+                />
+                <span class="text-sm text-muted">lei</span>
+                <UButton type="submit" class="min-h-11" :loading="amountBusy">Salvează</UButton>
+                <UButton
+                  color="neutral"
+                  variant="ghost"
+                  class="min-h-11"
+                  @click="editingAmount = null"
+                >
+                  Renunță
+                </UButton>
+              </form>
+              <div v-else class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                <template v-if="family.customAmount !== null">
+                  <span class="text-muted">
+                    Sumă pusă de tine. Calculat: {{ formatLei(family.calculatedAmount) }}
+                  </span>
+                  <UButton variant="link" class="min-h-11 px-0" @click="editAmount(family)">
+                    Schimbă
+                  </UButton>
+                  <UButton
+                    variant="link"
+                    color="neutral"
+                    class="min-h-11 px-0"
+                    :disabled="amountBusy"
+                    @click="putAmount(family, null)"
+                  >
+                    Revino la calcul
+                  </UButton>
+                </template>
+                <template v-else>
+                  <UButton
+                    v-if="family.lastCustom"
+                    color="warning"
+                    variant="soft"
+                    class="min-h-11"
+                    :loading="amountBusy"
+                    @click="putAmount(family, family.lastCustom.amount)"
+                  >
+                    Pune {{ formatLei(family.lastCustom.amount) }}, ca în
+                    {{ monthName(family.lastCustom.month) }}
+                  </UButton>
+                  <UButton
+                    variant="link"
+                    color="neutral"
+                    class="min-h-11 px-0"
+                    :aria-label="`Altă sumă pentru ${family.parentName}`"
+                    @click="editAmount(family)"
+                  >
+                    Altă sumă
+                  </UButton>
+                </template>
               </div>
             </div>
 
@@ -279,15 +359,20 @@
                 v-for="discount in family.discounts"
                 :key="discount.id"
                 class="flex flex-wrap justify-between gap-x-4"
+                :class="family.customAmount === null ? '' : 'text-muted'"
               >
                 <span>
                   Reducere „{{ discount.name }}”<template v-if="discount.type === 'percent'">
                     ({{ discount.value }}%)</template
                   >
                 </span>
-                <span>−{{ formatLei(discount.off) }}</span>
+                <span v-if="family.customAmount === null">−{{ formatLei(discount.off) }}</span>
+                <span v-else>nu se mai aplică</span>
               </li>
-              <li v-if="family.amount === 0 && family.listAmount > 0" class="text-muted">
+              <li
+                v-if="family.customAmount === null && family.amount === 0 && family.listAmount > 0"
+                class="text-muted"
+              >
                 Reducerile acoperă tot prețul lunii, deci luna iese fără plată.
               </li>
             </ul>
@@ -309,6 +394,9 @@
             {{ countOf(billableCount, "factură", "facturi") }}
             <template v-if="waivedCount > 0"> · {{ waivedCount }} fără plată</template>
             <template v-if="skippedCount > 0"> · {{ skippedCount }} deja facturate</template>
+            <template v-if="editingAmount !== null">
+              · <span class="text-warning">salvează suma întâi</span>
+            </template>
             <template v-if="worksheet.unmarked.length > 0">
               · <span class="text-warning">{{ worksheet.unmarked.length }} fără prezență</span>
             </template>
@@ -342,6 +430,9 @@
         <p v-if="worksheet && worksheet.unmarked.length > 0" class="mt-2 text-warning">
           {{ countOf(worksheet.unmarked.length, "oră fără prezență", "ore fără prezență") }} nu
           intră pe facturi.
+        </p>
+        <p v-if="missingSums.length > 0" class="mt-2 text-warning">
+          Fără suma înțeleasă: {{ missingSums.map((row) => row.parentName).join(", ") }}.
         </p>
       </template>
     </AdminConfirmModal>
@@ -401,8 +492,13 @@ const MONTHS = [
   "decembrie",
 ];
 
-const { fetchWorksheet, issueInvoices, setSessionCountOverride, clearSessionCountOverride } =
-  useInvoiceApi();
+const {
+  fetchWorksheet,
+  issueInvoices,
+  setFamilyMonthAmount,
+  setSessionCountOverride,
+  clearSessionCountOverride,
+} = useInvoiceApi();
 const { success, error: notifyError } = useNotifications();
 
 type WorksheetChild = InvoiceWorksheetRow["children"][number];
@@ -507,6 +603,15 @@ const rateFor = (family: InvoiceWorksheetRow, childId: number) => {
   return index === 0 ? FIRST_CHILD_PER_SESSION : SIBLING_PER_SESSION;
 };
 
+/** The group is the heading above the card; said again only when this child is in another one. */
+const groupNoteFor = (family: InvoiceWorksheetRow, child: WorksheetChild): string => {
+  const own = child.groupId === primaryGroupOf(family)?.groupId ? null : child.groupName;
+  const earlier = earlierGroupsOf(child);
+  return [own, earlier.length > 0 ? `înainte în ${earlier.join(", ")}` : null]
+    .filter(Boolean)
+    .join(" · ");
+};
+
 const lineTotal = (family: InvoiceWorksheetRow, childId: number) => {
   const child = family.children.find((row) => row.childId === childId);
   if (!child) return 0;
@@ -590,6 +695,60 @@ const commitReason = async (child: WorksheetChild) => {
   });
 };
 
+const editingAmount = ref<number | null>(null);
+const amountDraft = ref("");
+const amountBusy = ref(false);
+
+const editAmount = (family: InvoiceWorksheetRow) => {
+  amountDraft.value = String(family.amount);
+  editingAmount.value = family.parentId;
+};
+
+const monthName = (month: string) => MONTHS[Number(month.split("-")[1]) - 1] ?? month;
+
+/** Families with a sum of their own in an earlier month and none in this one. */
+const missingSums = computed(() =>
+  billable.value.filter((family) => family.lastCustom && family.customAmount === null)
+);
+
+const putLastSums = async () => {
+  if (amountBusy.value) return;
+  amountBusy.value = true;
+  try {
+    for (const family of missingSums.value) {
+      await setFamilyMonthAmount(monthIssued.value, family.parentId, family.lastCustom!.amount);
+    }
+  } catch (err) {
+    notifyError("Nu am putut pune toate sumele", apiErrorMessage(err));
+  } finally {
+    await load({ keepOpen: true });
+    amountBusy.value = false;
+  }
+};
+
+const putAmount = async (family: InvoiceWorksheetRow, amount: number | null) => {
+  if (amountBusy.value) return;
+  amountBusy.value = true;
+  try {
+    await setFamilyMonthAmount(monthIssued.value, family.parentId, amount);
+    editingAmount.value = null;
+    await load({ keepOpen: true });
+  } catch (err) {
+    notifyError("Nu am putut salva suma", apiErrorMessage(err));
+  } finally {
+    amountBusy.value = false;
+  }
+};
+
+const saveAmount = async (family: InvoiceWorksheetRow) => {
+  const amount = amountDraft.value === "" ? NaN : Number(amountDraft.value);
+  if (!Number.isFinite(amount) || amount < 0) {
+    notifyError("Scrie suma în lei. Zero înseamnă nimic de plată luna asta.");
+    return;
+  }
+  await putAmount(family, amount);
+};
+
 const billable = computed(() => families.value.filter((family) => !family.alreadyInvoiced));
 
 const grandTotal = computed(
@@ -619,6 +778,8 @@ const load = async ({ keepOpen = false } = {}) => {
   if (!keepOpen) {
     loading.value = true;
     open.value = new Set();
+    // A sum typed for one month must not be saved on the next one opened.
+    editingAmount.value = null;
   }
   // A cleared month field sent `monthIssued=` and printed the validator's English in the error card
   // (QA of 26 September 2026). There is nothing to ask the server about a month nobody picked.
@@ -646,6 +807,9 @@ const canIssue = computed(
     !!worksheet.value &&
     worksheet.value.month === monthIssued.value &&
     worksheet.value.issuable &&
+    // A sum still being typed is not saved, and the month would leave without it.
+    editingAmount.value === null &&
+    !amountBusy.value &&
     billableCount.value + waivedCount.value > 0
 );
 

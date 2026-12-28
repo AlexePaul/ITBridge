@@ -10,6 +10,7 @@ import { Enrollment } from 'src/entities/enrollment.entity';
 import { WaitlistEntry } from 'src/entities/waitlist-entry.entity';
 import { Attendance } from 'src/entities/attendance.entity';
 import { AbsenceNotice } from 'src/entities/absence-notice.entity';
+import { FamilyMonthAmount } from 'src/entities/family-month-amount.entity';
 import { SessionCountOverride } from 'src/entities/session-count-override.entity';
 import { Project } from 'src/entities/project.entity';
 import { Lead } from 'src/entities/lead.entity';
@@ -67,6 +68,7 @@ export class ExportService {
         @InjectRepository(WaitlistEntry) private readonly waitlist: Repository<WaitlistEntry>,
         @InjectRepository(Attendance) private readonly attendances: Repository<Attendance>,
         @InjectRepository(AbsenceNotice) private readonly absences: Repository<AbsenceNotice>,
+        @InjectRepository(FamilyMonthAmount) private readonly customAmounts: Repository<FamilyMonthAmount>,
         @InjectRepository(SessionCountOverride) private readonly overrides: Repository<SessionCountOverride>,
         @InjectRepository(Project) private readonly projects: Repository<Project>,
         @InjectRepository(Lead) private readonly leads: Repository<Lead>,
@@ -94,6 +96,7 @@ export class ExportService {
         'Payment',
         'BankStatementLine',
         'Discount',
+        'FamilyMonthAmount',
         'Project',
         'ProjectVersion',
         'ProjectFile',
@@ -154,6 +157,7 @@ export class ExportService {
         ]);
 
         const invoices = await this.invoices.find({ where: { parent: { id: profileId } }, order: { id: 'ASC' } });
+        const customAmounts = await this.customAmounts.find({ where: { parent: { id: profileId } }, order: { monthIssued: 'ASC' } });
         const invoiceIds = invoices.map((invoice) => invoice.id);
         const payments = invoiceIds.length
             ? await this.payments.find({ where: { invoice: { id: In(invoiceIds) } }, relations: { invoice: true }, order: { id: 'ASC' } })
@@ -357,6 +361,7 @@ export class ExportService {
                         dinExtras: fromStatement(statementLines.find((line) => line.payment?.id === payment.id)),
                     })),
             })),
+            sumeStabilite: customAmounts.map((row) => ({ luna: row.monthIssued, suma: row.amount })),
             reduceri: discounts.map((discount) => ({
                 nume: discount.name,
                 tip: exportLabel('discount', discount.type),

@@ -582,6 +582,36 @@ export const DATA_INVENTORY: Record<string, EntityInventory> = {
 
     // ─────────────────────────────────────────────────────────── money
 
+    FamilyMonthAmount: {
+        table: 'family_month_amounts',
+        purpose: 'Suma stabilită de birou pentru o familie, pe o lună, în locul celei calculate.',
+        subject: 'parent',
+        linkedVia: 'parent',
+        columns: {
+            id: { personal: false, why: 'identifier' },
+            monthIssued: {
+                personal: true,
+                about: 'parent',
+                category: 'financial',
+                purpose: 'Luna pentru care s-a stabilit suma.',
+                basis: 'contract',
+                retention: 'accounting',
+                readableBy: ['admin'],
+            },
+            amount: {
+                personal: true,
+                about: 'parent',
+                category: 'financial',
+                purpose: 'Suma care ajunge pe factură.',
+                basis: 'contract',
+                retention: 'accounting',
+                readableBy: ['admin'],
+            },
+            createdAt: { personal: false, why: 'row-timestamp' },
+            updatedAt: { personal: false, why: 'row-timestamp' },
+        },
+    },
+
     Invoice: {
         table: 'invoices',
         purpose: 'Factura lunii pentru o familie.',

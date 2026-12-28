@@ -7,6 +7,7 @@ import { Discount } from 'src/entities/discount.entity';
 import { Invoice } from 'src/entities/invoice.entity';
 import { describeDiscount } from 'src/modules/smartbill/smartbill.rules';
 import { toIsoDate } from 'src/modules/class-session/class-session.dates';
+import { discountsInInvoice } from './invoice-discounts';
 import { PAYMENT_TERM_DAYS, dueDateFor } from './arrears.rules';
 import { romanianMonth } from './money-words';
 import { officeAddress } from 'src/modules/mail/office-address';
@@ -37,10 +38,7 @@ export class PdfService {
      * month is frozen (`DISCOUNT_MONTH_INVOICED`): what is read is what the amount was computed from.
      */
     async generateInvoicePdf(invoice: Invoice): Promise<Buffer> {
-        const discounts = await this.discountRepository.find({
-            where: { parent: { id: invoice.parent.id }, monthIssued: invoice.monthIssued },
-            order: { id: 'ASC' },
-        });
+        const discounts = await discountsInInvoice(this.discountRepository, invoice.parent.id, invoice.monthIssued);
         const mentions = discounts.map((discount) => describeDiscount({ name: discount.name, type: discount.type, value: discount.value }));
 
         const issuedOn = printedDay(invoice.dateIssued);

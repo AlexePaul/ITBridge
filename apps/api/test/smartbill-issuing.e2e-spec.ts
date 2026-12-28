@@ -11,6 +11,9 @@ import * as smartBillSettings from 'src/modules/smartbill/smartbill.config';
 import { ObjectNotFoundError, S3Service } from 'src/modules/storage/s3.service';
 import { PdfService } from 'src/modules/invoice/pdf.service';
 import { invoicePdfKey } from 'src/modules/invoice/invoice-pdf-key';
+import { Discount } from 'src/entities/discount.entity';
+import { FamilyMonthAmount } from 'src/entities/family-month-amount.entity';
+import { DiscountType } from 'src/enum/discount-type.enum';
 import { Invoice, InvoiceFiscalStatus } from 'src/entities/invoice.entity';
 import { FISCAL_LEASE_MS } from 'src/modules/invoice/fiscal-issuing.rules';
 
@@ -193,6 +196,21 @@ describe('Issuing invoices through SmartBill (e2e)', () => {
                 isTaxPayer: false,
                 saveToDb: false,
             });
+        });
+
+        it('mentions a discount only when the sum came from it, not when the office typed the sum', async () => {
+            const [first, second] = await issueOctober(2);
+            const families = await dataSource.getRepository(Invoice).find({ relations: { parent: true }, order: { id: 'ASC' } });
+            for (const { parent } of families) {
+                await dataSource.getRepository(Discount).save({ parent, monthIssued: '2026-10', name: 'Recomandare', type: DiscountType.PERCENT, value: 50 });
+            }
+            await dataSource.getRepository(FamilyMonthAmount).save({ parent: families[0].parent, monthIssued: '2026-10', amount: first.amount });
+            await fiscal.drain();
+
+            expect(fake.issued).toHaveLength(2);
+            expect(JSON.stringify(fake.issued[0].payload)).not.toContain('Recomandare');
+            expect(JSON.stringify(fake.issued[1].payload)).toContain('Recomandare');
+            expect(second.id).toBeGreaterThan(first.id);
         });
 
         it("hands the family SmartBill's PDF when it was not kept yet", async () => {

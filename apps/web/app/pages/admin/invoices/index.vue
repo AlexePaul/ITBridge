@@ -6,17 +6,6 @@
     <AdminError v-else-if="loadError" :message="loadError" @retry="load" />
 
     <template v-else-if="report">
-      <!-- The three numbers somebody opens this screen to read, before any month in particular. -->
-      <div class="grid grid-cols-3 gap-2 sm:gap-3">
-        <AdminStatTile
-          v-for="total in totals"
-          :key="total.label"
-          :value="total.value"
-          :label="total.label"
-          :note="total.note"
-        />
-      </div>
-
       <AdminTable
         :rows="months"
         :columns="columns"
@@ -30,7 +19,6 @@
 </template>
 
 <script setup lang="ts">
-import { countOf } from "~/composables/useRomanianCount";
 import { apiErrorMessage } from "~/composables/useApiError";
 import { useInvoiceApi } from "~/composables/api/useInvoiceApi";
 import { useReportsApi } from "~/composables/api/useReportsApi";
@@ -66,30 +54,11 @@ const report = ref<FinanceReport | null>(null);
 
 /** Newest first: the month somebody is chasing is nearly always the last one. */
 const months = computed(() =>
-  [...(report.value?.months ?? [])].sort((a, b) => b.month.localeCompare(a.month))
+  // A month with nothing billed is a gap in the range, not a month to open.
+  (report.value?.months ?? [])
+    .filter((month) => month.invoices > 0 || month.waived > 0)
+    .sort((a, b) => b.month.localeCompare(a.month))
 );
-
-const totals = computed(() => {
-  const t = report.value?.totals;
-  if (!t) return [];
-  return [
-    {
-      label: "Emis",
-      value: formatLei(t.invoiced),
-      note: `${countOf(t.invoices, "factură", "facturi")} · ${countOf(t.families, "familie", "familii")}`,
-    },
-    {
-      label: "Încasat",
-      value: formatLei(t.collectedForMonth),
-      note: "pe facturile lunilor de mai jos",
-    },
-    {
-      label: "Rest de încasat",
-      value: formatLei(t.outstanding),
-      note: t.outstanding > 0 ? "vezi De încasat" : "nimic neîncasat",
-    },
-  ];
-});
 
 const columns: AdminTableColumn<FinanceMonth>[] = [
   { key: "month", label: "Luna", icon: "i-lucide-calendar", accessor: (m) => formatMonth(m.month) },
