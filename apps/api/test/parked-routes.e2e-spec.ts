@@ -53,8 +53,12 @@ describe('Parked public routes (e2e)', () => {
         const missing = await request(app.getHttpServer()).post('/auth/nothing-here').send({ nonsense: true }).expect(404);
         await request(app.getHttpServer()).get('/trial/slots').expect(404);
 
-        const shape = (body: Record<string, unknown>) => ({ keys: Object.keys(body).sort(), error: body.error });
-        expect(shape(parked.body as Record<string, unknown>)).toEqual(shape(missing.body as Record<string, unknown>));
+        const shape = (body: { code: string; message: string }) => ({ keys: Object.keys(body).sort(), code: body.code, message: body.message });
+        expect(shape(missing.body as { code: string; message: string }).code).toBeDefined();
+        expect(shape(parked.body as { code: string; message: string })).toEqual({
+            ...shape(missing.body as { code: string; message: string }),
+            message: 'Cannot POST /auth/register',
+        });
     });
 
     it('leaves the office working: an account from the command line, signing in, adding a family, writing down a request', async () => {

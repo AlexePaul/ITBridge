@@ -5,12 +5,15 @@ import { PARKED_ROUTES } from './parked-routes';
 describe('parked routes', () => {
     // The list is text, so a renamed handler would leave its line matching nothing — and the route
     // open again, with nobody having decided it.
-    it.each([...PARKED_ROUTES])('%s names a handler that exists', (key) => {
-        const [controllerName, handlerName] = key.split('.');
-        const controller = CONTROLLERS.find((candidate) => candidate.name === controllerName);
-        const handler = (controller?.prototype as Record<string, unknown> | undefined)?.[handlerName];
+    // One test over the list, not `it.each`: jest refuses an empty table, and the list is meant to end up empty.
+    it('names only handlers that exist', () => {
+        const unknown = PARKED_ROUTES.filter((key) => {
+            const [controllerName, handlerName] = key.split('.');
+            const controller = CONTROLLERS.find((candidate) => candidate.name === controllerName);
+            const handler = (controller?.prototype as Record<string, unknown> | undefined)?.[handlerName];
+            return typeof handler !== 'function' || !Reflect.hasMetadata(METHOD_METADATA, handler);
+        });
 
-        expect(typeof handler).toBe('function');
-        expect(Reflect.hasMetadata(METHOD_METADATA, handler as object)).toBe(true);
+        expect(unknown).toEqual([]);
     });
 });

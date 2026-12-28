@@ -9,7 +9,9 @@
  * neither the sitemap nor `llms.txt`, and nothing on the site links to it.
  *
  * Opening one is deleting its line here, then putting its links back where the site should lead to
- * it (`pnpm test:links` fails on a link to a parked page, never on a missing one).
+ * it (`pnpm test:links` fails on a link to a parked page, never on a missing one). `/proba` and
+ * `/auth/register` also have a line in the API's own list, `PARKED_ROUTES` in
+ * `apps/api/src/common/parked-routes.ts`: left there, the page opens and its form answers 404.
  *
  * `/user/**` and `/files/**` are not listed: they sit behind a sign-in that, with `APP_HOST` set,
  * the public site does not serve.

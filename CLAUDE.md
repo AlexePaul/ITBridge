@@ -2408,7 +2408,7 @@ tot ce e între „cineva a întrebat" și „s-a înscris". Două lucruri o fac
 
 - **`GET /trial/slots` și `POST /trial/bookings` sunt singurele rute publice în afară de
   autentificare și health**, și sunt trecute pe nume în lista albă din `authorization.spec.ts`. Sunt
-  publice prin decizie: o programare la probă e un lead, nu o obligație, iar dacă ar cere cont,
+  publice prin decizie (parcate până se deschide `/proba`, `PARKED_ROUTES`): o programare la probă e un lead, nu o obligație, iar dacă ar cere cont,
   bariera pe care epicul o coboară ar fi exact bariera pusă la loc.
 - **Nu se creează niciun cont, dar locul e real.** Programarea scrie `Profile` (coajă, fără cont și
   **fără email și telefon** — coloanele alea sunt unice, iar un formular public n-are voie să scrie

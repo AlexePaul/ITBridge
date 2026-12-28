@@ -12,7 +12,7 @@ import type { Request } from 'express';
  * Opening one is deleting its line here, together with its page's line in `parked-pages.ts`.
  *
  * `AuthController.claim` and the other links are not listed: they need a token only the platform
- * can have mailed, so there is nothing there for a stranger to fill.
+ * can have mailed. `forgotPassword` needs none, and writes nothing for an address with no account.
  */
 export const PARKED_ROUTES: readonly string[] = [
     // `/auth/register`: a parent making an account.
@@ -26,8 +26,9 @@ export const PARKED_ROUTES: readonly string[] = [
 export const PARKED_ROUTES_TOKEN = 'PARKED_ROUTES';
 
 /**
- * Answers a parked route exactly as Nest answers one that does not exist. A guard, so it runs
- * before the body is validated: a 400 naming the fields would say the route is there.
+ * Answers a parked route with the 404 body of one that does not exist. A guard, so it runs before
+ * the body is validated: a 400 naming the fields would say the route is there. The throttler still
+ * runs first, so the rate-limit headers tell the two apart; this closes the route, it does not hide it.
  */
 @Injectable()
 export class ParkedRoutesGuard implements CanActivate {
