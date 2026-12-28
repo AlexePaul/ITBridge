@@ -382,6 +382,13 @@ export class InvoiceService {
             await manager.delete(Invoice, id);
             await this.recordInvoice(invoice, AuditAction.DELETED, actor, manager);
         });
+        // Drawings were kept until 28 December 2026, and once the row is gone nothing can name the
+        // key. Best effort: the invoice is already deleted.
+        try {
+            await this.s3Service.deleteObject(invoicePdfKey(invoice));
+        } catch (error: unknown) {
+            this.logger.warn(`Invoice ${invoice.id}: could not drop its kept PDF (${error instanceof Error ? error.message : String(error)}).`);
+        }
     }
 
     /** Whether any payment — or any in `statuses` — is recorded against the invoice. */

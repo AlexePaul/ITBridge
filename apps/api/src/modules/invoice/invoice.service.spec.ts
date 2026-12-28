@@ -314,7 +314,7 @@ describe('InvoiceService', () => {
         });
 
         // E15/S6: a hundred parents used to be a hundred renders and uploads inside one open
-        // transaction. The document is drawn on its first download instead.
+        // transaction. The document is drawn when it is downloaded instead.
         it('draws no PDF and touches no storage while issuing', async () => {
             setUpHappyPath();
             const pdf = (service as unknown as { pdfService: { generateInvoicePdf: jest.Mock } }).pdfService;
@@ -1043,7 +1043,7 @@ describe('InvoiceService', () => {
         });
 
         // E15/S6: issuing is database work only, in every mode. The platform's PDF is drawn on its
-        // first download; SmartBill's document is the queue's.
+        // download; SmartBill's document is the queue's.
         it("queues nothing in 'off', and draws nothing while issuing", async () => {
             const result = await service.issueFromSessions(october, ACTOR);
 
@@ -1052,7 +1052,7 @@ describe('InvoiceService', () => {
             expect(s3.putObject).not.toHaveBeenCalled();
         });
 
-        it("queues the invoice in 'draft', drawing nothing yet — the first download does", async () => {
+        it("queues the invoice in 'draft', drawing nothing yet — the download does", async () => {
             process.env.SMARTBILL_MODE = 'draft';
 
             const result = await service.issueFromSessions(october, ACTOR);
@@ -1134,6 +1134,8 @@ describe('InvoiceService', () => {
             await service.deleteInvoice(1, ACTOR);
 
             expect(transactionManager.delete).toHaveBeenCalledWith(Invoice, 1);
+            // A drawing an older version kept goes with its row.
+            expect(s3.deleteObject).toHaveBeenCalledWith(PDF_KEY);
         });
 
         it("hands over SmartBill's PDF when it was not kept yet", async () => {

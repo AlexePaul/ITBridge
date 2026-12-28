@@ -34,7 +34,14 @@
           </UButton>
         </template>
       </UAlert>
-      <AdminPdfView :pdf="pdf" :label="`Factura familiei ${family}, în format PDF`" />
+      <PdfView :pdf="pdf" :label="`Factura familiei ${family}, în format PDF`">
+        <template #failed="{ retry }">
+          <AdminError
+            message="Factura nu poate fi afișată aici. O poți deschide cu butonul de sus."
+            :on-retry="retry"
+          />
+        </template>
+      </PdfView>
     </template>
   </AdminPage>
 </template>

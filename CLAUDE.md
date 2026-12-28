@@ -2831,7 +2831,8 @@ emitere. Trei lucruri de ținut minte:
   `/admin/invoices/:id/pdf` și `isTest` pe pagina publică. SmartBill dă PDF doar după serie și număr,
   iar o ciornă n-are niciuna.
 - **Un PDF nu se arată într-un `<iframe>`**: iPhone-ul nu-l desenează acolo, iar aplicația instalată
-  arăta o casetă albă. `AdminPdfView` îl desenează cu pdf.js, același cod pe orice dispozitiv, iar
+  arăta o casetă albă. `PdfView` îl desenează cu pdf.js, același cod pe orice dispozitiv, și pe pagina
+  publică a facturii, unde se cere abia când cititorul ajunge la el; iar
   `savePdf` îl dă pe telefon prin foaia de partajare, fiindcă aplicația instalată n-are descărcări.
 - **Cheia numește rândul, nu id-ul** (`invoicePdfKey`: luna, id-ul și `Invoice.createdAt`; testarea
   din 27 septembrie 2026). Un id revine — `pnpm seed` golește tabelele, nu și bucket-ul, iar o

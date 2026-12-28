@@ -61,6 +61,13 @@
             >Descarcă factura (PDF)</a
           >
         </p>
+        <div v-if="invoice.paymentReference" ref="previewSpot" class="preview">
+          <PdfView
+            v-if="pdf"
+            :pdf="pdf"
+            :label="`Factura pe ${formatMonth(invoice.monthIssued)}, în format PDF`"
+          />
+        </div>
       </template>
 
       <template v-else-if="missing">
@@ -102,7 +109,7 @@ definePageMeta({ layout: "default" as any });
 
 const route = useRoute();
 const publicId = String(route.params.publicId);
-const { fetchInvoice } = usePublicInvoiceApi();
+const { fetchInvoice, fetchPdf } = usePublicInvoiceApi();
 
 const { data: invoice, error } = await useAsyncData(`public-invoice-${publicId}`, () =>
   fetchInvoice(publicId)
@@ -116,6 +123,29 @@ if (import.meta.server && error.value) {
   const event = useRequestEvent();
   if (event) setResponseStatus(event, missing.value ? 404 : 503);
 }
+
+/**
+ * The preview, asked for only when the reader gets near it: the sum and the IBAN come first, and the
+ * drawing code is heavy on a phone's data. Extra to the page: when it fails nothing is drawn, and
+ * the download button above still says why.
+ */
+const previewSpot = ref<HTMLElement | null>(null);
+const pdf = shallowRef<Blob | null>(null);
+let nearPreview: IntersectionObserver | null = null;
+
+onMounted(() => {
+  if (!previewSpot.value || typeof IntersectionObserver === "undefined") return;
+  nearPreview = new IntersectionObserver(
+    async (entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      nearPreview?.disconnect();
+      pdf.value = await fetchPdf(publicId).catch(() => null);
+    },
+    { rootMargin: "200px" }
+  );
+  nearPreview.observe(previewSpot.value);
+});
+onBeforeUnmount(() => nearPreview?.disconnect());
 
 useSeo({
   title: "Factura dumneavoastră de la IT Bridge School",
@@ -151,6 +181,11 @@ useSeo({
 
 .hint {
   font-size: 14px;
+}
+
+.preview {
+  max-width: 800px;
+  margin-top: var(--rhythm-1);
 }
 
 .pdf {

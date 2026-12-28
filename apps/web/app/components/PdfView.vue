@@ -2,11 +2,7 @@
   <div>
     <div ref="pages" class="space-y-4" :aria-busy="drawing" />
     <p v-if="drawing" class="py-12 text-center text-muted">Se încarcă factura…</p>
-    <AdminError
-      v-else-if="failed"
-      message="Factura nu poate fi afișată aici. O poți deschide cu butonul de sus."
-      :on-retry="draw"
-    />
+    <slot v-else-if="failed" name="failed" :retry="draw" />
   </div>
 </template>
 
@@ -16,7 +12,9 @@
  *
  * Not an `<iframe>`: an iPhone does not draw a PDF inside one, so the installed app showed an empty
  * white box (Paul, 28 December 2026). pdf.js draws the same picture on every device. It is loaded
- * here and only here, since it weighs more than the rest of the screen.
+ * when this is mounted and not before, since it weighs more than the rest of the screen.
+ *
+ * A PDF that cannot be drawn leaves nothing behind but the `failed` slot: no empty box.
  */
 const props = defineProps<{ pdf: Blob; label: string }>();
 
@@ -43,12 +41,21 @@ const draw = async () => {
     const task = getDocument({ data: new Uint8Array(await props.pdf.arrayBuffer()), worker });
     release = () => {
       release = null;
-      void task.destroy();
-      worker.destroy();
-      port.terminate();
+      // The worker goes last: pdf.js waits for its answer before it lets the fonts go. A worker that
+      // never loaded has no answer to give, hence the limit.
+      const stopped = task.destroy().catch(() => undefined);
+      const limit = new Promise((resolve) => setTimeout(resolve, 2_000));
+      void Promise.race([stopped, limit]).then(() => {
+        worker.destroy();
+        port.terminate();
+      });
     };
+    // Given a worker, pdf.js takes it for ready, so one that failed to load would be waited on forever.
+    const broken = new Promise<never>((_, reject) => {
+      port.onerror = () => reject(new Error("The PDF worker did not load"));
+    });
 
-    const doc = await task.promise;
+    const doc = await Promise.race([task.promise, broken]);
     for (let number = 1; number <= doc.numPages; number++) {
       const page = await doc.getPage(number);
       const natural = page.getViewport({ scale: 1 });
