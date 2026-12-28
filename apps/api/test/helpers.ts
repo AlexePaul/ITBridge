@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
+import * as bcrypt from 'bcrypt';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from 'src/app.module';
@@ -10,6 +11,8 @@ import { PdfService } from 'src/modules/invoice/pdf.service';
 import { teachingMonthRange } from 'src/modules/invoice/billing-period.rules';
 import { addDays, parseIsoDate, toIsoDate } from 'src/modules/class-session/class-session.dates';
 import { Role } from 'src/enum/role.enum';
+import { Profile } from 'src/entities/profile.entity';
+import { User } from 'src/entities/user.entity';
 import { setFirstPlatformMonth, setIssuingClock } from 'src/modules/invoice/issuing-clock';
 import { RecordingLogger } from 'src/modules/error-report/recording-logger';
 import { PARKED_ROUTES_TOKEN } from 'src/common/parked-routes';
@@ -31,8 +34,8 @@ export async function createTestApp(options: { realStorage?: boolean; throttling
     // test is about them.
     const builder = Test.createTestingModule({ imports: [AppModule] });
 
-    // Registration and trial booking are parked in what is deployed, and still have to work the day
-    // they open: the suites run with them open. The one about the parking keeps the real list.
+    // Trial booking is parked in what is deployed, and still has to work the day it opens: the suites
+    // run with it open. The one about the parking keeps the real list.
     if (!options.parked) builder.overrideProvider(PARKED_ROUTES_TOKEN).useValue([]);
 
     // The suites issue months like October 2026 from registers they write — months the machine's
@@ -42,7 +45,7 @@ export async function createTestApp(options: { realStorage?: boolean; throttling
     // And from before the platform's first month, which has its own test.
     setFirstPlatformMonth('2020-01');
 
-    // Rate limiting is off by default. Suites register a handful of users in `beforeEach`, which
+    // Rate limiting is off by default. Suites sign in a handful of times in `beforeEach`, which
     // over a couple of dozen tests goes well past a limit meant for a human at a login form — the
     // throttler would be measuring the test suite, not the behaviour under test. The one suite that
     // is about throttling asks for it.
@@ -80,14 +83,8 @@ export async function createTestApp(options: { realStorage?: boolean; throttling
     await app.listen(0);
 
     const dataSource = app.get(DataSource);
-    // Remembered so `registerUser` can open the E11/S2 gates without every one of its several
-    // hundred call sites having to be handed a DataSource it does not otherwise care about.
-    lastDataSource = dataSource;
     return { app, dataSource };
 }
-
-/** Set by `createTestApp`; a suite runs in its own process, so there is only ever one. */
-let lastDataSource: DataSource | null = null;
 
 /** Wipes every table between suites. The schema itself comes from the migrations. */
 export async function truncateAll(dataSource: DataSource): Promise<void> {
@@ -103,103 +100,49 @@ export interface TestUser {
     auth: string;
 }
 
+/** A family as the office types it in. Families have no account, so there is no token here. */
+export interface TestFamily {
+    profileId: number;
+    name: string;
+    email: string;
+    phone: string;
+}
+
 /**
- * Distinct phone numbers across a whole suite run.
- *
- * `Profile.phone` is unique, so two registrations sharing a number is a 409 — which would look like
- * a bug in whatever the suite was actually testing. Counting is enough: the databases are truncated
- * between tests, and the counter only has to outlive one process.
+ * Distinct phone numbers across a whole suite run: `Profile.phone` is unique, and a clash would look
+ * like a bug in whatever the suite is actually testing.
  */
 let phoneCounter = 0;
 
-/**
- * What `POST /auth/register` accepts, derived from the username so it stays unique.
- *
- * Step one only. Sending the fields that moved to step two would now be a 400, not a harmless
- * extra: `forbidNonWhitelisted` rejects a field no DTO declares.
- */
-export function registrationBody(username: string, password = 'parola123'): Record<string, unknown> {
-    return {
-        username,
-        password,
-        firstName: username,
-        lastName: 'Test',
-        email: `${username}@example.com`,
-        // Both checkboxes — E22 S2/S4. Without either the request is a 400, and a suite about
-        // something else would fail on a rule it is not about. The second one is the express,
-        // separate acceptance Cod civil art. 1203 asks for on the terms' unusual clauses.
-        acceptedTerms: true,
-        acceptedUnusualClauses: true,
-    };
+/** An office account, signed in. Written straight to the table, as `pnpm admin:create` does. */
+export async function createAdmin(app: INestApplication<App>, username = 'admin', password = 'parola123'): Promise<TestUser> {
+    const users = app.get(DataSource).getRepository(User);
+    const user = await users.save(users.create({ username, passwordHash: await bcrypt.hash(password, 4), role: Role.ADMIN }));
+    const res = await request(app.getHttpServer()).post('/auth/login').send({ username, password }).expect(200);
+    const { accessToken, refreshToken } = res.body as { accessToken: string; refreshToken: string };
+    return { userId: user.id, username, accessToken, refreshToken, auth: `Bearer ${accessToken}` };
 }
 
-/** Step two, derived the same way. The phone numbers stay unique across a suite. */
-export function profileCompletionBody(): Record<string, unknown> {
+/** A family with every contact filled in, named after `name`. `overrides` changes one field at a time. */
+export async function createFamily(app: INestApplication<App>, name: string, overrides: Partial<Profile> = {}): Promise<TestFamily> {
     phoneCounter += 1;
-    return {
-        phone: `07${String(10_000_000 + phoneCounter).slice(-8)}`,
-        address: 'Str. Exemplu 1, București',
-        emergencyContactName: 'Contact Urgență',
-        emergencyContactRelation: 'bunica',
-        emergencyContactPhone: `07${String(90_000_000 + phoneCounter).slice(-8)}`,
-    };
-}
-
-/**
- * Registers a parent through the API and returns their tokens.
- *
- * **Both E11/S2 gates are opened by default**, straight in the database, and **step two of
- * registration is completed** through the API. Almost every suite wants a usable family and is
- * testing something else entirely; leaving either shut would make dozens of unrelated tests fail on
- * a rule they are not about. Pass `{ active: false }` to get the account as a real registration
- * leaves it — which is what the account-gates suite does — or `{ completeProfile: false }` to stop
- * at the shell `register` writes.
- */
-export async function registerUser(
-    app: INestApplication<App>,
-    username: string,
-    password = 'parola123',
-    options: { active?: boolean; completeProfile?: boolean } = {},
-): Promise<TestUser> {
-    const res = await request(app.getHttpServer()).post('/auth/register').send(registrationBody(username, password)).expect(201);
-
-    const me = await request(app.getHttpServer()).get('/auth/me').set('Authorization', `Bearer ${res.body.accessToken}`).expect(200);
-    const userId = me.body.id as number;
-
-    if (options.completeProfile !== false) {
-        const auth = `Bearer ${res.body.accessToken}`;
-        const mine = await request(app.getHttpServer()).get('/profiles').set('Authorization', auth).expect(200);
-        const profileId = (mine.body as { id: number }[])[0].id;
-        await request(app.getHttpServer()).put(`/profiles/${profileId}`).set('Authorization', auth).send(profileCompletionBody()).expect(200);
-    }
-
-    if (options.active !== false) {
-        if (!lastDataSource) throw new Error('registerUser needs createTestApp to have run first');
-        await activateAccount(lastDataSource, userId);
-    }
-
-    return {
-        userId,
-        username,
-        accessToken: res.body.accessToken as string,
-        refreshToken: res.body.refreshToken as string,
-        auth: `Bearer ${res.body.accessToken}`,
-    };
-}
-
-/**
- * The id of the profile a registration created for this user.
- *
- * Since E11/S2 there is no window in which a registered parent has no profile: `register` writes
- * both in one transaction. Suites that used to `POST /profiles` for a freshly registered parent now
- * get a 409 on the unique email, which reads as an authorization bug and is not one — they want
- * this instead.
- */
-export async function ownProfileId(app: INestApplication<App>, user: TestUser): Promise<number> {
-    const res = await request(app.getHttpServer()).get('/profiles').set('Authorization', user.auth).expect(200);
-    const profiles = res.body as { id: number }[];
-    if (profiles.length !== 1) throw new Error(`Expected exactly one profile for ${user.username}, found ${profiles.length}`);
-    return profiles[0].id;
+    const profiles = app.get(DataSource).getRepository(Profile);
+    const email = `${name}@example.com`;
+    const phone = `+407${String(10_000_000 + phoneCounter).slice(-8)}`;
+    const profile = await profiles.save(
+        profiles.create({
+            firstName: name,
+            lastName: 'Test',
+            email,
+            phone,
+            address: 'Str. Exemplu 1, București',
+            emergencyContactName: 'Contact Urgență',
+            emergencyContactRelation: 'bunica',
+            emergencyContactPhone: `+407${String(90_000_000 + phoneCounter).slice(-8)}`,
+            ...overrides,
+        }),
+    );
+    return { profileId: profile.id, name, email, phone };
 }
 
 /** What a family's SmartBill client looks like in the suites that issue. */
@@ -208,23 +151,6 @@ export const SMARTBILL_CLIENT = { name: 'Test Familia', address: 'Str. Exemplu 1
 /** Says the family's client is in SmartBill: its invoices wait in the queue without one. */
 export async function linkSmartBillClient(app: INestApplication<App>, admin: TestUser, parentId: number): Promise<void> {
     await request(app.getHttpServer()).put(`/smartbill-clients/${parentId}`).set('Authorization', admin.auth).send(SMARTBILL_CLIENT).expect(200);
-}
-
-/** Opens both gates on an account, the way the migration grandfathers in accounts that predate them. */
-export async function activateAccount(dataSource: DataSource, userId: number): Promise<void> {
-    await dataSource.query(`UPDATE users SET "emailConfirmedAt" = now(), "approvalStatus" = 'APPROVED', "approvalDecidedAt" = now() WHERE id = $1`, [userId]);
-}
-
-/**
- * Promotes a user to ADMIN directly in the database and re-issues their token through login —
- * exactly the flow described in CLAUDE.md, because `register` always creates a PARENT.
- */
-export async function promoteToAdmin(app: INestApplication<App>, dataSource: DataSource, user: TestUser, password = 'parola123'): Promise<TestUser> {
-    await dataSource.query('UPDATE users SET role = $1 WHERE id = $2', [Role.ADMIN, user.userId]);
-
-    const res = await request(app.getHttpServer()).post('/auth/login').send({ username: user.username, password }).expect(200);
-
-    return { ...user, accessToken: res.body.accessToken as string, auth: `Bearer ${res.body.accessToken}` };
 }
 
 /**

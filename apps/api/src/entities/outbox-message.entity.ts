@@ -12,7 +12,7 @@ import { Profile } from './profile.entity';
  */
 export interface OutboxAttachment {
     filename: string;
-    contentId: string;
+    contentId?: string;
     storageKey: string;
 }
 

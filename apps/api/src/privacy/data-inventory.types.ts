@@ -13,7 +13,7 @@ export type DataSubject =
     | 'parent'
     /** A child. The subject of the data even though the parent is the one who supplied it. */
     | 'child'
-    /** Whoever the account belongs to — a parent or a member of staff. */
+    /** Whoever the account belongs to: a member of staff. Families have none. */
     | 'account-holder'
     /** Nobody: the school's own configuration, schedule or content. */
     | 'none';
@@ -42,7 +42,7 @@ export type LegalBasis = 'contract' | 'legal_obligation' | 'legitimate_interest'
  * two hundred and twenty-one columns.
  */
 export type RetentionRule =
-    /** Lives as long as the family's account, and goes when the account does. */
+    /** Lives as long as the family is on file, and goes when it is erased. */
     | 'account'
     /** Held because accounting law requires it, for the term that law names. */
     | 'accounting'
@@ -56,8 +56,6 @@ export type RetentionRule =
 /** Who can read it through the application. Not who could read the database. */
 export type Audience =
     | 'admin'
-    /** The family it is about, through the portal. */
-    | 'parent'
     /** The upload agent on the office computer. */
     | 'agent'
     /** Nothing reads it back out: it is written and compared, never returned. */
@@ -144,7 +142,7 @@ export const LEGAL_BASIS_LABELS: Record<LegalBasis, string> = {
 };
 
 export const RETENTION_LABELS: Record<RetentionRule, string> = {
-    account: 'Cât ține contul familiei (termenul: E22 S3)',
+    account: 'Cât stă familia în evidență (termenul: E22 S3)',
     accounting: 'Termenul contabil legal',
     operational: 'Cât e nevoie operațional',
     'self-expiring': 'Expiră singur',
@@ -170,7 +168,6 @@ export const SUBJECT_LABELS: Record<DataSubject, string> = {
 
 export const AUDIENCE_LABELS: Record<Audience, string> = {
     admin: 'Admin',
-    parent: 'Familia respectivă',
     agent: 'Agentul de încărcare',
     nobody: 'Nimeni (nu se citește înapoi)',
 };

@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createRoom, createTestApp, groupBody, ownProfileId, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import { createAdmin, createFamily, createRoom, createTestApp, groupBody, TestFamily, TestUser, truncateAll } from './helpers';
 
 /**
  * The evidence that an enrolment contract was signed — E07/S8, against a real database.
@@ -15,7 +15,7 @@ describe('Contract evidence (e2e)', () => {
     let app: INestApplication<App>;
     let dataSource: DataSource;
     let admin: TestUser;
-    let parent: TestUser;
+    let parent: TestFamily;
     let groupId: number;
 
     const http = () => request(app.getHttpServer());
@@ -23,8 +23,8 @@ describe('Contract evidence (e2e)', () => {
     const makeChild = async (firstName: string): Promise<number> => {
         const res = await http()
             .post('/children')
-            .set('Authorization', parent.auth)
-            .send({ parentId: await ownProfileId(app, parent), firstName, lastName: 'Test', birthDate: '2016-05-04' })
+            .set('Authorization', admin.auth)
+            .send({ parentId: parent.profileId, firstName, lastName: 'Test', birthDate: '2016-05-04' })
             .expect(201);
         return res.body.id as number;
     };
@@ -53,16 +53,14 @@ describe('Contract evidence (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin.contracte'));
-        parent = await registerUser(app, 'familia.contracte');
+        admin = await createAdmin(app, 'admin.contracte');
+        parent = await createFamily(app, 'familia.contracte');
         const roomId = await createRoom(app, admin);
         const group = await http().post('/groups').set('Authorization', admin.auth).send(groupBody(roomId)).expect(201);
         groupId = group.body.id as number;
     });
 
     it('is for admins only', async () => {
-        await http().get('/enrollments/without-contract').set('Authorization', parent.auth).expect(403);
-        await http().put('/enrollments/1/contract').set('Authorization', parent.auth).send({ contractSignedAt: '2026-01-10' }).expect(403);
         await http().get('/enrollments/without-contract').expect(401);
     });
 

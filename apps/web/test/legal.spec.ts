@@ -37,24 +37,6 @@ describe("renderLegalMarkdown", () => {
     expect(html).toContain('<h2 id="15-disponibilitate-erori-raspundere">');
   });
 
-  it("keeps the ids the registration form links to", () => {
-    // The second checkbox at registration names §14, §15 and §18 and links each one. Cod civil
-    // art. 1203 is about the reader finding what they are accepting, so a heading reworded without
-    // these being updated turns three links into a jump to nowhere — which `pnpm test:links`
-    // catches only for pages it crawls, and the register form is not one of them.
-    const { html } = renderLegalMarkdown(
-      readFileSync(`${legalDir}${LEGAL_DOCUMENTS.termeni.file}`, "utf8")
-    );
-
-    for (const id of [
-      "14-reguli-de-utilizare",
-      "15-disponibilitate-erori-raspundere",
-      "18-modificarea-termenilor",
-    ]) {
-      expect(html).toContain(`id="${id}"`);
-    }
-  });
-
   it("never repeats an id, however often a heading repeats", () => {
     const { html } = renderLegalMarkdown("## Contact\n\n## Contact\n\n## Contact\n");
 

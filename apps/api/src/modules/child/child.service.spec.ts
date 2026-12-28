@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ChildService } from './child.service';
 import { Child } from 'src/entities/child.entity';
 import { Profile } from 'src/entities/profile.entity';
@@ -8,7 +8,6 @@ import { Attendance } from 'src/entities/attendance.entity';
 import { Project } from 'src/entities/project.entity';
 import { Enrollment } from 'src/entities/enrollment.entity';
 import { WaitlistEntry } from 'src/entities/waitlist-entry.entity';
-import { Role } from 'src/enum/role.enum';
 import { EnrollmentStatus } from 'src/enum/enrollment-status.enum';
 import { In } from 'typeorm';
 import { PublicationConsentService } from 'src/modules/privacy/publication-consent.service';
@@ -47,11 +46,7 @@ describe('ChildService', () => {
     let manager: MockEntityManager;
     let enrollments: Record<string, jest.Mock>;
 
-    /** A child of the parent whose account is `ownerUserId`. */
-    const childOwnedBy = (ownerUserId: number) => ({
-        id: 1,
-        parent: { id: 10, user: { id: ownerUserId } },
-    });
+    const CHILD = { id: 1, parent: { id: 10 } };
 
     beforeEach(async () => {
         childRepo = createMockRepository();
@@ -101,26 +96,12 @@ describe('ChildService', () => {
     });
 
     describe('createChild', () => {
-        it('lets an admin create a child for any parent', async () => {
+        it('creates a child in the family', async () => {
             profileRepo.findOne!.mockResolvedValue({ erasedAt: null, id: 10 });
             childRepo.create!.mockReturnValue({});
             manager.save.mockResolvedValue({ id: 1 });
 
-            await expect(
-                service.createChild({ parentId: 10, firstName: 'Ion', lastName: 'Pop', birthDate: '2015-01-01' }, Role.ADMIN, 999, ACTOR),
-            ).resolves.toEqual({
-                id: 1,
-            });
-        });
-
-        it('lets a parent create a child on their own profile', async () => {
-            profileRepo.findOne!.mockResolvedValue({ erasedAt: null, id: 10 });
-            childRepo.create!.mockReturnValue({});
-            manager.save.mockResolvedValue({ id: 1 });
-
-            await expect(
-                service.createChild({ parentId: 10, firstName: 'Ion', lastName: 'Pop', birthDate: '2015-01-01' }, Role.PARENT, 5, ACTOR),
-            ).resolves.toEqual({
+            await expect(service.createChild({ parentId: 10, firstName: 'Ion', lastName: 'Pop', birthDate: '2015-01-01' }, ACTOR)).resolves.toEqual({
                 id: 1,
             });
         });
@@ -130,7 +111,7 @@ describe('ChildService', () => {
             childRepo.create!.mockReturnValue({});
             manager.save.mockResolvedValue({ id: 4 });
 
-            await service.createChild({ parentId: 10, firstName: 'Ion', lastName: 'Pop', birthDate: '2015-01-01' }, Role.ADMIN, 999, ACTOR);
+            await service.createChild({ parentId: 10, firstName: 'Ion', lastName: 'Pop', birthDate: '2015-01-01' }, ACTOR);
 
             // With the transaction's manager: the row and the account of it are one unit of work.
             expect(audit.recordPersonalDataChange).toHaveBeenCalledWith(
@@ -138,24 +119,6 @@ describe('ChildService', () => {
                 manager,
             );
             expect(JSON.stringify(audit.recordPersonalDataChange.mock.calls[0][0])).not.toContain('Ion');
-        });
-
-        it("forbids a parent from creating a child on someone else's profile", async () => {
-            // The authenticated user's profile is 10, but the request targets 11.
-            profileRepo.findOne!.mockResolvedValue({ erasedAt: null, id: 10 });
-
-            await expect(
-                service.createChild({ parentId: 11, firstName: 'Ion', lastName: 'Pop', birthDate: '2015-01-01' }, Role.PARENT, 5, ACTOR),
-            ).rejects.toThrow(ForbiddenException);
-            expect(manager.save).not.toHaveBeenCalled();
-        });
-
-        it('forbids a user without a profile from creating children', async () => {
-            profileRepo.findOne!.mockResolvedValue(null);
-
-            await expect(
-                service.createChild({ parentId: 10, firstName: 'Ion', lastName: 'Pop', birthDate: '2015-01-01' }, Role.PARENT, 5, ACTOR),
-            ).rejects.toThrow(ForbiddenException);
         });
 
         /**
@@ -169,46 +132,17 @@ describe('ChildService', () => {
             const lateEvening = new Date('2026-09-26T21:30:00Z');
 
             await expect(
-                service.createChild({ parentId: 10, firstName: 'Ion', lastName: 'Pop', birthDate: '2026-09-28' }, Role.PARENT, 5, ACTOR, lateEvening),
+                service.createChild({ parentId: 10, firstName: 'Ion', lastName: 'Pop', birthDate: '2026-09-28' }, ACTOR, lateEvening),
             ).rejects.toMatchObject({ response: { error: 'BIRTH_DATE_IN_FUTURE' } });
             expect(manager.save).not.toHaveBeenCalled();
 
             await expect(
-                service.createChild({ parentId: 10, firstName: 'Ion', lastName: 'Pop', birthDate: '2026-09-27' }, Role.PARENT, 5, ACTOR, lateEvening),
+                service.createChild({ parentId: 10, firstName: 'Ion', lastName: 'Pop', birthDate: '2026-09-27' }, ACTOR, lateEvening),
             ).resolves.toEqual({ id: 1 });
         });
     });
 
     describe('findChildren', () => {
-        it('narrows nothing for an ADMIN', async () => {
-            const qb = createMockQueryBuilder({ many: [] });
-            childRepo.createQueryBuilder!.mockReturnValue(qb);
-
-            await service.findChildren({}, Role.ADMIN, 42);
-
-            expect(qb.andWhereCalls.some(([c]) => c.includes('user.id'))).toBe(false);
-        });
-
-        it('narrows to the authenticated user for a PARENT', async () => {
-            const qb = createMockQueryBuilder({ many: [] });
-            childRepo.createQueryBuilder!.mockReturnValue(qb);
-
-            await service.findChildren({}, Role.PARENT, 42);
-
-            expect(qb.andWhereCalls).toContainEqual(['user.id = :userId', { userId: 42 }]);
-        });
-
-        it("a PARENT cannot request another parent's children through a filter", async () => {
-            const qb = createMockQueryBuilder({ many: [] });
-            childRepo.createQueryBuilder!.mockReturnValue(qb);
-
-            await service.findChildren({ parentId: 999 }, Role.PARENT, 42);
-
-            // The requested filter is added, but the user narrowing stays — so the intersection
-            // is empty rather than someone else's data.
-            expect(qb.andWhereCalls).toContainEqual(['user.id = :userId', { userId: 42 }]);
-        });
-
         /**
          * QA of 27 September 2026: the portal calendar painted "?" on the group's classes from before
          * the child's trial. The calendar needs the day the child's place began, and only the
@@ -224,7 +158,7 @@ describe('ChildService', () => {
             childRepo.createQueryBuilder!.mockReturnValue(qb);
             enrollmentRepo.find!.mockResolvedValue([{ id: 7, startDate: '2026-09-29', child: { id: 1 } }]);
 
-            const children = await service.findChildren({}, Role.PARENT, 42);
+            const children = await service.findChildren({});
 
             expect(children).toEqual([expect.objectContaining({ id: 1, groupSince: '2026-09-29' }), expect.objectContaining({ id: 2, groupSince: null })]);
             expect(enrollmentRepo.find).toHaveBeenCalledWith(
@@ -235,83 +169,38 @@ describe('ChildService', () => {
         it('asks nothing more when no child is in a group', async () => {
             childRepo.createQueryBuilder!.mockReturnValue(createMockQueryBuilder({ many: [{ id: 2, group: null }] }));
 
-            await service.findChildren({}, Role.PARENT, 42);
+            await service.findChildren({});
 
             expect(enrollmentRepo.find).not.toHaveBeenCalled();
         });
     });
 
     describe('updateChild', () => {
-        it('lets a parent update their own child', async () => {
-            childRepo.findOne!.mockResolvedValue(childOwnedBy(5));
+        it('saves the edit', async () => {
+            childRepo.findOne!.mockResolvedValue(CHILD);
             manager.save.mockImplementation((_entity: unknown, c: unknown) => Promise.resolve(c));
 
-            await expect(service.updateChild(1, { firstName: 'Ana' }, Role.PARENT, 5, ACTOR)).resolves.toMatchObject({
-                firstName: 'Ana',
-            });
-        });
-
-        it('hands back the child without the account it was checked against', async () => {
-            childRepo.findOne!.mockResolvedValue(childOwnedBy(5));
-            manager.save.mockImplementation((_entity: unknown, c: unknown) => Promise.resolve(c));
-
-            const saved = await service.updateChild(1, { firstName: 'Ana' }, Role.PARENT, 5, ACTOR);
-
-            // `parent.user` was loaded for the ownership check only. It carries the admin's
-            // `rejectionReason`, and carried the password hash before the column was `select: false`.
-            expect(saved.parent).toBeDefined();
-            expect(saved.parent.user).toBeUndefined();
-        });
-
-        it("forbids updating another parent's child", async () => {
-            childRepo.findOne!.mockResolvedValue(childOwnedBy(999));
-
-            await expect(service.updateChild(1, { firstName: 'Ana' }, Role.PARENT, 5, ACTOR)).rejects.toThrow(ForbiddenException);
-            expect(manager.save).not.toHaveBeenCalled();
-        });
-
-        it('lets an admin update any child', async () => {
-            childRepo.findOne!.mockResolvedValue(childOwnedBy(999));
-            manager.save.mockImplementation((_entity: unknown, c: unknown) => Promise.resolve(c));
-
-            await expect(service.updateChild(1, { firstName: 'Ana' }, Role.ADMIN, 5, ACTOR)).resolves.toBeDefined();
+            await expect(service.updateChild(1, { firstName: 'Ana' }, ACTOR)).resolves.toBeDefined();
         });
 
         it('rejects a child that does not exist', async () => {
             childRepo.findOne!.mockResolvedValue(null);
-            await expect(service.updateChild(99, {}, Role.ADMIN, 5, ACTOR)).rejects.toThrow(NotFoundException);
+            await expect(service.updateChild(99, {}, ACTOR)).rejects.toThrow(NotFoundException);
         });
 
         it('refuses a birth date corrected to a day after today, and writes nothing', async () => {
-            childRepo.findOne!.mockResolvedValue(childOwnedBy(5));
+            childRepo.findOne!.mockResolvedValue(CHILD);
 
-            await expect(service.updateChild(1, { birthDate: '2026-10-01' }, Role.PARENT, 5, ACTOR, new Date('2026-09-26T10:00:00Z'))).rejects.toThrow(
-                BadRequestException,
-            );
+            await expect(service.updateChild(1, { birthDate: '2026-10-01' }, ACTOR, new Date('2026-09-26T10:00:00Z'))).rejects.toThrow(BadRequestException);
             expect(manager.save).not.toHaveBeenCalled();
-        });
-
-        it('forbids a stranger before it judges the date', async () => {
-            childRepo.findOne!.mockResolvedValue(childOwnedBy(999));
-
-            await expect(service.updateChild(1, { birthDate: '2026-10-01' }, Role.PARENT, 5, ACTOR, new Date('2026-09-26T10:00:00Z'))).rejects.toThrow(
-                ForbiddenException,
-            );
         });
     });
 
     describe('deleteChild', () => {
-        it("forbids deleting another parent's child", async () => {
-            childRepo.findOne!.mockResolvedValue(childOwnedBy(999));
+        it('deletes a child who has been nowhere and made nothing', async () => {
+            childRepo.findOne!.mockResolvedValue(CHILD);
 
-            await expect(service.deleteChild(1, Role.PARENT, 5, ACTOR)).rejects.toThrow(ForbiddenException);
-            expect(manager.delete).not.toHaveBeenCalled();
-        });
-
-        it('lets a parent delete a child who has been nowhere and made nothing', async () => {
-            childRepo.findOne!.mockResolvedValue(childOwnedBy(5));
-
-            await expect(service.deleteChild(1, Role.PARENT, 5, ACTOR)).resolves.toMatchObject({ message: expect.any(String) });
+            await expect(service.deleteChild(1, ACTOR)).resolves.toMatchObject({ message: expect.any(String) });
             expect(manager.delete).toHaveBeenCalledWith(Child, 1);
         });
 
@@ -321,7 +210,7 @@ describe('ChildService', () => {
          * their lists asked after it, in the delete's transaction.
          */
         it('hands the seats the child held to the waiting lists, around the delete', async () => {
-            childRepo.findOne!.mockResolvedValue(childOwnedBy(5));
+            childRepo.findOne!.mockResolvedValue(CHILD);
             enrollments.lockSeatsHeldBy.mockResolvedValue([2, 7]);
             const order: string[] = [];
             enrollments.lockSeatsHeldBy.mockImplementation(() => {
@@ -337,7 +226,7 @@ describe('ChildService', () => {
                 return Promise.resolve();
             });
 
-            await service.deleteChild(1, Role.ADMIN, 999, ACTOR);
+            await service.deleteChild(1, ACTOR);
 
             expect(order).toEqual(['lock', 'delete', 'offer']);
             expect(enrollments.lockSeatsHeldBy).toHaveBeenCalledWith([1], manager);
@@ -349,10 +238,10 @@ describe('ChildService', () => {
          * token. A mark can be corrected; it cannot be made never to have existed.
          */
         it('refuses when the child has been marked, and deletes nothing', async () => {
-            childRepo.findOne!.mockResolvedValue(childOwnedBy(5));
+            childRepo.findOne!.mockResolvedValue(CHILD);
             attendanceRepo.exists!.mockResolvedValue(true);
 
-            await expect(service.deleteChild(1, Role.ADMIN, 999, ACTOR)).rejects.toMatchObject({
+            await expect(service.deleteChild(1, ACTOR)).rejects.toMatchObject({
                 response: { error: 'CHILD_HAS_ATTENDANCE' },
             });
             expect(manager.delete).not.toHaveBeenCalled();
@@ -360,65 +249,18 @@ describe('ChildService', () => {
 
         /** Deleting the rows would leave every object in the bucket with nothing left to name it. */
         it('refuses when the child has saved work, and deletes nothing', async () => {
-            childRepo.findOne!.mockResolvedValue(childOwnedBy(5));
+            childRepo.findOne!.mockResolvedValue(CHILD);
             projectRepo.exists!.mockResolvedValue(true);
 
-            await expect(service.deleteChild(1, Role.ADMIN, 999, ACTOR)).rejects.toMatchObject({
+            await expect(service.deleteChild(1, ACTOR)).rejects.toMatchObject({
                 response: { error: 'CHILD_HAS_PROJECTS' },
             });
             expect(manager.delete).not.toHaveBeenCalled();
         });
 
-        /** The ownership check comes first: a stranger must not learn what a child has done. */
-        it('forbids before it explains', async () => {
-            childRepo.findOne!.mockResolvedValue(childOwnedBy(999));
-            attendanceRepo.exists!.mockResolvedValue(true);
-            enrollmentRepo.exists!.mockResolvedValue(true);
-
-            await expect(service.deleteChild(1, Role.PARENT, 5, ACTOR)).rejects.toThrow(ForbiddenException);
-        });
-
-        /**
-         * Terms §5: only the school enrols, moves or withdraws a child. Deleting an enrolled child from
-         * the portal did all three through the cascade, so a parent removes only a row the school has
-         * no record of — and hears that before anything about the register.
-         */
-        it('refuses a parent a child the school has enrolled, even never marked, and deletes nothing', async () => {
-            childRepo.findOne!.mockResolvedValue(childOwnedBy(5));
-            enrollmentRepo.exists!.mockResolvedValue(true);
-            attendanceRepo.exists!.mockResolvedValue(true);
-
-            await expect(service.deleteChild(1, Role.PARENT, 5, ACTOR)).rejects.toMatchObject({
-                response: { error: 'CHILD_HAS_ENROLMENTS' },
-            });
-            expect(enrollmentRepo.exists).toHaveBeenCalledWith({ where: { child: { id: 1 } } });
-            expect(manager.delete).not.toHaveBeenCalled();
-        });
-
-        it('refuses a parent a child on a waiting list, and deletes nothing', async () => {
-            childRepo.findOne!.mockResolvedValue(childOwnedBy(5));
-            waitlistRepo.exists!.mockResolvedValue(true);
-
-            await expect(service.deleteChild(1, Role.PARENT, 5, ACTOR)).rejects.toMatchObject({
-                response: { error: 'CHILD_ON_WAITLIST' },
-            });
-            expect(manager.delete).not.toHaveBeenCalled();
-        });
-
-        /** The office keeps its tool for a child added, and placed, in error. */
-        it('does not ask the office about enrolments', async () => {
-            childRepo.findOne!.mockResolvedValue(childOwnedBy(5));
-            enrollmentRepo.exists!.mockResolvedValue(true);
-            waitlistRepo.exists!.mockResolvedValue(true);
-
-            await service.deleteChild(1, Role.ADMIN, 999, ACTOR);
-
-            expect(manager.delete).toHaveBeenCalledWith(Child, 1);
-        });
-
         /** The consent row goes with the child, so the office hears it went — before the cascade takes it. */
         it('announces a consent in force to the office, in the transaction and before the delete', async () => {
-            childRepo.findOne!.mockResolvedValue(childOwnedBy(5));
+            childRepo.findOne!.mockResolvedValue(CHILD);
             const order: string[] = [];
             consents.announceErasure.mockImplementation(() => {
                 order.push('announce');
@@ -429,7 +271,7 @@ describe('ChildService', () => {
                 return Promise.resolve({ affected: 1 });
             });
 
-            await service.deleteChild(1, Role.PARENT, 5, ACTOR);
+            await service.deleteChild(1, ACTOR);
 
             expect(order).toEqual(['announce', 'delete']);
             expect(consents.announceErasure).toHaveBeenCalledWith([1], manager, 'odată cu ștergerea copilului din evidență');

@@ -4,7 +4,6 @@ import { EntityManager, In, Like } from 'typeorm';
 import { ClassSession } from 'src/entities/class-session.entity';
 import { Group } from 'src/entities/group.entity';
 import { AbsenceNotice } from 'src/entities/absence-notice.entity';
-import { Profile } from 'src/entities/profile.entity';
 import { Enrollment } from 'src/entities/enrollment.entity';
 import { Lead } from 'src/entities/lead.entity';
 import { EnrollmentStatus } from 'src/enum/enrollment-status.enum';
@@ -12,8 +11,7 @@ import { OutboxMessage } from 'src/entities/outbox-message.entity';
 import { MailTemplateService } from 'src/modules/mail/mail-template.service';
 import { OutboxService } from 'src/modules/mail/outbox.service';
 import { romanianDate } from 'src/modules/mail/romanian-date';
-import { absencesUrl, loginUrl } from 'src/modules/auth/portal-urls';
-import { familyLink } from 'src/modules/mail/portal-line';
+import { contactLine } from 'src/modules/mail/contact-line';
 import { bookingAddresses } from 'src/modules/mail/booking-address';
 
 /** Where a session was before it moved — the half a parent asks about. */
@@ -36,39 +34,6 @@ interface Recipient {
     firstName: string;
     /** True for a family whose child the office moved into this class for the week, not enrolled in it. */
     visiting: boolean;
-    /**
-     * Whether the family can sign in: an account, not suspended. The portal is a door only for those;
-     * a suspended family still hears about its classes (terms §14), with the contact page instead.
-     */
-    canSignIn: boolean;
-    /** Whether its address may be written to — E11/S2, see `accountFacts`. */
-    confirmed: boolean;
-    /**
-     * Reached at the address it left on `/proba`, because its profile has none: a trial family with
-     * no account, for whom the portal's login page is a door that does not open.
-     */
-    viaBooking?: boolean;
-}
-
-/**
- * The closing line and its link. A family with an account is sent to the portal, in the sentence the
- * template always had; a family without one is sent to the contact page instead. That was first
- * the family reached through its booking address (QA of 26 September 2026), and then every family
- * the office typed in from a phone call, which has an address and no account (QA of 27 September
- * 2026) — the path most families take into the school.
- */
-function portalLine(recipient: Recipient, accountNote: string, accountUrl: string = loginUrl()): { portalNote: string; portalUrl: string } {
-    return familyLink(recipient.canSignIn && !recipient.viaBooking, { note: accountNote, url: accountUrl });
-}
-
-/**
- * What the family's account says about writing to it, from the `user` relation the caller loaded:
- * whether it can sign in, and whether its address is proven (E11/S2) — the office's word for a family
- * it typed in, the account's own confirmation otherwise, which an address edit clears.
- */
-function accountFacts(parent: Profile): Pick<Recipient, 'canSignIn' | 'confirmed'> {
-    const user = parent.user ?? null;
-    return { canSignIn: user !== null && user.suspendedAt === null, confirmed: user === null || user.emailConfirmedAt !== null };
 }
 
 interface RenderedMail {
@@ -154,12 +119,7 @@ export class ClassSessionNotifier {
                 time: session.startTime.slice(0, 5),
                 reason,
                 makeUpNote: noteFor(recipient),
-                // The absences page for a family whose move just evaporated; otherwise just the portal.
-                ...portalLine(
-                    recipient,
-                    'Restul orelor rămân neschimbate, iar orarul actualizat e mereu în portal:',
-                    recipient.visiting ? absencesUrl() : loginUrl(),
-                ),
+                ...contactLine('Restul orelor rămân neschimbate. Pentru orice întrebare, ne găsești aici:'),
             }),
         );
     }
@@ -194,7 +154,7 @@ export class ClassSessionNotifier {
                 toWhen: when(session.date, session.startTime),
                 room: where(session.room.name, session.room.location.name),
                 reason,
-                ...portalLine(recipient, 'Orarul actualizat e în portal:'),
+                ...contactLine(),
             }),
         );
     }
@@ -215,7 +175,7 @@ export class ClassSessionNotifier {
                 groupName: session.group.name,
                 date: romanianDate(session.date),
                 time: session.startTime.slice(0, 5),
-                ...portalLine(recipient, 'Orarul e în portal:'),
+                ...contactLine(),
             }),
         );
     }
@@ -234,7 +194,7 @@ export class ClassSessionNotifier {
         change: { fromSlot: string; toSlot: string; firstDate: Date | string },
         manager: EntityManager,
     ): Promise<number> {
-        const group = await manager.getRepository(Group).findOne({ where: { id: groupId }, relations: { children: { parent: { user: true } } } });
+        const group = await manager.getRepository(Group).findOne({ where: { id: groupId }, relations: { children: { parent: true } } });
         if (!group) return 0;
 
         const recipients = new Map<number, Recipient>();
@@ -246,7 +206,6 @@ export class ClassSessionNotifier {
                 email: familyContact(parent).email,
                 firstName: familyContact(parent).firstName,
                 visiting: false,
-                ...accountFacts(parent),
             });
         }
         await this.reachTrialFamilies([...recipients.values()], manager);
@@ -261,10 +220,10 @@ export class ClassSessionNotifier {
                 fromSlot: change.fromSlot,
                 toSlot: change.toSlot,
                 firstDate: romanianDate(change.firstDate),
-                ...portalLine(recipient, 'Orarul actualizat e în portal:'),
+                ...contactLine(),
             });
             const queued = await this.outbox.queueOrRecord(
-                { email: recipient.email, confirmed: recipient.confirmed },
+                { email: recipient.email },
                 {
                     subject: mail.subject,
                     bodyText: mail.bodyText,
@@ -288,7 +247,7 @@ export class ClassSessionNotifier {
     private loadWithFamilies(sessionId: number, manager: EntityManager): Promise<ClassSession | null> {
         return manager.getRepository(ClassSession).findOne({
             where: { id: sessionId },
-            relations: { group: { children: { parent: { user: true } } }, room: { location: true } },
+            relations: { group: { children: { parent: true } }, room: { location: true } },
         });
     }
 
@@ -307,7 +266,6 @@ export class ClassSessionNotifier {
                 email: familyContact(parent).email,
                 firstName: familyContact(parent).firstName,
                 visiting: false,
-                ...accountFacts(parent),
             });
         }
 
@@ -316,7 +274,7 @@ export class ClassSessionNotifier {
             // replacement class is about to disappear.
             const placed = await manager.getRepository(AbsenceNotice).find({
                 where: { replacementSession: { id: session.id } },
-                relations: { child: { parent: { user: true } } },
+                relations: { child: { parent: true } },
             });
             for (const notice of placed) {
                 const parent = notice.child?.parent;
@@ -326,7 +284,6 @@ export class ClassSessionNotifier {
                     email: familyContact(parent).email,
                     firstName: familyContact(parent).firstName,
                     visiting: true,
-                    ...accountFacts(parent),
                 });
             }
         }
@@ -382,11 +339,7 @@ export class ClassSessionNotifier {
             unreachable.map((recipient) => recipient.parentId),
         );
         for (const recipient of unreachable) {
-            const address = addresses.get(recipient.parentId);
-            if (address) {
-                recipient.email = address;
-                recipient.viaBooking = true;
-            }
+            recipient.email = addresses.get(recipient.parentId) ?? null;
         }
     }
 
@@ -405,7 +358,7 @@ export class ClassSessionNotifier {
         for (const recipient of recipients) {
             const mail = await compose(recipient);
             const queued = await this.outbox.queueOrRecord(
-                { email: recipient.email, confirmed: recipient.confirmed },
+                { email: recipient.email },
                 {
                     subject: mail.subject,
                     bodyText: mail.bodyText,

@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createTestApp, registrationBody, truncateAll } from './helpers';
+import { createAdmin, createTestApp, truncateAll } from './helpers';
 
 /**
  * Cover for E05/S7. Refresh tokens used to be purely stateless: valid for seven days, with no
@@ -24,15 +24,12 @@ describe('Sessions and logout (e2e)', () => {
         await truncateAll(dataSource);
     });
 
-    const register = async (username = 'ana') => {
-        const res = await request(app.getHttpServer()).post('/auth/register').send(registrationBody(username)).expect(201);
-        return res.body as { accessToken: string; refreshToken: string };
-    };
+    const signIn = (username = 'ana') => createAdmin(app, username);
 
     const refresh = (refreshToken: string) => request(app.getHttpServer()).post('/auth/refresh').send({ refreshToken });
 
     it('a refresh returns a new refresh token, not the same one', async () => {
-        const { refreshToken } = await register();
+        const { refreshToken } = await signIn();
 
         const res = await refresh(refreshToken).expect(200);
 
@@ -41,7 +38,7 @@ describe('Sessions and logout (e2e)', () => {
     });
 
     it('the rotated token stops working', async () => {
-        const { refreshToken } = await register();
+        const { refreshToken } = await signIn();
         await refresh(refreshToken).expect(200);
 
         // A signature that still verifies is no longer enough: the token also has to be the live
@@ -50,7 +47,7 @@ describe('Sessions and logout (e2e)', () => {
     });
 
     it('the new token works', async () => {
-        const { refreshToken } = await register();
+        const { refreshToken } = await signIn();
         const rotated = (await refresh(refreshToken).expect(200)).body.refreshToken as string;
 
         await refresh(rotated).expect(200);
@@ -59,7 +56,7 @@ describe('Sessions and logout (e2e)', () => {
     it('reusing a consumed token revokes the whole chain', async () => {
         // The signal of theft: the legitimate client and the attacker cannot both hold the newest
         // token, so a replay means somebody copied one. Everything descended from that login goes.
-        const { refreshToken } = await register();
+        const { refreshToken } = await signIn();
         const second = (await refresh(refreshToken).expect(200)).body.refreshToken as string;
 
         await refresh(refreshToken).expect(401); // the replay
@@ -68,7 +65,7 @@ describe('Sessions and logout (e2e)', () => {
 
     describe('logout', () => {
         it('makes the refresh token unusable immediately', async () => {
-            const { refreshToken } = await register();
+            const { refreshToken } = await signIn();
 
             await request(app.getHttpServer()).post('/auth/logout').send({ refreshToken }).expect(200);
 
@@ -76,20 +73,20 @@ describe('Sessions and logout (e2e)', () => {
         });
 
         it('works without an access token, because that one may already have expired', async () => {
-            const { refreshToken } = await register();
+            const { refreshToken } = await signIn();
 
             await request(app.getHttpServer()).post('/auth/logout').send({ refreshToken }).expect(200);
         });
 
         it('is idempotent', async () => {
-            const { refreshToken } = await register();
+            const { refreshToken } = await signIn();
 
             await request(app.getHttpServer()).post('/auth/logout').send({ refreshToken }).expect(200);
             await request(app.getHttpServer()).post('/auth/logout').send({ refreshToken }).expect(200);
         });
 
         it('leaves other sessions of the same user alone', async () => {
-            await register();
+            await signIn();
             const first = (await request(app.getHttpServer()).post('/auth/login').send({ username: 'ana', password: 'parola123' }).expect(200)).body as {
                 refreshToken: string;
             };
@@ -104,20 +101,20 @@ describe('Sessions and logout (e2e)', () => {
         });
     });
 
-    describe('sessions a parent can see and end', () => {
+    describe('sessions an account can see and end', () => {
         it('lists the active ones', async () => {
-            const { accessToken } = await register();
+            const { accessToken } = await signIn();
             await request(app.getHttpServer()).post('/auth/login').send({ username: 'ana', password: 'parola123' }).expect(200);
 
-            const res = await request(app.getHttpServer()).get('/auth/sessions').set('Authorization', `Bearer ${accessToken}`).expect(200);
+            const res = await request(app.getHttpServer()).post('/auth/sessions').set('Authorization', `Bearer ${accessToken}`).send({}).expect(200);
 
             expect(res.body).toHaveLength(2);
         });
 
         it('never returns the token or its hash', async () => {
-            const { accessToken } = await register();
+            const { accessToken } = await signIn();
 
-            const res = await request(app.getHttpServer()).get('/auth/sessions').set('Authorization', `Bearer ${accessToken}`).expect(200);
+            const res = await request(app.getHttpServer()).post('/auth/sessions').set('Authorization', `Bearer ${accessToken}`).send({}).expect(200);
 
             expect(JSON.stringify(res.body)).not.toContain('tokenHash');
             expect(res.body[0]).toEqual({
@@ -136,9 +133,9 @@ describe('Sessions and logout (e2e)', () => {
          * its own session from the refresh token it holds, sent in a body, never in a URL.
          */
         it('marks the session of the refresh token the caller sends, and only among its own', async () => {
-            const { accessToken, refreshToken } = await register();
+            const { accessToken, refreshToken } = await signIn();
             const other = await request(app.getHttpServer()).post('/auth/login').send({ username: 'ana', password: 'parola123' }).expect(200);
-            const stranger = await register('bogdan');
+            const stranger = await signIn('bogdan');
 
             const mine = await request(app.getHttpServer())
                 .post('/auth/sessions')
@@ -156,7 +153,7 @@ describe('Sessions and logout (e2e)', () => {
         });
 
         it('log out everywhere ends all of them at once', async () => {
-            const { accessToken } = await register();
+            const { accessToken } = await signIn();
             const other = (await request(app.getHttpServer()).post('/auth/login').send({ username: 'ana', password: 'parola123' }).expect(200)).body as {
                 refreshToken: string;
             };
@@ -179,7 +176,7 @@ describe('Sessions and logout (e2e)', () => {
          * rotation waits there, and the row is let go once both are queued.
          */
         it('log out everywhere also ends a refresh that was in flight at that moment', async () => {
-            const { accessToken, refreshToken } = await register();
+            const { accessToken, refreshToken } = await signIn();
             const [{ user_id: userId }] = await dataSource.query<{ user_id: number }[]>('SELECT user_id FROM sessions');
 
             const blocked = async (count: number) => {
@@ -230,7 +227,7 @@ describe('Sessions and logout (e2e)', () => {
          * The portal had only „log out everywhere" (review of 26 September 2026).
          */
         it('closes one session — its whole chain, rotated or not — and leaves the others alone', async () => {
-            const { accessToken, refreshToken: here } = await register();
+            const { accessToken, refreshToken: here } = await signIn();
             const phone = (await request(app.getHttpServer()).post('/auth/login').send({ username: 'ana', password: 'parola123' }).expect(200)).body as {
                 refreshToken: string;
             };
@@ -250,9 +247,13 @@ describe('Sessions and logout (e2e)', () => {
         });
 
         it("cannot close another user's session, and says only that there is no such session", async () => {
-            const ana = await register('ana');
-            const bogdan = await register('bogdan');
-            const bogdansOwn = await request(app.getHttpServer()).get('/auth/sessions').set('Authorization', `Bearer ${bogdan.accessToken}`).expect(200);
+            const ana = await signIn('ana');
+            const bogdan = await signIn('bogdan');
+            const bogdansOwn = await request(app.getHttpServer())
+                .post('/auth/sessions')
+                .set('Authorization', `Bearer ${bogdan.accessToken}`)
+                .send({})
+                .expect(200);
 
             const refused = await request(app.getHttpServer())
                 .delete(`/auth/sessions/${(bogdansOwn.body as { id: number }[])[0].id}`)
@@ -263,18 +264,18 @@ describe('Sessions and logout (e2e)', () => {
             await refresh(bogdan.refreshToken).expect(200);
         });
 
-        it("a parent cannot see another user's sessions", async () => {
-            await register('ana');
-            const bogdan = await register('bogdan');
+        it("an account cannot see another's sessions", async () => {
+            await signIn('ana');
+            const bogdan = await signIn('bogdan');
 
-            const res = await request(app.getHttpServer()).get('/auth/sessions').set('Authorization', `Bearer ${bogdan.accessToken}`).expect(200);
+            const res = await request(app.getHttpServer()).post('/auth/sessions').set('Authorization', `Bearer ${bogdan.accessToken}`).send({}).expect(200);
 
             expect(res.body).toHaveLength(1);
         });
     });
 
     it('the token is never stored in the clear', async () => {
-        const { refreshToken } = await register();
+        const { refreshToken } = await signIn();
 
         const rows = await dataSource.query<{ tokenHash: string }[]>('SELECT "tokenHash" FROM sessions');
 

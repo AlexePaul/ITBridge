@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createClassSession, createTestApp, promoteToAdmin, registerUser, truncateAll, TestUser, createRoom, groupBody } from './helpers';
+import { createAdmin, createClassSession, createRoom, createTestApp, groupBody, TestUser, truncateAll } from './helpers';
 
 /**
  * Cover for E05/S1. Until the pipe was registered, the class-validator decorators on 22 DTO files
@@ -27,7 +27,7 @@ describe('Request validation (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin'));
+        admin = await createAdmin(app, 'admin');
 
         const profile = await request(app.getHttpServer())
             .post('/profiles')

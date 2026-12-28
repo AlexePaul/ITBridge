@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createRoom, createTestApp, enrolChild, groupBody, ownProfileId, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import { createAdmin, createFamily, createRoom, createTestApp, enrolChild, groupBody, TestUser, truncateAll } from './helpers';
 
 /**
  * What is waiting for somebody to press send, and for how long — E17/S8.
@@ -31,7 +31,7 @@ describe('Pending projects (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin.asteptare'));
+        admin = await createAdmin(app, 'admin.asteptare');
     });
 
     const pending = () => request(app.getHttpServer()).get('/projects/pending').set('Authorization', admin.auth);
@@ -45,8 +45,8 @@ describe('Pending projects (e2e)', () => {
             .send(groupBody(roomId, { name: `Grupa ${slug}` }));
         const groupId = group.body.id as number;
 
-        const parent = await registerUser(app, username);
-        const profileId = await ownProfileId(app, parent);
+        const parent = await createFamily(app, username);
+        const profileId = parent.profileId;
         const child = await request(app.getHttpServer())
             .post('/children')
             .set('Authorization', admin.auth)
@@ -128,8 +128,8 @@ describe('Pending projects (e2e)', () => {
          * each other and both be wrong.
          */
         it('counts a document whose child has no group in the total, and in no group', async () => {
-            const parent = await registerUser(app, 'florin.fara.grupa');
-            const profileId = await ownProfileId(app, parent);
+            const parent = await createFamily(app, 'florin.fara.grupa');
+            const profileId = parent.profileId;
             const child = await request(app.getHttpServer())
                 .post('/children')
                 .set('Authorization', admin.auth)
@@ -170,13 +170,6 @@ describe('Pending projects (e2e)', () => {
             expect(overview.body.projectsAwaitingSend).toBe(summary.body.total);
             expect(overview.body.projectsAwaitingSendOldestDays).toBe(summary.body.oldestDays);
             expect(overview.body.projectsAwaitingSendOldestDays).toBe(4);
-        });
-    });
-
-    describe('who may ask', () => {
-        it('refuses a parent — it is a backlog of other families documents', async () => {
-            const parent = await registerUser(app, 'parinte.curios.asteptare');
-            await request(app.getHttpServer()).get('/projects/pending').set('Authorization', parent.auth).expect(403);
         });
     });
 });

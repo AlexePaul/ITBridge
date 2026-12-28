@@ -4,9 +4,10 @@ Ghid pentru agenți care lucrează în acest repo. Vezi și [README.md](README.m
 
 ## Ce este
 
-ITBridge School — platformă de management pentru o școală de IT pentru copii (interfață în română).
-Părinții își fac cont, înregistrează copiii, copiii intră în grupe, se marchează prezența, iar
-lunar se emit facturi (PDF în S3) și se înregistrează plățile.
+ITBridge School — platforma cu care biroul își ține școala de IT pentru copii (interfață în română).
+Biroul scrie familiile (mama și tata pe același rând) și copiii lor, copiii intră în grupe, se
+marchează prezența, iar lunar se emit facturile (PDF în S3) și se înregistrează plățile. **Familiile
+nu au cont**: ce au de aflat primesc pe WhatsApp și pe email, iar factura o deschid dintr-un link.
 
 Monorepo pnpm, orchestrat cu Turborepo, plus Postgres ca infrastructură locală:
 
@@ -140,17 +141,14 @@ rânduri, **1,9 GB de memorie în browser și 46 de secunde** — un laptop de b
 Acum arată o lună (după data plății, luna curentă întâi, cu săgeți), plus, din orice lună, ce mai
 așteaptă pe cineva — transferurile anunțate și încasările de verificat în SmartBill (`needsAction`):
 1,4 s și 10 MB. `/admin/invoices` descărca toate facturile ca să afle ce luni există (6,9 MB) —
-acum întreabă `GET /invoices/months` —, iar pagina unei luni cere `?monthIssued=`. Și fiecare
-pagină de admin cerea la pornire `GET /profiles`, care pentru un admin înseamnă **toate familiile**,
-ca să umple profilul unui părinte pe care nu-l citea nimeni: `initializeProfile` sare acum peste
-admini. **Regula: o listă de admin care crește lunar cere o lună**, nu tot tabelul; un ecran nou
+acum întreabă `GET /invoices/months` —, iar pagina unei luni cere `?monthIssued=`. **Regula: o listă de admin care crește lunar cere o lună**, nu tot tabelul; un ecran nou
 de felul ăsta se măsoară cu `pnpm seed:scale` înainte să fie numit gata. **O listă care nu se taie
 pe lună** — restanțele, contractele nesemnate — desenează o sută de rânduri, cu „Arată încă" și o
 căutare după nume (`useListWindow`), iar după o scriere se recitește fără starea de încărcare
 (testarea din 27 septembrie 2026: 690 de carduri desenate de la zero după fiecare încasare, iar
 biroul ajungea înapoi la octombrie 2023). Livrările spun când lista s-a oprit la cele mai noi 200.
 
-**Nu e o bază în care se dă clic**: n-are conturi de părinte, toate familiile se cheamă `Familia 37`
+**Nu e o bază în care se dă clic**: toate familiile se cheamă `Familia 37`
 și **golește tot** înainte, deci trece prin acelaşi `checkSeedTarget`. Când ai terminat de măsurat,
 `pnpm seed` îți dă înapoi baza folosibilă. Ce tipărește la final sunt numerele **citite din bază**,
 nu cele prezise — prima versiune tipărea predicția și era greșită cu treizeci de rânduri la plăți,
@@ -160,7 +158,7 @@ iar un rezumat care contrazice tabela e mai rău decât niciun rezumat.
 oricărei alte reguli, oricât de explicit ar fi acordul, fiindcă acolo rândurile sunt familii. Primul
 admin de acolo vine din `pnpm admin:create` (`modules/user/admin-account.ts`), care scrie un rând,
 cu urma lui, și nu șterge nimic; tot el e singura cale înapoi pentru un admin care și-a uitat parola —
-un admin n-are profil, deci nici linkul de resetare n-are unde pleca.
+linkul de resetare nu există, fiindcă un cont n-are nicio adresă.
 
 **Pe orice bază care nu e a laptopului, seed-ul refuză până i se spune pe nume**, iar regula e în
 `seed-target.ts`. Pe un host care nu e localhost, `checkSeedTarget` cere două lucruri și le **refuză**,
@@ -208,19 +206,19 @@ două seturi de tipuri divergeau tăcut.
 
 ## Arhitectură
 
-**Backend** — douăzeci și șase de module în `apps/api/src/modules/`, optsprezece după același
-tipar `controller / service / module / dto/`: `auth`, `user`, `profile`, `child`, `enrollment`,
+**Backend** — douăzeci și șase de module în `apps/api/src/modules/`, șaptesprezece după același
+tipar `controller / service / module / dto/`: `auth`, `profile`, `child`, `enrollment`,
 `location`, `room`, `group`, `class-session`, `attendance`, `invoice`, `payment`, `discount`,
 `announcement`, `lead`, `reconciliation`, `audit`, `error-report`.
-Opt ies din tipar: `push` n-are entitate proprie de domeniu, doar abonările telefoanelor; `storage` și `smartbill` n-au controller, fiindcă nimic din ele nu e expus pe HTTP — ce
+Nouă ies din tipar: `user` are un singur fișier, contul de admin pe care îl scrie `pnpm admin:create`; `push` n-are entitate proprie de domeniu, doar abonările telefoanelor; `storage` și `smartbill` n-au controller, fiindcă nimic din ele nu e expus pe HTTP — ce
 se cere SmartBill-ului decide modulul care deține rândul —, `mail` are unul singur
 și îngust — editorul de șabloane din E17 S2; trimiterea în sine rămâne neexpusă —, `health` are
 sondele publice și, pentru admin, starea configurației (`/admin/sistem`), fără servicii de domeniu, iar `project` are **două** controllere și patru servicii — audiențele sunt diferite
 (agentul de pe Windows și ecranele), iar treburile la fel: ce e un document, ce pleacă din clădire,
-ce ia părintele acasă, ce cere agentul. `dashboard` are și el două controllere și patru servicii, dar
+ce primește părintele, ce cere agentul. `dashboard` are și el două controllere și patru servicii, dar
 din motivul opus: nu deține nimic, ci adună — vezi regula lui E21 mai jos. `privacy` are tot două:
-drepturile pe care o familie le exercită asupra datelor ei — exportul, ștergerea, retragerea — și
-acordurile pentru lucrările copiilor (E07 S2), pe care le scriu și familia, și biroul. Entitățile stau centralizat
+drepturile unei familii asupra datelor ei, apăsate de birou — exportul, ștergerea, retragerea — și
+acordurile pentru lucrările copiilor (E07 S2), pe care biroul le consemnează de pe hârtie. Entitățile stau centralizat
 în `apps/api/src/entities/` și
 sunt expuse tuturor modulelor prin `EntitiesModule` (un singur `TypeOrmModule.forFeature`
 reexportat), deci un modul nou importă `EntitiesModule`, nu entitățile individual.
@@ -231,34 +229,30 @@ de `.sb3`, de JPEG și de video, deci serviciul s-a generalizat și s-a mutat �
 tipul ca argument, iar clientul știe `HeadObject`, ștergere, stream și URL semnat. Bucket-ul rămâne
 unul singur; `projects/` stă lângă `invoices/`.
 
-**Model de date** — `User` (credențiale) și `Profile` (date de contact) sunt separate
-intenționat: un admin poate crea un `Profile` fără cont, iar familia își face contul mai târziu
-prin linkul de cont (al patrulea link, la „Auth" mai jos). `GET /users/without-profile` și
-alegătorul de cont din `/admin/profiles/new` rămân, dar nu mai au pe cine lega: `register` scrie
-mereu și profilul, deci ce apare acolo sunt conturile de admin, care n-au profil, și cel mult un cont
-al cărui profil a fost șters. `Profile` e "părintele" în tot restul modelului.
+**Model de date** — `User` e contul cuiva din birou, `Profile` e familia, iar între ele **nu există nicio
+legătură**. Conturile de părinte și portalul lor au fost șterse, din cod și din bază, pe 28 decembrie
+2026 (`NoParentAccounts`): înregistrarea, confirmarea adresei, aprobarea, suspendarea, resetarea
+parolei, linkul de cont, ecranele de sub `/user`. Un text mai vechi care le pomenește descrie ce a fost.
+`Profile` e „părintele" în tot restul modelului.
 
 ```
-User ─1:1─ Profile ─1:N─ Child ─N:1─ Group ─N:1─ Room ─N:1─ Location
-                    │      ├─1:N─ Enrollment ─N:1─ Group
-                    │      ├─1:N─ WaitlistEntry ─N:1─ Group
-                    │      ├─1:N─ Attendance ─N:1─ ClassSession ─N:1─ Group
-                    │      └─1:N─ Project ─1:N─ ProjectVersion ─1:N─ ProjectFile
-                    │                    └─1:N─ ProjectLink
-                    ├─1:N─ Invoice ─1:1─ Payment
-                    └─1:N─ Discount
+Profile ─1:N─ Child ─N:1─ Group ─N:1─ Room ─N:1─ Location
+         │      ├─1:N─ Enrollment ─N:1─ Group
+         │      ├─1:N─ WaitlistEntry ─N:1─ Group
+         │      ├─1:N─ Attendance ─N:1─ ClassSession ─N:1─ Group
+         │      └─1:N─ Project ─1:N─ ProjectVersion ─1:N─ ProjectFile
+         │                    └─1:N─ ProjectLink
+         ├─1:N─ Invoice ─1:1─ Payment
+         └─1:N─ Discount
 ```
 
 **`Child.group` e derivată, nu un fapt.** Din E11/S1, participarea unui copil la o grupă e un rând
 în `enrollments`, cu perioadă, stare și motiv la ieșire. Coloana de pe `Child` a rămas fiindcă șase
-interogări o citesc — printre ele filtrarea orarului pentru părinte și cine poate fi marcat prezent
+interogări o citesc — printre ele cine poate fi marcat prezent și cui i se scrie despre grupă
 — dar are **un singur scriitor**, `EnrollmentService`, care o scrie în aceeași tranzacție cu
 înscrierea care o justifică. Nu o scrie de mână nicăieri; dacă ai nevoie să schimbi grupa unui copil,
 deschizi sau închizi o înscriere. **Și spune care grupă, niciodată de când**: `GET /children` trimite
-lângă ea `groupSince`, ziua în care a început înscrierea în vigoare, iar calendarul de prezență din
-portal, „următoarea oră" de pe Acasă și orele din față de pe Absențe sar peste orele grupei de
-dinainte (testarea din 27 septembrie 2026: o probă programată pe 29 septembrie avea „?" — „nemarcat
-de profesor" — pe fiecare oră din septembrie de dinaintea ei).
+lângă ea `groupSince`, ziua în care a început înscrierea în vigoare, ca orele grupei de dinaintea ei să nu fie citite ca ale copilului.
 
 Două reguli sunt aplicate **și în baza de date**, prin indecși parțiali, nu doar în serviciu:
 `UQ_enrollments_one_in_force` (un copil are cel mult o înscriere `TRIAL` sau `ACTIVE` — D6) și
@@ -343,8 +337,7 @@ prefix fiindcă `Session` e deja luat de tabelul de refresh tokenuri.
 
 **Iar catalogul unei ore e grupa din ziua ei, nu grupa de azi** (revizuirea din 26 septembrie 2026).
 `sessionRegister`, POST-ul în masă și tipul unui marcaj întrebau `Child.group`, adică grupa de acum:
-catalogul de săptămâna trecută cerea un copil înscris azi — iar familia lui vedea apoi un marcaj
-pentru o oră ținută înainte să fie în grupă —, iar o probă programată pentru lunea viitoare stătea
+catalogul de săptămâna trecută cerea un copil înscris azi , iar o probă programată pentru lunea viitoare stătea
 în catalogul de azi ca elev obișnuit, fără de care catalogul nu se salva. Acum toate trei întreabă
 `EnrollmentService.membersOn(grupă, ziua orei)`. Catalogul listează membrii zilei, plus cine are deja
 un marcaj pe oră și copiii mutați acolo pe săptămână (`placedIn`); POST-ul cere doar membrii zilei.
@@ -476,37 +469,18 @@ ar fi judecat ca fiind ziua dinainte. Regula însăși („luni la 12:00 din să
 coloana spune când a tastat el, nu când a sunat familia, deci un buton „Mută" ascuns pe „după
 termen" ar fi ținut de cod o regulă pe care S3 a lăsat-o dinadins biroului. Cifra celor de mutat stă
 în meniu, prin `unplacedAbsencesStore`, din același motiv ca restanța de documente din E17 S8.
-**Iar familia vede mutarea cât timp ora în care a fost mutat copilul e încă în față** (revizuirea din
-25 septembrie 2026): `GET /attendance/absences` ține un anunț cât timp ora lui **sau** ora mutării
-sunt azi ori mai încolo, pe ziua școlii. Cheiată doar pe ora pierdută, lista familiei pierdea
-mutarea de luni pe sâmbătă a doua zi după luni, iar portalul spunea „nicio mutare" despre singurul
-lucru pe care familia mai avea de făcut. Pe tabloul de bord, „următoarea oră" sare peste ora pe care
-copilul o pierde și arată ora în care a fost mutat, cu grupa ei. **Un anunț pe care catalogul îl
+**Un anunț pe care catalogul îl
 contrazice nu mai e de mutat** (revizuirea din 26 septembrie 2026): un copil marcat prezent la ora pe
 care o anunțase ca pierdută iese din `GET /attendance/replacements/unplaced` — deci și din cifra din
 meniu, care citește aceeași listă —, iar `ReplacementService.place` îl refuză cu
 `CHILD_ATTENDED_CLASS`. Rămânea pe listă și putea fi mutat, cu mesaj către familie despre o
 recuperare pentru o oră pe care n-o pierduse. Marcat absent sau nemarcat, anunțul rămâne ce a spus.
 
-**`User.passwordHash` e `select: false`: nu iese din bază decât cerut pe nume.** Până în septembrie
-2026 nu era, și singurul lucru dintre hash-ul unei familii și un browser era forma fiecărei
-interogări — iar două au greșit-o: rândul întors de `POST /attendance/absences` și cel întors de
-`PUT /children/:childId`, al doilea chiar către părinte. Consecințele de ținut minte: **singurul
-cititor e `AuthService.login`**, care îl cere cu `.addSelect('user.passwordHash')` — un al doilea
-loc care compară parola trebuie să facă la fel, altfel `bcrypt.compare` primește `undefined` și
-refuză pe toată lumea; inserările și `update()` îl scriu oricum, fiindcă `select` guvernează doar
-citirile. Și **contul tot nu se întoarce** acolo unde a fost încărcat doar ca să verifice
-proprietatea: `AbsenceNoticeService.forResponse`, `ChildService.updateChild` și
-`ProjectService.withoutAccount` scot `parent.user` înainte să răspundă, ca `ProfileService`, fiindcă
-pe rând stă și `rejectionReason`, nota adminului pe care un părinte respins n-are de ce s-o
-citească. Al treilea a venit ultimul și arată de ce regula are nevoie de mătură: `PROJECT_RELATIONS`
-încarcă contul **numai** pentru ramurile de proprietate din `findByPublicId` și `findOne`, iar toate
-trei răspunsurile îl dădeau înapoi — inclusiv singura rută pe care i-o trimite școala părintelui
-prin email, `GET /projects/link/:publicId`. Hash-ul nu mai putea pleca pe acolo, fiindcă între timp
-coloana devenise `select: false`; restul rândului putea. **Se scoate copiind, nu golind pe loc**:
-`child.parent` e o relație încărcată, iar un câmp șters ajunge în orice altceva ține același obiect.
-`password-hash.e2e-spec.ts` mătură rutele care au cont la un join distanță și verifică că
-`passwordHash` nu apare nicăieri în corp, iar login-ul încă merge.
+**`User.passwordHash` e `select: false`: nu iese din bază decât cerut pe nume**, ca singurul lucru
+dintre hash și un browser să nu fie forma fiecărei interogări. Are doi cititori — `AuthService.login`
+și `PasswordService` —, iar amândoi îl cer cu `.addSelect('user.passwordHash')`: altfel
+`bcrypt.compare` primește `undefined` și refuză pe toată lumea. Inserările și `update()` îl scriu
+oricum, fiindcă `select` guvernează doar citirile.
 
 **Recuperarea nu e un credit, e o mutare pe o săptămână — și n-a mai fost un credit din E12 S4.**
 `MakeUpCredit`, `MakeUpCreditService`, `AttendanceService.settleMakeUp`, `expiresOn` și tabela
@@ -580,15 +554,12 @@ să primească un singur email. Trei consecințe de ținut minte:
 - **Încărcarea e idempotentă pe conținut**, nu pe nume: `{childId}:{sha256}`, cu index unic pe
   `project_files.ingestionKey`. Cheia e scopată pe copil, ca doi copii care salvează același fișier
   de pornire să nu se anuleze unul pe altul.
-- **Un părinte vede doar ce a fost trimis.** Restrângerea e în serviciu, ca peste tot, și adaugă
-  `status = 'sent'` pe lângă restrângerea pe utilizator. Portalul nu are voie să fie portița prin
-  care se vede ce n-a verificat încă nimeni. **Nici exportul din E07 S4**, care le dădea pe toate
-  (revizuirea din 25 septembrie 2026): acum dă lucrările trimise și numără restul
-  (`proiecteInVerificare`). Iar rândul care ajunge la părinte e al lui, nu al biroului —
-  `ProjectService.forParent` scoate adresa la care a plecat, cine l-a mutat și de unde, și sursa.
+- **Lucrarea ajunge la familie ca atașament.** Emailul poartă ultima versiune a fiecărui fișier, cât
+  încape în `MAX_ATTACHMENT_BYTES`, și adresele proiectelor-link; ce n-a încăput e numit în text, cu
+  rugămintea să ne scrie. Exportul din E07 S4 dă lucrările trimise și numără restul
+  (`proiecteInVerificare`): ce n-a verificat încă nimeni nu iese din școală pe altă ușă.
 - **O lucrare trimisă și mutată la alt copil se întoarce la „De verificat"** (aceeași revizuire).
-  Mutarea schimba copilul și lăsa restul: rândul spunea „trimis" familiei noi, care nu primise nimic,
-  și purta pe el adresa familiei vechi — pe care portalul familiei noi o arăta. `reassign` golește
+  Mutarea schimba copilul și lăsa restul: rândul spunea „trimis" familiei noi, care nu primise nimic, și purta pe el adresa familiei vechi. `reassign` golește
   acum trimiterea (`sentAt`, `sentToEmail`, mesajul), iar biroul o trimite din nou, familiei potrivite;
   pe cea care a primit-o din greșeală o sună. Scrierea e **condiționată** de starea citită, ca la
   înscrieri: o trimitere venită între timp dă `PROJECT_CHANGED`, nu o lucrare mutată cu o adresă pe
@@ -702,31 +673,23 @@ răspunsul nu se citește din entitate, fiindcă `onDelete` stă pe partea copil
 
 **Același lucru, un nivel mai jos: `DELETE /children/:id`.** Tot ce atârnă de un copil e `CASCADE`,
 inclusiv catalogul și proiectele — măsurat la fel: un copil, o înscriere și un marcaj înainte, zero
-din fiecare după, 200, de pe tokenul părintelui. `ChildService.deleteChild` refuză acum dacă
+din fiecare după, 200. `ChildService.deleteChild` refuză acum dacă
 copilul are prezențe (`CHILD_HAS_ATTENDANCE` — catalogul e ce s-a întâmplat, iar E15 S9 facturează
 din el) sau lucrări (`CHILD_HAS_PROJECTS` — cheile de obiect se derivă din id-uri, deci după
-ștergerea rândurilor nimic nu mai poate spune ce era de scos din bucket). **Pentru birou, înscrierile
-singure nu blochează**, dinadins: o înscriere fără niciun marcaj consemnează o intenție, nu un fapt,
+ștergerea rândurilor nimic nu mai poate spune ce era de scos din bucket). **Înscrierile singure nu blochează**, dinadins: o înscriere fără niciun marcaj consemnează o intenție, nu un fapt,
 iar refuzul pe ea ar închide singura folosință rămasă rutei — un copil adăugat și repartizat din
 greșeală. Ștergerea din E07 S4 nu trece pe aici: `ErasureService` șterge rândurile prin tranzacția
 lui, după ce citește cheile.
 
-**Familia își adaugă și își corectează copiii din „Profil"** (termenii §5–6, nota §8; revizuirea din
-26 septembrie 2026). Rutele existau, ecranul nu, deci textele promiteau ceva ce se făcea doar la
-telefon. `PortalChildForm` scrie prin aceleași `POST /children` și `PUT /children/:id`, iar DTO-urile
-țin acum regulile unei a doua uși: numele tăiate la capete și de cel mult 100 de caractere (coloana;
-mai lung era un 500 de la driver), data nașterii **o zi** `YYYY-MM-DD` (nu un instant) care nu e după
-ziua școlii (`BIRTH_DATE_IN_FUTURE`), cu propoziții în română, fiindcă portalul le arată. **O familie
-șterge doar un copil despre care școala nu știe nimic**: `CHILD_HAS_ENROLMENTS` pentru orice
-înscriere, oricât de veche, și `CHILD_ON_WAITLIST` — cascada retrăgea din grupă, adică exact ce §5
-lasă școlii. Refuzul vine înaintea celui despre catalog, fiindcă pentru părinte el e răspunsul. Iar
-un acord pentru lucrări în vigoare pleacă cu copilul, deci `deleteChild` anunță biroul ca la o
-ștergere de familie (`announceErasure`, înainte de cascadă).
+**Copiii se scriu cu reguli ținute de DTO, nu de formular**: numele tăiate la capete și de cel mult 100
+de caractere (coloana; mai lung era un 500 de la driver), data nașterii **o zi** `YYYY-MM-DD` (nu un
+instant) care nu e după ziua școlii (`BIRTH_DATE_IN_FUTURE`), cu propoziții în română, fiindcă ecranul
+le arată. Un acord pentru lucrări în vigoare pleacă odată cu copilul, deci `deleteChild` anunță biroul
+ca la o ștergere de familie (`announceErasure`, înainte de cascadă).
 
 **Un copil se mută în familia lui, nu se șterge și se adaugă din nou** (testarea din 26 septembrie
 2026). Fiecare programare de pe `/proba` scrie o familie-coajă proprie, fără email și fără telefon,
-dinadins — deci doi frați programați pe rând sunt două familii, iar o familie cu cont care programează
-o probă e tot două. Tariful de frate nu se aplica, iar familia a doua nu se mai putea scoate.
+dinadins — deci doi frați programați pe rând sunt două familii, iar o familie pe care biroul o are deja și care programează o probă e tot două. Tariful de frate nu se aplica, iar familia a doua nu se mai putea scoate.
 `PUT /children/:id/family` (biroul, din pagina copilului) mută copilul cu tot ce e al lui — înscrieri,
 catalog, lucrări, acorduri, anunțuri de absență — și îndreaptă spre familia nouă cererile despre el,
 ca pâlnia și adresa programării să urmeze. **E refuzat cât timp familia copilului are vreo factură**
@@ -740,7 +703,7 @@ familiei, prin `POST /privacy/retention/:profileId`, și anulabilă până la te
 `RetentionJob` (03:45, ceasul școlii) șterge familiile retrase de peste `FAMILY_RETENTION_MONTHS`
 chemând `ErasureService.erase` cu `SYSTEM_ACTOR` și cu motivul pentru jurnal. Cinci reguli:
 
-- **Nu deduce retragerea din tăcere.** Nici din ultima autentificare, nici din ultima factură, nici
+- **Nu deduce retragerea din tăcere.** Nici din ultima factură, nici
   din ultima înscriere închisă: familia care ia o pauză de o vacanță e exact cea pe care ar șterge-o
   o deducție. Retragerea e un act al cuiva, cu o zi pe el.
 - **E refuzată cât timp ceva e încă deschis** (`FAMILY_HAS_ENROLMENTS_IN_FORCE`,
@@ -756,8 +719,7 @@ chemând `ErasureService.erase` cu `SYSTEM_ACTOR` și cu motivul pentru jurnal. 
   `ErasureService.erase` refuză la fel, cu `FAMILY_HAS_FISCAL_WORK`: contabilitatea se termină
   întâi.
 - **Numerele sunt propuneri și stau într-un singur loc**, `retention.rules.ts`, de unde pleacă și pe
-  sârmă: 12 luni pentru familie, pentru cererile de probă fără înscriere și pentru copiile mesajelor,
-  30 de zile după expirare pentru linkurile de confirmare, de resetare și de cont. Nota de
+  sârmă: 12 luni pentru familie, pentru cererile de probă fără înscriere și pentru copiile mesajelor. Nota de
   confidențialitate §7 le promite; dacă schimbi unul, schimbi și nota.
 
 **O ștergere pornește de la o cerere care e încă pe fișă, recitită sub lacăt** (testarea din 26
@@ -766,232 +728,43 @@ retrăsese cererea era ștearsă din lista încărcată înainte — jurnalul sp
 secunde mai târziu, „ștergere la cererea familiei". Acum rândul familiei se recitește cu `FOR UPDATE`
 **după** lacătele grupelor (ordinea din `enrol`, care e și cel ce anulează o retragere), iar
 `assertStillDue` refuză o ștergere la cerere fără cerere (`NO_ERASURE_REQUEST`) și una la termen pe o
-familie care nu mai e retrasă (`FAMILY_NOT_WITHDRAWN`). **Cererea o poate consemna și biroul**, din
-pagina familiei, cu felul în care a venit — telefon, email, la birou —, fiindcă termenii §17 și nota
-§8 trimit familiile la școală, iar o familie fără cont n-are altă ușă; tot de acolo o retrage și
-exportă datele familiei. **Un rând șters rămâne închis**: editarea, un copil nou și o reducere pe el
+familie care nu mai e retrasă (`FAMILY_NOT_WITHDRAWN`). **Cererea o consemnează biroul**, din pagina familiei, cu felul în care a venit — telefon, email, la birou —; tot de acolo o retrage și exportă datele familiei. **Un rând șters rămâne închis**: editarea, un copil nou și o reducere pe el
 sunt refuzate (`PROFILE_ERASED`), fiindcă ștergerea și retenția îl sar ca terminat, deci ce s-ar
 scrie pe el n-ar mai scoate nimeni.
 
-**Un rând fără drum către familie se revendică doar printr-o adresă pe care o garantează cineva**
-(E07 S4, revizuirea din 25 septembrie 2026). Lead-urile tastate de birou n-au relație către
-`Profile`, iar `outbox` are una numai de la 27 septembrie 2026 (mai jos, la mesajele nelivrabile),
-deci exportul, ștergerea și retenția caută și după adresă — iar adresa de pe un profil e ce a tastat
-cineva în el. `PUT /profiles/:id` verifică doar că n-o mai ține alt _profil_:
-adresa biroului trece, numărul unei familii care a sunat și nu s-a înregistrat trece. Potrivit așa,
-`GET /privacy/export` îi dădea oricui își făcea cont copilul altei familii — nume, data nașterii,
-proba — și subiectul fiecărui mesaj al biroului, iar ștergerea le lua cu ea. Regula e
-`vouchedAddresses` din `apps/api/src/modules/privacy/family-rows.ts`, citită de toate trei:
-
-- **un cont: e-mailul, după confirmare** — linkul deschis e singura dovadă că familia citește adresa,
-  iar orice editare a adresei golește ștampila;
-- **o familie fără cont: amândouă, cum le-a tastat biroul** — nimeni altcineva nu poate edita rândul;
-  e linia pe care o trage `announcement.service.ts` pentru „confirmat";
-- **telefonul unui cont: niciodată** — nimic din platformă nu dovedește un număr. Prețul e un lead cu
-  telefon și fără e-mail, pe care niciun flux nu-l mai găsește pentru o familie cu cont; pleacă la
-  termenul lui.
-
-`user` trebuie încărcat: `null` e „fără cont", `undefined` e „n-a cerut nimeni relația" și nu
-revendică nimic — citit invers, un apelant care uită join-ul ar da fiecărei adrese tastate
-încrederea biroului. Dacă adaugi a patra căutare după adresă, trece prin aceeași funcție:
-unicitatea printre profiluri nu face o adresă a familiei care a tastat-o.
+**Un rând fără drum către familie se găsește după adresa de pe fișa ei** (E07 S4). Lead-urile tastate
+de birou n-au relație către `Profile`, iar `outbox` are una numai de la 27 septembrie 2026, deci
+exportul, ștergerea și retenția caută și după email sau telefon (`family-rows.ts`). Se poate avea
+încredere în ele fiindcă **numai biroul scrie o fișă**: dacă apare vreodată o ușă prin care o familie
+își editează singură adresa, regula cade odată cu ea — cineva ar putea tasta adresa altcuiva și ar
+primi în export copilul lui.
 
 **Iar adresa se potrivește fără majuscule, ca peste tot în platformă** (aceeași revizuire).
-Înregistrarea, `forgot-password` și `UQ_profiles_email_lower` citesc o cutie poștală după
-`lower(email)`, dar căutările de aici comparau exact: familia înregistrată ca `Ana.Pop@gmail.com` nu
+`UQ_profiles_email_lower` citește o cutie poștală după `lower(email)`, dar căutările de aici comparau exact: familia scrisă ca `Ana.Pop@gmail.com` nu
 își găsea în export cererea tastată de birou ca `ana.pop@gmail.com`, iar ștergerea lăsa în urmă
-numele și data nașterii copilului din ea. `leadsOfFamily`, `messagesOfFamily`, `claimsLead` și
-`RetentionService.answersToAFamily` compară acum pe `lower()`. Tot după adresa garantată, ștergerea
+numele și data nașterii copilului din ea. `leadsOfFamily`, `messagesOfFamily` și
+`RetentionService.answersToAFamily` compară acum pe `lower()`. Tot după adresă, ștergerea
 golește și `Project.sentToEmail` rămas pe lucrări care nu mai sunt ale familiei: cascada ia lucrările
 copiilor ei, dar nu și una trimisă ei și mutată apoi la copilul altei familii.
 
-**Auth** — două roluri, `ADMIN` și `PARENT` (`apps/api/src/enum/role.enum.ts`). `register` creează
-întotdeauna `PARENT`; adminul se promovează manual prin DB sau `PUT /users/:id`. JWT în pereche
-access (15 min) / refresh (7 zile), cu secrete distincte în `apps/api/src/constants/jwtConstants.ts`.
+**Auth** — un singur rol, `ADMIN` (`apps/api/src/enum/role.enum.ts`): un cont e cineva din birou. Se
+scrie cu `pnpm admin:create`; **nu există înregistrare**. JWT în pereche access (15 min) / refresh (7
+zile), cu secrete distincte în `apps/api/src/constants/jwtConstants.ts`. Parola se schimbă și
+sesiunile se închid din „Parola și dispozitivele" (`/admin/cont`); o parolă uitată se pune la loc cu
+`pnpm admin:create --username x --reset-password`.
 
-**Un cont de părinte trece prin două porți înainte să fie folosibil** (E11 S2). Sunt două coloane
-independente pe `User`, nu un singur status: `emailConfirmedAt` — părintele a deschis linkul trimis
-la înregistrare — și `approvalStatus` — un admin a recunoscut familia. „Activ" nu e stocat, e derivat
-prin `isAccountActive` din `apps/api/src/entities/user.entity.ts`, fiindcă o a treia coloană ar fi
-liberă să contrazică primele două. Adminii sunt exceptați: nimeni nu-i confirmă și nu-i aprobă.
-**O adresă schimbată închide poarta la loc.** `PUT /profiles/:id` golește `emailConfirmedAt` și
-trimite un link nou către adresa nouă, în aceeași tranzacție cu editarea — fiindcă „confirmat"
-înseamnă că familia a dovedit că citește adresa _aceea_, iar după mutare n-a dovedit nimic. Regula
-era deja scrisă, în comentariul lui `AuthService.resendConfirmation`: acela refuză să primească o
-adresă tocmai ca nimeni cu o sesiune să nu poată trimite confirmarea unde vrea, și lasă redeschiderea
-porții în seama editării care a mutat-o. Editarea n-o făcea. Cine apasă nu contează: un admin care
-corectează o greșeală de tastare n-a dovedit mai mult decât familia. Compoziția — rând, token, link
-randat, mesaj în coadă — e una singură, `EmailConfirmationService.issueAndSend`, iar cei trei
-apelanți i-o dau pe a lor `EntityManager`.
+**O cutie poștală e a unei singure familii, oricum ar fi scrisă.** Editările compară fără majuscule
+(`emailTakenByAnother` din `ProfileService`, cu rândul propriu scos, ca o familie să-și poată schimba
+doar majusculele), iar indexul unic `UQ_profiles_email_lower` ține linia și pentru două cereri deodată.
+E un index pe expresie, scris de migrare: TypeORM nu-l poate descrie, deci nu stă pe entitate — și nici
+nu-l atinge, deci `check:schema` nu-l vede ca drift.
 
-**Și linkul vechi încetează să meargă în clipa aia.** Poarta închisă de editare se redeschidea
-singură: linkul emis înainte de mutare mai trăia restul celor 48 de ore, iar un clic pe el punea
-`emailConfirmedAt` la loc — pe o adresă pe care nu o dovedise nimeni. Ce autorizează ștampila aia e
-tot: `queueOrRecord` o citește înainte să scrie la o adresă, iar `isAccountActive` înainte să lase un
-copil într-o grupă. Deci cine putea citi adresa _veche_ — un străin, dacă motivul editării a fost o
-greșeală de tastare — putea declara dovedită adresa nouă. `EmailConfirmation.email` purta de la
-început adresa pentru care a fost emis linkul; nimeni n-o întreba. `confirm` refuză acum când nu mai
-e adresa de pe fișă, cu cod propriu (`CONFIRMATION_TOKEN_SUPERSEDED`): cel care ține linkul n-a
-greșit cu nimic, iar ieșirea e linkul mai nou, deja în inbox — altă propoziție decât „expirat".
-Comparația trece prin `sameAddress` din `apps/api/src/common/same-address.ts`, aceeași pe care o
-folosește `movesTheAddress`: una decide că editarea _e_ o mutare, cealaltă că linkul e vechi, și
-n-au voie să nu fie de acord ce înseamnă „aceeași cutie poștală" — scrisă mai strict aici, o editare
-care schimbă doar majusculele ar omorî singurul link viu al familiei.
-
-Porțile se pot deschide în orice ordine, iar singurul lucru pe care îl blochează efectiv e
-repartizarea unui copil într-o grupă (`PARENT_ACCOUNT_NOT_ACTIVE`). **Un cont neactiv se poate
-autentifica** — portalul îi arată ce mai lipsește și butonul de retrimitere a linkului; un login care
-refuză fără să explice ar lăsa familia să nu distingă „încă nu" de „stricat".
-
-**Un cont respins se poate aproba din nou, și se vede unde** (revizuirea din 26 septembrie 2026).
-Mailul de refuz și portalul îi spun familiei „scrie-ne… ne uităm încă o dată", iar
-`POST /users/:id/approve` a primit mereu un cont `REJECTED` — dar coada din `/admin/approvals`
-lista doar `PENDING`, iar pagina familiei nu spunea nimic despre cont, deci după „Respinge" familia
-nu mai era pe niciun ecran. `GET /users/rejected` dă conturile respinse, cu ziua deciziei și nota
-adminilor, sub coadă, cu „Aprobă"; `GET /profiles` poartă `account` (starea porților și ziua
-deciziei, niciodată nota) **numai pentru un admin**, iar pagina familiei are aceeași acțiune.
-**Nota nu pleacă în email și nu apare în portal, dar e în copia datelor familiei**
-(`cont.motivRespingere` în `GET /privacy/export`): e o notă despre familie, iar exportul e tot ce
-ține școala despre ea (GDPR art. 15). Formularul de respingere o spune adminului, iar inventarul o
-clasifică `readableBy: ['admin', 'parent']`.
-
-**Un cont se poate suspenda, iar suspendarea închide portalul și nimic altceva** (termenii §14, 27
-septembrie 2026). Textul își rezerva dreptul, iar platforma n-avea butonul: biroul putea respinge
-doar un cont încă neaprobat. `User.suspendedAt` și `suspensionReason` sunt o a treia pereche de
-coloane, nu o stare a lui `approvalStatus`: aprobarea spune dacă școala cunoaște familia, suspendarea
-dacă acest login se mai poate folosi. `AccountSuspensionService` răspunde la `POST /users/:id/suspend`
-(motiv obligatoriu), `POST /users/:id/reactivate` și `GET /users/suspended`; butoanele sunt în
-pagina familiei, iar lista în `/admin/approvals`. Cinci reguli:
-
-- **Motivul pleacă în email**, spre deosebire de nota unei respingeri: §14 promite „un email care
-  spune de ce". Formularul îl cere și spune unde ajunge.
-- **Sesiunile se închid în aceeași tranzacție**, după ce rândul contului e luat exclusiv — ordinea
-  lui `revokeAllForUser`, scrisă pe loc fiindcă aceea nu se cheamă dintr-o tranzacție care ține
-  deja rândul. O rotație în zbor ține rândul partajat: ori s-a comis înainte, și atunci succesorul ei
-  e revocat, ori vine după și găsește contul suspendat. `rotate` citește `suspendedAt` sub același
-  lacăt și răspunde „suspendat", nu „replay". Rămâne access tokenul deja emis, până la
-  cincisprezece minute: compromisul lui `AuthGuard`.
-- **Login-ul refuză cu `ACCOUNT_SUSPENDED` (403) numai după parola corectă**, ca cine n-o are să nu
-  afle nimic despre cont. Formularul spune asta în cuvintele lui, nu ca „parolă incorectă"; tot acolo
-  își are acum propoziția și limita de încercări.
-- **Înscrierea nu se mișcă** („Suspendarea contului nu afectează contractul de înscriere al
-  copilului"): `isAccountActive` nu citește suspendarea, facturile se emit, iar mesajele despre ore
-  pleacă mai departe, fiindcă sunt contractul, nu portalul.
-- **Numai conturi de părinte** (`NOT_A_PARENT_ACCOUNT`), ca la aprobare: accesul unui admin e rolul
-  lui. Jurnalul ține cine și când, doar cu numele câmpurilor. Reactivarea golește motivul de pe rând,
-  iar exportul familiei îl poartă cât timp suspendarea e în vigoare (`cont.suspendatLa`,
-  `cont.motivSuspendare`).
-
-**Pagina de confirmare spune doar ce e adevărat** (aceeași revizuire). Citea numai `active`, deci
-unei familii respinse îi promitea aprobarea „de obicei în aceeași zi lucrătoare"; citește acum și
-`approvalStatus`. Iar `CONFIRMATION_TOKEN_USED` se traduce pe ecran prin „adresa ta este confirmată",
-așa că `confirm` îl dă numai cât e încă adevărat — adresa de pe fișă e cea dovedită de link, iar
-contul e confirmat acum. Un link folosit pentru o adresă înlocuită între timp, sau schimbată și pusă
-la loc (ceea ce închide poarta din nou), primește `CONFIRMATION_TOKEN_SUPERSEDED`.
-
-**Parola uitată e al treilea link din familia asta, și singurul care deschide contul.**
-`PasswordResetService` (`apps/api/src/modules/auth/password-reset.service.ts`) stă lângă
-`EmailConfirmationService` din același motiv pentru care acela stă lângă `AuthService`: unul e despre
-a dovedi cine ești la fiecare cerere, ăsta despre singura clipă în care se schimbă chiar
-credențialul. Tabela `password_resets` e modelată pe `email_confirmations`, care e modelată pe
-`sessions` — **tokenul nu se stochează niciodată**, doar un SHA-256 al lui. Șase reguli, și cinci
-dintre ele sunt diferențe față de linkul de confirmare, nu asemănări:
-
-- **O oră, nu patruzeci și opt.** Linkul de confirmare are voie să aștepte duminica dimineața a
-  cuiva, fiindcă tot ce dovedește e o adresă. Ăsta deschide un cont, iar fiecare oră în care rămâne
-  valabil e o oră în care poate fi găsit într-un mail redirecționat sau într-o cutie de familie.
-  Cine întârzie cere din nou — costă un clic, față de o ușă lăsată deschisă două zile.
-- **A doua cerere o omoară pe prima.** Exact invers față de `resendConfirmation`, și dinadins: două
-  tokenuri vii sunt două șanse pentru cine n-ar trebui să aibă niciuna, iar părintele care a apăsat
-  de două ori se uită oricum la mailul mai nou. La confirmare, prețul invalidării e o familie care
-  dă clic pe mailul vechi și e certată pentru asta; aici, prețul **ne**-invalidării e o ușă deschisă.
-- **Nimic nu spune dacă adresa are cont.** `POST /auth/forgot-password` răspunde aceeași propoziție
-  fie că a scris un rând, fie că n-a găsit nimic, fie că profilul e unul tastat de admin fără cont;
-  iar `reset` dă **același** `RESET_TOKEN_INVALID` pentru un token necunoscut, unul expirat, unul
-  folosit și unul emis pentru o adresă pe care contul n-o mai are. Un endpoint care distinge e un
-  endpoint care enumeră, iar ăsta ar enumera familiile unei școli de copii. Ce **nu** e identic e
-  durata: o adresă cunoscută randează un șablon și scrie două rânduri, una necunoscută se întoarce
-  după un singur `SELECT`. Nivelarea ar însemna să facem munca și pentru adresele fără cont, iar
-  ruta e limitată la trei pe minut — scris aici ca să nu fie descoperit mai târziu.
-- **Adresa e înghețată la emitere și recitită la folosire.** E raționamentul
-  `CONFIRMATION_TOKEN_SUPERSEDED` cu miza ridicată: dacă adresa a fost corectată fiindcă era greșit
-  tastată, cutia în care a ajuns linkul poate fi a unui străin, iar un token care ar mai merge ar fi
-  drumul lui înăuntru. Comparația trece prin acelaşi `sameAddress`.
-- **Porțile contului nu se consultă.** O familie neconfirmată sau neaprobată își poate reseta
-  parola: `isAccountActive` guvernează ce poate _face_ un cont, iar alegerea unei parole nu e printre
-  acele lucruri. Un refuz aici ar lăsa o familie încuiată afară cu o ușă care se deschide doar după
-  ce apasă altcineva un buton.
-- **Se revocă toate sesiunile**, la resetare și la schimbarea din cont deopotrivă. Cine cere o
-  resetare e ori încuiat afară, ori îngrijorat, iar în al doilea caz sesiunile rămase vii sunt exact
-  cele ale persoanei de care se teme. `AuthGuard` nu atinge `sessions`, deci un access token emis
-  înainte mai merge până la cincisprezece minute — compromisul deja documentat, și locul de schimbat
-  dacă vine vreodată o cerință de revocare instantanee.
-
-**Al patrulea link e al familiei pe care a trecut-o biroul** (revizuirea din 26 septembrie 2026).
-`POST /profiles` e drumul pe care intră majoritatea familiilor (E11): biroul scrie numele și adresa
-de la telefon, fără cont. Până acum drumul se oprea acolo — `register` găsea adresa pe profil și
-răspundea „Există deja un cont cu această adresă de email", deși cont nu exista, iar nimic nu putea
-lega unul după aceea. Acum `register` cu adresa unui profil **fără cont și neșters** nu scrie nici
-cont, nici coajă: emite un rând în `account_claims` și trimite la adresa din fișă șablonul
-`account-claim`, cu un link spre `/auth/cont-familie`, iar formularul spune doar că școala are deja
-familia și că a plecat un link. Biroul poate trimite același link din pagina familiei
-(`POST /profiles/:id/account-claim`, cu `PROFILE_HAS_ACCOUNT`, `PROFILE_HAS_NO_EMAIL` și
-`PROFILE_ERASED`). `POST /auth/claim` (public, limitat ca `register`) creează contul într-o
-tranzacție cu acceptările, confirmarea lor, anunțul către birou și urma în jurnal — **dar nu-l leagă
-încă de familie**. Patru lucruri de ținut minte:
-
-- **Ce dovedește linkul e cutia poștală.** Adresa unui profil fără cont e una pe care o garantează
-  biroul (`vouchedAddresses`), deci contul se naște cu `emailConfirmedAt` pus: al doilea link ar
-  dovedi același lucru.
-- **Contul se leagă de familie la aprobare, nu la link** (revizuirea din 26 septembrie 2026). O cutie
-  poștală dovedită e a oricui o citește, iar o adresă tastată greșit de birou e a unui străin: legat
-  pe loc, străinul vedea copiii, facturile și catalogul familiei, descărca exportul și putea muta
-  adresa înainte să se uite cineva de la școală. Până la aprobare, singura legătură e
-  `AccountClaim.user` (`apps/api/src/modules/auth/claimant.ts`), iar `AccountApprovalService.approve`
-  scrie `profiles.user_id` sub lacătul familiei, după ce recitește adresa — `CLAIMED_FAMILY_CHANGED`
-  dacă biroul a corectat-o între timp, dacă familia are deja un cont legat sau dacă a fost ștearsă.
-  Cum orice citire a datelor unei familii merge pe `profiles.user_id`, contul nu vede nimic până
-  atunci, fără nicio verificare în plus pe rute. Portalul îi arată doar pagina de acasă, cu mesajul
-  de așteptare (`awaitingFamily` din `/auth/me`), iar poarta pasului doi nu se ridică: ar scrie o a
-  doua familie, pe care `POST /profiles` o refuză oricum (`ACCOUNT_AWAITS_FAMILY`). Coada din Aprobări
-  și pagina familiei spun ce familie cere contul.
-- **Pe o familie așteaptă un singur cont.** Cât așteaptă, biroul nu poate trimite alt link
-  (`PROFILE_HAS_PENDING_ACCOUNT`), iar formularul de înregistrare răspunde ca pentru orice adresă cu
-  cont. Unul respins nu mai oprește nimic: poate fi al unui străin, iar familia adevărată poate fi
-  încă fără cont. Contul care așteaptă pleacă odată cu familia la ștergere, apare în exportul ei, iar
-  linkul lui nu se șterge la termen cât e singura legătură.
-- **`register` nu scrie coajă aici**, dinadins: o a doua familie lângă rândul biroului ar rupe
-  familia în două — copiii, facturile și contractul pe unul, contul pe celălalt —, iar adresa unică
-  de pe profil ar refuza-o oricum.
-
-Tabela e modelată pe `password_resets`: doar SHA-256 al tokenului, al doilea link îl omoară pe
-primul (prin `expiresAt`, fiindcă `usedAt` înseamnă „s-a creat un cont"), adresa e înghețată la
-emitere și recitită la folosire prin `sameAddress`, iar `CLAIM_TOKEN_INVALID` e un singur răspuns
-pentru necunoscut, expirat, folosit și înlocuit. 48 de ore, ca la confirmare, nu o oră ca la
-resetare: linkul pleacă des din inițiativa biroului, iar ce deschide e un cont care încă așteaptă
-aprobarea. Se șterge la termenul celorlalte linkuri (`removeExpiredLinks`) și apare în exportul
-familiei. **Formularul de înregistrare trimite cel mult un link la zece minute**
-(`REGISTER_FORM_RESEND_MS`): oricine poate tasta adresa unei familii, iar fiecare apăsare înlocuia
-linkul și trimitea încă un mail. În pauză nu pleacă nimic, iar linkul din inbox merge mai departe;
-verificarea se face sub lacătul familiei. Butonul biroului nu așteaptă — cine apasă a hotărât.
-
-**O cutie poștală e a unei singure familii, oricum ar fi scrisă.** Înregistrarea și
-`forgot-password` caută adresa după `lower(email)`, dar cele două editări de profil comparau exact,
-deci o a doua familie putea ține `Ana@Example.com` lângă `ana@example.com`, iar `forgot-password`
-găsea două rânduri și îl lua pe primul venit: linkul putea pleca pentru contul celuilalt. Acum
-editările compară ca restul (`emailTakenByAnother` din `ProfileService`, cu rândul propriu scos, ca
-o familie să-și poată schimba doar majusculele), iar indexul unic `UQ_profiles_email_lower` ține
-linia și pentru două cereri deodată. E un index pe expresie, scris de migrare: TypeORM nu-l
-poate descrie, deci nu stă pe entitate — și nici nu-l atinge, deci `check:schema` nu-l vede ca drift.
-
-**Formularul de autentificare nu aplică nicio regulă de parolă**, doar cere să fie tastată una
-(testarea din 26 septembrie 2026): cerea opt caractere, în timp ce înregistrarea pe server, linkul de
-resetare și schimbarea din cont primeau șase, deci o familie care își pusese „parola1" nu se mai putea
-autentifica — formularul nu trimitea cererea. Minimul pentru o parolă **nouă** e un singur număr pe
-fiecare parte: `MIN_PASSWORD_LENGTH` din `password-reset.service.ts` și din
-`apps/web/app/composables/useAuthForms.ts`. Iar numele de utilizator pierde spațiile de la capete
-(`@Trim()`, și în formular): o tastatură de telefon pune un spațiu după un cuvânt completat, iar
-„admin " devenea un cont nou lângă cel al biroului.
+**Formularul de autentificare nu aplică nicio regulă de parolă**, doar cere să fie tastată una: o
+regulă înăsprită acolo încuie afară pe cine are deja o parolă veche. Minimul pentru o parolă **nouă** e
+12, un singur număr pe fiecare parte: `MIN_PASSWORD_LENGTH` din `password.service.ts` (de unde îl ia
+și `pnpm admin:create`) și din `apps/web/app/composables/useAuthForms.ts`. Iar numele de utilizator
+pierde spațiile de la capete (`@Trim()`, și în formular): o tastatură de telefon pune un spațiu după un
+cuvânt completat.
 
 `POST /auth/change-password` **cere parola actuală**, și nu e ceremonie: un access token ține un
 sfert de oră și e onorat fără să se atingă `sessions`, deci un telefon împrumutat sau un tab uitat
@@ -1000,90 +773,9 @@ oricui are fila deschisă. Cititorul hash-ului e al doilea din tot repo-ul, dup�
 și îl cere pe nume cu `.addSelect('user.passwordHash')` — fără asta, `bcrypt.compare` primește
 `undefined` și refuză pe toată lumea.
 
-**Înregistrarea are doi pași, iar al doilea nu se poate sări.** `register` cere cinci câmpuri —
-utilizator, parolă, prenume, nume, email — și scrie în aceeași tranzacție contul, un `Profile`
-**coajă** (atât cât să știm cine e și unde pleacă linkul de confirmare), tokenul de confirmare și
-mesajele din outbox. Restul — telefon, adresă și contactul de urgență, toate trei — se cer imediat
-după, pe `/user/profile-setup`, prin `PUT /profiles/:id`, unde sunt **obligatorii**. E11/S2 avusese
-dreptate să strângă cei doi pași într-unul: ecranul al doilea de atunci era _opțional_, deci o
-familie putea rămâne pentru totdeauna fără nicio cale de contact. Dar rezultatul a fost un prim
-ecran cu zece câmpuri obligatorii, fix în epicul în care E20 coboară bariera de intrare — iar cine
-abandonează la câmpul opt nu e o familie cu date incomplete, e o familie pe care școala n-a
-văzut-o. Distincția față de starea dinainte de S2 e tot ce contează: pasul doi e acum de netrecut.
-**Poarta o ridică `useAuthApi`, nu paginile**: `login` și `register` cheamă amândouă
-`initializeProfile` după `/auth/me`. Până la testarea din 25 septembrie 2026 o chema doar pagina de
-login, deci familia abia înregistrată — singura care sigur n-are încă telefon, adresă sau contact de
-urgență — trecea pe lângă pasul doi până la primul reload.
-
-„Complet" nu se stochează, se derivă — `isProfileComplete` din
-`apps/api/src/entities/profile.entity.ts` — din același motiv pentru care nu există o coloană
-„activ": o a treia valoare ar fi liberă să contrazică cele șase câmpuri pe care le rezumă. Pleacă pe
-sârmă ca `CurrentUser.profileComplete`, iar frontend-ul **nu o recalculează**: middleware-ul care
-redirecționează și endpoint-ul care refuză repartizarea trebuie să spună același lucru despre
-aceeași familie.
-
-Poarta e tot repartizarea într-o grupă, dar cu cod propriu: `PARENT_PROFILE_INCOMPLETE`, separat de
-`PARENT_ACCOUNT_NOT_ACTIVE`, fiindcă unul așteaptă un admin și celălalt așteaptă părintele — iar
-trimiterea la ușa greșită înseamnă o familie care așteaptă pe cineva ce n-are ce face. Se verifică
-în `EnrollmentService.enrol`, numai pentru profilurile **care au cont**: programarea publică la
-probă din E20 scrie tot un `Profile` coajă, fără user, fără email și fără telefon, iar o poartă
-oarbă la asta ar închide exact ușa pe care epicul o deschide. Nu se verifică la `transfer`: o
-familie deja înscrisă nu se blochează retroactiv.
-
-Celălalt drum către un `Profile` — adminul care introduce o familie de la telefon, prin
-`POST /profiles` — rămâne exact cum era, cu toate câmpurile opționale. Sunt două uși cu reguli
-diferite, fiindcă au surse de adevăr diferite. Un test ține fluxul adminului viu, ca să nu fie
-strâns din greșeală odată cu `register`. Contul unei astfel de familii vine prin linkul de cont (al
-patrulea link, mai sus), iar pasul doi îi cere apoi ce n-a notat biroul.
-
-**Formularul are două bife, iar a doua nu e o exagerare de avocat** (E22 S4). Codul civil
-art. 1203 spune că într-un contract standard clauzele neuzuale — la noi §14 suspendarea, §15
-limitarea răspunderii, §18 modificarea unilaterală — **nu produc efecte** decât acceptate expres și
-separat, deci o bifă care acoperă tot documentul e exact acceptarea care nu contează pentru ele.
-De aici `acceptedUnusualClauses`, refuzat ca orice altceva decât `true`, și un al treilea rând în
-`document_acceptances`: `unusual_clauses`, care poartă versiunea **termenilor**, fiindcă asta e — o
-parte din ei, nu un al treilea document. Din același motiv titlurile din `docs/legal/` au acum
-id-uri (`headingSlug` din `apps/web/server/utils/legal-markdown.ts`): o bifă care numește trei
-secțiuni și duce în capul unui document de douăzeci nu e „expres" în niciun sens util.
-
-**O versiune nouă se cere la prima autentificare de după, iar cine decide asta e serverul.**
-`outstandingDocuments` (`apps/api/src/modules/auth/legal-acceptance.rules.ts`) compară evidența cu
-`LEGAL_DOCUMENT_VERSIONS` prin **apartenență la mulțime**, nu prin „ultimul rând e vechi": un text
-pus la loc la o versiune deja acceptată nu se cere a doua oară, fiindcă familia chiar a acceptat-o,
-într-o zi pe care evidența o știe. Răspunsul pleacă în `GET /auth/me` ca
-`pendingLegalDocuments`, lângă `profileComplete` și pentru același motiv — altfel ecranul care
-redirecționează și evidența care consemnează ar avea două păreri despre aceeași familie. Patru
-lucruri de ținut minte:
-
-- **`POST /auth/accept-documents` scrie numai ce lipsește**, deci a doua apăsare nu mută ziua
-  primei acceptări, și **refuză o listă care lasă ceva neacceptat** — cazul care contează fiind fix
-  cel din art. 1203, bifa pe termeni fără bifa pe clauzele dinăuntru.
-- **Evidența nu se actualizează niciodată, se adaugă.** Rândul de la versiunea veche rămâne: „ce a
-  acceptat familia asta, și când" are răspuns pentru fiecare versiune, nu doar pentru ultima.
-- **Adminii sunt exceptați**, ca la porțile de cont: termenii sunt contractul părintelui cu școala,
-  iar o versiune nouă n-are voie să încuie afară singurii oameni care ar putea repara ceva.
-- **Nicio rută nu refuză o cerere pentru asta.** §18 promite că portalul cere, nu că platforma se
-  închide; poarta e `03.legal-acceptance.global.ts`, care **cedează cât timp ține poarta de profil**
-  — două middleware-uri globale care redirecționează amândouă sunt o buclă fără eroare și fără log,
-  iar precedența e scrisă în fișierul care a venit al doilea. **Și lasă să treacă `/user/profile`**
-  (`LEGAL_ACCEPTANCE_WAY_OUT`): §18 promite că cine nu acceptă poate închide contul, din Profil, iar
-  linkul de pe ecranul de acceptare era trimis înapoi pe același ecran.
-
-**Fiecare acceptare e confirmată pe email, cu ce s-a acceptat _atunci_** (termenii §4.7). Șablonul
-`legal-acceptance` se pune în coadă în tranzacția care scrie rândurile, la înregistrare și în
-`acceptDocuments`, iar lista din el vine din rândurile **scrise** (`RETURNING id, document`), nu din
-cele cerute: o politică nouă acceptată în martie nu e termenii acceptați din nou în martie, iar un
-submit concurent poate să fi scris o parte primul. Cheia e `legal-acceptance:<cont>:<id-urile
-rândurilor>`, deci al doilea clic, care n-a scris nimic, nu confirmă nimic. La înregistrare mesajul
-**nu** trece prin poarta adresei confirmate — adresa e nedovedită prin definiție atunci, iar legat de
-ea singurul mesaj promis ar ajunge `undeliverable`. Evidența se recitește din Profil, prin
-`GET /auth/documents`.
-
 **O versiune publicată nu se schimbă și nu dispare** (termenii §4.7, 27 septembrie 2026). Textul
 unei versiuni înlocuite stă neschimbat în `docs/legal/versiuni/<document>/<versiune>.md` și se
-citește la `/versiuni/<document>/<versiune>` (`noindex`, în afara sitemap-ului), iar Profilul trimite
-acolo din fiecare acceptare — și din fiecare acord pentru lucrări — dat pe o versiune de atunci
-încoace înlocuită. Lista versiunilor publicate e `PUBLISHED_VERSIONS` din `apps/web/shared/legal.ts`,
+citește la `/versiuni/<document>/<versiune>` (`noindex`, în afara sitemap-ului). Lista versiunilor publicate e `PUBLISHED_VERSIONS` din `apps/web/shared/legal.ts`,
 fiecare cu amprenta textului, iar `legal-versions.spec.ts` face din procedură o poartă: un text care
 nu mai e ciornă (fără „nepublicată", fără `[[…]]`) trebuie trecut în listă; unul trecut nu se mai
 schimbă sub același număr — amprenta e a textului citit, deci o reformatare a Markdown-ului trece,
@@ -1091,31 +783,15 @@ un cuvânt schimbat nu —; iar unul înlocuit trebuie păstrat înainte. Arhiva
 sunt ciorne, dinadins: o ciornă servită pe site ar avea placeholder-ele în ea. Ajunge în funcția de
 pe Vercel ca modulul virtual `#legal-archive`, pe care `nuxt.config.ts` îl scrie la build din dosar.
 
-Protecția se compune per-handler, nu global:
+Protecția se compune per-handler, nu global, iar un handler fără ea pică `authorization.spec.ts`:
 
 ```ts
 @UseGuards(AuthGuard, RolesGuard)
 @Roles(Role.ADMIN)
 ```
 
-**Autorizarea pe date se face în service, nu în guard.** Tiparul de urmat, când adaugi un
-endpoint pe care un părinte îl poate accesa doar pentru propriile date:
-
-```ts
-const qb = this.invoiceRepository
-  .createQueryBuilder("invoice")
-  .leftJoinAndSelect("invoice.parent", "parent");
-if (role !== Role.ADMIN) {
-  qb.leftJoin("parent.user", "user").andWhere("user.id = :userId", { userId });
-}
-```
-
-Vezi `apps/api/src/modules/invoice/invoice.service.ts:118`. Același tipar în `payment`, `child`, `profile` — respectă-l.
-
 **Numai `andWhere`, niciodată `where`, după ce ai început să compui.** `qb.where()` _înlocuiește_
-toată clauza, deci un `where` pus după restrângerea pe utilizator o șterge fără niciun semn. Exact
-așa a scăpat `PaymentService.findOne`: orice părinte putea citi plata oricărei alte familii, cu
-profilul complet atașat. Dacă ai nevoie de o primă condiție, pune-o tot cu `andWhere`.
+toată clauza, deci un `where` pus după o altă restrângere o șterge fără niciun semn. Exact așa a scăpat o dată `PaymentService.findOne`, care întorcea plata oricărei familii. Dacă ai nevoie de o primă condiție, pune-o tot cu `andWhere`.
 
 **Și acum o ține un spec, fiindcă nimic altceva n-o vede.** Nu e eroare de tip — amândouă metodele
 există și amândouă întorc builder-ul —, nu e finding de lint, iar `authorization.spec.ts` verifică
@@ -1158,32 +834,20 @@ uitându-se la ecran. `sorting-copies-first.spec.ts` citește sursele ca AST, sc
 inclusiv, și pică pe fișier și linie. Linia trasată e **„citit de pe altceva"**: `store.items.sort()`
 sau `invoices.value.reverse()` — orice ajuns printr-un punct — are un proprietar în altă parte și se
 copiază întâi; un vector local (`rows.sort(...)`, construit cu câteva rânduri mai sus) e al funcției
-care îl sortează și e lăsat în pace, cum face `user/absente.vue`. Și `reverse` e acolo, nu doar
+care îl sortează și e lăsat în pace. Și `reverse` e acolo, nu doar
 `sort`: reordonează tot pe loc. Ce vine dintr-un `filter`, `map`, `slice` sau dintr-un spread e deja
 vector proaspăt — adică aproape toate sortările din aplicație.
 
 **Un buton de retry care nu șterge eroarea apasă degeaba.** `AdminError` cheamă `load()` din nou, dar dacă acel `load()` nu pune `loadError` pe gol **înainte** de cerere, a doua încercare reușește, datele vin, iar `v-else-if="loadError"` ține cardul de eroare deasupra lor: cererea pleacă, primește 200, și pe ecran nu se schimbă nimic. Cinci ecrane au fost livrate așa, și niciunul n-a fost găsit citind — butonul e acolo, e legat, cheamă funcția care trebuie, iar ce lipsește sunt două linii la începutul unei funcții aflate la douăzeci de rânduri distanță. Forma corectă e `loading.value = true;` plus golirea lui `loadError`, amândouă înaintea lui `try`; `retry-clears-error.spec.ts` mătură sursele după ordinea asta.
 
 **Nimic din spatele autentificării nu se randează pe server, și e o chestiune de corectitudine, nu
-de viteză.** Autentificarea e client-only prin construcție (`plugins/01.auth.client.ts`), deci când
-Nitro randa `/admin/...` n-avea niciun utilizator: shell-ul de admin ieșea cu meniul părintelui,
-portalul fără numele familiei, iar browserul hidrata pe deasupra ce trebuia. **Vue înlocuiește
-textul și lasă atributele** — o spune chiar el în avertisment —, așa că bara laterală a ajuns cu o
-intrare scrisă „Rapoarte" al cărei `href` era `/`: un clic stânga mergea, fiindcă router-ul
-folosește props-urile componentei, dar ctrl-clic, „deschide în tab nou" și „copiază adresa" duceau
-pe pagina publică. `routeRules` din `nuxt.config.ts` pune acum `ssr: false` pe `/admin/**`,
-`/user/**` și `/files/**` — al treilea, linkul din emailul despre lucrarea unui copil, a lipsit până
-la testarea din 25 septembrie 2026 și randa pe server portalul unui părinte autentificat pentru un
-vizitator pe care nu-l autentificase nimeni. Un `<ClientOnly>` pe fiecare bucată care depinde de cine e logat ar fi reparat cele două
-găsite și l-ar fi lăsat pe al treilea să fie găsit la fel; ecranele astea sunt oricum `noindex`,
-n-au SEO și își cer datele la montare, deci randarea pe server nu cumpără nimic.
-
-**Paginile publice nu pot face la fel** — au nevoie de server pentru SEO —, iar al treilea a fost
-găsit exact acolo: bara de navigare e singura componentă publică ce depinde de cine e logat, deci un
-părinte autentificat vedea „Contul meu" cu `href`-ul lui „Programează o probă", pe fiecare pagină
-publică. `Navbar.vue` **ține ramura vizitatorului până la montare**: hidratarea potrivește HTML-ul
-serverului, iar comutarea de după e un patch obișnuit, care mută și `href`-ul. Dacă mai adaugi pe o
-pagină publică ceva care citește `userStore`, poartă-l la fel.
+de viteză.** Autentificarea e client-only prin construcție (`plugins/01.auth.client.ts`), deci Nitro
+randa `/admin/...` fără niciun utilizator, iar browserul hidrata pe deasupra ce trebuia. **Vue
+înlocuiește textul și lasă atributele**, așa că bara laterală a ajuns cu o intrare scrisă „Rapoarte" al
+cărei `href` era `/`: un clic stânga mergea, „deschide în tab nou" ducea pe pagina publică.
+`routeRules` din `nuxt.config.ts` pune `ssr: false` pe `/admin/**`. **Paginile publice nu pot face la
+fel** — au nevoie de server pentru SEO —, deci pe ele nimic nu citește `userStore`: ce ar depinde de
+cine e logat ar hidrata la fel de greșit.
 
 **Un `value` gol într-un `USelect` nu e o opțiune, e o opțiune lipsă.** reka-ui refuză `SelectItem`
 cu `value=""`, fiindcă șirul gol e felul în care se golește un select — iar refuzul e o eroare în
@@ -1205,18 +869,15 @@ douăsprezece pagini publice.
 **Nu pune `@input` pe un câmp de text Nuxt UI.** Handler-ul rulează, dar **înainte** ca `v-model` să scrie caracterul tocmai tastat: Vue îmbină ascultătorul venit prin `$attrs` cu al componentei într-un vector și le cheamă în ordinea aia, al nostru primul. Deci orice citește din model e cu o tastă în urmă. Căutarea de copii din catalog a fost exact asta: `a` nu găsea nimic (filtra pe șirul gol), `aa` găsea unsprezece (filtra pe `a`), iar un nume întreg nu găsea niciodată nimic. Derivă din model — un `computed` nu poate fi decalat față de ce citește. `@change` și `@blur` sunt emit-uri declarate și se produc după actualizare, deci sunt în regulă. `no-input-listener.spec.ts` ține linia.
 
 **Frontend** — lanțul de autentificare are o ordine care contează:
-`apps/web/app/plugins/01.auth.client.ts` setează `authInitialized` → middleware-urile globale
-`01.auth.global.ts` și `02.profile-setup.global.ts` **ies devreme** dacă flag-ul e fals →
+`apps/web/app/plugins/01.auth.client.ts` setează `authInitialized` → middleware-ul global `01.auth.global.ts` **iese devreme** dacă flag-ul e fals →
 `apps/web/app/middleware/admin-check.ts` e opt-in, pus explicit pe paginile `/admin/*`. Prefixele numerice
 din numele fișierelor dictează ordinea de execuție; nu le redenumi.
 
-**Poarta numește ce e privat: `/admin`, `/user` și `/files`** (`protectedPrefixes` din
-`01.auth.global.ts`). Al treilea lipsea, iar linkul din emailul despre lucrarea copilului, deschis pe
-un telefon fără sesiune, arăta portalul cu „Ieși din cont" funcțional și o propoziție în engleză a
-validatorului — nu formularul de login. Un vizitator fără sesiune e trimis acum la login cu adresa pe
-care a întrerupt-o (`?inapoi=`), iar login-ul îl duce înapoi acolo, **numai dacă e o cale de pe site**
-(`safeReturnPath` din `composables/useReturnPath.ts`): altfel un link către formularul nostru l-ar
-trimite pe părinte, după parolă, unde vrea cine a scris linkul. Iar `useApi` **nu mai încearcă
+**Poarta numește ce e privat: `/admin`** (`protectedPrefixes` din `01.auth.global.ts`). Cine n-are
+sesiune e trimis la login cu adresa pe care a întrerupt-o (`?inapoi=`) — catalogul din notificare, nu
+tabloul de bord —, iar login-ul îl duce înapoi acolo, **numai dacă e o cale de pe site**
+(`safeReturnPath` din `composables/useReturnPath.ts`): altfel un link către formularul nostru ar
+trimite pe cineva, după parolă, unde vrea cine a scris linkul. Iar `useApi` **nu încearcă
 reîmprospătarea fără refresh token**: cererea cu `refreshToken: null` întorcea un 400 cu engleza
 validatorului, care înlocuia 401-ul pe care ecranul l-ar fi putut explica.
 
@@ -1225,7 +886,7 @@ boot nu strică ecranul care a cerut, ci **orice** pagină, pentru oricine e aut
 nu se vede de pe ecranul stricat. `02.payments.client.ts` a fost exact asta: cerea toate facturile
 la fiecare încărcare de pagină, fără `try`, ca să umple două booleene pe care nu le citea nimeni.
 Șters. Dacă adaugi un plugin care atinge rețeaua, prinde-i eroarea și scrie de ce e în regulă să
-continui fără — cum face `03.profile.client.ts`.
+continui fără .
 
 **Iar `useInvoiceApi()` și frații lui își fac câte un `ref` propriu la fiecare apel**, deci ce umple
 un apelant nu se vede din alt apelant. E de ce plugin-ul de mai sus n-avea cum să folosească
@@ -1245,18 +906,15 @@ telefonul din sală, profesorul era delogat de rețea, cu un refresh token de ș
 reîmprospătare fără răspuns sau cu 5xx își dă înapoi propria eroare și lasă sesiunea pentru
 încercarea următoare; una refuzată dă înapoi 401-ul cererii, pe care ecranul îl poate explica.
 **Pluginul de boot urmează aceeași regulă** (`refreshRejected`, exportat din `useApi.ts`): golea
-tokenurile la orice eșec al lui `/auth/me`, deci un reload pe o linie de semnal delogă familia.
+tokenurile la orice eșec al lui `/auth/me`, deci un reload pe o linie de semnal te deloga.
 
-**Sesiunile se văd și se închid din „Profil"** (termenii §4.4–4.5, nota §8; aceeași revizuire).
-`POST /auth/logout-all` și lista de sesiuni existau pe API și nu le chema nimic. Secțiunea „Sesiuni
-active" numește fiecare sesiune după browser și sistem (`deviceLabel`), o marchează pe a acestui
-browser și are „Deconectează-te de pe toate dispozitivele", cu a doua apăsare de confirmare, după
-care golește și tokenurile locale. „Sesiunea aceasta" o spune serverul: `POST /auth/sessions`
-primește refresh tokenul în corp — niciodată în adresă — și îl compară, după hash, doar cu
-sesiunile celui care întreabă. **O sesiune se închide și singură** (termenii §4.5):
-`DELETE /auth/sessions/:id` revocă tot lanțul de rotație al acelei sesiuni — rândul din listă e doar
-ultima verigă — numai printre rândurile celui care întreabă, ținând rândul contului exclusiv, ca
-măturarea de la „toate dispozitivele".
+**Sesiunile se văd și se închid din „Parola și dispozitivele"** (`/admin/cont`). Fiecare e numită după
+browser și sistem (`deviceLabel`), a acestui browser e marcată, iar „Deconectează-te de pe toate
+dispozitivele" cere a doua apăsare, apoi golește și tokenurile locale. „Sesiunea aceasta" o spune
+serverul: `POST /auth/sessions` primește refresh tokenul în corp — niciodată în adresă — și îl compară,
+după hash, doar cu sesiunile celui care întreabă. `DELETE /auth/sessions/:id` revocă tot lanțul de
+rotație al unei sesiuni — rândul din listă e doar ultima verigă — numai printre rândurile celui care
+întreabă, ținând rândul contului exclusiv, ca măturarea de la „toate dispozitivele".
 
 State-ul e în Pinia stores (`stores/`), tipurile în `types/`, câte un fișier per domeniu.
 
@@ -1354,23 +1012,18 @@ un fișier static pe care Vercel îl servește înainte să întrebe Nitro. A tr
 funcția, iar `app-host.spec.ts` le ține împreună. `APP_HOST` se citește **la build**, ca
 `API_BASE`. Ca să pornească un mediu pe gazda lui: domeniul adăugat în Vercel, `APP_HOST` setată
 acolo, și originea ei în `CORS_ORIGINS` al API-ului — fără a treia, browserul refuză fiecare cerere
-și arată ca o parolă greșită. Pe gazda aplicației formularul de autentificare stă singur, fără bara
-site-ului, fără înregistrare și fără „Ți-ai uitat parola?" (un admin n-are unde primi linkul).
+și arată ca o parolă greșită. Pe gazda aplicației formularul de autentificare stă singur, fără bara site-ului.
 
-**Paginile pentru familii sunt scrise, dar parcate** (15 decembrie 2026;
-`apps/web/shared/parked-pages.ts`). Platforma se lansează ca unealtă a biroului: nimeni în afara
-școlii n-are cont. Deci `/proba`, `/dezabonare`, cele patru texte juridice (încă ciorne, cu `[[…]]`
-în ele), `/versiuni/**` și paginile de cont ale unui părinte — înregistrare, confirmare, linkul de
-cont, resetarea parolei — **nu se construiesc**: `nuxt.config.ts` le scoate rutele în
-`pages:extend`, deci adresa e 404-ul unei pagini care n-a existat, pe orice gazdă. Nu sunt în
-sitemap, nici în `llms.txt`, iar `/api/legal/**` răspunde 404 odată cu ele. Butoanele site-ului duc
-la `/contact`, ca înainte de E20, iar formularul de autentificare n-are linkuri spre înregistrare.
-Fișierele rămân în repo: o pagină se deschide ștergându-i rândul din listă și punându-i linkurile
-la loc — `pnpm test:links` pică pe un link spre o pagină parcată. **API-ul își are
-lista lui**, `PARKED_ROUTES` din `apps/api/src/common/parked-routes.ts` (28 decembrie 2026):
-`POST /auth/register`, `GET /trial/slots` și `POST /trial/bookings` răspundeau oricui le chema direct,
-iar o programare ocupă un loc real. Acum dau 404-ul unei rute care nu există; când deschizi pagina,
-șterge și rândul de acolo. Suitele de integrare rulează cu ele deschise, în afară de
+**Câteva pagini pentru familii sunt scrise, dar parcate** (15 decembrie 2026;
+`apps/web/shared/parked-pages.ts`): `/proba`, `/dezabonare`, cele patru texte juridice (încă ciorne, cu
+`[[…]]` în ele) și `/versiuni/**` **nu se construiesc** — `nuxt.config.ts` le scoate rutele în
+`pages:extend`, deci adresa e 404-ul unei pagini care n-a existat, pe orice gazdă. Nu sunt în sitemap,
+nici în `llms.txt`, iar `/api/legal/**` răspunde 404 odată cu ele. Butoanele site-ului duc la
+`/contact`. O pagină se deschide ștergându-i rândul din listă și punându-i linkurile la loc —
+`pnpm test:links` pică pe un link spre o pagină parcată. **API-ul își are lista lui**, `PARKED_ROUTES`
+din `apps/api/src/common/parked-routes.ts`: `GET /trial/slots` și `POST /trial/bookings` dau 404-ul
+unei rute care nu există, fiindcă o programare ocupă un loc real; când deschizi pagina, șterge și
+rândul de acolo. Suitele de integrare rulează cu ele deschise, în afară de
 `parked-routes.e2e-spec.ts` (`createTestApp({ parked: true })`).
 
 **Cinci parole greșite de la o adresă blochează autentificarea de la adresa aia**
@@ -1391,9 +1044,7 @@ se strică acolo și nicăieri altundeva. Grupul din dreapta al navbar-ului are 
 fără el își păstrează lățimea intrinsecă și crește **peste** butonul de meniu din stânga — din 44px
 rămăseseră 10 apăsabili, iar o atingere în centrul hamburgerului deschidea filtrul de locație. Și
 ținta minimă e 44px pe drumul profesorului; `size="sm"` pe un buton pe care cineva îl apasă stând
-în picioare e prea mic, deci se scrie `class="min-h-11"`. Zona n-are poartă automată de
-accesibilitate — S6 o amână deliberat până se rescrie portalul în S4/S5 — deci verificarea e
-manuală, iar cifrele de referință sunt în E18 S7.
+în picioare e prea mic, deci se scrie `class="min-h-11"`. Poarta automată rulează la lățime de desktop, deci verificarea asta e manuală, iar cifrele de referință sunt în E18 S7.
 
 **Partea publică nu atinge backend-ul, cu trei excepții declarate.** Cele șapte pagini publice
 vechi, cele șase de sub `/cursuri/`, formularul de contact, `robots.txt`, `sitemap.xml`, `llms.txt`
@@ -1403,7 +1054,7 @@ doar din client, iar fără răspuns formularul tot se trimite și cititorul pri
 telefon. A doua e `/dezabonare` (E17/S4), pagina la care duce linkul din subsolul unui mesaj
 promoțional: acolo **pagina întreagă e scrierea**, deci nu poate pica moale la fel — ce face în loc
 e să spună că n-a mers și să dea adresa biroului. **Amândouă sunt parcate azi**
-(`apps/web/shared/parked-pages.ts`), deci răspund 404 până se deschid familiilor. Faptele despre școală stau în `apps/web/shared/`, nu în
+(`apps/web/shared/parked-pages.ts`), deci răspund 404 până le deschide școala. Faptele despre școală stau în `apps/web/shared/`, nu în
 pagini: `school.ts` (nume, telefon, adrese, program), `courses.ts` (nivelurile și prețurile),
 `subjects.ts` (uneltele și examenul, câte o pagină sub `/cursuri/`; nivelurile la care se predă o
 unealtă se **derivă** din `teaches`, nu se listează, iar lucrările copiilor intră tot acolo, în
@@ -1552,8 +1203,7 @@ două ori.
 România, deci decoratorul e `@IsPhoneNumber('RO')`, care acceptă și `+40712345678`. **Forma stocată o
 alege API-ul**: `@NormalizePhone()` (`apps/api/src/common/romanian-phone.ts`) stă lângă fiecare
 `@IsPhoneNumber` și scrie `+40…`, oricum a fost tastat. Până la testarea din 25 septembrie 2026
-normaliza doar formularul de profil din portal, în browser, iar formularele biroului trimiteau
-numărul cum era tastat — deci verificarea de duplicat, o comparație de șiruri, lăsa două familii cu
+formularele trimiteau numărul cum era tastat — deci verificarea de duplicat, o comparație de șiruri, lăsa două familii cu
 același număr în două scrieri, iar exportul și ștergerea, care găsesc după număr un lead tastat de la
 telefon, îl ratau pe cel scris altfel. `romanian-phone.spec.ts` mătură DTO-urile și pică pe câmpul
 care validează un telefon fără să-l normalizeze; singura excepție e numărul unei locații, tipărit cum
@@ -1683,12 +1333,12 @@ boot, chiar dacă nu atingi nicio factură. Cheile de acces sunt opționale — 
 lanțul implicit de credențiale, adică IAM instance role în producție. Mesajul de eroare cere trei
 variabile, dar verifică una singură.
 
-**`archiver` rămâne pe `^7`, ultimul major CommonJS.** v8 e `"type": "module"` și cade în ts-jest cu
-`SyntaxError: Unexpected token 'export'`, exact ca `@nestjs/schedule` v12. Aceeași capcană, al doilea
-pachet — dacă adaugi o dependență și testele pică deodată cu un mesaj care nu spune de ce, verifică
-întâi `type` din `package.json`-ul ei. Din același motiv verificarea tipului real de fișier e scrisă
-de mână în `apps/api/src/modules/project/file-types.ts` în loc să folosească `file-type`, care e
-ESM-only de la v19: sunt opt semnături, adică treizeci de linii.
+**O dependență nouă trebuie să fie CommonJS.** Un pachet cu `"type": "module"` cade în ts-jest cu
+`SyntaxError: Unexpected token 'export'`, ca `@nestjs/schedule` v12: dacă adaugi una și testele pică
+deodată cu un mesaj care nu spune de ce, verifică întâi `type` din `package.json`-ul ei. Din același
+motiv verificarea tipului real de fișier e scrisă de mână în
+`apps/api/src/modules/project/file-types.ts` în loc să folosească `file-type`, care e ESM-only de la
+v19: sunt opt semnături, adică treizeci de linii.
 
 **`sharp` are nevoie de scripturi de instalare**, deci e în `onlyBuiltDependencies` din
 `pnpm-workspace.yaml`. Fără el nu se generează nicio miniatură — dar nici nu se rupe nimic: E14
@@ -1701,19 +1351,15 @@ rulare și ar emite un `DROP DEFAULT` urmat de un `SET DEFAULT` identic. O gard�
 PR nu mai e citită. Consecința: un proiect creat printr-un query builder n-ar primi identificator —
 nimic nu face asta, iar `ON CONFLICT DO NOTHING` e necesar pe `project_files`, nu pe `projects`.
 
-**Ordinea rutelor contează în două controllere.** În `ProjectController`, `link/:publicId`,
-`child/:childId/archive`, `group/:groupId/missing` și `send` sunt declarate înaintea lui `:id/…`,
-fiindcă Nest potrivește în ordinea declarării și `:id` are `ParseIntPipe`, care răspunde 400 la un
-UUID. În `LeadController` (E20/S3) e aceeași capcană cu alt chip: `follow-up` și `undecided` stau
-înaintea lui `:id`, altfel `ParseIntPipe` răspunde 400 la un cuvânt.
+**Ordinea rutelor contează în două controllere.** Nest potrivește în ordinea declarării, iar `:id` are
+`ParseIntPipe`, care răspunde 400 la un cuvânt. În `ProjectController`, `pending`,
+`group/:groupId/missing` și `send` stau înaintea lui `:id/…`; în `LeadController` (E20/S3), `follow-up`
+și `undecided`.
 
 **Un nume de fișier ajunge într-un antet numai prin `attachmentDisposition`** (`s3.service.ts`).
-Node refuză să scrie în antet un caracter peste U+00FF, deci `filename="proiecte-ștefan.zip"` a dat
-500 la „Descarcă tot" pentru fiecare Ștefan, Mălina și Răzvan (revizuirea din 25 septembrie 2026).
-Helper-ul pune o variantă ASCII, cu diacriticele scoase, plus `filename*=UTF-8''…`; îl folosesc
-arhiva și URL-urile semnate. Tot acolo: arhiva deschide **un obiect o dată**, după ce s-a scris
-precedentul — `archiver` primea toate sursele deodată, deci deschidea toate obiectele înainte ca
-browserul să citească un octet, fiecare ținând un socket din pool-ul comun al SDK-ului.
+Node refuză să scrie în antet un caracter peste U+00FF, deci `filename="proiecte-ștefan.zip"` dă 500 pentru fiecare Ștefan, Mălina și Răzvan.
+Helper-ul
+pune o variantă ASCII, cu diacriticele scoase, plus `filename*=UTF-8''…`; îl folosesc URL-urile semnate.
 
 **Singurul lucru servit `inline` de pe domeniul școlii e miniatura.** Fișierele urcate se servesc
 prin URL semnat cu `Content-Disposition: attachment`, fiindcă vin de pe o partajare pe care poate
@@ -1756,16 +1402,6 @@ dintr-o tranzacție care ține deja rândul contului: s-ar aștepta pe ea însă
 vadă vreun ciclu. Testul forțează interleavarea — o a doua conexiune ține rândul contului, care
 oprește rotația exact între revocarea rândului vechi și scrierea celui nou.
 
-**Numele de utilizator al unui admin nu pleacă spre un părinte.** E jumătate din credențial, iar
-login-ul e limitat pe adresă, nu pe cont. `GET /payments` îl punea pe fiecare plată a fiecărei
-familii (`recordedBy`), deși niciun ecran de părinte nu-l arată; acum îl primește doar biroul —
-`withRecorder` din `payment.service.ts`. **Nici nota biroului de pe o plată și nici coada fiscală**
-(trecerea de securitate din 27 septembrie 2026): un părinte își primește plățile și facturile prin
-`paymentForParent` și `invoiceForParent`, fără `notes` — acolo scrie reconcilierea textul
-transferului — și fără eroarea SmartBill, încercări, numărul așteptat sau cifrele verificării.
-Portalul nu le citește; biroul le vede pe toate. Tot de aici: copilul altei familii primește același
-404 ca un id care nu există, nu un 403 care spune că există.
-
 **Revocarea acționează doar pe refresh, nu și pe access.** `AuthGuard` verifică semnătura JWT și
 atât — nu atinge tabelul `sessions`. Deci după `logout` sau `logout-all`, un access token deja emis
 mai funcționează până la 15 minute. E compromisul acceptat: alternativa e o interogare în baza de
@@ -1798,8 +1434,7 @@ Nuxt pune `path`, `watch`, `decode`, `encode` și `refresh`, și nimic altceva, 
 nici `expires` —, așa că la început amândouă tokenurile se aruncau la închiderea browserului, deși
 tot ce e de partea cealaltă a sârmei fusese construit pentru șapte zile. Reparația a dat apoi
 fiecărui refresh token șapte zile pe disc, iar bifa „Ține-mă minte" de pe formular nu schimba nimic:
-`login.vue` o arunca (revizuirea din 26 septembrie 2026) — deci o familie care nu bifase, pe
-calculatorul altcuiva, rămânea autentificată o săptămână. Cum `useCookie` fixează `maxAge` când se
+`login.vue` o arunca (revizuirea din 26 septembrie 2026) — deci cine nu bifase, pe calculatorul altcuiva, rămânea autentificat o săptămână. Cum `useCookie` fixează `maxAge` când se
 creează ref-ul, alegerea e **care cookie ține tokenul**: `refreshToken`, de sesiune — cum îl descrie
 și politica de cookie-uri §2 —, implicit; `refreshTokenKept`, șapte zile, cu bifa. **Rotația din
 `useApi` nu alege**: `setRefreshToken` fără al doilea argument scrie tokenul nou unde era cel vechi,
@@ -1807,7 +1442,7 @@ altfel prima reîmprospătare, după un sfert de oră, ar anula bifa. Trei lucru
 
 - **`maxAge` pe cookie-ul durabil, singur, nu repară nimic.** Și pluginul de boot
   (`01.auth.client.ts`), și middleware-ul (`01.auth.global.ts`) citeau **access tokenul** ca „e
-  cineva autentificat", deci părintele întors a doua zi era trimis la formularul de login cu un
+  cineva autentificat", deci cine se întorcea a doua zi era trimis la formularul de login cu un
   refresh token bun în borcan, neatins: nimic nu cheamă `/auth/refresh` până nu ia o cerere 401, și
   nu pleca nicio cerere. Jumătatea durabilă a unei sesiuni e refresh tokenul, iar amândouă îl citesc
   acum — `/auth/me` ia 401, `useApi` reîmprospătează, reluarea duce tokenul nou.
@@ -1828,19 +1463,15 @@ fixează `maxAge` când se creează ref-ul, deci valoarea nu poate fi citită ni
 de cookie-uri (§2) le numește pe amândouă, din versiunea 0.3.
 
 **Tokenul de acces nu e stare Pinia, fiindcă starea ajunge în HTML** (27 septembrie 2026). Nuxt
-serializează starea fiecărui magazin în pagina randată pe server, iar paginile publice randate la
-fiecare cerere — `/proba`, `/dezabonare`, formularul de autentificare — se randează cu cookie-urile
-vizitatorului. `tokenStore` întorcea cookie-ul ca `readonly(ref)`, pe care Pinia îl socotește stare,
-deci `curl -H "Cookie: accessToken=…" /proba` venea cu tokenul în pagină. Acum e un `computed` — nu
+serializează starea fiecărui magazin în pagina randată pe server, iar paginile randate pe server la fiecare cerere — formularul de autentificare — se randează cu cookie-urile vizitatorului. `tokenStore` întorcea cookie-ul ca `readonly(ref)`, pe care Pinia îl socotește stare,
+deci o cerere cu cookie-ul `accessToken` venea cu tokenul în pagină. Acum e un `computed` — nu
 e stare, nu se serializează, iar cititorii lui nu văd nicio diferență; `tokens-stay-out-of-the-page.spec.ts`
 ține linia. Restul magazinelor își întorc starea prin `skipHydrate(readonly(...))`: autentificarea e
 doar în client, deci n-au ce primi de la server, iar hidratarea scria în refuri readonly — un
 avertisment Vue pe fiecare pagină, în consolă și în logul lui `nuxt dev`.
 
 **Un `useCookie` cu `default` scrie cookie-ul la prima citire** (Nuxt 4.5,
-`shouldSetInitialClientCookie`), nu la prima alegere. Așa ajungeau `portalChild` și
-`selectedLocation` în browserul oricui intra în portal, deși politica de cookie-uri spune că apar
-abia după ce alegi un copil sau o locație (testarea din 26 septembrie 2026). O preferință se
+`shouldSetInitialClientCookie`), nu la prima alegere. Așa ajungea `selectedLocation` în browserul oricui intra, deși politica de cookie-uri spune că apare abia după ce alegi o locație. O preferință se
 declară **fără** `default` și se citește cu `?? implicit`; se revine la implicit scriind
 `undefined`, care șterge cookie-ul. Tot de aici: `UDashboardGroup` ține starea barei laterale în
 `localStorage` (`storage="local"`, cheia `dashboard-sidebar-admin`) — implicitul lui Nuxt UI era un
@@ -1939,20 +1570,11 @@ din S4 nu ajungea. `FREE_TEXT_FIELDS` din `audit.rules.ts` le numește pe tip de
 `AuditService.record` — ușa prin care trece orice intrare — le scrie `{ from: null, to: null }`.
 Dacă un scriitor nou consemnează un câmp tastat de un om despre o familie, îl treci în listă.
 
-**A treia categorie e accesul, și ea cade ușor între primele două** (E07 S3). Cine intră, cine e
-refuzat, cine devine admin, al cui cont dispare: cele patru scrieri din `apps/api/src/modules/user/`
-sunt deciziile prin care platforma spune cine o poate folosi, iar multă vreme n-au consemnat nimic —
-niciuna nu primea nici măcar un actor, fiindcă `UserController` n-avea niciun `@Request()` în el.
-`approvalDecidedAt` spune _când_ a hotărât școala, nu cine; `PUT /users/:id`, singura scriere care
-dă cuiva datele tuturor familiilor, nu lăsa absolut nimic. Toate patru trec acum prin
-`recordPersonalDataChange`, în tranzacția care face schimbarea, cu **numele câmpului, nu valoarea**:
-`username`, `role` și `approvalStatus` sunt clasificate personale cu retenția `account`, deci
-aceeași graniță care ține un număr de telefon în afara jurnalului ține și un rol. Nu se pierde
-nimic: rolul curent e pe rând, iar ce rândul nu poate spune — cine l-a mutat — e exact ce adaugă
-intrarea. Motivul respingerii nu e nici el trecut: e propoziția adminului, și rămâne pe rând pentru
-cine are dreptul s-o citească. Intrarea de la ștergere își supraviețuiește subiectului, fiindcă
-jurnalul n-are relație către `users`. Dacă adaugi o a cincea ușă prin care cineva capătă sau pierde
-acces, treci-o pe acolo.
+**A treia categorie e accesul, și ea cade ușor între primele două** (E07 S3). Cine capătă acces la datele
+tuturor familiilor se consemnează la fel, cu **numele câmpului, nu valoarea**: azi singura ușă e
+`pnpm admin:create` (`modules/user/admin-account.ts`), care scrie urma în tranzacția contului. Dacă
+adaugi o a doua, treci-o prin `recordPersonalDataChange`. Intrarea își supraviețuiește subiectului,
+fiindcă jurnalul n-are relație către `users`.
 
 **Mailul din backend pleacă prin outbox, niciodată direct.** `MailService`
 (`apps/api/src/modules/mail/mail.service.ts`) e implementarea; ce injectezi într-un modul e
@@ -1997,7 +1619,7 @@ un defect marcat rezolvat care revine e un rând nou, fiindcă e o veste. Trei d
   server… (cod 3f2a9c1d)", prin `apiErrorMessage`, care nu mai arată niciodată engleza serverului
   pentru un 5xx —, iar codul, tastat sau venit din `?cod=`, găsește rândul, rezolvat sau nu. Codurile
   stau fiecare pe rândul lor, în `error_references`: rândul erorii ține doar ultimele douăzeci de
-  apariții, iar o eroare pe care o întâlnește fiecare părinte își pierdea primele coduri în câteva
+  apariții, iar o eroare deasă își pierdea primele coduri în câteva
   minute (revizuirea din 27 septembrie 2026).
 - **`RecordingLogger`**, loggerul aplicației, pus cu `app.useLogger` în `main.ts` **și în
   `createTestApp`**: tot ce se scrie la nivel `error` sau `fatal` ajunge acolo, deci și un job care
@@ -2005,15 +1627,13 @@ un defect marcat rezolvat care revine e un rând nou, fiindcă e o veste. Trei d
   înregistrat fără să-l lege cineva. Contextele `Exception` și `Request` sunt sărite (sunt același
   500, fără stack), iar `ErrorReport` e al înregistratorului, care nu scrie niciodată prin
   `Logger.error` — o eroare despre înregistrarea unei erori, înregistrată, e o buclă.
-- **Browserul**, prin `POST /errors/client` (orice cont autentificat, limitat), din
+- **Browserul**, prin `POST /errors/client` (cu sesiune, limitat), din
   `plugins/05.error-report.client.ts`: `vue:error`, `app:error` și promisiunile neprinse. Vue
   aruncă o componentă care pică la randare și desenează restul paginii în jurul golului, deci un
   ecran stricat era un ecran cu o bucată lipsă și nimic altceva. Acum cititorul primește un toast cu
   codul, o singură dată pe defect și **numai după ce raportul a ajuns** (altfel spune că n-a putut
   nota), iar un apel eșuat la API **nu** se raportează din browser — un 5xx e deja al serverului, un
-  4xx e un răspuns, lipsa răspunsului e rețeaua. Rapoartele din browser se primesc doar de la un cont
-  activ și nesuspendat, cel mult 30 pe oră de cont: fiecare câmp al lor e al celui care trimite, deci
-  o înregistrare oarecare plus o buclă ar fi umplut ecranul (revizuirea din 27 septembrie 2026).
+  4xx e un răspuns, lipsa răspunsului e rețeaua. Rapoartele din browser sunt cel mult 30 pe oră de cont, ca o buclă să nu umple ecranul.
 
 Înregistrarea nu atinge niciodată ce a picat: `record` se întoarce înainte de scriere și nu aruncă,
 iar oprirea așteaptă scrierile în zbor (`onModuleDestroy`, înainte ca TypeORM să-și închidă pool-ul).
@@ -2093,17 +1713,16 @@ fiindcă n-a rulat un job. `markOverdue` ține coloana onestă pentru restul ecr
 care se sprijină acceptanța: mementourile se opresc la încasare fiindcă factura plătită iese din
 interogare, nu fiindcă anulează cineva ceva.
 
-**Ce vede familia ca „de plătit" e restul, nu totalul** (revizuirea din 25 septembrie 2026). Portalul
-arăta suma facturii, deci o familie care plătise 100 din 350 citea tot 350 — iar cine plătește ce
-scrie pe ecran plătește de două ori. Fiecare factură din `GET /invoices` și `GET /invoices/:id` poartă
-acum `paid` și `outstanding`, atașate de `ArrearsService.withBalances` din aceeași sumă a plăților
-reușite și aceeași scădere (`outstandingOf`) ca lista de restanțe — nu o a doua definiție. În web,
-`leftToPay` citește `outstanding`; un ecran nou care arată cât datorează o familie îl folosește pe el,
-nu `amount`.
+**Ce citește familia ca „de plătit" e restul, nu totalul** (revizuirea din 25 septembrie 2026): cine
+plătește ce scrie pe ecran, după ce a dat 100 din 350, plătește de două ori. Fiecare factură din
+`GET /invoices` și `GET /invoices/:id`, ca și pagina publică a facturii, poartă `paid` și
+`outstanding`, atașate de `ArrearsService.withBalances` din aceeași sumă a plăților reușite și aceeași
+scădere (`outstandingOf`) ca lista de restanțe — nu o a doua definiție. Un ecran nou care arată cât
+datorează o familie folosește `outstanding`, nu `amount`.
 
 **Factura are o pagină publică, `/invoices/<publicId>`, fără cont** (28 decembrie 2026), a treia excepție
 de la „partea publică nu atinge backend-ul". Linkul pleacă pe WhatsApp, apăsat de birou din pagina lunii
-(`useInvoiceMessage.ts`), și în emailul facturii. Adresa aleatoare e tot ce o păzește, deci
+(`useInvoiceMessage.ts`), și în emailurile despre ea: factura, confirmarea plății și mementourile (`invoiceLine` din `mail/contact-line.ts`). Adresa aleatoare e tot ce o păzește, deci
 `GET /public-invoices/:publicId` dă doar factura aceea: niciun copil, niciun contact, nicio altă lună. O
 lună fără plată și o familie ștearsă răspund 404. Pagina se citește **pe server**: CORS-ul din producție
 primește doar gazda aplicației, deci o cerere din browser ar fi refuzată. `whatsappOpenedAt` înseamnă
@@ -2120,14 +1739,11 @@ când se înregistrează numărul, din coadă sau din confirmarea de mână. O l
 mesaj: rândul e pentru evidența școlii, iar „nimic de plată" într-un inbox pare o greșeală.
 
 **Datele firmei și contul pentru transfer sunt setări, nu cod** (`SCHOOL_*`, citite de
-`invoice/school-identity.ts`; termenii §11.3). Pagina de plăți din portal (`GET
-/invoices/payment-details`), emailul facturii și PDF-ul platformei le citesc toate de acolo; nesetate,
+`invoice/school-identity.ts`; termenii §11.3). Pagina publică a facturii, emailul și PDF-ul platformei le citesc toate de acolo; nesetate,
 familia e trimisă la birou, niciodată la un cont inventat. **IBAN-ul se verifică la pornire, cifră cu
 cifră** (ISO 13616, `ibanProblem`), iar un IBAN fără `SCHOOL_LEGAL_NAME` e refuzat tot atunci: e
 singurul număr către care familiile trimit bani, iar următorul loc în care s-ar vedea o greșeală e
-banca unei familii. În `live`, documentul SmartBill ia datele firmei din contul SmartBill. **Reducerile
-familiei se văd tot pe pagina de plăți** (§11.4), prin `GET /discounts/family`, restrâns pe cont ca
-orice citire a unui părinte, fără `description` — nota biroului.
+banca unei familii. În `live`, documentul SmartBill ia datele firmei din contul SmartBill.
 
 **Încasarea se începe de la factură, iar suma precompletată e restul, nu totalul** (E16 S5).
 `/admin/restante` și `/admin/payments/new` deschid amândouă `AdminPaymentModal`, care se completează
@@ -2325,8 +1941,7 @@ destinatar — acolo cineva trebuia contactat și n-a fost, aici nimeni nu trebu
 
 **Marketingul își poartă propria cale de oprire, iar aceea se adaugă la ușă, nu în șablon**
 (E17 S4). Legea 506/2004 art. 12 cere ca refuzul să fie posibil **din fiecare mesaj**, nu dintr-un
-ecran, iar GDPR art. 7 alin. 3 ca retragerea să fie la fel de ușoară ca acordarea — un login e mai
-greu decât bifa care a pornit mesajele. Footerul se compune în `queueMarketing`
+ecran, iar GDPR art. 7 alin. 3 ca retragerea să fie la fel de ușoară ca acordarea — un telefon la școală e mai greu decât bifa care a pornit mesajele. Footerul se compune în `queueMarketing`
 (`unsubscribe-footer.ts`), adică exact acolo unde se verifică și consimțământul: un subsol pe care
 fiecare expeditor trebuie să-l lipească e un subsol pe care cineva îl uită, iar aici un mesaj de
 marketing fără cale de oprire e **imposibil de trimis**, nu doar descurajat. Patru lucruri:
@@ -2335,8 +1950,8 @@ marketing fără cale de oprire e **imposibil de trimis**, nu doar descurajat. P
   entități întregi printr-un query builder, deci fără asta listarea de admin ar duce în browser
   jetonul fiecărei familii. Singurul cititor îl cere pe nume — interogarea de audiență a anunțului.
 - **Îl scrie un `EventSubscriber`, nu un `@BeforeInsert`.** Un hook de entitate rulează doar când
-  ce se salvează e o **instanță** a clasei, iar `register`, programarea la probă și `ProfileService`
-  dau lui `save` un obiect simplu. Cu hook, înregistrarea moare pe `NOT NULL` — măsurat, nu
+  ce se salvează e o **instanță** a clasei, iar programarea la probă și `ProfileService`
+  dau lui `save` un obiect simplu. Cu hook, scrierea moare pe `NOT NULL` — măsurat, nu
   presupus. De aceea `data-source.ts` are acum și un glob de `subscribers`.
 - **Linkul deschide o pagină; scrierea e un `POST`.** Clienții de mail, scanerele de securitate și
   boții de previzualizare deschid linkuri fără om, deci un `GET` care dezabonează la atingere ar
@@ -2360,22 +1975,19 @@ același fapt. Patru lucruri:
 - **Versiunea e a textului din `docs/legal/acord-lucrari.md`**, copiată pe rând din
   `PUBLICATION_CONSENT_VERSIONS`, pe care `publication-consent.texts.spec.ts` o ține egală cu capul
   fișierului — aceeași procedură ca `LEGAL_DOCUMENT_VERSIONS`.
-- **Două uși, o singură coloană între ele.** Părintele dă și retrage din „Profil"; biroul consemnează
-  din pagina familiei un acord semnat pe hârtie. `grantedVia`/`revokedVia` spun care, jurnalul spune
-  cine, iar familia primește confirmarea **de fiecare dată** — e singura cale prin care observă un
-  acord consemnat pe copilul greșit.
-- **Retragerea anunță biroul în aceeași tranzacție**, fiindcă platforma nu publică nimic: site-ul e
-  static și nu citește din ea, iar rețelele sociale sunt în afara ei. Verificarea „în momentul
-  afișării" e deci `/admin/acorduri`, citită înainte să plece o lucrare spre site. Când revine vitrina
-  automată, interogarea ei citește aceeași tabelă — nu un instantaneu pus lângă. **Ștergerea
-  familiei anunță la fel** (revizuirea din 25 septembrie 2026): acordul pleacă în cascadă odată cu
+- **Numai biroul îl scrie**, din pagina familiei, după un acord semnat pe hârtie; familia primește
+  confirmarea **de fiecare dată** — e singura cale prin care observă un acord consemnat pe copilul
+  greșit. `grantedVia`/`revokedVia` rămân pentru rândurile date din portal, cât a existat.
+- **Platforma nu publică nimic**: site-ul e static și nu citește din ea, iar rețelele sociale sunt în
+  afara ei. Verificarea „în momentul afișării" e deci `/admin/acorduri`, citită înainte să plece o
+  lucrare spre site; la retragere, ecranul spune ce e de dat jos. **Ștergerea familiei anunță biroul** (revizuirea din 25 septembrie 2026): acordul pleacă în cascadă odată cu
   copilul, deci fără anunț biroul nu afla că o lucrare de pe site nu mai are acord și nici copil în
   evidență. `ErasureService` cheamă `announceErasure` **înaintea** cascadei — după ea n-ar mai avea ce
   citi.
 
 **Un mesaj care n-are unde să plece lasă un rând, nu o linie de log** (E17 S5). `queueOrRecord` din
 `OutboxService` primește destinatarul oricare ar fi el și scrie `undeliverable` cu motiv tipizat
-(`no_address` / `unconfirmed_address`) când n-are adresă — starea e terminală și dispecerul n-o
+(`no_address`; `unconfirmed_address` rămâne doar pe rândurile vechi) când n-are adresă — starea e terminală și dispecerul n-o
 revendică niciodată, fiindcă niciun backoff nu face să apară o adresă. Nu te ramifica pe
 `if (profile.email)` înainte de coadă: exact aia punea faptul într-un log pe care nu-l citește
 nimeni, iar „părintele n-a fost anunțat" arăta ca o coadă blocată. Adresa rămâne goală pe rândul
@@ -2388,7 +2000,7 @@ de rând. `OutboxMessage.profile` (`profileId` în `QueuedMessage`) e familia **
 niciodată cea despre care e mesajul: notificările către birou, inclusiv cele despre o familie, rămân
 fără legătură, fiindcă sunt copia școlii, iar ștergerea familiei n-are voie să le ia. Un nume copiat
 pe rând n-ar fi mers: ar fi supraviețuit ștergerii. Ecranul leagă familia și o caută după nume, iar
-`messagesOfFamily` găsește rândurile după legătură **și** după adresa garantată — a doua rămâne
+`messagesOfFamily` găsește rândurile după legătură **și** după adresă — a doua rămâne
 pentru rândurile de dinainte. Dacă adaugi un expeditor către o familie, dă-i `profileId`.
 
 **Iar „n-a ajuns" are trei feluri, nu unul — și tabloul de bord le numără pe toate.**
@@ -2434,7 +2046,7 @@ incluse, deduplicate **per părinte**. Patru lucruri care se ratează ușor:
   le-a arătat**: trimitea `acknowledgeWarnings: true` mereu, iar cât aștepta previzualizarea (400
   ms) butonul trimitea peste previzualizarea veche.
 - **`kind` decide dacă se consultă `marketingOptIn`.** `transactional` (implicit) ajunge la toți,
-  `marketing` trece prin `queueMarketing`. Fără el, ecranul ăsta ar fi fost portița prin care orice
+  `marketing` trece prin `queueMarketing`. Ecranul trimite azi numai `transactional`: ofertele nu pleacă de aici. Fără câmp, ruta ar fi fost portița prin care orice
   mesaj ajunge la orice familie, indiferent de comutatorul din E17 S4.
 - **A doua apăsare identică e refuzată de un index unic**, nu de un `if`: `Announcement.dedupeKey` e
   audiență + subiect + corp + **ziua școlii** (`schoolDay` din `apps/api/src/common/school-clock.ts`),
@@ -2442,21 +2054,18 @@ incluse, deduplicate **per părinte**. Patru lucruri care se ratează ușor:
 - **Un anunț promoțional pe care nu l-a acceptat nimeni din audiență e refuzat**
   (`ANNOUNCEMENT_NOBODY_OPTED_IN`, ca `ANNOUNCEMENT_NO_RECIPIENTS` pentru o audiență goală): n-ar
   scrie nimănui și ar lăsa un anunț „trimis", iar un refuz de marketing nu lasă rând care să spună de
-  ce. Ecranul spune același lucru și ține butonul (testarea din 27 septembrie 2026).
+  ce.
 - **`OutboxService` nu știe nimic despre anunțuri.** Serviciul își leagă singur rândurile prin
   `outbox.announcement_id`, după ce le pune în coadă și în aceeași tranzacție, deci coada partajată
   se poartă identic pentru ceilalți expeditori. `declinedCount` se stochează pe anunț fiindcă un
   refuz de marketing nu lasă rând — numărat din coadă ar fi mereu zero.
 
-**Pâlnia începe în afara contului, și se termină la un om** (E20). `apps/api/src/modules/lead/` ține
+**Pâlnia începe la un străin, și se termină la un om** (E20). `apps/api/src/modules/lead/` ține
 tot ce e între „cineva a întrebat" și „s-a înscris". Două lucruri o fac diferită de restul codului:
 
-- **`GET /trial/slots` și `POST /trial/bookings` sunt singurele rute publice în afară de
-  autentificare și health**, și sunt trecute pe nume în lista albă din `authorization.spec.ts`. Sunt
-  publice prin decizie (parcate până se deschide `/proba`, `PARKED_ROUTES`): o programare la probă e un lead, nu o obligație, iar dacă ar cere cont,
-  bariera pe care epicul o coboară ar fi exact bariera pusă la loc.
-- **Nu se creează niciun cont, dar locul e real.** Programarea scrie `Profile` (coajă, fără cont și
-  **fără email și telefon** — coloanele alea sunt unice, iar un formular public n-are voie să scrie
+- **`GET /trial/slots` și `POST /trial/bookings` sunt rute publice, ca autentificarea, health, dezabonarea și pagina facturii**, și sunt trecute pe nume în lista albă din `authorization.spec.ts`. Sunt
+  publice prin decizie (parcate până se deschide `/proba`, `PARKED_ROUTES`): o programare la probă e un lead, nu o obligație, iar dacă ar cere un telefon la școală, bariera pe care epicul o coboară ar fi exact bariera pusă la loc.
+- **Locul e real.** Programarea scrie `Profile` (coajă, **fără email și telefon** — coloanele alea sunt unice, iar un formular public n-are voie să scrie
   în rândul altei familii), `Child` și o înscriere `TRIAL`, toate într-o tranzacție, iar înscrierea
   trece prin `EnrollmentService.enrol` ca oricare alta. De aici două schimbări în E11: `enrol`
   acceptă acum un `EntityManager`, ca să intre în tranzacția apelantului, și **blochează rândul
@@ -2525,10 +2134,7 @@ Patru reguli pe care le încalci ușor:
   `undeliverable`, iar familia venea la o sală goală. `bookingAddresses`
   (`apps/api/src/modules/mail/booking-address.ts`) dă, pentru un profil fără adresă, emailul celui
   mai nou lead legat de el; notificatorul orelor și audiența anunțului îl citesc amândouă. Dacă
-  adaugi un al treilea expeditor către „familiile grupei", treci pe acolo. **Iar familia asta n-are
-  cont**, deci mesajele despre oră nu o trimit la login (testarea din 26 septembrie 2026): propoziția
-  de dinaintea linkului e o variabilă, `portalNote`, iar pentru o familie ajunsă prin adresa de pe
-  programare ea și linkul duc la pagina de contact. Numărul de telefon are
+  adaugi un al treilea expeditor către „familiile grupei", treci pe acolo. Linkul din mesajele despre oră duce la pagina de contact; variabilele lui se cheamă încă `portalNote` și `portalUrl`, fiindcă așa sunt în șabloanele salvate. Numărul de telefon are
   aceeași poveste și aceeași ieșire (revizuirea din 26 septembrie 2026): catalogul citea doar
   `profile.phone`, deci „Sună părintele" lipsea tocmai pentru copilul la probă, iar `bookingPhones`,
   alături, dă numărul celui mai nou lead al copilului. **Adresa ajunge la familie, dar nu decide ce
@@ -2541,7 +2147,7 @@ Patru reguli pe care le încalci ușor:
 **Pagina `/proba` e una dintre cele două pagini publice care ating backend-ul** — cealaltă e
 `/dezabonare` din E17/S4 —, ceea ce contrazice regula de mai sus doar în aparență: orele se încarcă
 exclusiv în client, iar când nu se pot încărca, formularul tot se trimite și cititorul primește
-numărul de telefon. **E parcată azi**, ca restul paginilor pentru familii
+numărul de telefon. **E parcată azi**
 (`apps/web/shared/parked-pages.ts`): nu lipsa unui backend o ține închisă, ci decizia școlii.
 
 **Restanța de documente se măsoară cu vârstă, nu doar cu număr** (E17 S8). `pendingSummary` din
@@ -2673,10 +2279,8 @@ aserțiunile de tip din `apps/api/src/contract.ts`. Fără prefix, `no-unused-va
 `AuthGuard`. `import type` e obligatoriu: cu `emitDecoratorMetadata` pornit, un import normal
 într-o semnătură decorată dă TS1272.
 
-**`Profile.user` și `Child.group` sunt nullable în tipuri, nu doar în schemă.** Un profil creat de
-admin nu are cont atașat, iar un copil nerepartizat nu are grupă. Verificările de proprietate
-folosesc `child.parent.user?.id !== userId` — fără `?.`, un copil al unui profil fără cont arunca
-TypeError în loc să răspundă 403.
+**`Child.group` e nullable în tipuri, nu doar în schemă**: un copil nerepartizat nu are grupă, deci
+orice citire a ei trece prin `?.`.
 
 **Nu rula `npm` în `apps/*`.** Nu mai există `package-lock.json` și nici `node_modules` propriu;
 totul trece prin `pnpm` de la rădăcină. Pentru un singur workspace, `pnpm --filter api <script>`.
@@ -2774,8 +2378,7 @@ arată suma de pe factură (`invoicedAmount`) și, când diferă, ce ar da catal
 **O lună se emite după ce s-a predat, și poartă ziua în care s-a emis** (testarea din 26 septembrie
 2026). Ecranul pornea pe luna calendaristică curentă, citită în UTC, cu butonul activ de la prima
 familie ajunsă la zero, iar o apăsare pe 26 septembrie a consemnat octombrie „fără plată" pentru
-toate familiile: luna înghețată — reducerea de recomandare nu se mai putea scoate —, portalul spunând
-„octombrie · Fără plată", iar octombrie adevărat imposibil de emis. `POST /invoices/issue` refuză acum
+toate familiile: luna înghețată — reducerea de recomandare nu se mai putea scoate —, iar octombrie adevărat imposibil de emis. `POST /invoices/issue` refuză acum
 o lună a cărei ultimă săptămână de cursuri — duminica de după ultima ei luni, `to` din
 `teachingMonthRange` — nu e în urma zilei școlii (`MONTH_NOT_TAUGHT_YET`, regula e `monthIsTaught`),
 iar fișa spune același lucru ca `issuable`. **Data de pe factură e ziua apăsării**: ecranul trimitea
@@ -2914,8 +2517,7 @@ fără PDF. Rândul există fiindcă n-are bani în el: fără el, o familie fă
 la fel cu una a cărei lună a uitat-o cineva. `GET /invoices/:id/pdf` răspunde 404 pe ele, explicit.
 
 **Starea unei facturi nu se tastează, iar o factură cu plăți nu se șterge** (revizuirea din 25
-septembrie 2026). `PUT /invoices/:id` primea `status`, iar un `paid` pus de mână spunea „plătit" pe
-portal lângă o restanță pe `/admin/restante`, care numără plățile. Acum DTO-ul nu-l mai are (400),
+septembrie 2026). `PUT /invoices/:id` primea `status`, iar un `paid` pus de mână spunea „plătit" lângă o restanță pe `/admin/restante`, care numără plățile. Acum DTO-ul nu-l mai are (400),
 iar o sumă schimbată re-derivă starea în aceeași tranzacție, prin `recomputeInvoiceStatus`: la zero
 luna devine `waived` și iese din coada fiscală, ca la emitere — refuzat cu `INVOICE_HAS_PAYMENTS`
 cât timp are bani pe ea —, de la zero redevine datorată și intră în coadă, altfel decid plățile. Tot
@@ -3065,15 +2667,12 @@ folosit, iar TLS-ul viitor se face cu certificate noi, obținute de Caddy. `cert
 Trei niveluri, cu roluri diferite:
 
 - **Unitare**, lângă cod în `apps/api/src/**/*.spec.ts`. Serviciile primesc repository-uri
-  mock-uite din `src/testing/repository.mock.ts`. Aici se verifică logica de business și _forma_
-  interogărilor de autorizare — `isScopedToUser` se uită la ce `andWhere` s-au adăugat, fără SQL.
+  mock-uite din `src/testing/repository.mock.ts`. Aici se verifică logica de business, fără SQL.
 - **Matricea de autorizare**, `apps/api/src/authorization.spec.ts`. Enumerează singură toate
   handler-ele din toate controllerele și verifică guard-ele și rolurile. Un endpoint nou fără
-  `@UseGuards` apare aici fără să scrie nimeni un test. Dacă adaugi unul public sau o scriere
-  permisă părinților, treci-l explicit prin listele din fișier.
+  `@UseGuards` apare aici fără să scrie nimeni un test. Dacă adaugi unul public, treci-l explicit prin lista din fișier.
 - **Integrare**, `apps/api/test/*.e2e-spec.ts`. Aplicația reală pe Postgres, doar S3 și PDF
-  înlocuite. Aici se verifică _efectul_ autorizării: doi părinți reali, iar unul nu vede datele
-  celuilalt.
+  înlocuite. Aici se verifică ce ajunge cu adevărat pe rânduri și în răspuns.
 
 Frontend-ul are vitest în `apps/web/test/`. Rulează sursa direct, fără să pornească Nuxt;
 auto-importurile (`ref`, `useCookie`, `$fetch`) sunt puse la loc în `test/setup.ts`.
@@ -3100,8 +2699,7 @@ Patru lucruri de știut înainte să-l atingi:
   ci **atârnă**, ceea ce costă o jumătate de oră prima dată.
 
 **Zona autentificată e sub aceeași poartă, dar într-un job propriu.** `pnpm test:a11y:auth`
-(`apps/web/scripts/check-a11y-auth.mjs`, E18 S6) se autentifică și trece axe peste cele 55 de
-ecrane de admin și de portal, în ambele teme, pe aceleași etichete — plus consola paginilor publice,
+(`apps/web/scripts/check-a11y-auth.mjs`, E18 S6) se autentifică și trece axe peste ecranele de admin, în ambele teme, pe aceleași etichete — plus consola paginilor publice,
 citite autentificat. Patru lucruri îl deosebesc de
 cel public:
 

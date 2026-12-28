@@ -5,12 +5,10 @@ import { Payment, PaymentFiscalStatus } from 'src/entities/payment.entity';
 import { Invoice, InvoiceFiscalStatus, InvoiceStatus } from 'src/entities/invoice.entity';
 import { PaymentMethod } from 'src/enum/payment-method.enum';
 import { PaymentStatus } from 'src/enum/payment-status.enum';
-import { Role } from 'src/enum/role.enum';
 import {
     createMockEntityManager,
     createMockQueryBuilder,
     createMockRepository,
-    isScopedToUser,
     MockEntityManager,
     MockRepository,
     provideMockDataSource,
@@ -47,6 +45,7 @@ describe('PaymentService', () => {
         amount: number;
         status: InvoiceStatus;
         dateIssued: Date;
+        publicId: string;
         monthIssued: string;
         fiscalStatus: InvoiceFiscalStatus | null;
         parent: { id: number; firstName: string; email: string | null };
@@ -61,10 +60,8 @@ describe('PaymentService', () => {
     beforeEach(async () => {
         paymentRepo = createMockRepository();
         invoiceRepo = createMockRepository();
-        // Ana has an account, so her receipt points at the portal; a family without one is asked
-        // about on its own in the receipt tests below.
         profileRepo = createMockRepository();
-        profileRepo.findOne!.mockResolvedValue({ id: 3, user: { id: 9, emailConfirmedAt: new Date(2026, 0, 5), suspendedAt: null } });
+        profileRepo.findOne!.mockResolvedValue({ id: 3 });
         manager = createMockEntityManager(new Map([[Profile, profileRepo]]));
         paidSum = null;
         paymentInDb = null;
@@ -74,6 +71,7 @@ describe('PaymentService', () => {
             status: InvoiceStatus.PENDING,
             // Issued today, so still inside its seven days: `pending` is what an unpaid rest is.
             dateIssued: new Date(),
+            publicId: '3f2a9c1d-7b1e-4c58-9a36-0d5e8f1b2c47',
             monthIssued: '2026-03',
             fiscalStatus: null,
             parent: { id: 3, firstName: 'Ana', email: 'ana@example.com' },
@@ -252,23 +250,14 @@ describe('PaymentService', () => {
         });
     });
 
-    describe('row-level authorization', () => {
-        it('findPayments narrows nothing for an ADMIN', async () => {
-            const qb = createMockQueryBuilder({ many: [] });
-            paymentRepo.createQueryBuilder!.mockReturnValue(qb);
-
-            await service.findPayments({}, Role.ADMIN, 42);
-
-            expect(isScopedToUser(qb, 42)).toBe(false);
-        });
-
+    describe('findPayments and findOne', () => {
         it('findPayments can ask only for what waits on somebody, whatever its date', async () => {
             // The screen shows a month at a time; these are the rows a month would hide from the
             // person who has to confirm or re-send them (review of 26 September 2026).
             const qb = createMockQueryBuilder({ many: [] });
             paymentRepo.createQueryBuilder!.mockReturnValue(qb);
 
-            await service.findPayments({ needsAction: true }, Role.ADMIN, 42);
+            await service.findPayments({ needsAction: true });
 
             expect(qb.andWhere).toHaveBeenCalledWith('(payment.status = :announced OR payment.fiscalStatus IN (:...toCheck))', {
                 announced: 'initiated',
@@ -276,65 +265,24 @@ describe('PaymentService', () => {
             });
         });
 
-        it('findPayments narrows to the authenticated user for a PARENT', async () => {
-            const qb = createMockQueryBuilder({ many: [] });
-            paymentRepo.createQueryBuilder!.mockReturnValue(qb);
-
-            await service.findPayments({}, Role.PARENT, 42);
-
-            expect(isScopedToUser(qb, 42)).toBe(true);
-        });
-
-        it('findOne narrows to the authenticated user for a PARENT', async () => {
-            const qb = createMockQueryBuilder({ one: { id: 1 } });
-            paymentRepo.createQueryBuilder!.mockReturnValue(qb);
-
-            await service.findOne(1, Role.PARENT, 42);
-
-            expect(isScopedToUser(qb, 42)).toBe(true);
-        });
-
-        it('findOne throws NotFound when the payment belongs to another parent', async () => {
+        it('findOne throws NotFound for a payment that does not exist', async () => {
             const qb = createMockQueryBuilder({ one: null });
             paymentRepo.createQueryBuilder!.mockReturnValue(qb);
 
-            await expect(service.findOne(1, Role.PARENT, 42)).rejects.toThrow(NotFoundException);
-        });
-
-        // `findPayments` used to apply the narrowing block twice, adding the same
-        // `leftJoin('parent.user', 'user')` and `andWhere('user.id = ...')` in two places, which
-        // TypeORM rejects as a duplicate alias at execution time.
-        it('adds the narrowing exactly once', async () => {
-            const qb = createMockQueryBuilder({ many: [] });
-            paymentRepo.createQueryBuilder!.mockReturnValue(qb);
-
-            await service.findPayments({}, Role.PARENT, 42);
-
-            expect(qb.leftJoinCalls.filter((r) => r === 'parent.user')).toHaveLength(1);
-            expect(qb.andWhereCalls.filter(([c]) => c.includes('user.id'))).toHaveLength(1);
+            await expect(service.findOne(1)).rejects.toThrow(NotFoundException);
         });
 
         it('selects only id and username off the recording admin — never the credentials row', async () => {
             const qb = createMockQueryBuilder({ many: [] });
             paymentRepo.createQueryBuilder!.mockReturnValue(qb);
 
-            await service.findPayments({}, Role.ADMIN, 42);
+            await service.findPayments({});
 
             // A leftJoinAndSelect here would put the whole account on the wire — `select: false` on
             // `passwordHash` is the second line of defence, not the first. The join must stay a bare
             // join plus a named addSelect.
             expect(qb.leftJoinCalls).toContain('payment.recordedBy');
             expect(qb.addSelect).toHaveBeenCalledWith(['recordedBy.id', 'recordedBy.username']);
-        });
-
-        it('does not join the recording admin at all for a parent', async () => {
-            const qb = createMockQueryBuilder({ many: [] });
-            paymentRepo.createQueryBuilder!.mockReturnValue(qb);
-
-            await service.findPayments({}, Role.PARENT, 42);
-
-            expect(qb.leftJoinCalls).not.toContain('payment.recordedBy');
-            expect(qb.addSelect).not.toHaveBeenCalled();
         });
     });
 
@@ -568,47 +516,19 @@ describe('PaymentService', () => {
 
             expect(templates.render).toHaveBeenCalledWith('payment-received', expect.objectContaining({ firstName: 'Ana', month: 'martie' }));
             expect(outbox.queueOrRecord).toHaveBeenCalledWith(
-                { email: 'ana@example.com', confirmed: true },
+                { email: 'ana@example.com' },
                 expect.objectContaining({ dedupeKey: 'receipt:11' }),
                 // The caller's manager, so the receipt and the payment commit together.
                 manager,
             );
         });
 
-        // E16/S6: the confirmation leaves the minute the money is entered; the fiscal documents follow
-        // in SmartBill's time, and the portal is where both are whenever they arrive.
-        it('points the family at the portal, where the fiscal invoice and the receipt are', async () => {
+        it('links the invoice, so nobody has to ask the office for it', async () => {
             paidSum = '350';
 
             await create();
 
-            expect(rendered().portalUrl).toMatch(/\/user\/payments$/);
-        });
-
-        /**
-         * The address gate (E11/S2): an account whose address changed and is not proven again gets an
-         * `unconfirmed_address` row, not the sum it paid in a stranger's inbox — and no portal link
-         * for a suspended one, whose login answers "suspendat" (review of 27 September 2026).
-         */
-        it('writes to an address only once the account has proven it, and not to the portal of a suspended one', async () => {
-            paidSum = '350';
-            profileRepo.findOne!.mockResolvedValue({ id: 3, user: { id: 9, emailConfirmedAt: null, suspendedAt: new Date(2026, 8, 1) } });
-
-            await create();
-
-            expect(outbox.queueOrRecord).toHaveBeenCalledWith({ email: 'ana@example.com', confirmed: false }, expect.any(Object), manager);
-            expect(rendered().portalUrl).toMatch(/\/contact$/);
-        });
-
-        // QA of 27 September 2026: a family the office typed in has no account to open the portal with.
-        it('tells a family with no account to ask for the documents instead', async () => {
-            paidSum = '350';
-            profileRepo.findOne!.mockResolvedValue({ id: 3, user: null });
-
-            await create();
-
-            expect(rendered().portalUrl).toMatch(/\/contact$/);
-            expect(rendered().portalNote).not.toContain('portal');
+            expect(rendered().portalUrl).toMatch(/\/invoices\/3f2a9c1d-7b1e-4c58-9a36-0d5e8f1b2c47$/);
         });
 
         it('names what is left when the payment did not cover the invoice', async () => {
@@ -637,7 +557,7 @@ describe('PaymentService', () => {
 
             await create();
 
-            expect(outbox.queueOrRecord).toHaveBeenCalledWith({ email: null, confirmed: true }, expect.any(Object), manager);
+            expect(outbox.queueOrRecord).toHaveBeenCalledWith({ email: null }, expect.any(Object), manager);
         });
 
         it('confirms an initiated payment at the moment it is marked succeeded', async () => {

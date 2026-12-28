@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createTestApp, enrolInNewGroup, ownProfileId, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import { createAdmin, createFamily, createTestApp, enrolInNewGroup, TestFamily, TestUser, truncateAll } from './helpers';
 
 /**
  * The receipt, end to end — E16/S6.
@@ -22,7 +22,7 @@ describe('Payment receipts (e2e)', () => {
     let dataSource: DataSource;
 
     let admin: TestUser;
-    let parent: TestUser;
+    let parent: TestFamily;
     let profileId: number;
     let invoiceId: number;
 
@@ -38,13 +38,13 @@ describe('Payment receipts (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin.chitante'));
-        parent = await registerUser(app, 'parinte.chitante');
-        profileId = await ownProfileId(app, parent);
+        admin = await createAdmin(app, 'admin.chitante');
+        parent = await createFamily(app, 'parinte.chitante');
+        profileId = parent.profileId;
 
         const child = await request(app.getHttpServer())
             .post('/children')
-            .set('Authorization', parent.auth)
+            .set('Authorization', admin.auth)
             .send({ firstName: 'Vlad', lastName: 'Ionescu', birthDate: '2016-01-01', parentId: profileId })
             .expect(201);
         await enrolInNewGroup(app, admin, [child.body.id as number]);
@@ -136,7 +136,7 @@ describe('Payment receipts (e2e)', () => {
     // QA of 27 September 2026: a family the office typed in has an address and no account, and its
     // receipt sent it to the portal for the invoice and the receipt — a login it has nothing to
     // type into. The family with an account keeps the portal link.
-    it('does not send a family with no account to the portal for its documents', async () => {
+    it('points a family to the contact page, never to a login it does not have', async () => {
         const office = await request(app.getHttpServer())
             .post('/profiles')
             .set('Authorization', admin.auth)
@@ -165,9 +165,9 @@ describe('Payment receipts (e2e)', () => {
         const rows = await receipts();
         const toOffice = rows.find((row) => row.to === 'cristina.dumitrescu@example.com');
         const toAccount = rows.find((row) => row.to === PARENT_EMAIL);
-        expect(toOffice?.bodyText).toContain('/contact');
+        expect(toOffice?.bodyText).toContain('/invoices/');
         expect(toOffice?.bodyText).not.toContain('/user/payments');
-        expect(toAccount?.bodyText).toContain('/user/payments');
+        expect(toAccount?.bodyText).not.toContain('/user/payments');
     });
 
     it('records a family with no address rather than skipping them', async () => {

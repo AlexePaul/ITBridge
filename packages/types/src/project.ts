@@ -233,12 +233,11 @@ export const SKIPPED_PROJECT_REASON_LABELS: Record<SkippedProjectReason, string>
     upload_incomplete: 'Fișierul nu s-a încărcat complet',
 };
 
-/** Why a parent could not be written to. Neither case disappears from the report. */
-export type UndeliverableReason = 'no_email' | 'email_unconfirmed';
+/** Why a parent could not be written to: the profile has no address. */
+export type UndeliverableReason = 'no_email';
 
 export const UNDELIVERABLE_REASON_LABELS: Record<UndeliverableReason, string> = {
     no_email: 'Fără adresă de email',
-    email_unconfirmed: 'Adresa de email nu e confirmată',
 };
 
 /** What `POST /projects/send` did, per parent. A report, not a delivery confirmation. */

@@ -54,12 +54,10 @@ export interface MailAttachment {
 }
 
 /**
- * Total attachment budget for one message, before base64. Resend's own limit is far higher; this is
- * E14's — a thumbnail is capped at ~100KB precisely so the mail stays small enough to open on a
- * phone with one bar of signal, and a message with several children's work in it should not add up
- * to something else.
+ * Total attachment budget for one message, before base64: the thumbnails and the files of a child's
+ * work (E14). Resend takes far more; this is what a parent's phone downloads without waiting.
  */
-export const MAX_ATTACHMENT_BYTES = 400 * 1024;
+export const MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024;
 
 /**
  * No API key, or no sending address. Separate from a rejected send because the cause is a

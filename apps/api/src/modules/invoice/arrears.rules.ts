@@ -16,7 +16,7 @@ export const PAYMENT_TERM_DAYS = 7;
 
 /**
  * What is left to pay on an invoice, given what arrived against it — the one subtraction. The
- * arrears list and every invoice the API hands out, the portal's "de plătit" among them, read it
+ * arrears list and every invoice the API hands out, the invoice page's "de plătit" among them, read it
  * from here, so no two screens can disagree about one invoice. Rounded to the ban: `350 - 100.1`
  * is not a figure anybody owes.
  *

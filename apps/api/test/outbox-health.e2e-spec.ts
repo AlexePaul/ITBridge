@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createTestApp, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import { createAdmin, createTestApp, TestUser, truncateAll } from './helpers';
 import { OutboxMessage } from 'src/entities/outbox-message.entity';
 import { OutboxStatus } from 'src/enum/outbox-status.enum';
 import { STUCK_AFTER_MINUTES } from 'src/modules/mail/outbox-health.rules';
@@ -31,7 +31,7 @@ describe('Outbox health (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin.coada'));
+        admin = await createAdmin(app, 'admin.coada');
     });
 
     /** A queued message in whatever state the case needs. Nothing here goes through the senders. */
@@ -56,11 +56,10 @@ describe('Outbox health (e2e)', () => {
     const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
 
     it('reports nothing on a healthy queue, which is never an empty one', async () => {
-        // `beforeEach` registers an account, and registration queues a confirmation mail. So this
-        // runs against a queue holding a real pending message that came due a moment ago — which
-        // is precisely the row a careless comparison counts as stuck. Flipping `<=` to `>=` in the
-        // query turns this test red, and that is the point of asserting it here rather than
-        // assuming an empty table.
+        // A pending message that came due a moment ago is precisely the row a careless comparison
+        // counts as stuck: flipping `<=` to `>=` in the query turns this test red.
+        await queue(OutboxStatus.PENDING, minutesAgo(1));
+
         await expect(overview()).resolves.toEqual({ failed: 0, undeliverable: 0, stuck: 0, stuckAfterMinutes: STUCK_AFTER_MINUTES });
     });
 
@@ -101,7 +100,7 @@ describe('Outbox health (e2e)', () => {
      * A backend with no mail key claims every message and gives it back: the attempt is returned,
      * and `nextAttemptAt` moves two minutes on each pass. So the row is never past due, and the tile
      * said zero for three days of a queue that sent nothing (review of 25 September 2026) — which
-     * is stage today, and production after any deploy that loses the variable.
+     * is production after any deploy that loses the variable.
      */
     it('counts a message never handed to a provider a quarter hour after it was written', async () => {
         await queue(OutboxStatus.PENDING, new Date(Date.now() + 2 * 60_000));
@@ -131,11 +130,5 @@ describe('Outbox health (e2e)', () => {
         await queue(OutboxStatus.SENT, minutesAgo(120));
 
         await expect(overview()).resolves.toMatchObject({ failed: 2, undeliverable: 1, stuck: 1 });
-    });
-
-    it('is admin-only, like the rest of the overview', async () => {
-        const parent = await registerUser(app, 'ana.coada');
-
-        await request(app.getHttpServer()).get('/overview').set('Authorization', parent.auth).expect(403);
     });
 });

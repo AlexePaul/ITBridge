@@ -8,7 +8,6 @@ import { ClassSession } from 'src/entities/class-session.entity';
 import { Group } from 'src/entities/group.entity';
 import { User } from 'src/entities/user.entity';
 import { ClassSessionStatus } from 'src/enum/class-session-status.enum';
-import { Role } from 'src/enum/role.enum';
 import { isInTime } from './absence-notice.rules';
 import { AnnounceAbsenceDto } from './dto/announceAbsence.dto';
 
@@ -60,10 +59,9 @@ export class AbsenceNoticeService {
      * they meant to. It cuts the other way too, and that is what "recomputed" costs: an amendment
      * made after Monday noon spends the standing the first notice had.
      */
-    async announce(dto: AnnounceAbsenceDto, role: Role, userId: number, now: Date = new Date()): Promise<AbsenceNoticeResponse> {
+    async announce(dto: AnnounceAbsenceDto, userId: number, now: Date = new Date()): Promise<AbsenceNoticeResponse> {
         const child = await this.childRepository.findOne({
             where: { id: dto.childId },
-            relations: { parent: { user: true } },
         });
         if (!child) throw new NotFoundException('Child not found');
 
@@ -71,13 +69,6 @@ export class AbsenceNoticeService {
         // their own children and for nobody else's. `?.` because a profile an admin typed in from a
         // phone call has no account behind it.
         //
-        // **Unreachable today**, because the controller is `ADMIN`-only since the school made
-        // recording an absence the office's job. It stays because it is the truth about the rows
-        // rather than about the route: the day somebody reopens this to families — and the portal
-        // button did exist once — the check has to already be here, not be remembered.
-        if (role !== Role.ADMIN && child.parent.user?.id !== userId) {
-            throw new NotFoundException('Child not found');
-        }
 
         const session = await this.classSessionRepository.findOne({
             where: { id: dto.classSessionId },
@@ -130,38 +121,18 @@ export class AbsenceNoticeService {
         return this.forResponse(saved);
     }
 
-    /**
-     * The saved notice, minus what was loaded only to check it.
-     *
-     * The child came with their parent's *account* attached — `relations: { parent: { user: true } }`
-     * above, for the ownership branch. Returned as-is, the row the office's screen received after
-     * pressing "notează" once carried the family's password hash; `User.passwordHash` is
-     * `select: false` since, so the hash cannot ride along any more, but the account row — with the
-     * admin's `rejectionReason` on it — is still not the screen's business, and neither is the
-     * group's whole roster, loaded to check that the child is in it. Everything the screen reads —
-     * the child's name, the class, its group's name, `inTime` — stays.
-     */
+    /** The saved notice, minus the group's whole roster, loaded only to check that the child is in it. */
     private forResponse(notice: AbsenceNotice): AbsenceNoticeResponse {
-        const { parent: _parent, ...child } = notice.child;
         const { children: _children, ...group } = notice.classSession.group;
-        return { ...notice, child, classSession: { ...notice.classSession, group } };
+        return { ...notice, classSession: { ...notice.classSession, group } };
     }
 
-    /**
-     * Withdraws a notice — the child is coming after all.
-     *
-     * The ownership branch below is unreachable for the same reason as in `announce`, and stays for
-     * the same reason.
-     */
-    async withdraw(id: number, role: Role, userId: number): Promise<{ message: string }> {
+    /** Withdraws a notice — the child is coming after all. */
+    async withdraw(id: number): Promise<{ message: string }> {
         const notice = await this.noticeRepository.findOne({
             where: { id },
-            relations: { child: { parent: { user: true } } },
         });
         if (!notice) throw new NotFoundException('Absence notice not found');
-        if (role !== Role.ADMIN && notice.child.parent.user?.id !== userId) {
-            throw new NotFoundException('Absence notice not found');
-        }
 
         await this.noticeRepository.delete(id);
         return { message: 'Anunțul a fost retras.' };
@@ -195,15 +166,13 @@ export class AbsenceNoticeService {
      * Everything still ahead, soonest first: a notice whose class is on or after `from`, **or whose
      * move is** — the review of 25 September 2026.
      *
-     * An admin gets the school; a parent gets their own children — narrowed here, in the service,
-     * because a guard cannot express "the rows that are yours". Past notices are left out on
-     * purpose: this list answers "who is missing this week", and a notice from October is history,
+     * Past notices are left out on purpose: this list answers "who is missing this week", and a notice from October is history,
      * which the register already holds. But a move is not past while the class it moved the child
      * to is ahead: keyed on the missed class alone, the portal dropped Monday's move to Saturday the
      * day after Monday, and the family read "nicio mutare" about the one thing they still had to do.
      * Compared as days (`YYYY-MM-DD`): a class later today is still ahead.
      */
-    async upcoming(role: Role, userId: number, from: string): Promise<AbsenceNotice[]> {
+    async upcoming(from: string): Promise<AbsenceNotice[]> {
         const qb = this.noticeRepository
             .createQueryBuilder('notice')
             .leftJoinAndSelect('notice.child', 'child')
@@ -220,10 +189,6 @@ export class AbsenceNoticeService {
             .andWhere('(session.date >= :from OR replacement.date >= :from)', { from })
             .orderBy('session.date', 'ASC')
             .addOrderBy('session.startTime', 'ASC');
-
-        if (role !== Role.ADMIN) {
-            qb.leftJoin('child.parent', 'parent').leftJoin('parent.user', 'user').andWhere('user.id = :userId', { userId });
-        }
 
         return qb.getMany();
     }

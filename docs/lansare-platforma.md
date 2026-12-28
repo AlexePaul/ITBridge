@@ -44,8 +44,7 @@ producției; secretele JWT scurte, egale sau implicite. Mesajul numește variabi
 ## 2. Ordinea
 
 1. **Textele juridice.** Se completează `[[…]]`, le citește avocatul, se publică versiunea finală și se
-   urcă `LEGAL_DOCUMENT_VERSIONS` după procedura din `legal-documents.ts`. Familiile acceptă la
-   înregistrare exact ce e publicat.
+   urcă `LEGAL_DOCUMENT_VERSIONS` după procedura din `legal-documents.ts`.
 2. **SmartBill, fără nicio factură.** Cu valorile din tabel într-un `.env` local:
    `pnpm smartbill:check` (doar citește — cote TVA, serii), apoi `pnpm smartbill:check --draft` și
    `--draft --receipt`: câte o ciornă, fără număr, care se citește în SmartBill Cloud și se șterge.
@@ -87,18 +86,12 @@ producției; secretele JWT scurte, egale sau implicite. Mesajul numește variabi
    caractere). Nu șterge nimic; seed-ul, în schimb, **refuză** o bază de producție. Aceeași comandă cu
    `--reset-password` e singura cale înapoi pentru un admin care și-a uitat parola.
 8. **Școala în platformă**, din ecranele de admin: locațiile și sălile, grupele, calendarul școlar
-   (vacanțe, sărbători), apoi familiile — cele care au sunat se trec de la birou. **Linkul de cont nu
-   se trimite încă**: pagina lui e parcată până la pasul 10.
+   (vacanțe, sărbători), apoi familiile — cele care au sunat se trec de la birou.
 9. **Agentul din birou**, repornit cu adresa producției.
 10. **Deschiderea către familii**, după textele juridice și Resend: paginile se scot din
     `apps/web/shared/parked-pages.ts` (cu `/api/legal` din a doua listă), rândurile lor din
     `apps/api/src/common/parked-routes.ts`, iar linkurile spre ele se pun
-    la loc pe site. **Mai cere două schimbări de cod**, nefăcute încă:
-    - cu `APP_HOST` setată, `/auth/login` e 404 pe site-ul public (`apps/web/shared/app-host.ts`), deci
-      un părinte n-are unde se autentifica;
-    - linkurile din emailurile către birou (`/admin/…`) se construiesc din același `SITE_URL` ca ale
-      familiilor (`portal-urls.ts`), deci duc la un 404 pe site în loc de `app.itbridgeschool.com`. Asta
-      se repară înainte să pornească emailurile.
+    la loc pe site.
 
 ## 3. După prima lună
 

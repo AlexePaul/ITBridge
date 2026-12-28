@@ -28,8 +28,6 @@ import type { AnnouncementDetail, AnnouncementPreview, AnnouncementResult, Annou
 import type { PendingSummary } from './modules/project/project.service';
 import type { ReferralReward } from './modules/discount/discount.rules';
 import type { LoginBlockView } from './modules/auth/login-block.service';
-import type { FamilyDiscount } from './modules/discount/discount.service';
-import type { PaymentDetails } from './modules/invoice/invoice.controller';
 import type { AnnouncementAudience } from './enum/announcement-audience.enum';
 import type { LeadChannel, LeadSource } from './enum/lead-source.enum';
 import type { LeadStatus } from './enum/lead-status.enum';
@@ -54,8 +52,6 @@ import type { FiscalDivergenceReport } from './modules/invoice/fiscal-divergence
 import type { DivergenceReason } from './modules/invoice/fiscal-divergence.rules';
 import type { StatementImportResult, StatementLinesPage } from './modules/reconciliation/reconciliation.service';
 import type { MatchConfidence } from './modules/reconciliation/statement-matching.rules';
-import type { PendingAccount, RejectedAccount } from './modules/user/account-approval.service';
-import type { SuspendedAccount } from './modules/user/account-suspension.service';
 import type { FamilyRetention, RetentionSchedule } from './modules/privacy/retention.service';
 import type { RetentionHold } from './modules/privacy/retention.rules';
 import type { ChildConsents, ConsentInForce, FamilyConsents, PublicationConsentRecord } from './modules/privacy/publication-consent.service';
@@ -78,7 +74,6 @@ import type { Weekday } from './enum/weekday.enum';
 import type { AttendanceType } from './enum/attendance-type.enum';
 import type { ClassSessionStatus } from './enum/class-session-status.enum';
 import type { Role } from './enum/role.enum';
-import type { ApprovalStatus } from './enum/approval-status.enum';
 import type { EnrollmentStatus } from './enum/enrollment-status.enum';
 import type { WaitlistStatus } from './enum/waitlist-status.enum';
 import type { ProjectStatus } from './enum/project-status.enum';
@@ -87,7 +82,6 @@ import type { UnassignedFileReason } from './enum/unassigned-file-reason.enum';
 import type { OutboxMessage } from './entities/outbox-message.entity';
 import type { OutboxStatus } from './enum/outbox-status.enum';
 import type { DeliveryFailureReason } from './enum/delivery-failure-reason.enum';
-import type { LegalDocument } from './enum/legal-document.enum';
 import type { AuthService } from './modules/auth/auth.service';
 import type { ErrorReportSummary, ErrorReportView } from './modules/error-report/error-report.service';
 import type { ErrorSource } from './enum/error-source.enum';
@@ -103,11 +97,6 @@ type Check<Expected, Actual extends Expected> = Covers<Expected, Actual>;
 
 // Each line compiles only if the serialized entity covers the shape from the contract.
 type _User = Check<Pick<Wire.User, 'id' | 'username' | 'role'>, Pick<Serialized<User>, 'id' | 'username' | 'role'>>;
-type _ApprovalStatus = Check<Wire.ApprovalStatus, ApprovalStatus>;
-// E22/S4. Both directions through `${Enum}`, like the other literal unions: a document added on one
-// side and not the other is the version a family never accepted, or one the portal never asks for.
-type _LegalDocument = Check<Wire.LegalDocumentKey, `${LegalDocument}`>;
-type _LegalDocumentBack = Check<`${LegalDocument}`, Wire.LegalDocumentKey>;
 type _Profile = Check<Pick<Wire.ProfileSummary, 'id' | 'firstName' | 'lastName'>, Pick<Serialized<Profile>, 'id' | 'firstName' | 'lastName'>>;
 // E04/S5: the withdrawal day travels as the `date` column's text, `YYYY-MM-DD`.
 type _ProfileWithdrawal = Check<Required<Pick<Wire.ProfileSummary, 'withdrawnAt'>>, Pick<Serialized<Profile>, 'withdrawnAt'>>;
@@ -249,28 +238,8 @@ type _StatementImportResult = Check<Wire.StatementImportResult, Serialized<State
 type _StatementLinesPage = Check<Wire.StatementLinesPage, Serialized<StatementLinesPage>>;
 type _MatchConfidence = Check<Wire.MatchConfidence, MatchConfidence>;
 type _MatchConfidenceBack = Check<MatchConfidence, Wire.MatchConfidence>;
-// Terms §4.7: the account's own acceptance record. The document enum is nominal, so both sides are
-// compared with the key as the literal string it is on the wire.
-type LegalRecordRow = Serialized<Awaited<ReturnType<AuthService['legalRecord']>>>;
-type LegalRecordRowWire = {
-    inForce: { document: `${LegalRecordRow['inForce'][number]['document']}`; version: LegalRecordRow['inForce'][number]['version'] }[];
-    accepted: {
-        document: `${LegalRecordRow['accepted'][number]['document']}`;
-        version: LegalRecordRow['accepted'][number]['version'];
-        acceptedAt: LegalRecordRow['accepted'][number]['acceptedAt'];
-    }[];
-};
-type _LegalRecord = Check<Wire.LegalRecord, LegalRecordRowWire>;
-// E11 S2, review of 26 September 2026: registration answers with tokens, or with a claim link sent.
-// Review of 26 September 2026: the approvals queue and the refused list the office looks again from.
-type _PendingAccount = Check<Wire.PendingAccount, Serialized<PendingAccount>>;
-type _RejectedAccount = Check<Wire.RejectedAccount, Serialized<RejectedAccount>>;
-// Terms §14: the suspended accounts, with the day and the reason the family was mailed.
-type _SuspendedAccount = Check<Wire.SuspendedAccount, Serialized<SuspendedAccount>>;
 // Terms §4.5: the sessions list, with the caller's own marked.
 type _ActiveSessions = Check<Wire.ActiveSession[], Serialized<Awaited<ReturnType<AuthService['listSessions']>>>>;
-type _RegisterResponse = Check<Wire.RegisterResponse, Serialized<Awaited<ReturnType<AuthService['register']>>>>;
-type _LegalRecordBack = Check<LegalRecordRowWire, Wire.LegalRecord>;
 // E22/S3: the retention term, as the office's list and the family page read it.
 type _RetentionSchedule = Check<Wire.RetentionSchedule, Serialized<RetentionSchedule>>;
 type _FamilyRetention = Check<Wire.FamilyRetention, Serialized<FamilyRetention>>;
@@ -321,10 +290,6 @@ type _ReferralReward = Check<Wire.ReferralReward, Serialized<ReferralReward>>;
 type _ReferralRewardBack = Check<Serialized<ReferralReward>, Wire.ReferralReward>;
 type _LoginBlock = Check<Wire.LoginBlock, LoginBlockView>;
 type _LoginBlockBack = Check<LoginBlockView, Wire.LoginBlock>;
-// Terms §11.4 and §11.3: what the portal's payments page reads about discounts and transfers.
-type _FamilyDiscount = Check<Wire.FamilyDiscount, Serialized<FamilyDiscount>>;
-type _PaymentDetails = Check<Wire.PaymentDetails, Serialized<PaymentDetails>>;
-type _PaymentDetailsBack = Check<Serialized<PaymentDetails>, Wire.PaymentDetails>;
 
 // E17/S5 gave the outbox a read surface, so the two statuses it puts on the wire are checked here.
 // The row itself is compared loosely — `DeliveryRecord` is the queue's shape minus the fields the

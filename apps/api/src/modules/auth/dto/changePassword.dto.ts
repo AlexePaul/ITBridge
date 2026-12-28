@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsString, MinLength } from 'class-validator';
-import { MIN_PASSWORD_LENGTH } from '../password-reset.service';
+import { MIN_PASSWORD_LENGTH } from '../password.service';
 
 /**
  * Changing the password from inside the account.

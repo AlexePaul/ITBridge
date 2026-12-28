@@ -30,7 +30,6 @@ export interface AnnouncementAudienceBreakdown {
     total: number;
     deliverable: number;
     noAddress: number;
-    unconfirmedAddress: number;
     /** Marketing only. Always zero on a transactional announcement, which consults no preference. */
     declined: number;
 }

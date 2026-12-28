@@ -1,8 +1,7 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { Child } from 'src/entities/child.entity';
 import { Profile } from 'src/entities/profile.entity';
-import { Role } from 'src/enum/role.enum';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { CreateChildDto } from './dto/createChild.dto';
 import { FilterChildDto } from './dto/filterChild.dto';
@@ -30,7 +29,7 @@ import { PublicationConsentService } from 'src/modules/privacy/publication-conse
 /**
  * A child is born by today — on the school's clock, compared as day keys, like every other "has it
  * happened yet?" in the app. The office's form stopped a later day in its calendar and nothing
- * stopped it on the way in; the portal is a second door onto the same row (terms §6).
+ * stopped it on the way in.
  */
 function assertBornByToday(birthDate: string | undefined, now: Date): void {
     if (birthDate === undefined) return;
@@ -56,15 +55,7 @@ export class ChildService {
         private readonly publicationConsents: PublicationConsentService,
     ) {}
 
-    async createChild(createChildDto: CreateChildDto, role: Role, userId: number, actor: Actor, now: Date = new Date()) {
-        if (role !== Role.ADMIN) {
-            const profile = await this.profileRepository.findOne({
-                where: { user: { id: userId } },
-            });
-            if (!profile || profile.id !== createChildDto.parentId) {
-                throw new ForbiddenException('You do not have permission to add a child for this parent');
-            }
-        }
+    async createChild(createChildDto: CreateChildDto, actor: Actor, now: Date = new Date()) {
         const parentProfile = await this.profileRepository.findOne({
             where: { id: createChildDto.parentId },
         });
@@ -96,11 +87,10 @@ export class ChildService {
         });
     }
 
-    async findChildren(filterChildDto: FilterChildDto, role: Role, sub: number) {
+    async findChildren(filterChildDto: FilterChildDto) {
         const query = this.childRepository
             .createQueryBuilder('child')
             .leftJoinAndSelect('child.parent', 'parent')
-            .leftJoin('parent.user', 'user')
             // The room and its location come along, because `Group` in the shared contract carries
             // them — a group returned without a room is a wire shape the frontend does not expect,
             // and the admin's location filter has nothing to read.
@@ -108,9 +98,6 @@ export class ChildService {
             .leftJoinAndSelect('group.room', 'room')
             .leftJoinAndSelect('room.location', 'location');
 
-        if (role !== Role.ADMIN) {
-            query.andWhere('user.id = :userId', { userId: sub });
-        }
         if (filterChildDto.parentId) {
             query.andWhere('parent.id = :parentId', { parentId: filterChildDto.parentId });
         }
@@ -149,17 +136,14 @@ export class ChildService {
         return children.map((child) => Object.assign(child, { groupSince: since.get(child.id) ?? null }));
     }
 
-    async updateChild(childId: number, updateChildDto: UpdateChildDto, role: Role, userId: number, actor: Actor, now: Date = new Date()) {
+    async updateChild(childId: number, updateChildDto: UpdateChildDto, actor: Actor, now: Date = new Date()) {
         const child = await this.childRepository.findOne({
             where: { id: childId },
-            relations: ['parent', 'parent.user'],
+            relations: ['parent'],
         });
 
         if (!child) {
             throw new NotFoundException('Child not found');
-        }
-        if (role !== Role.ADMIN && child.parent.user?.id !== userId) {
-            throw new ForbiddenException('You do not have permission to update this child');
         }
         assertBornByToday(updateChildDto.birthDate, now);
 
@@ -189,10 +173,6 @@ export class ChildService {
             );
             return written;
         });
-        // The account was loaded for the ownership check above and is not part of the answer: a
-        // parent editing their own child was handed their own `rejectionReason` and, until the
-        // column became `select: false`, their password hash. Same shape as `ProfileService`.
-        saved.parent.user = undefined;
         return saved;
     }
 
@@ -222,37 +202,14 @@ export class ChildService {
      * own transaction, after reading the object keys — so none of this stands in a family's way
      * when they ask to be forgotten.
      */
-    async deleteChild(childId: number, role: Role, userId: number, actor: Actor) {
+    async deleteChild(childId: number, actor: Actor) {
         const child = await this.childRepository.findOne({
             where: { id: childId },
-            relations: ['parent', 'parent.user'],
+            relations: ['parent'],
         });
 
         if (!child) {
             throw new NotFoundException('Child not found');
-        }
-        if (role !== Role.ADMIN && child.parent.user?.id !== userId) {
-            throw new ForbiddenException('You do not have permission to delete this child');
-        }
-
-        // A family removes a row it typed by mistake, not a child the school has a record of. Terms §5
-        // leave enrolling, moving and withdrawing a child to the school, and deleting an enrolled child
-        // from the portal did all three at once, through the cascade: the enrolment, its history and,
-        // for a child on a list, the family's place in it. Asked first, because for a parent it is the
-        // answer — the refusals below name the office's next step, which is not theirs to take.
-        if (role !== Role.ADMIN) {
-            if (await this.enrollmentRepository.exists({ where: { child: { id: childId } } })) {
-                throw new ConflictException({
-                    message: `Child ${childId} has an enrolment on file; only the office removes that child.`,
-                    error: 'CHILD_HAS_ENROLMENTS',
-                });
-            }
-            if (await this.waitlistRepository.exists({ where: { child: { id: childId } } })) {
-                throw new ConflictException({
-                    message: `Child ${childId} is on a waiting list; only the office removes that child.`,
-                    error: 'CHILD_ON_WAITLIST',
-                });
-            }
         }
 
         if (await this.attendanceRepository.exists({ where: { child: { id: childId } } })) {

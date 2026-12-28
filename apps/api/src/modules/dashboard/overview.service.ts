@@ -2,10 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Group } from 'src/entities/group.entity';
-import { User } from 'src/entities/user.entity';
-import { ApprovalStatus } from 'src/enum/approval-status.enum';
 import { ProjectService } from 'src/modules/project/project.service';
-import { Role } from 'src/enum/role.enum';
 import { ClassSessionService } from 'src/modules/class-session/class-session.service';
 import { EnrollmentService } from 'src/modules/enrollment/enrollment.service';
 import { ReconciliationService } from 'src/modules/reconciliation/reconciliation.service';
@@ -78,8 +75,6 @@ export interface Overview {
      * is how much work there is, the age is whether anybody is doing it.
      */
     projectsAwaitingSendOldestDays: number | null;
-    /** Families who registered and are waiting to be let in. */
-    pendingApprovals: number;
     /**
      * Messages that have not reached a family — E17/S5.
      *
@@ -121,7 +116,6 @@ export interface Overview {
 export class OverviewService {
     constructor(
         @InjectRepository(Group) private readonly groupRepository: Repository<Group>,
-        @InjectRepository(User) private readonly userRepository: Repository<User>,
         private readonly classSessions: ClassSessionService,
         private readonly enrollments: EnrollmentService,
         private readonly arrears: ArrearsService,
@@ -137,44 +131,31 @@ export class OverviewService {
         const date = schoolDay(today);
         const day = parseIsoDate(date);
 
-        const [
-            sessions,
-            unmarked,
-            unfinished,
-            arrearsRows,
-            groupsNearlyFull,
-            pendingProjects,
-            pendingApprovals,
-            messagesNotDelivered,
-            withoutContract,
-            followUp,
-        ] = await Promise.all([
-            // The admin view of the day: `findSessions` narrows for a parent and not for an admin,
-            // and this endpoint is admin-only, so it sees the whole school.
-            this.classSessions.findSessions({ dateFrom: date, dateTo: date }, Role.ADMIN, 0),
-            // The week behind today, today excluded: what is missing from the day in progress is
-            // not a backlog, it is work still being done.
-            this.classSessions.findUnmarkedSessions({ dateFrom: toIsoDate(addDays(day, -7)), dateTo: toIsoDate(addDays(day, -1)) }),
-            // Today too: a register begun and left is not one somebody is going to get to.
-            this.classSessions.findUnfinishedRegisters({ dateFrom: toIsoDate(addDays(day, -7)), dateTo: date }),
-            this.arrears.list(today),
-            this.nearlyFullGroups(),
-            // Asked of the service that owns the question, not counted here. A report deriving
-            // its own definition of "waiting" is the second definition that eventually diverges
-            // from the group screen's — and this one now carries an age, which a `count` cannot.
-            this.projects.pendingSummary(today),
-            this.userRepository.count({ where: { role: Role.PARENT, approvalStatus: ApprovalStatus.PENDING } }),
-            // Asked of the mail module, not counted here: E21's rule, and the reason this
-            // tile was wrong. It counted `undeliverable` alone, so a message the provider
-            // permanently refused — and a queue that had stopped running altogether — both
-            // showed as zero on a tile labelled „Mesaje nelivrate".
-            this.deliveries.health(today),
-            // E07/S8: the enrolments the office has no signed contract for. The list is the
-            // enrolment module's; the tile only counts what it is handed.
-            this.enrollments.withoutContract(),
-            // E20/S3: the lead module owns "who needs a call"; the tile counts what it is handed.
-            this.leads.followUp(today),
-        ]);
+        const [sessions, unmarked, unfinished, arrearsRows, groupsNearlyFull, pendingProjects, messagesNotDelivered, withoutContract, followUp] =
+            await Promise.all([
+                this.classSessions.findSessions({ dateFrom: date, dateTo: date }),
+                // The week behind today, today excluded: what is missing from the day in progress is
+                // not a backlog, it is work still being done.
+                this.classSessions.findUnmarkedSessions({ dateFrom: toIsoDate(addDays(day, -7)), dateTo: toIsoDate(addDays(day, -1)) }),
+                // Today too: a register begun and left is not one somebody is going to get to.
+                this.classSessions.findUnfinishedRegisters({ dateFrom: toIsoDate(addDays(day, -7)), dateTo: date }),
+                this.arrears.list(today),
+                this.nearlyFullGroups(),
+                // Asked of the service that owns the question, not counted here. A report deriving
+                // its own definition of "waiting" is the second definition that eventually diverges
+                // from the group screen's — and this one now carries an age, which a `count` cannot.
+                this.projects.pendingSummary(today),
+                // Asked of the mail module, not counted here: E21's rule, and the reason this
+                // tile was wrong. It counted `undeliverable` alone, so a message the provider
+                // permanently refused — and a queue that had stopped running altogether — both
+                // showed as zero on a tile labelled „Mesaje nelivrate".
+                this.deliveries.health(today),
+                // E07/S8: the enrolments the office has no signed contract for. The list is the
+                // enrolment module's; the tile only counts what it is handed.
+                this.enrollments.withoutContract(),
+                // E20/S3: the lead module owns "who needs a call"; the tile counts what it is handed.
+                this.leads.followUp(today),
+            ]);
 
         // A cancelled class is not one of today's, and it can never be marked: counted here it showed
         // "0 din N marcate" and a „Nemarcată" badge on every class of a day off (review of 25
@@ -218,7 +199,6 @@ export class OverviewService {
             groupsNearlyFull,
             projectsAwaitingSend: pendingProjects.total,
             projectsAwaitingSendOldestDays: pendingProjects.oldestDays,
-            pendingApprovals,
             messagesNotDelivered,
             enrollmentsWithoutContract: withoutContract.length,
             leads: { toCall: followUp.toCall, undecided: followUp.undecided.length, noSeats: followUp.noSeats.length },

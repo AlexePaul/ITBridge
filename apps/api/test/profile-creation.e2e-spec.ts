@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createTestApp, promoteToAdmin, registerUser, truncateAll } from './helpers';
+import { createAdmin, createFamily, createTestApp, truncateAll } from './helpers';
 
 /**
  * Regression cover for a bug that blocked the flow documented in CLAUDE.md, where an admin creates
@@ -28,16 +28,16 @@ describe('Creating profiles without contact details (e2e)', () => {
         await truncateAll(dataSource);
     });
 
-    const createAdmin = async () => promoteToAdmin(app, dataSource, await registerUser(app, 'admin'), 'parola123');
+    const signedIn = () => createAdmin(app, 'admin');
 
     it('the first profile without an email succeeds', async () => {
-        const admin = await createAdmin();
+        const admin = await signedIn();
 
         await request(app.getHttpServer()).post('/profiles').set('Authorization', admin.auth).send({ firstName: 'Ana', lastName: 'Pop' }).expect(201);
     });
 
     it('the second profile without an email succeeds too', async () => {
-        const admin = await createAdmin();
+        const admin = await signedIn();
 
         await request(app.getHttpServer()).post('/profiles').set('Authorization', admin.auth).send({ firstName: 'Ana', lastName: 'Pop' }).expect(201);
 
@@ -45,7 +45,7 @@ describe('Creating profiles without contact details (e2e)', () => {
     });
 
     it('a second profile with only an email, no phone, succeeds', async () => {
-        const admin = await createAdmin();
+        const admin = await signedIn();
 
         await request(app.getHttpServer())
             .post('/profiles')
@@ -61,7 +61,7 @@ describe('Creating profiles without contact details (e2e)', () => {
     });
 
     it('a genuinely duplicated email is still rejected', async () => {
-        const admin = await createAdmin();
+        const admin = await signedIn();
 
         await request(app.getHttpServer())
             .post('/profiles')
@@ -80,7 +80,7 @@ describe('Creating profiles without contact details (e2e)', () => {
     });
 
     it('a genuinely duplicated phone is still rejected', async () => {
-        const admin = await createAdmin();
+        const admin = await signedIn();
 
         await request(app.getHttpServer())
             .post('/profiles')
@@ -98,7 +98,7 @@ describe('Creating profiles without contact details (e2e)', () => {
     });
 
     it('distinct email and phone both go through', async () => {
-        const admin = await createAdmin();
+        const admin = await signedIn();
 
         await request(app.getHttpServer())
             .post('/profiles')
@@ -119,7 +119,7 @@ describe('Creating profiles without contact details (e2e)', () => {
      * second family hold a number the first already had, written the local way.
      */
     it('stores a number in one spelling, so a second spelling of it is the same number', async () => {
-        const admin = await createAdmin();
+        const admin = await signedIn();
 
         const first = await request(app.getHttpServer())
             .post('/profiles')
@@ -137,7 +137,7 @@ describe('Creating profiles without contact details (e2e)', () => {
     });
 
     it("refuses an edit that takes another family's number or address, naming which", async () => {
-        const admin = await createAdmin();
+        const admin = await signedIn();
         await request(app.getHttpServer())
             .post('/profiles')
             .set('Authorization', admin.auth)
@@ -166,7 +166,7 @@ describe('Creating profiles without contact details (e2e)', () => {
     });
 
     it('a number that is not one is still refused by name, not rewritten into one', async () => {
-        const admin = await createAdmin();
+        const admin = await signedIn();
 
         const res = await request(app.getHttpServer())
             .post('/profiles')
@@ -174,5 +174,35 @@ describe('Creating profiles without contact details (e2e)', () => {
             .send({ firstName: 'Ana', lastName: 'Pop', phone: 'nu-e-telefon' })
             .expect(400);
         expect(res.body.code).toBe('VALIDATION_FAILED');
+    });
+
+    it('lets a family change only the capitals of its own address', async () => {
+        const admin = await signedIn();
+        const ana = await createFamily(app, 'ana');
+
+        await request(app.getHttpServer()).put(`/profiles/${ana.profileId}`).set('Authorization', admin.auth).send({ email: 'Ana@Example.com' }).expect(200);
+    });
+
+    /** The line the service draws, held by the database for two requests that pass it together. */
+    it('keeps one mailbox to one family in the database too', async () => {
+        await createFamily(app, 'ana');
+
+        await expect(
+            dataSource.query(
+                `INSERT INTO profiles ("firstName", "lastName", email, "unsubscribeToken") VALUES ('Ana', 'Dublura', 'ANA@example.com', 'jeton-de-test')`,
+            ),
+        ).rejects.toThrow(/UQ_profiles_email_lower/);
+    });
+
+    it('starts a family opted out of news, and records the answer when it gives one', async () => {
+        const admin = await signedIn();
+        const { profileId } = await createFamily(app, 'ana');
+        const answer = async () =>
+            ((await request(app.getHttpServer()).get('/profiles').set('Authorization', admin.auth).expect(200)).body as { marketingOptIn: boolean }[])[0]
+                .marketingOptIn;
+
+        expect(await answer()).toBe(false);
+        await request(app.getHttpServer()).put(`/profiles/${profileId}`).set('Authorization', admin.auth).send({ marketingOptIn: true }).expect(200);
+        expect(await answer()).toBe(true);
     });
 });

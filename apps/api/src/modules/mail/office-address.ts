@@ -6,7 +6,7 @@
  * `apps/web`, and this is the fallback rather than the source of truth.
  *
  * It lives in the mail module because more than one thing sends to the office now: E12's
- * unmarked-attendance reminder, and E11's "a family is waiting for approval". The constant used to
+ * unmarked-attendance reminder and E20's lead digest among them. The constant used to
  * sit on the reminder job, which meant the second caller would have had to import from
  * `class-session` to send an email — a dependency that says nothing true about either module.
  */

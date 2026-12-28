@@ -621,7 +621,7 @@ export class ReconciliationService {
     /**
      * The invoices a line can pay: the arrears list — the one definition of "still owes something"
      * — with what matching also needs: the reference the family was asked to write, from the one
-     * function the email and the portal print it with, and the family's two names apart.
+     * function the email and the invoice page print it with, and the family's two names apart.
      */
     private async openInvoices(): Promise<OpenInvoice[]> {
         // The test invoice sits on a month the platform does not bill: no family ever pays it.

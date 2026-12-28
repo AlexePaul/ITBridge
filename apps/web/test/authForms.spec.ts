@@ -4,16 +4,15 @@ import {
   MIN_PASSWORD_LENGTH,
   passwordChangeProblems,
   passwordChangeRefusal,
-  registrationSchema,
 } from "~/composables/useAuthForms";
 
 /**
- * The sign-in and register forms' own checks. The QA of 26 September 2026 reset a password to
+ * The sign-in form's own checks. The QA of 26 September 2026 reset a password to
  * "parola1" — which every screen that sets a password accepted — and could then never sign in: the
  * login form demanded eight characters and never sent the request.
  */
 describe("the sign-in form", () => {
-  it("sends any password the family typed, whatever its length", () => {
+  it("sends any password somebody typed, whatever its length", () => {
     expect(loginSchema.safeParse({ username: "elena.stan", password: "parola1" }).success).toBe(
       true
     );
@@ -37,49 +36,16 @@ describe("the sign-in form", () => {
   });
 });
 
-describe("the register form", () => {
-  it("asks for the same minimum as the server and the other password screens", () => {
-    expect(MIN_PASSWORD_LENGTH).toBe(6);
-    const base = {
-      username: "ioana.test",
-      firstName: "Ioana",
-      lastName: "Test",
-      email: "ioana@example.com",
-      acceptedTerms: true,
-      acceptedUnusualClauses: true,
-    };
-    expect(registrationSchema.safeParse({ ...base, password: "parol1" }).success).toBe(true);
-    const short = registrationSchema.safeParse({ ...base, password: "parol" });
-    expect(short.error?.issues[0]?.message).toBe("Parola trebuie să aibă cel puțin 6 caractere");
-  });
-
-  it("says in Romanian when a name is too long", () => {
-    const result = registrationSchema.safeParse({
-      username: "u".repeat(31),
-      password: "parola123",
-      firstName: "a".repeat(101),
-      lastName: "Test",
-      email: "ioana@example.com",
-      acceptedTerms: true,
-      acceptedUnusualClauses: true,
-    });
-    expect(result.error?.issues.map((issue) => issue.message)).toEqual([
-      "Numele de utilizator poate avea cel mult 30 de caractere",
-      "Prenumele poate avea cel mult 100 de caractere",
-    ]);
-  });
-});
-
 /**
- * „Schimbă parola" in the portal — QA of 27 September 2026. Its errors came only as toasts, and an
+ * „Schimbă parola" — QA of 27 September 2026. Its errors came only as toasts, and an
  * empty form answered „Parola e prea scurtă" about a password nobody had typed, while the empty
  * current password went unmentioned. Each problem now belongs to the field it concerns.
  */
-describe("the portal's password change", () => {
+describe("the password change", () => {
   const filled = {
     currentPassword: "parola-veche",
-    newPassword: "parola-noua",
-    newPasswordConfirmation: "parola-noua",
+    newPassword: "parola-noua-2026",
+    newPasswordConfirmation: "parola-noua-2026",
   };
 
   it("finds nothing wrong with a form filled in properly", () => {

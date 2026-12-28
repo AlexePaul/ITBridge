@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createClassSession, createTestApp, enrolInNewGroup, ownProfileId, promoteToAdmin, registerUser, truncateAll, TestUser } from './helpers';
+import { createAdmin, createClassSession, createFamily, createTestApp, enrolInNewGroup, TestFamily, TestUser, truncateAll } from './helpers';
 
 /**
  * What a delete is allowed to take, against a real database — because the whole question is what
@@ -24,7 +24,7 @@ describe('Deletion guards (e2e)', () => {
     let dataSource: DataSource;
 
     let admin: TestUser;
-    let ana: TestUser;
+    let ana: TestFamily;
     let anaProfileId: number;
 
     beforeAll(async () => {
@@ -37,9 +37,9 @@ describe('Deletion guards (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin.stergere.profil'));
-        ana = await registerUser(app, 'ana.stergere.profil');
-        anaProfileId = await ownProfileId(app, ana);
+        admin = await createAdmin(app, 'admin.stergere.profil');
+        ana = await createFamily(app, 'ana.stergere.profil');
+        anaProfileId = ana.profileId;
     });
 
     const countRows = async (sql: string, params: unknown[] = []): Promise<number> => {
@@ -51,7 +51,7 @@ describe('Deletion guards (e2e)', () => {
     const addChild = async (): Promise<number> => {
         const created = await request(app.getHttpServer())
             .post('/children')
-            .set('Authorization', ana.auth)
+            .set('Authorization', admin.auth)
             .send({ firstName: 'Maria', lastName: 'Pop', birthDate: '2016-04-02', parentId: anaProfileId })
             .expect(201);
         const childId = created.body.id as number;
@@ -100,21 +100,6 @@ describe('Deletion guards (e2e)', () => {
             expect(await countRows('SELECT COUNT(*) FROM children WHERE parent_id = $1', [anaProfileId])).toBe(1);
         });
 
-        /**
-         * The route is on the parent-writable list in `authorization.spec.ts`, so a family could reach
-         * it for their own profile. Erasure is a right, but it is not a right to delete the school's
-         * accounting record — that door is `/admin/stergeri`, and it keeps the invoices.
-         */
-        it('refuses a parent deleting their own family out from under the invoices', async () => {
-            await addChild();
-            await issueInvoice();
-
-            const refused = await deleteProfile(ana.auth).expect(409);
-
-            expect(refused.body.code).toBe('PROFILE_HAS_INVOICES');
-            expect(await countRows('SELECT COUNT(*) FROM invoices WHERE parent_id = $1', [anaProfileId])).toBe(1);
-        });
-
         it('names the invoices first when the family has both', async () => {
             await addChild();
             await issueInvoice();
@@ -126,22 +111,22 @@ describe('Deletion guards (e2e)', () => {
     });
 
     /**
-     * The same cascade one level down, and reachable by the family themselves: everything that
+     * The same cascade one level down: everything that
      * hangs off a `Child` is CASCADE, so `DELETE /children/:id` used to take the enrolment and the
      * register with it — measured before this guard existed: one child, one enrolment and one mark
-     * before; zero of each after, 200 OK, from a parent's own token.
+     * before; zero of each after, 200 OK.
      */
     describe('deleting a child', () => {
         it('is allowed for a child who has been nowhere', async () => {
             const created = await request(app.getHttpServer())
                 .post('/children')
-                .set('Authorization', ana.auth)
+                .set('Authorization', admin.auth)
                 .send({ firstName: 'Ilinca', lastName: 'Pop', birthDate: '2017-01-05', parentId: anaProfileId })
                 .expect(201);
 
             await request(app.getHttpServer())
                 .delete(`/children/${created.body.id as number}`)
-                .set('Authorization', ana.auth)
+                .set('Authorization', admin.auth)
                 .expect(200);
 
             expect(await countRows('SELECT COUNT(*) FROM children WHERE parent_id = $1', [anaProfileId])).toBe(0);

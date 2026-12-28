@@ -26,7 +26,8 @@ export class LocationController {
     // address is the single most practical thing they need from it. Nothing here is private.
     @Get()
     @ApiBearerAuth()
-    @UseGuards(AuthGuard)
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
     @ApiResponse({ status: 200, description: 'Locations retrieved successfully' })
     async getLocations() {
         return this.locationService.findLocations();
@@ -34,7 +35,8 @@ export class LocationController {
 
     @Get(':id')
     @ApiBearerAuth()
-    @UseGuards(AuthGuard)
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
     @ApiResponse({ status: 200, description: 'Location retrieved successfully' })
     @ApiResponse({ status: 404, description: 'Location not found' })
     async getLocationById(@Param('id', ParseIntPipe) id: number) {

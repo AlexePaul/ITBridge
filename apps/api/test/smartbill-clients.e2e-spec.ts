@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
-import { createTestApp, linkSmartBillClient, promoteToAdmin, registerUser, SMARTBILL_CLIENT, TestUser, truncateAll } from './helpers';
+import { createAdmin, createTestApp, linkSmartBillClient, SMARTBILL_CLIENT, TestUser, truncateAll } from './helpers';
 
 /** The link between a family and the client the school keeps in SmartBill. */
 describe('SmartBill clients (e2e)', () => {
@@ -25,7 +25,7 @@ describe('SmartBill clients (e2e)', () => {
     });
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin'));
+        admin = await createAdmin(app);
     });
     afterAll(async () => {
         await app.close();
@@ -77,10 +77,9 @@ describe('SmartBill clients (e2e)', () => {
         expect(await clientOf(id)).toBeNull();
     });
 
-    it('is the office’s alone', async () => {
-        const parent = await registerUser(app, 'parinte');
-        await request(server()).get('/smartbill-clients/missing').set('Authorization', parent.auth).expect(403);
-        await request(server()).post('/smartbill-clients/paste').set('Authorization', parent.auth).send({ text: 'x' }).expect(403);
-        await request(server()).put('/smartbill-clients/1').set('Authorization', parent.auth).send(SMARTBILL_CLIENT).expect(403);
+    it('answers nobody without a session', async () => {
+        await request(server()).get('/smartbill-clients/missing').expect(401);
+        await request(server()).post('/smartbill-clients/paste').send({ text: 'x' }).expect(401);
+        await request(server()).put('/smartbill-clients/1').send(SMARTBILL_CLIENT).expect(401);
     });
 });

@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createTestApp, registerUser, truncateAll } from './helpers';
+import { createFamily, createTestApp, truncateAll } from './helpers';
 
 /**
  * Refusing marketing from the link in a marketing message — E17 S4.
@@ -29,27 +29,20 @@ describe('Marketing unsubscribe (e2e)', () => {
 
     /** The token is `select: false`, so it is read straight from the table. */
     const tokenOf = async (username: string): Promise<string> => {
-        const rows = await dataSource.query<{ unsubscribeToken: string }[]>(
-            `SELECT p."unsubscribeToken" FROM profiles p JOIN users u ON u.id = p.user_id WHERE u.username = $1`,
-            [username],
-        );
+        const rows = await dataSource.query<{ unsubscribeToken: string }[]>(`SELECT p."unsubscribeToken" FROM profiles p WHERE p."firstName" = $1`, [username]);
         return rows[0].unsubscribeToken;
     };
 
     const optInOf = async (username: string): Promise<boolean> => {
-        const rows = await dataSource.query<{ marketingOptIn: boolean }[]>(
-            `SELECT p."marketingOptIn" FROM profiles p JOIN users u ON u.id = p.user_id WHERE u.username = $1`,
-            [username],
-        );
+        const rows = await dataSource.query<{ marketingOptIn: boolean }[]>(`SELECT p."marketingOptIn" FROM profiles p WHERE p."firstName" = $1`, [username]);
         return rows[0].marketingOptIn;
     };
 
-    const optIn = (username: string) =>
-        dataSource.query(`UPDATE profiles SET "marketingOptIn" = true WHERE user_id = (SELECT id FROM users WHERE username = $1)`, [username]);
+    const optIn = (username: string) => dataSource.query(`UPDATE profiles SET "marketingOptIn" = true WHERE "firstName" = $1`, [username]);
 
     it('gives every registered family a token, distinct from every other', async () => {
-        await registerUser(app, 'ana');
-        await registerUser(app, 'bogdan');
+        await createFamily(app, 'ana');
+        await createFamily(app, 'bogdan');
 
         const [ana, bogdan] = [await tokenOf('ana'), await tokenOf('bogdan')];
 
@@ -58,7 +51,7 @@ describe('Marketing unsubscribe (e2e)', () => {
     });
 
     it('stops marketing for the family the token names', async () => {
-        await registerUser(app, 'ana');
+        await createFamily(app, 'ana');
         await optIn('ana');
 
         await request(app.getHttpServer())
@@ -69,8 +62,8 @@ describe('Marketing unsubscribe (e2e)', () => {
         expect(await optInOf('ana')).toBe(false);
     });
 
-    it('needs no account — that is the whole point', async () => {
-        await registerUser(app, 'ana');
+    it('needs no sign-in — that is the whole point', async () => {
+        await createFamily(app, 'ana');
         await optIn('ana');
 
         // No Authorization header. Legea 506/2004 art. 12 asks that refusing be possible from the
@@ -83,7 +76,7 @@ describe('Marketing unsubscribe (e2e)', () => {
     });
 
     it('answers a made-up token exactly as it answers a real one', async () => {
-        await registerUser(app, 'ana');
+        await createFamily(app, 'ana');
         await optIn('ana');
 
         const real = await request(app.getHttpServer())
@@ -97,8 +90,8 @@ describe('Marketing unsubscribe (e2e)', () => {
     });
 
     it('touches nobody else', async () => {
-        await registerUser(app, 'ana');
-        await registerUser(app, 'bogdan');
+        await createFamily(app, 'ana');
+        await createFamily(app, 'bogdan');
         await optIn('ana');
         await optIn('bogdan');
 
@@ -111,7 +104,7 @@ describe('Marketing unsubscribe (e2e)', () => {
     });
 
     it('only ever turns it off — a second call cannot turn it back on', async () => {
-        await registerUser(app, 'ana');
+        await createFamily(app, 'ana');
         await optIn('ana');
         const token = await tokenOf('ana');
 
@@ -127,7 +120,7 @@ describe('Marketing unsubscribe (e2e)', () => {
     });
 
     it('does not accept an id in place of the token', async () => {
-        await registerUser(app, 'ana');
+        await createFamily(app, 'ana');
         await optIn('ana');
 
         // `forbidNonWhitelisted`: the DTO declares `token` and nothing else, so there is no field
@@ -138,7 +131,7 @@ describe('Marketing unsubscribe (e2e)', () => {
     });
 
     it('leaves the trail, without the value', async () => {
-        await registerUser(app, 'ana');
+        await createFamily(app, 'ana');
         await optIn('ana');
 
         await request(app.getHttpServer())

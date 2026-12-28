@@ -156,7 +156,7 @@ export const SESSIONS_PER_FULL_MONTH = 4;
  *
  * `apps/api/src/modules/invoice/pricing.ts` is the authority — it is what actually bills a family —
  * and it derives the same two numbers from the same two monthly figures. Deriving them here too
- * means the portal cannot quote a rate the invoice does not use: there is one pair of numbers in
+ * means a screen cannot quote a rate the invoice does not use: there is one pair of numbers in
  * this file, and both sides divide it by four.
  */
 export const FIRST_CHILD_PER_SESSION = PRICE_ONE_CHILD / SESSIONS_PER_FULL_MONTH;

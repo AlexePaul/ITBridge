@@ -1,18 +1,16 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ForbiddenException, NotFoundException, PayloadTooLargeException, UnsupportedMediaTypeException } from '@nestjs/common';
+import { NotFoundException, PayloadTooLargeException, UnsupportedMediaTypeException } from '@nestjs/common';
 import { Child } from 'src/entities/child.entity';
 import { ClassSession } from 'src/entities/class-session.entity';
 import { Project } from 'src/entities/project.entity';
 import { ProjectFile } from 'src/entities/project-file.entity';
 import { ProjectStatus } from 'src/enum/project-status.enum';
-import { Role } from 'src/enum/role.enum';
 import { ObjectNotFoundError, S3Service } from 'src/modules/storage/s3.service';
 import {
     createMockEntityManager,
     createMockInsertBuilder,
     createMockQueryBuilder,
     createMockRepository,
-    isScopedToUser,
     MockEntityManager,
     MockRepository,
     provideMockDataSource,
@@ -367,27 +365,6 @@ describe('ProjectService', () => {
     });
 
     describe('findProjects', () => {
-        it('narrows to the caller for a parent, and to what has been sent', async () => {
-            const qb = createMockQueryBuilder({ many: [] });
-            projectRepo.createQueryBuilder!.mockReturnValue(qb);
-
-            await service.findProjects({}, Role.PARENT, 99);
-
-            expect(isScopedToUser(qb, 99)).toBe(true);
-            // A document in `nou` is still in review. The portal must not be the back door around
-            // the screen where somebody looks at it first.
-            expect(qb.andWhereCalls.some(([condition, params]) => condition.includes('project.status') && params?.sent === ProjectStatus.SENT)).toBe(true);
-        });
-
-        it('leaves an admin the whole school', async () => {
-            const qb = createMockQueryBuilder({ many: [] });
-            projectRepo.createQueryBuilder!.mockReturnValue(qb);
-
-            await service.findProjects({}, Role.ADMIN, 1);
-
-            expect(isScopedToUser(qb, 1)).toBe(false);
-        });
-
         it('composes filters with andWhere, never where', async () => {
             // `qb.where()` replaces the entire clause, so one placed after the user restriction
             // erases it without a sign. That is exactly how `PaymentService.findOne` once handed
@@ -395,40 +372,9 @@ describe('ProjectService', () => {
             const qb = createMockQueryBuilder({ many: [] });
             projectRepo.createQueryBuilder!.mockReturnValue(qb);
 
-            await service.findProjects({ groupId: 5, status: ProjectStatus.NEW }, Role.PARENT, 99);
+            await service.findProjects({ groupId: 5, status: ProjectStatus.NEW });
 
             expect(qb.where).not.toHaveBeenCalled();
-        });
-    });
-
-    describe('findByPublicId', () => {
-        it('answers 403 for another family, not 404', async () => {
-            // The resource exists, and a silent refusal is harder for a parent to report than an
-            // explicit one. The opposite of the rule the list follows, and deliberately so.
-            projectRepo.findOne!.mockResolvedValue({ id: 41, child: { ...child, parent: { id: 3, user: { id: 77 } } }, status: ProjectStatus.SENT });
-
-            await expect(service.findByPublicId('uuid', Role.PARENT, 99)).rejects.toBeInstanceOf(ForbiddenException);
-        });
-
-        it('does not fall over on a child whose parent has no account', async () => {
-            // An admin can create a profile without a user. Without the optional chain this threw a
-            // TypeError instead of answering 403 — the same bug the child module already carries a
-            // note about.
-            projectRepo.findOne!.mockResolvedValue({ id: 41, child: { ...child, parent: { id: 3, user: null } }, status: ProjectStatus.SENT });
-
-            await expect(service.findByPublicId('uuid', Role.PARENT, 99)).rejects.toBeInstanceOf(ForbiddenException);
-        });
-
-        it('hides a document still in review from the parent it will eventually go to', async () => {
-            projectRepo.findOne!.mockResolvedValue({ id: 41, child, status: ProjectStatus.NEW });
-
-            await expect(service.findByPublicId('uuid', Role.PARENT, 99)).rejects.toBeInstanceOf(NotFoundException);
-        });
-
-        it('lets an admin see it whatever its state', async () => {
-            projectRepo.findOne!.mockResolvedValue({ id: 41, child, status: ProjectStatus.NEW });
-
-            await expect(service.findByPublicId('uuid', Role.ADMIN, 1)).resolves.toMatchObject({ id: 41 });
         });
     });
 

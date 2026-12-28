@@ -1,5 +1,5 @@
 import { familyContact } from 'src/modules/mail/family-contact';
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull, Repository } from 'typeorm';
 import { Child } from 'src/entities/child.entity';
@@ -8,17 +8,19 @@ import { PublicationConsent } from 'src/entities/publication-consent.entity';
 import { AuditAction } from 'src/enum/audit-action.enum';
 import { ConsentChannel } from 'src/enum/consent-channel.enum';
 import { PublicationPurpose } from 'src/enum/publication-purpose.enum';
-import { Role } from 'src/enum/role.enum';
 import { AuditService, type Actor } from 'src/modules/audit/audit.service';
 import { OutboxService } from 'src/modules/mail/outbox.service';
 import { MailTemplateService } from 'src/modules/mail/mail-template.service';
 import { officeAddress } from 'src/modules/mail/office-address';
-import { adminFamilyUrl, consentTextUrl, profileUrl } from 'src/modules/auth/portal-urls';
+import { adminFamilyUrl, contactUrl } from 'src/modules/auth/portal-urls';
 import { romanianDay } from 'src/modules/invoice/money-words';
 import { schoolDay } from 'src/common/school-clock';
 import { toIsoDate } from 'src/modules/class-session/class-session.dates';
 import { PUBLICATION_CONSENT_VERSIONS } from './publication-consent.texts';
-import { consentsByPurpose, recordedByForOffice, recordedByInWords } from './publication-consent.rules';
+
+/** Who wrote the change down, in the words of the confirmation: the one chance for a family to notice the wrong child. */
+const RECORDED_BY = 'de birou, la cererea ta';
+import { consentsByPurpose } from './publication-consent.rules';
 
 /**
  * The answers, as the service builds them. `contract.ts` checks each against `@itbridge/types`, the
@@ -62,12 +64,6 @@ export interface ConsentInForce {
     group: { id: number; name: string } | null;
 }
 
-/** Who is asking, as the token says. */
-export interface ConsentRequester {
-    userId: number;
-    role: Role;
-}
-
 /** A child with its family and the family's account — enough to check ownership and to write to them. */
 type ChildWithFamily = Child & { parent: Profile };
 
@@ -97,16 +93,14 @@ function toRecord(row: PublicationConsent): PublicationConsentRecord {
  * epic asked for that in so many words — a snapshot anywhere else is for display speed, never a
  * place that can answer differently.
  *
- * **Both doors lead here, and they differ in one column.** The parent grants and withdraws for their
- * own children from the portal. The office does it for any family, from a signed paper form or a
- * phone call, which is the only way a family without an account can be served at all. The row says
- * which (`grantedVia`, `revokedVia`), the audit trail says who, and the family is told either way.
+ * **The office writes it down**, from a signed paper form or a phone call; the audit trail says who, and
+ * the family is told either way. `portal` stays in `ConsentChannel` for the rows families wrote while they
+ * had accounts.
  *
  * **Withdrawing is the half that has to reach a person.** The platform publishes nothing: the public
  * site does not read from it, and the school's social pages are outside it. So "the work comes down"
- * cannot be a query that stops returning a row — it is somebody taking a post down. The office is
- * written to in the same transaction as the withdrawal, through the outbox, so the notice exists if
- * and only if the withdrawal does, and the dispatcher sends it within its next tick.
+ * cannot be a query that stops returning a row — it is somebody taking a post down. The office
+ * records every withdrawal itself, and the screen it presses says what to take down.
  */
 @Injectable()
 export class PublicationConsentService {
@@ -182,9 +176,9 @@ export class PublicationConsentService {
      * changes nothing — not even the day, the way a second acceptance of the terms does not move
      * the first.
      */
-    async grant(childId: number, purpose: PublicationPurpose, requester: ConsentRequester, actor: Actor): Promise<ChildConsents> {
-        const child = await this.childFor(childId, requester);
-        const via = channelOf(requester);
+    async grant(childId: number, purpose: PublicationPurpose, actor: Actor): Promise<ChildConsents> {
+        const child = await this.childFor(childId);
+        const via = ConsentChannel.OFFICE;
 
         return this.dataSource.transaction(async (manager) => {
             const inserted = await manager
@@ -207,21 +201,19 @@ export class PublicationConsentService {
                         entityType: 'PublicationConsent',
                         entityId: written.id,
                         fields: ['purpose', 'textVersion', 'grantedAt', 'grantedVia'],
-                        note: `acord pentru lucrările copilului #${child.id}, ${via === ConsentChannel.OFFICE ? 'consemnat de birou' : 'dat din portal'}`,
+                        note: `acord pentru lucrările copilului #${child.id}, consemnat de birou`,
                     },
                     manager,
                 );
                 const mail = await this.mailTemplates.render('publication-consent-granted', {
-                    firstName: child.parent.firstName,
+                    firstName: familyContact(child.parent).firstName,
                     childFirstName: child.firstName,
                     grantedOn: dayInWords(new Date(written.grantedAt)),
-                    recordedBy: recordedByInWords(via),
-                    version: written.textVersion,
-                    consentUrl: consentTextUrl(),
-                    profileUrl: profileUrl(),
+                    recordedBy: RECORDED_BY,
+                    contactUrl: contactUrl(),
                 });
                 await this.outbox.queueOrRecord(
-                    familyRecipient(child.parent),
+                    { email: familyContact(child.parent).email },
                     {
                         subject: mail.subject,
                         bodyText: mail.bodyText,
@@ -241,9 +233,9 @@ export class PublicationConsentService {
      * Withdraws the consent in force, if there is one. With nothing in force there is nothing to
      * withdraw and nobody to tell, so the answer is the state as it stands.
      */
-    async revoke(childId: number, purpose: PublicationPurpose, requester: ConsentRequester, actor: Actor): Promise<ChildConsents> {
-        const child = await this.childFor(childId, requester);
-        const via = channelOf(requester);
+    async revoke(childId: number, purpose: PublicationPurpose, actor: Actor): Promise<ChildConsents> {
+        const child = await this.childFor(childId);
+        const via = ConsentChannel.OFFICE;
 
         return this.dataSource.transaction(async (manager) => {
             const updated = await manager
@@ -265,33 +257,27 @@ export class PublicationConsentService {
                         entityType: 'PublicationConsent',
                         entityId: revoked.id,
                         fields: ['revokedAt', 'revokedVia'],
-                        note: `acord retras pentru lucrările copilului #${child.id}, ${via === ConsentChannel.OFFICE ? 'consemnat de birou' : 'din portal'}`,
+                        note: `acord retras pentru lucrările copilului #${child.id}, consemnat de birou`,
                     },
                     manager,
                 );
-                await this.tellFamilyItWasWithdrawn(child, revoked, via, manager);
-                await this.tellOffice(child, revoked, via, manager);
+                await this.tellFamilyItWasWithdrawn(child, revoked, manager);
             }
 
             return this.stateOf(child, await manager.getRepository(PublicationConsent).find({ where: { child: { id: child.id } } }));
         });
     }
 
-    private async tellFamilyItWasWithdrawn(
-        child: ChildWithFamily,
-        revoked: { id: number; revokedAt: Date },
-        via: ConsentChannel,
-        manager: EntityManager,
-    ): Promise<void> {
+    private async tellFamilyItWasWithdrawn(child: ChildWithFamily, revoked: { id: number; revokedAt: Date }, manager: EntityManager): Promise<void> {
         const mail = await this.mailTemplates.render('publication-consent-revoked', {
-            firstName: child.parent.firstName,
+            firstName: familyContact(child.parent).firstName,
             childFirstName: child.firstName,
             revokedOn: dayInWords(new Date(revoked.revokedAt)),
-            recordedBy: recordedByInWords(via),
-            profileUrl: profileUrl(),
+            recordedBy: RECORDED_BY,
+            contactUrl: contactUrl(),
         });
         await this.outbox.queueOrRecord(
-            familyRecipient(child.parent),
+            { email: familyContact(child.parent).email },
             {
                 subject: mail.subject,
                 bodyText: mail.bodyText,
@@ -349,47 +335,9 @@ export class PublicationConsentService {
         return inForce.length;
     }
 
-    /**
-     * The notice that something may have to come down. Always sent, whoever withdrew: two people run
-     * the office, and the one who recorded the withdrawal is not necessarily the one who posted.
-     */
-    private async tellOffice(
-        child: ChildWithFamily,
-        revoked: { id: number; grantedAt: Date; revokedAt: Date },
-        via: ConsentChannel,
-        manager: EntityManager,
-    ): Promise<void> {
-        const mail = await this.mailTemplates.render('publication-consent-revoked-office', {
-            childName: `${child.firstName} ${child.lastName}`.trim(),
-            familyName: `${child.parent.firstName} ${child.parent.lastName}`.trim(),
-            grantedOn: dayInWords(new Date(revoked.grantedAt)),
-            revokedOn: dayInWords(new Date(revoked.revokedAt)),
-            recordedBy: recordedByForOffice(via),
-            familyUrl: adminFamilyUrl(child.parent.id),
-        });
-        await this.outbox.queue(
-            {
-                to: officeAddress(),
-                subject: mail.subject,
-                bodyText: mail.bodyText,
-                bodyHtml: mail.bodyHtml ?? undefined,
-                dedupeKey: `publication-consent-revoked-office:${revoked.id}`,
-            },
-            manager,
-        );
-    }
-
-    /**
-     * The child, if the requester may decide for it: an admin for any child, a parent for their own.
-     * `?.` on the account, because a family an admin typed in has none — and then only the office
-     * can decide for it, which is right, since only the office can hold its paper form.
-     */
-    private async childFor(childId: number, requester: ConsentRequester): Promise<ChildWithFamily> {
-        const child = await this.children.findOne({ where: { id: childId }, relations: { parent: { user: true } } });
+    private async childFor(childId: number): Promise<ChildWithFamily> {
+        const child = await this.children.findOne({ where: { id: childId }, relations: { parent: true } });
         if (!child || !child.parent) throw new NotFoundException('Child not found');
-        if (requester.role !== Role.ADMIN && child.parent.user?.id !== requester.userId) {
-            throw new ForbiddenException("You may only decide for your own children's work");
-        }
         return child;
     }
 
@@ -406,18 +354,4 @@ export class PublicationConsentService {
             })),
         };
     }
-}
-
-/** The office transcribes, the parent decides in person — the row keeps which. */
-function channelOf(requester: ConsentRequester): ConsentChannel {
-    return requester.role === Role.ADMIN ? ConsentChannel.OFFICE : ConsentChannel.PORTAL;
-}
-
-/**
- * The family's address, and whether it counts as proven. No account at all is not "unconfirmed":
- * that is the family an admin typed in from a phone call, and the address they gave is the one the
- * school was told to use — the rule the announcements already follow.
- */
-function familyRecipient(parent: Profile): { email: string | null; confirmed: boolean } {
-    return { email: familyContact(parent).email, confirmed: !parent.user || parent.user.emailConfirmedAt !== null };
 }

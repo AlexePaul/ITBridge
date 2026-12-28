@@ -121,7 +121,6 @@ export const ADVANCED_LINKS: { label: string; links: AdminNavLink[] }[] = [
       { label: "Cereri și probe", to: "/admin/leads", icon: "i-lucide-inbox" },
       { label: "Formarea grupelor", to: "/admin/formare", icon: "i-lucide-user-plus" },
       { label: "Contracte nesemnate", to: "/admin/contracte", icon: "i-lucide-file-signature" },
-      { label: "Conturi în așteptare", to: "/admin/approvals", icon: "i-lucide-user-check" },
     ],
   },
   {
@@ -158,6 +157,7 @@ export const ADVANCED_LINKS: { label: string; links: AdminNavLink[] }[] = [
     links: [
       { label: "Erori", to: "/admin/erori", icon: "i-lucide-bug" },
       { label: "Starea platformei", to: "/admin/sistem", icon: "i-lucide-activity" },
+      { label: "Parola și dispozitivele", to: "/admin/cont", icon: "i-lucide-key-round" },
     ],
   },
 ];

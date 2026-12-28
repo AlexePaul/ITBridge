@@ -56,8 +56,7 @@ export function configurationNotes(facts: ConfigurationFacts): SystemNote[] {
     const local = isLocal(facts.environment);
 
     // The links in every email. Unset, they fall back to the public domain, which is right in
-    // production and wrong everywhere else: until the launch the public site has no portal pages, so
-    // stage's confirmation links led nowhere. On a laptop the fallback is just as wrong, but nobody
+    // production and wrong everywhere else. On a laptop the fallback is just as wrong, but nobody
     // there follows a link from an inbox.
     if (!facts.siteUrlConfigured && facts.environment !== 'production') {
         if (local) notice('SITE_URL_MISSING');
@@ -77,7 +76,7 @@ export function configurationNotes(facts: ConfigurationFacts): SystemNote[] {
     if (!facts.storageReachable) problem('STORAGE_UNREACHABLE');
     if (facts.pendingMigrations > 0) problem('MIGRATIONS_PENDING');
 
-    // Not a fault anywhere: the portal and the invoice email send the family to the office instead
+    // Not a fault anywhere: the invoice email sends the family to the office instead
     // of printing an account. In production it is the missing half of every transfer.
     if (!facts.transferDetails) {
         if (facts.environment === 'production') problem('TRANSFER_DETAILS_MISSING');
