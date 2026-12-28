@@ -9,7 +9,12 @@
       :legend="`${title}: cine este`"
       orientation="horizontal"
       :ui="{ legend: 'sr-only', item: 'min-h-11 items-center' }"
-    />
+    >
+      <!-- Both parents have a „Mama": read out as a list of controls, each says whose it is. -->
+      <template #label="{ item }">
+        {{ item.label }}<span class="sr-only">, {{ title.toLowerCase() }}</span>
+      </template>
+    </URadioGroup>
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <UFormField :name="`${name}.firstName`" label="Prenume" :required="required">
         <UInput v-model="parent.firstName" autocomplete="off" class="w-full" />
