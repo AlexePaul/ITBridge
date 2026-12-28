@@ -16,6 +16,7 @@ import { Room } from './room.entity';
 import { OutboxMessage } from './outbox-message.entity';
 import { MailTemplate } from './mail-template.entity';
 import { AbsenceNotice } from './absence-notice.entity';
+import { FamilyMonthAmount } from './family-month-amount.entity';
 import { SessionCountOverride } from './session-count-override.entity';
 import { EmailConfirmation } from './email-confirmation.entity';
 import { PasswordReset } from './password-reset.entity';
@@ -58,6 +59,7 @@ import { BillingSettings } from './billing-settings.entity';
             OutboxMessage,
             MailTemplate,
             AbsenceNotice,
+            FamilyMonthAmount,
             SessionCountOverride,
             EmailConfirmation,
             PasswordReset,

@@ -3,6 +3,7 @@ import { DataSource, EntityManager } from 'typeorm';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { InvoiceService } from './invoice.service';
 import { Child } from 'src/entities/child.entity';
+import { FamilyMonthAmount } from 'src/entities/family-month-amount.entity';
 import { SessionCountOverride } from 'src/entities/session-count-override.entity';
 import { PdfService } from './pdf.service';
 import { ObjectNotFoundError, S3Service } from 'src/modules/storage/s3.service';
@@ -76,6 +77,8 @@ describe('InvoiceService', () => {
 
     beforeEach(async () => {
         invoiceRepo = createMockRepository();
+        const customAmountRepo = createMockRepository<FamilyMonthAmount>();
+        customAmountRepo.find!.mockResolvedValue([]);
         profileRepo = createMockRepository();
         discountRepo = createMockRepository();
         enrollmentRepo = createMockRepository();
@@ -114,6 +117,7 @@ describe('InvoiceService', () => {
                 provideMockRepository(Enrollment, enrollmentRepo),
                 provideMockRepository(Child, childRepo),
                 provideMockRepository(SessionCountOverride, overrideRepo),
+                provideMockRepository(FamilyMonthAmount, customAmountRepo),
                 { provide: PdfService, useValue: { generateInvoicePdf: jest.fn().mockResolvedValue(Buffer.from('')) } },
                 { provide: S3Service, useValue: s3 },
                 { provide: BillableSessionsService, useValue: billable },

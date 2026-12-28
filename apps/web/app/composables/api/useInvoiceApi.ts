@@ -3,6 +3,7 @@ import type {
   AutoInvoicingStatus,
   FiscalQueueStatus,
   Invoice,
+  FamilyMonthAmountDto,
   InvoiceWorksheet,
   IssueInvoicesResult,
   PaymentDetails,
@@ -85,6 +86,22 @@ export const useInvoiceApi = () => {
       headers: { Authorization: `Bearer ${tokenStore.accessToken}` },
     });
 
+  /** „Altă sumă" for a family on one month; `null` goes back to the calculated one. */
+  const setFamilyMonthAmount = async (
+    monthIssued: string,
+    parentId: number,
+    amount: number | null
+  ) => {
+    const headers = { Authorization: `Bearer ${tokenStore.accessToken}` };
+    if (amount === null)
+      return api<unknown>(`/invoices/amounts/${monthIssued}/${parentId}`, {
+        method: "DELETE",
+        headers,
+      });
+    const body: FamilyMonthAmountDto = { monthIssued, parentId, amount };
+    return api<unknown>("/invoices/amounts", { method: "PUT", headers, body });
+  };
+
   /** Where a bank transfer goes, from the school's settings — terms §11.3. Any account. */
   const fetchPaymentDetails = async () =>
     api<PaymentDetails>("/invoices/payment-details", {
@@ -158,6 +175,7 @@ export const useInvoiceApi = () => {
     fetchArrears,
     fetchWorksheet,
     issueInvoices,
+    setFamilyMonthAmount,
     setSessionCountOverride,
     clearSessionCountOverride,
     getInvoices,

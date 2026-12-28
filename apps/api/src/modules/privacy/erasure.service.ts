@@ -3,6 +3,7 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
 import { Profile } from 'src/entities/profile.entity';
 import { Child } from 'src/entities/child.entity';
+import { FamilyMonthAmount } from 'src/entities/family-month-amount.entity';
 import { Discount } from 'src/entities/discount.entity';
 import { FISCAL_WORK_OUTSTANDING, Invoice } from 'src/entities/invoice.entity';
 import { Payment } from 'src/entities/payment.entity';
@@ -280,6 +281,7 @@ export class ErasureService {
             if (childIds.length) await manager.delete(Child, childIds);
             await this.enrollments.offerFreeSeatsIn(seatsHeldIn, manager);
 
+            await manager.delete(FamilyMonthAmount, { parent: { id: profileId } });
             const discounts = await manager.delete(Discount, { parent: { id: profileId } });
 
             // A document sent to this family and then moved to another family's child (E14 S7) is no

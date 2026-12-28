@@ -2754,6 +2754,12 @@ Suitele de integrare emit octombrie 2026 din cataloage scrise de ele, o lună la
 n-a ajuns: `createTestApp` mută ceasul emiterii (`issuing-clock.ts`) după toate, iar regula are
 testele ei.
 
+**O sumă pusă de mână pentru o familie înlocuiește calculul, pe luna aceea** („Altă sumă", 28 decembrie
+2026; `FamilyMonthAmount`, `PUT /invoices/amounts`). Câteva familii au un preț negociat, iar el nu e o
+regulă, deci nu se aplică singur: luna următoare fișa le numește și le pune pe toate dintr-o apăsare, iar
+anunțul de dinaintea emiterii automate le numără. Se scrie sub lacătul lunii și e înghețată odată cu
+factura. **Documentul nu mai pomenește reducerile lunii** (`discountsInInvoice`): suma n-a ieșit din ele.
+
 **În vacanță fiecare marcaj e factura**, deci o oră de vacanță e „nemarcată" până e fiecare copil al
 grupei în catalog; la o oră obișnuită un marcaj ajunge, fiindcă plătește toată grupa. Iar o recuperare
 la care copilul a venit plătește, o singură dată, ora de vacanță pe care a sărit-o în săptămâna aceea.
