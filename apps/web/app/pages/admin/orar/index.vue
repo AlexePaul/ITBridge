@@ -283,7 +283,7 @@
                     <UButton
                       v-for="window in day.windows"
                       :key="windowKey(window)"
-                      size="sm"
+                      class="min-h-11"
                       :variant="selectedWindowKey === windowKey(window) ? 'solid' : 'outline'"
                       :color="selectedWindowKey === windowKey(window) ? 'primary' : 'neutral'"
                       @click="selectedWindowKey = windowKey(window)"
@@ -292,6 +292,14 @@
                     </UButton>
                   </div>
                 </div>
+                <UButton
+                  v-if="shownWindows.length < allWindows.length"
+                  variant="link"
+                  class="min-h-11 px-0"
+                  @click="showAllWindows = true"
+                >
+                  Mai multe ore libere
+                </UButton>
               </div>
             </template>
           </template>
@@ -334,6 +342,7 @@ import {
   dayLabel,
   groupWindowsByDay,
   rescheduleStateSentence,
+  firstWindows,
   windowKey,
   windowLabel,
 } from "~/composables/useRescheduleWindows";
@@ -375,7 +384,10 @@ const sessions = ref<ClassSessionWithAttendance[]>([]);
 const groups = ref<Group[]>([]);
 const rooms = ref<Room[]>([]);
 
-const dateFrom = ref(todayKey());
+/** `?zi=…&muta=<ora>`, from the register: that week, with the move already open. */
+const query = useRoute().query;
+const askedDay = typeof query.zi === "string" && /^\d{4}-\d{2}-\d{2}$/.test(query.zi);
+const dateFrom = ref(askedDay ? String(query.zi) : todayKey());
 const dateTo = computed(() => addDays(dateFrom.value, HORIZON_DAYS - 1));
 const rangeText = computed(() => {
   const short = (key: string) =>
@@ -606,7 +618,18 @@ const recoverGroupName = computed(
     target.value?.group.name ??
     ""
 );
-const windowsByDay = computed(() => groupWindowsByDay(windowsResult.value?.windows ?? []));
+const allWindows = computed(() => windowsResult.value?.windows ?? []);
+const showAllWindows = ref(false);
+const shownWindows = computed(() =>
+  showAllWindows.value
+    ? allWindows.value
+    : firstWindows(
+        allWindows.value,
+        target.value?.startTime ??
+          groups.value.find((group) => group.id === recoverGroupId.value)?.startTime
+      )
+);
+const windowsByDay = computed(() => groupWindowsByDay(shownWindows.value));
 const selectedWindow = computed(
   () =>
     windowsResult.value?.windows.find((window) => windowKey(window) === selectedWindowKey.value) ??
@@ -615,6 +638,7 @@ const selectedWindow = computed(
 
 const loadWindows = async () => {
   selectedWindowKey.value = null;
+  showAllWindows.value = false;
   windowsResult.value = null;
   windowsError.value = "";
   // `AdminDateField` publishes on every keystroke; a half-typed year is not a question yet.
@@ -703,5 +727,7 @@ onMounted(async () => {
     // leaves "toate grupele" selected rather than an empty page.
   }
   await load();
+  const asked = sessions.value.find((session) => String(session.id) === query.muta);
+  if (asked) startRecover(asked);
 });
 </script>
