@@ -18,6 +18,9 @@ export const DEVICES = {
   desktop: { label: "Calculator", options: { viewport: { width: 1280, height: 800 } } },
 };
 
+/** WebKit's words for a request the robot itself cut short by opening the next screen. */
+const CUT_SHORT = /_nuxt\/\S+ due to access control checks|NUXT_E5002/;
+
 /** `ROBOT_WEBKIT_WS` is a WebKit served from elsewhere, for a machine that cannot install one. */
 export async function launch(device) {
   if (device === "desktop") return launchChromium();
@@ -86,11 +89,13 @@ export async function openContext(browser, { device, stack }) {
     page.on("console", (message) => {
       // A failed request is reported from the answer itself, with its status and address.
       if (message.type() !== "error" || /^Failed to load resource/.test(message.text())) return;
-      // WebKit's words for a request the robot itself cut short by opening the next screen.
-      if (/due to access control checks|NUXT_E5002/.test(message.text())) return;
+      if (CUT_SHORT.test(message.text())) return;
       note(page, `Eroare în browser: ${message.text().slice(0, 300)}`);
     });
-    page.on("pageerror", (error) => note(page, `Eroare în browser: ${error.message}`));
+    page.on(
+      "pageerror",
+      (error) => !CUT_SHORT.test(error.message) && note(page, `Eroare în browser: ${error.message}`)
+    );
     const busy = new Set();
     inFlight.set(page, busy);
     page.on("request", (request) => busy.add(request));
