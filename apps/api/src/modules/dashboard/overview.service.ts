@@ -8,6 +8,7 @@ import { ProjectService } from 'src/modules/project/project.service';
 import { Role } from 'src/enum/role.enum';
 import { ClassSessionService } from 'src/modules/class-session/class-session.service';
 import { EnrollmentService } from 'src/modules/enrollment/enrollment.service';
+import { ReconciliationService } from 'src/modules/reconciliation/reconciliation.service';
 import { ArrearsService } from 'src/modules/invoice/arrears.service';
 import { LeadService } from 'src/modules/lead/lead.service';
 import { DeliveryLogService } from 'src/modules/mail/delivery-log.service';
@@ -64,6 +65,8 @@ export interface Overview {
         /** Past the point where the platform stops writing and somebody has to phone. */
         over60: number;
     };
+    /** The bank side: lines to decide, and whether a due day has passed that no loaded statement reaches. */
+    statement: { waiting: number; statementNeeded: boolean };
     /** Groups with a seat or less left, fullest first. */
     groupsNearlyFull: OverviewGroup[];
     /** Uploaded, reviewed by nobody, sent to nobody. */
@@ -125,6 +128,7 @@ export class OverviewService {
         private readonly projects: ProjectService,
         private readonly deliveries: DeliveryLogService,
         private readonly leads: LeadService,
+        private readonly reconciliation: ReconciliationService,
     ) {}
 
     async build(today: Date = new Date()): Promise<Overview> {
@@ -210,6 +214,7 @@ export class OverviewService {
                 // months behind is one call (E21).
                 over60: new Set(arrearsRows.filter((row) => row.bucket === 'over_60').map((row) => row.parentId)).size,
             },
+            statement: await this.reconciliation.officeWork(arrearsRows),
             groupsNearlyFull,
             projectsAwaitingSend: pendingProjects.total,
             projectsAwaitingSendOldestDays: pendingProjects.oldestDays,

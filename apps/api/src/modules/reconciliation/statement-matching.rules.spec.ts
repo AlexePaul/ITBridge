@@ -23,6 +23,7 @@ describe('statement matching', () => {
         return {
             invoiceId: 1,
             monthIssued: '2026-10',
+            issuedOn: '2026-10-31',
             outstanding: 350,
             reference: fiscal('0041'),
             ...rest,
@@ -40,6 +41,8 @@ describe('statement matching', () => {
         }));
     const contextOf = (open: OpenInvoice[], more: Partial<MatchContext> = {}): MatchContext => ({
         open,
+        settled: [],
+        typed: [],
         families: familiesOf(open),
         accounts: new Map(),
         ...more,
@@ -79,6 +82,7 @@ describe('statement matching', () => {
                 sure: true,
                 overpays: false,
                 coveredByEarlierLines: false,
+                alreadyTyped: false,
             });
         });
 
@@ -99,6 +103,7 @@ describe('statement matching', () => {
                 sure: true,
                 overpays: false,
                 coveredByEarlierLines: false,
+                alreadyTyped: false,
             });
         });
 
@@ -166,6 +171,7 @@ describe('statement matching', () => {
                 sure: true,
                 overpays: false,
                 coveredByEarlierLines: false,
+                alreadyTyped: false,
             });
         });
 
@@ -242,6 +248,7 @@ describe('statement matching', () => {
                 sure: true,
                 overpays: false,
                 coveredByEarlierLines: false,
+                alreadyTyped: false,
             });
         });
 
@@ -264,6 +271,39 @@ describe('statement matching', () => {
                 family.parentId === 11 ? { ...family, children: [{ firstName: 'Matei', lastName: 'Ionescu' }] } : family,
             );
             expect(from({ description: 'Matei Ionescu' }, undefined, { families })).toMatchObject({ sure: false });
+        });
+
+        it('asks when the details name both an own child and another family’s', () => {
+            const families = familiesOf([ana, ion]).map((family) => ({
+                ...family,
+                children: [family.parentId === 11 ? { firstName: 'Matei', lastName: 'Ionescu' } : { firstName: 'Ilinca', lastName: 'Popescu' }],
+            }));
+            expect(from({ description: 'Ilinca Popescu' }, undefined, { families })).toMatchObject({ sure: true });
+            expect(from({ description: 'Ilinca Popescu si Matei Ionescu' }, undefined, { families })).toMatchObject({ sure: false });
+        });
+
+        it("asks when the details quote another family's settled invoice, and not for an old number of its own", () => {
+            expect(from({ description: 'ITB 30' }, undefined, { settled: [{ parentId: 11, reference: fiscal('0030') }] })).toMatchObject({ sure: false });
+            expect(from({ description: 'ITB 30' }, undefined, { settled: [{ parentId: 10, reference: fiscal('0030') }] })).toMatchObject({ sure: true });
+        });
+
+        it('pays the month the details name, and asks when that one is not open', () => {
+            expect(from({ description: 'curs noiembrie' })).toMatchObject({ invoiceId: 2, sure: true });
+            expect(from({ description: 'NOV.' })).toMatchObject({ invoiceId: 2, sure: true });
+            expect(from({ description: 'septembrie' })).toMatchObject({ invoiceId: 1, sure: false });
+        });
+
+        it('asks when the money arrived before the invoice was issued', () => {
+            const later = { ...anaNext, issuedOn: '2026-11-30' };
+            expect(from({ bookedOn: '2026-11-05' }, [later])).toMatchObject({ invoiceId: 2, sure: false });
+            expect(from({ bookedOn: '2026-11-30' }, [later])).toMatchObject({ invoiceId: 2, sure: true });
+        });
+
+        it('asks when the office already typed in the same transfer', () => {
+            const typed = (date: string, amount = 350) => ({ typed: [{ parentId: 10, amount, date }] });
+            expect(from({}, undefined, typed('2026-11-02'))).toMatchObject({ sure: false, alreadyTyped: true });
+            expect(from({}, undefined, typed('2026-10-05'))).toMatchObject({ sure: true, alreadyTyped: false });
+            expect(from({}, undefined, typed('2026-11-02', 200))).toMatchObject({ sure: true });
         });
 
         it('asks when the account paid for two families', () => {

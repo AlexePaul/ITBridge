@@ -26,9 +26,9 @@ Trei lucruri de citit înainte de tabele:
 
 ## Pe scurt
 
-- **39 tabele**, cu **337 coloane** clasificate — toate, fiindcă garda cere o clasificare, nu o listă.
+- **39 tabele**, cu **339 coloane** clasificate — toate, fiindcă garda cere o clasificare, nu o listă.
 - **146 coloane sunt date personale**, în **29 tabele**.
-- Restul de **191** sunt identificatori, marcaje de timp, orarul școlii sau mecanică internă; motivul e scris la fiecare.
+- Restul de **193** sunt identificatori, marcaje de timp, orarul școlii sau mecanică internă; motivul e scris la fiecare.
 
 ## Datele personale, câmp cu câmp
 
@@ -229,7 +229,7 @@ așa dinadins, iar motivul e la fiecare în „Ce se ratează ușor".
 | marcaj de timp al rândului | 33 | `users.createdAt`, `children.createdAt`, `enrollments.createdAt`, `waitlist_entries.createdAt`, `absence_notices.createdAt`, `session_count_overrides.createdAt`, `session_count_overrides.updatedAt`, `family_month_amounts.createdAt`, `family_month_amounts.updatedAt`, `invoices.createdAt`, `payments.createdAt`, `projects.createdAt`, `project_versions.createdAt`, `project_files.uploadedAt`, `project_files.createdAt`, `project_links.createdAt`, `bank_statement_lines.importedAt`, `unassigned_files.reportedAt`, `leads.createdAt`, `leads.updatedAt`, `outbox.createdAt`, `announcements.createdAt`, `mail_templates.updatedAt`, `push_subscriptions.createdAt`, `sessions.createdAt`, `password_resets.createdAt`, `account_claims.createdAt`, `email_confirmations.createdAt`, `audit_log.occurredAt`, `error_reports.firstSeenAt`, `error_reports.lastSeenAt`, `error_references.at`, `non_teaching_periods.createdAt` |
 | orar, sală, capacitate | 18 | `rooms.capacity`, `rooms.computers`, `rooms.hasProjector`, `rooms.hasWhiteboard`, `groups.name`, `groups.weekday`, `groups.startTime`, `groups.endTime`, `groups.capacity`, `groups.minAge`, `groups.maxAge`, `class_sessions.date`, `class_sessions.scheduledFor`, `class_sessions.startTime`, `class_sessions.endTime`, `non_teaching_periods.startDate`, `non_teaching_periods.endDate`, `non_teaching_periods.classesOptional` |
 | text scris de școală | 10 | `announcements.audience`, `announcements.kind`, `announcements.subject`, `announcements.bodyText`, `mail_templates.key`, `mail_templates.subject`, `mail_templates.bodyText`, `mail_templates.bodyHtml`, `class_sessions.notes`, `non_teaching_periods.name` |
-| starea rândului | 32 | `invoices.whatsappOpenedAt`, `invoices.fiscalStatus`, `payments.fiscalStatus`, `projects.hasThumbnail`, `projects.thumbnailAttemptedAt`, `project_versions.versionNumber`, `bank_statement_lines.automatic`, `bank_statement_lines.ignoredAt`, `bank_statement_lines.ignoredReason`, `unassigned_files.reason`, `unassigned_files.resolvedAt`, `leads.noSeats`, `outbox.status`, `outbox.undeliverableReason`, `announcements.recipientCount`, `announcements.declinedCount`, `mail_templates.version`, `sessions.expiresAt`, `password_resets.expiresAt`, `account_claims.expiresAt`, `email_confirmations.expiresAt`, `audit_log.action`, `error_reports.source`, `error_reports.statusCode`, `error_reports.code`, `error_reports.resolvedAt`, `class_sessions.status`, `class_sessions.isVacation`, `billing_settings.autoPreviewMonth`, `billing_settings.autoPreviewDay`, `agent_status.lastSeenAt`, `agent_status.pendingFiles` |
+| starea rândului | 34 | `invoices.whatsappOpenedAt`, `invoices.fiscalStatus`, `payments.fiscalStatus`, `projects.hasThumbnail`, `projects.thumbnailAttemptedAt`, `project_versions.versionNumber`, `bank_statement_lines.matchedAt`, `bank_statement_lines.automatic`, `bank_statement_lines.ignoredAt`, `bank_statement_lines.ignoredReason`, `unassigned_files.reason`, `unassigned_files.resolvedAt`, `leads.noSeats`, `outbox.status`, `outbox.undeliverableReason`, `announcements.recipientCount`, `announcements.declinedCount`, `mail_templates.version`, `sessions.expiresAt`, `password_resets.expiresAt`, `account_claims.expiresAt`, `email_confirmations.expiresAt`, `audit_log.action`, `error_reports.source`, `error_reports.statusCode`, `error_reports.code`, `error_reports.resolvedAt`, `class_sessions.status`, `class_sessions.isVacation`, `billing_settings.autoPreviewMonth`, `billing_settings.autoPreviewDay`, `billing_settings.statementThrough`, `agent_status.lastSeenAt`, `agent_status.pendingFiles` |
 
 ## Ce se ratează ușor
 
@@ -270,9 +270,10 @@ așa dinadins, iar motivul e la fiecare în „Ce se ratează ușor".
 - **`project_files.ingestionKey`** — `{childId}:{sha256}` — conține id-ul copilului, deci e legată de el, chiar dacă nu se citește înapoi nicăieri.
 - **`project_links.url`** — Poate conține numele de utilizator al copilului pe acel site.
 - **`bank_statement_lines.fingerprint`** — Conținutul liniei, hash-uit, ca un extras importat de două ori să nu adauge nimic.
-- **`bank_statement_lines.description`** — Scrise de plătitor, deci pot conține orice nume, al copilului inclusiv. La ștergerea familiei (E07 S4) se înlocuiesc cu „Șters la cererea familiei" pe liniile devenite plățile ei; cifrele, ziua și referința băncii rămân, cu plata. Evidența contabilă e extrasul băncii, nu copia asta.
+- **`bank_statement_lines.description`** — Scrise de plătitor, deci pot conține orice nume, al copilului inclusiv. La ștergerea familiei (E07 S4) se înlocuiesc cu „Șters la cererea familiei" pe liniile devenite plățile ei și pe celelalte venite din conturile doar ale ei; cifrele, ziua și referința băncii rămân, cu plata. Evidența contabilă e extrasul băncii, nu copia asta.
 - **`bank_statement_lines.counterparty`** — Adesea părintele, uneori un bunic sau o firmă. Golit la ștergerea familiei, ca detaliile. O linie nepotrivită nu se leagă de nicio familie, deci `linkedVia` n-o găsește pornind de la familie — rămâne cât extrasul din care a venit.
 - **`bank_statement_lines.payerIban`** — Contul e al familiei cât există o linie din el devenită plata ei. Golit la ștergerea familiei, deci odată cu el pleacă și recunoașterea.
+- **`bank_statement_lines.matchedAt`** — Când a devenit plată. Rămâne și după o plată anulată, ca linia să nu se mai înregistreze singură.
 - **`bank_statement_lines.automatic`** — Înregistrată la import, fără nicio apăsare: cont cunoscut și suma datorată.
 - **`bank_statement_lines.ignoredAt`** — Pusă deoparte: nu e o familie care plătește o factură.
 - **`bank_statement_lines.ignoredReason`** — De ce: linia, contul întreg, sau o plată mai veche decât prima factură din platformă.
@@ -308,5 +309,6 @@ așa dinadins, iar motivul e la fiecare în „Ce se ratează ușor".
 - **`groups.minAge`** — Banda de vârstă a grupei, nu vârsta cuiva.
 - **`class_sessions.scheduledFor`** — Ziua pentru care a scris-o generatorul; o mutare nu o schimbă.
 - **`class_sessions.notes`** — De ce s-a anulat ora — „Vacanța de iarnă". Despre oră, nu despre cineva.
+- **`billing_settings.statementThrough`** — Până în ce zi ajung extrasele încărcate.
 - **`agent_status.agentName`** — Numele serviciului, nu al unui om.
 - **`agent_status.watchedRoot`** — Rădăcina partajării. Sub ea sunt folderele copiilor, dar calea în sine e configurație.

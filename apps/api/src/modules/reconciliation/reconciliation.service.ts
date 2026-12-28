@@ -1,31 +1,38 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, FindOptionsWhere, In, IsNull, Not, Repository } from 'typeorm';
+import { DataSource, FindOptionsWhere, In, IsNull, MoreThanOrEqual, Not, Repository } from 'typeorm';
+import { schoolDay } from 'src/common/school-clock';
+import { BillingSettings } from 'src/entities/billing-settings.entity';
 import { BankStatementLine, type StatementIgnoredReason } from 'src/entities/bank-statement-line.entity';
 import { Invoice } from 'src/entities/invoice.entity';
 import { Payment } from 'src/entities/payment.entity';
 import { Profile } from 'src/entities/profile.entity';
 import { PaymentMethod } from 'src/enum/payment-method.enum';
 import { PaymentStatus } from 'src/enum/payment-status.enum';
-import { ArrearsService } from 'src/modules/invoice/arrears.service';
+import { restIsAnnounced } from 'src/modules/invoice/arrears.rules';
+import { ArrearsService, type ArrearsRow } from 'src/modules/invoice/arrears.service';
 import { firstPlatformMonth, predatesPlatform } from 'src/modules/invoice/issuing-clock';
 import { paymentReference } from 'src/modules/invoice/payment-reference';
 import { PaymentService } from 'src/modules/payment/payment.service';
 import { smartBillMode } from 'src/modules/smartbill/smartbill.config';
 import type { Actor } from 'src/modules/audit/audit.service';
 import { parseIsoDate, toIsoDate } from 'src/modules/class-session/class-session.dates';
+import { statementCovers } from './statement-coverage.rules';
 import { fingerprintLines, parseStatement, StatementFormatError, type StatementParse } from './statement-parser';
 import {
     byArrival,
     exceeds,
     isHistory,
+    isSameSum,
     suggestMatches,
     type KnownFamily,
     type MatchConfidence,
     type MatchContext,
     type MatchSuggestion,
     type OpenInvoice,
+    type SettledInvoice,
     type StatementLineForMatching,
+    type TypedTransfer,
 } from './statement-matching.rules';
 
 export interface StatementImportResult {
@@ -44,6 +51,8 @@ export interface StatementImportResult {
     history: number;
     /** Set aside: from an account somebody said is not a family's. */
     fromSetAsideAccounts: number;
+    /** The last day the file speaks about. */
+    through: string | null;
 }
 
 export type StatementLineState = 'waiting' | 'matched' | 'ignored';
@@ -56,6 +65,8 @@ export interface StatementLineSuggestion {
     overpays: boolean;
     /** Overpays only because lines above it on the same invoice already cover the rest — `suggestMatches`. */
     coveredByEarlierLines: boolean;
+    /** The office already typed in a transfer of this sum around this day. */
+    alreadyTyped: boolean;
     familyName: string;
     monthIssued: string;
     /** The words the family was asked to write on the transfer (`payment-reference.ts`), when there are any yet. */
@@ -74,8 +85,8 @@ export interface StatementLineView {
     /** Recorded at import by itself. */
     automatic: boolean;
     ignoredReason: StatementIgnoredReason | null;
-    /** Whether the export said which account it came from, so the whole account can be set aside. */
-    hasAccount: boolean;
+    /** Whether everything from its account can be set aside: the export said which, and no family pays from it. */
+    canSetAccountAside: boolean;
     importedAt: string;
     /** For a waiting line: the invoice it probably pays, or nothing a rule would stand behind. */
     suggestion: StatementLineSuggestion | null;
@@ -87,6 +98,8 @@ export interface StatementLinesPage {
     counts: Record<StatementLineState, number>;
     /** What one press confirms: `MatchSuggestion.sure`, less the lines somebody already undid. */
     sureCount: number;
+    /** The last day the statements loaded so far speak about; `null` before the first one. */
+    through: string | null;
     lines: StatementLineView[];
 }
 
@@ -120,7 +133,7 @@ function viewOf(line: BankStatementLine): Omit<StatementLineView, 'suggestion'> 
         state: stateOf(line),
         automatic: line.automatic,
         ignoredReason: line.ignoredReason,
-        hasAccount: line.payerIban !== null,
+        canSetAccountAside: line.payerIban !== null,
         importedAt: line.importedAt.toISOString(),
         payment: line.payment
             ? {
@@ -144,7 +157,7 @@ const HISTORY_LIMIT = 200;
  * **One kind of line records itself**, at import: from an account that has already paid for one
  * family, for the sum one of its invoices is short of. Every other proposal waits for somebody — one
  * line at a time, or all the sure ones with one press —, and the account of a confirmed line is known
- * from then on. An undone payment takes that back until the next one is confirmed. The line becomes a
+ * from then on. An undone payment takes that back until its line is decided again. The line becomes a
  * payment through `PaymentService.createPayment`, the one door money comes in by: the invoice is
  * rederived, the family gets its confirmation and the payment goes to SmartBill, exactly as if it
  * had been typed — "un singur loc de introducere".
@@ -195,6 +208,7 @@ export class ReconciliationService {
             insertedIds = (result.raw as { id: number }[]).map((row) => row.id);
         }
 
+        if (parsed.through) await this.extendCoverage(parsed.through);
         const settled = await this.settleImported(new Set(insertedIds), userId, actor);
 
         return {
@@ -204,8 +218,47 @@ export class ReconciliationService {
             debits: parsed.debits,
             unreadable: parsed.unreadable,
             columns: parsed.columns,
+            through: parsed.through,
             ...settled,
         };
+    }
+
+    /** The furthest day any statement reached, never past today: a wrong date in a file proves nothing. */
+    private async extendCoverage(through: string): Promise<void> {
+        const today = schoolDay(new Date());
+        await this.dataSource.query(
+            `INSERT INTO billing_settings (id, "statementThrough") VALUES (1, $1)
+             ON CONFLICT (id) DO UPDATE SET "statementThrough" = GREATEST(billing_settings."statementThrough", EXCLUDED."statementThrough")`,
+            [through < today ? through : today],
+        );
+    }
+
+    /** The last day the statements loaded so far speak about; `null` before the first one. */
+    async statementThrough(): Promise<string | null> {
+        const row = await this.dataSource.getRepository(BillingSettings).findOneBy({ id: 1 });
+        return row?.statementThrough ?? null;
+    }
+
+    /** The invoices some waiting line would pay: the money is in, and only the office's press is missing. */
+    async invoicesWithProposal(): Promise<Set<number>> {
+        const page = await this.lines('waiting');
+        return new Set(page.lines.flatMap((line) => (line.suggestion ? [line.suggestion.invoiceId] : [])));
+    }
+
+    /**
+     * What the bank side asks of the office today: lines to decide, and a statement to load once an
+     * invoice is past its term on a day no statement reaches. Handed the arrears list by who has it.
+     */
+    async officeWork(arrears: ArrearsRow[]): Promise<{ waiting: number; statementNeeded: boolean }> {
+        const [waiting, through] = await Promise.all([this.lineRepository.count({ where: this.whereState('waiting') }), this.statementThrough()]);
+        const statementNeeded = arrears.some(
+            (row) =>
+                row.daysOverdue > 0 &&
+                !predatesPlatform(row.monthIssued) &&
+                !restIsAnnounced(row.outstanding, row.announced) &&
+                !statementCovers(through, row.dueOn),
+        );
+        return { waiting, statementNeeded };
     }
 
     /**
@@ -271,6 +324,7 @@ export class ReconciliationService {
             this.lineRepository.count({ where: this.whereState('ignored') }),
         ]);
 
+        const through = await this.statementThrough();
         const lines = await this.lineRepository.find({
             where: this.whereState(state),
             relations: { payment: { invoice: { parent: true } } },
@@ -288,12 +342,13 @@ export class ReconciliationService {
         const views = lines.map((line): StatementLineView => {
             const suggestion = suggestions.get(line.id) ?? null;
             const target = suggestion ? openById.get(suggestion.invoiceId) : undefined;
-            // A line whose payment somebody reversed goes back to a person, never to the one press:
+            // A line whose payment somebody reversed or deleted goes back to a person, never to the one press:
             // what proposed it proposes the same match somebody just undid.
-            const sure = suggestion?.sure === true && !line.payment;
+            const sure = suggestion?.sure === true && !line.matchedAt;
             if (sure) sureCount++;
             return {
                 ...viewOf(line),
+                canSetAccountAside: line.payerIban !== null && !context?.accounts.has(line.payerIban),
                 suggestion:
                     suggestion && target
                         ? {
@@ -308,7 +363,7 @@ export class ReconciliationService {
             };
         });
 
-        return { counts: { waiting: waitingCount, matched: matchedCount, ignored: ignoredCount }, sureCount, lines: views };
+        return { counts: { waiting: waitingCount, matched: matchedCount, ignored: ignoredCount }, sureCount, through, lines: views };
     }
 
     /**
@@ -363,19 +418,22 @@ export class ReconciliationService {
             const reference = line.bankReference?.slice(0, 100) || undefined;
             const note = `Din extrasul bancar, ${bookedOn}: ${line.description}`.slice(0, 500);
 
-            // A transfer the office already recorded as announced, for exactly this sum, is this money
+            // A transfer the office already recorded as announced, for this sum, is this money
             // arriving: it is confirmed, not recorded a second time beside it — E16/S6. Recorded
             // again, the invoice would read paid twice over while the announced row sat in the
             // register forever, waiting for money that had come.
-            const announced = await manager.findOne(Payment, {
-                where: { invoice: { id: invoiceId }, status: PaymentStatus.INITIATED, method: PaymentMethod.BANK_TRANSFER, amount: line.amount },
+            // "This sum" as everywhere on this page, so 349,50 confirms the 350 announced — at what the bank says.
+            const expected = await manager.find(Payment, {
+                where: { invoice: { id: invoiceId }, status: PaymentStatus.INITIATED, method: PaymentMethod.BANK_TRANSFER },
                 order: { id: 'ASC' },
             });
+            const announced = expected.find((row) => row.amount === line.amount) ?? expected.find((row) => isSameSum(row.amount, line.amount));
             const payment = announced
                 ? await this.payments.updatePayment(
                       announced.id,
                       {
                           status: PaymentStatus.SUCCEEDED,
+                          amount: line.amount,
                           date: bookedOn,
                           externalReference: announced.externalReference ? undefined : reference,
                           notes: announced.notes ? undefined : note,
@@ -397,7 +455,13 @@ export class ReconciliationService {
                       actor,
                       manager,
                   );
-            await manager.update(BankStatementLine, line.id, { payment: { id: payment.id }, automatic, ignoredAt: null, ignoredReason: null });
+            await manager.update(BankStatementLine, line.id, {
+                payment: { id: payment.id },
+                matchedAt: new Date(),
+                automatic,
+                ignoredAt: null,
+                ignoredReason: null,
+            });
         });
         return this.view(lineId);
     }
@@ -473,8 +537,36 @@ export class ReconciliationService {
     }
 
     private async matchContext(): Promise<MatchContext> {
-        const [open, families, accounts] = await Promise.all([this.openInvoices(), this.families(), this.familyAccounts()]);
-        return { open, families, accounts };
+        const open = await this.openInvoices();
+        const [settled, typed, families, accounts] = await Promise.all([
+            this.settledInvoices(open.map((invoice) => invoice.invoiceId)),
+            this.typedTransfers(),
+            this.families(),
+            this.familyAccounts(),
+        ]);
+        return { open, settled, typed, families, accounts };
+    }
+
+    /** What the platform billed and is not waiting for: a line quoting one of these is not about an open one. */
+    private async settledInvoices(openIds: number[]): Promise<SettledInvoice[]> {
+        const invoices = await this.invoiceRepository.find({
+            where: { monthIssued: MoreThanOrEqual(firstPlatformMonth()), ...(openIds.length ? { id: Not(In(openIds)) } : {}) },
+            relations: { parent: true },
+        });
+        const mode = smartBillMode();
+        return invoices.flatMap((invoice) => (invoice.parent ? [{ parentId: invoice.parent.id, reference: paymentReference(invoice, mode) }] : []));
+    }
+
+    /** Transfers somebody typed in with no line behind them: the bank is about to say the same thing again. */
+    private async typedTransfers(): Promise<TypedTransfer[]> {
+        const rows = await this.dataSource.query<{ parentId: number; amount: string; date: string }[]>(
+            `SELECT i.parent_id AS "parentId", p.amount, to_char(p.date, 'YYYY-MM-DD') AS date
+               FROM payments p JOIN invoices i ON i.id = p.invoice_id
+              WHERE p.status = $1 AND p.method = $2 AND i."monthIssued" >= $3
+                AND NOT EXISTS (SELECT 1 FROM bank_statement_lines l WHERE l.payment_id = p.id)`,
+            [PaymentStatus.SUCCEEDED, PaymentMethod.BANK_TRANSFER, firstPlatformMonth()],
+        );
+        return rows.map((row) => ({ parentId: row.parentId, amount: Number(row.amount), date: row.date }));
     }
 
     /** Everybody a transfer could name, and the day the platform started billing each family. */
@@ -500,24 +592,22 @@ export class ReconciliationService {
     }
 
     /**
-     * Whose each account is, read off the lines that became payments. The last word is the newest
-     * line's: while the payment recorded from it is undone, the account says nothing.
+     * Whose each account is, read off the lines that became payments. While one of its lines had its
+     * match undone and nobody has decided it again, the account says nothing.
      */
     private async familyAccounts(): Promise<Map<string, number[]>> {
         const lines = await this.lineRepository.find({
-            where: { payerIban: Not(IsNull()), payment: Not(IsNull()) },
+            where: { payerIban: Not(IsNull()), matchedAt: Not(IsNull()) },
             relations: { payment: { invoice: { parent: true } } },
-            order: { bookedOn: 'ASC', id: 'ASC' },
         });
         const owners = new Map<string, Set<number>>();
         const undone = new Set<string>();
-        for (const { payerIban, payment } of lines) {
-            if (!payerIban || !payment?.invoice?.parent) continue;
-            if (NOT_MONEY.includes(payment.status)) {
-                undone.add(payerIban);
-                continue;
-            }
-            undone.delete(payerIban);
+        for (const line of lines) {
+            const { payerIban, payment } = line;
+            if (!payerIban) continue;
+            const state = stateOf(line);
+            if (state === 'waiting') undone.add(payerIban);
+            if (state !== 'matched' || !payment?.invoice?.parent) continue;
             owners.set(payerIban, (owners.get(payerIban) ?? new Set()).add(payment.invoice.parent.id));
         }
         return new Map([...owners].filter(([iban]) => !undone.has(iban)).map(([iban, parents]) => [iban, [...parents]]));
@@ -547,6 +637,8 @@ export class ReconciliationService {
                 {
                     invoiceId: row.invoiceId,
                     monthIssued: row.monthIssued,
+                    // As `firstInvoiceOn` below: `dateIssued` moves when an invoice waits for its client.
+                    issuedOn: [toIsoDate(invoice.dateIssued), schoolDay(invoice.createdAt)].sort()[0],
                     outstanding: row.outstanding,
                     reference: paymentReference(invoice, mode),
                     family: { parentId: invoice.parent.id, firstName: invoice.parent.firstName ?? '', lastName: invoice.parent.lastName ?? '' },

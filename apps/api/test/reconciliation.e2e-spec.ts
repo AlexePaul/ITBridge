@@ -361,6 +361,53 @@ describe('Reconciling a bank statement (e2e)', () => {
             expect((await waiting()).counts).toMatchObject({ waiting: 2 });
         });
 
+        it('asks again after a payment from the account was deleted', async () => {
+            await george(row(1, '05.11.2026', '350.00', 'POPESCU ANA', ANA, ''));
+            await press();
+            const [payment] = await dataSource.getRepository(Payment).find();
+            await request(app.getHttpServer()).delete(`/payments/${payment.id}`).set('Authorization', admin.auth).expect(200);
+
+            expect(await waiting()).toMatchObject({ sureCount: 0, counts: { waiting: 1 } });
+            expect((await george(row(2, '06.11.2026', '350.00', 'BUNICA MARIA', ANA, ''))).body).toMatchObject({ recorded: 0 });
+        });
+
+        it('does not record beside a transfer the office typed in', async () => {
+            await george(row(1, '05.11.2026', '350.00', 'POPESCU ANA', ANA, ''));
+            await press();
+            const next = await november();
+            await request(app.getHttpServer())
+                .post('/payments')
+                .set('Authorization', admin.auth)
+                .send({ invoiceId: next.id, amount: 350, method: 'bank_transfer', date: '2026-12-04' })
+                .expect(201);
+            await dataSource.getRepository(Invoice).save({ parent: invoiceAna.parent, monthIssued: '2026-12', amount: 350, dateIssued: new Date(2026, 11, 1) });
+
+            expect((await george(row(2, '05.12.2026', '350.00', 'POPESCU ANA', ANA, ''))).body).toMatchObject({ recorded: 0 });
+            expect((await waiting()).lines[0]).toMatchObject({ suggestion: { sure: false, alreadyTyped: true }, canSetAccountAside: false });
+        });
+
+        it('confirms an announced transfer less than a leu apart, at what the bank says', async () => {
+            await request(app.getHttpServer())
+                .post('/payments')
+                .set('Authorization', admin.auth)
+                .send({ invoiceId: invoiceAna.id, amount: 350, method: 'bank_transfer', status: 'initiated', date: '2026-11-04' })
+                .expect(201);
+            await george(row(1, '05.11.2026', '349.50', 'POPESCU ANA', ANA, ''));
+            await press();
+
+            const payments = await dataSource.getRepository(Payment).find();
+            expect(payments).toEqual([expect.objectContaining({ amount: 349.5, status: 'succeeded' })]);
+        });
+
+        it('knows how far the statements reach, and that a term past it needs another', async () => {
+            const today = async () => (await request(app.getHttpServer()).get('/overview').set('Authorization', admin.auth).expect(200)).body.statement;
+            expect(await today()).toEqual({ waiting: 0, statementNeeded: true });
+
+            expect((await george(row(1, '05.11.2026', '10.00', 'CINEVA', OWNER, ''))).body.through).toBe('2026-11-30');
+            expect((await waiting()).through).toBe('2026-11-30');
+            expect(await today()).toEqual({ waiting: 1, statementNeeded: false });
+        });
+
         it('sets aside what is older than the first invoice of the platform', async () => {
             const res = await george(row(1, '30.10.2026', '350.00', 'POPESCU ANA', ANA, ''));
 

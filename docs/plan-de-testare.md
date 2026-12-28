@@ -223,7 +223,8 @@ trebuie pentru reparat — vezi [runbook.md](runbook.md), „Un bug". O captură
 - [ ] **B5.7 · Extrasul bancar** — Facturi → Extras → încarcă CSV-ul din George. → Plățile cu numărul
       facturii la detalii, sau cu numele unui părinte ori al copilului și suma exactă, se confirmă toate
       dintr-o apăsare. Luna următoare, plățile din aceleași conturi se înregistrează singure la
-      încărcare și apar la „Înregistrate" cu „înregistrată singură".
+      încărcare și apar la „Înregistrate" cu „înregistrată singură". Până nu e încărcat un extras care
+      trece de termen, Azi cere extrasul, iar familiile nu primesc „neplătită".
 
 ### Comunicare
 

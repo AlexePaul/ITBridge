@@ -44,6 +44,8 @@ export interface StatementImportResult {
     history: number;
     /** Set aside: from an account somebody said is not a family's. */
     fromSetAsideAccounts: number;
+    /** The last day the file speaks about. */
+    through: ISODate | null;
 }
 
 export interface StatementLineSuggestion {
@@ -55,6 +57,8 @@ export interface StatementLineSuggestion {
     overpays: boolean;
     /** Overpays only because lines above it, citing the same invoice, already cover what was left. */
     coveredByEarlierLines: boolean;
+    /** The office already typed in a transfer of this sum around this day. */
+    alreadyTyped: boolean;
     familyName: string;
     monthIssued: string;
     /** What the family was asked to write on the transfer — `Invoice.paymentReference`. */
@@ -73,8 +77,8 @@ export interface StatementLineView {
     /** Recorded at import by itself. */
     automatic: boolean;
     ignoredReason: StatementIgnoredReason | null;
-    /** The export said which account it came from. */
-    hasAccount: boolean;
+    /** Everything from its account can be set aside: the export said which, and no family pays from it. */
+    canSetAccountAside: boolean;
     importedAt: ISODateTime;
     suggestion: StatementLineSuggestion | null;
     payment: { id: number; invoiceId: number; familyName: string; monthIssued: string; status: PaymentStatus } | null;
@@ -85,5 +89,7 @@ export interface StatementLinesPage {
     counts: Record<StatementLineState, number>;
     /** What the one press would record. */
     sureCount: number;
+    /** The last day the statements loaded so far speak about; `null` before the first one. */
+    through: ISODate | null;
     lines: StatementLineView[];
 }

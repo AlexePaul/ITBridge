@@ -14,7 +14,7 @@
       <input
         ref="fileInput"
         type="file"
-        accept=".csv,.txt,text/csv"
+        accept=".csv,.txt,text/csv,text/plain,application/csv,application/vnd.ms-excel"
         class="sr-only"
         tabindex="-1"
         aria-hidden="true"
@@ -33,7 +33,9 @@
       -->
       <section aria-label="Încasările din extras" class="flex flex-col gap-4 mb-8">
         <div v-if="lastImport" class="rounded-lg border border-default p-4 text-sm" role="status">
-          <p class="text-base font-medium">{{ importHeadline(lastImport) }}</p>
+          <p class="text-base font-medium">
+            {{ importHeadline(lastImport, linesPage?.counts.waiting ?? 0) }}
+          </p>
           <p v-for="note in importNotes(lastImport)" :key="note" class="text-muted">{{ note }}</p>
           <ul v-if="lastImport.unreadable.length" class="text-warning mt-1">
             <li v-for="problem in lastImport.unreadable" :key="problem.row">
@@ -86,6 +88,7 @@
             v-if="linesPage.lines.length === 0"
             icon="i-lucide-landmark"
             :title="EMPTY_TEXT[state]"
+            :description="emptyHint"
           />
           <ul v-else class="space-y-2">
             <li
@@ -130,7 +133,14 @@
                         ({{ MATCH_CONFIDENCE_LABELS[line.suggestion.confidence] }})
                       </span>
                     </p>
-                    <p v-if="line.suggestion.coveredByEarlierLines" class="text-sm text-warning">
+                    <p v-if="line.suggestion.alreadyTyped" class="text-sm text-warning">
+                      Ai trecut deja de mână un transfer de aceeași sumă. Dacă e același, pune linia
+                      deoparte.
+                    </p>
+                    <p
+                      v-else-if="line.suggestion.coveredByEarlierLines"
+                      class="text-sm text-warning"
+                    >
                       Altă plată de aici acoperă deja factura. Poate a plătit de două ori.
                     </p>
                     <p v-else-if="line.suggestion.overpays" class="text-sm text-warning">
@@ -195,9 +205,11 @@
         v-model:open="smartBillOpen"
         label="Verificare cu SmartBill"
         :hint="
-          report.rows.length
-            ? `${countOf(report.rows.length, 'factură nu se potrivește', 'facturi nu se potrivesc')}`
-            : 'Nicio diferență'
+          report.mode !== 'live'
+            ? 'Pornește când facturile pleacă oficial'
+            : report.rows.length
+              ? `${countOf(report.rows.length, 'factură nu se potrivește', 'facturi nu se potrivesc')}`
+              : 'Nicio diferență'
         "
       >
         <div class="flex flex-col gap-4">
@@ -294,13 +306,32 @@
       title="A plătit mai mult"
       confirm-label="Înregistrează totuși"
       danger
+      :loading="overpay !== null && busyLine === overpay.line.id"
       @confirm="overpay && match(overpay.line, overpay.invoiceId, true)"
     >
       <template #body>
         <p>
-          Suma e mai mare decât mai are de plată factura. Dacă familia a plătit deja altfel, pune
-          linia deoparte. Dacă a plătit mai multe facturi odată, pune linia deoparte și trece
-          fiecare plată din „De încasat”.
+          Suma e mai mare decât mai are de plată factura. Înregistrată așa, restul rămâne plătit în
+          plus pe factura asta.
+        </p>
+        <p class="mt-2">
+          Dacă a plătit două luni odată, apasă Renunță, pune linia deoparte și trece câte o plată pe
+          fiecare lună din „De încasat”. Dacă banii sunt trecuți deja, doar pune linia deoparte.
+        </p>
+      </template>
+    </AdminConfirmModal>
+    <AdminConfirmModal
+      v-model:open="accountOpen"
+      title="Pui deoparte tot contul?"
+      confirm-label="Pune deoparte"
+      :loading="settingAccountAside"
+      @confirm="confirmAccount"
+    >
+      <template #body>
+        <p v-if="accountTarget">
+          Tot ce vine din contul lui {{ accountTarget.counterparty ?? "acest plătitor" }} nu mai
+          apare la decis, nici în extrasele viitoare. E pentru banii care nu sunt de la părinți. Îl
+          readuci oricând din „Puse deoparte”.
         </p>
       </template>
     </AdminConfirmModal>
@@ -316,7 +347,8 @@
         <p v-if="undoTarget?.payment">
           Factura familiei {{ undoTarget.payment.familyName }} pe
           {{ formatMonth(undoTarget.payment.monthIssued) }} rămâne de plată, iar linia se întoarce
-          la „De decis”. Dacă plata ajunsese în SmartBill, șterge încasarea și de acolo.
+          la „De decis”, unde alegi altă factură. Dacă plata ajunsese în SmartBill, șterge încasarea
+          și de acolo.
         </p>
       </template>
     </AdminConfirmModal>
@@ -377,6 +409,14 @@ const EMPTY_TEXT: Record<StatementLineState, string> = {
   ignored: "Nimic pus deoparte.",
 };
 
+const emptyHint = computed(() => {
+  if (state.value !== "waiting") return undefined;
+  const through = linesPage.value?.through;
+  return through
+    ? `Extrasele încărcate ajung până pe ${formatDateKey(through)}.`
+    : "Descarcă tranzacțiile din George ca fișier CSV și apasă „Încarcă extrasul”.";
+});
+
 /** A statement is about 90 KB for a month of a school; past that, the API refuses it. */
 const MAX_STATEMENT_CHARS = 90_000;
 
@@ -396,12 +436,7 @@ const load = async () => {
   loading.value = true;
   loadError.value = null;
   try {
-    const [page, divergences] = await Promise.all([
-      reconciliation.fetchLines(state.value),
-      reconciliation.fetchDivergences(),
-    ]);
-    linesPage.value = page;
-    report.value = divergences;
+    linesPage.value = await reconciliation.fetchLines(state.value);
   } catch (err: unknown) {
     loadError.value = apiErrorMessage(err, "Nu am putut încărca reconcilierea.");
   } finally {
@@ -409,7 +444,16 @@ const load = async () => {
   }
 };
 
-onMounted(load);
+/** SmartBill's half sits behind a fold: when it does not load, the statement still works without it. */
+const loadReport = async () => {
+  try {
+    report.value = await reconciliation.fetchDivergences();
+  } catch (err: unknown) {
+    error(apiErrorMessage(err, "Nu am putut încărca verificarea cu SmartBill"));
+  }
+};
+
+onMounted(() => Promise.all([load(), loadReport()]));
 
 /** `quiet` keeps the list on screen: after a press, the office goes on from the line it was at. */
 const loadLines = async (quiet = false) => {
@@ -511,11 +555,14 @@ const lineActions = (line: StatementLineView): DropdownMenuItem[] => {
     icon: "i-lucide-archive",
     onSelect: () => ignore(line),
   });
-  if (line.hasAccount) {
+  if (line.canSetAccountAside) {
     items.push({
       label: "Pune deoparte tot din contul ăsta",
       icon: "i-lucide-archive-x",
-      onSelect: () => ignore(line, true),
+      onSelect: () => {
+        accountTarget.value = line;
+        accountOpen.value = true;
+      },
     });
   }
   return items;
@@ -540,13 +587,18 @@ const undoing = ref(false);
 
 const confirmUndo = async () => {
   const payment = undoTarget.value?.payment;
+  const lineId = undoTarget.value?.id;
   if (!payment) return;
   undoing.value = true;
   try {
     await paymentsApi.updatePayment(payment.id, { status: "reversed" });
     undoOpen.value = false;
     success("Plată anulată");
+    // Undone because it sat on the wrong invoice, nearly always: the next thing wanted is the right one.
+    state.value = "waiting";
     await loadLines(true);
+    const line = linesPage.value?.lines.find((row) => row.id === lineId);
+    if (line) await askPick(line);
   } catch (err: unknown) {
     error(apiErrorMessage(err, "Nu am putut anula plata"));
   } finally {
@@ -587,10 +639,23 @@ const match = async (line: StatementLineView, invoiceId: number, acceptOverpayme
 const ignore = async (line: StatementLineView, wholeAccount = false) => {
   try {
     await reconciliation.ignoreLine(line.id, wholeAccount);
+    success(wholeAccount ? "Cont pus deoparte" : "Linie pusă deoparte");
     await loadLines(true);
   } catch (err: unknown) {
     error(apiErrorMessage(err, "Nu am putut pune linia deoparte"));
   }
+};
+
+const accountTarget = ref<StatementLineView | null>(null);
+const accountOpen = ref(false);
+const settingAccountAside = ref(false);
+
+const confirmAccount = async () => {
+  if (!accountTarget.value) return;
+  settingAccountAside.value = true;
+  await ignore(accountTarget.value, true);
+  settingAccountAside.value = false;
+  accountOpen.value = false;
 };
 
 const reopen = async (line: StatementLineView) => {
@@ -614,16 +679,23 @@ const matching = ref(false);
 const openLoading = ref(false);
 const openInvoices = ref<ArrearsRow[]>([]);
 
-const openItems = computed(() =>
-  openInvoices.value.map((row) => ({
+/** The invoices this sum settles come first: the right one is nearly always among them. */
+const openItems = computed(() => {
+  const amount = pickTarget.value?.amount ?? 0;
+  const settles = (row: ArrearsRow) => Math.abs(row.outstanding - amount) < 1;
+  return [
+    ...openInvoices.value.filter(settles),
+    ...openInvoices.value.filter((row) => !settles(row)),
+  ].map((row) => ({
     id: row.invoiceId,
     label: `${row.parentName} · ${formatMonth(row.monthIssued)} · rest ${formatLei(row.outstanding)}`,
-  }))
-);
+  }));
+});
 
 const askPick = async (line: StatementLineView) => {
   pickTarget.value = line;
-  pickInvoiceId.value = line.suggestion?.invoiceId;
+  // After an undo the proposal is the match just undone: offered again, it would be pressed again.
+  pickInvoiceId.value = line.payment ? undefined : line.suggestion?.invoiceId;
   pickError.value = null;
   pickOpen.value = true;
   openLoading.value = true;

@@ -49,6 +49,8 @@ export interface StatementParse {
     lines: ParsedStatementLine[];
     /** Outgoing rows, skipped. Counted so the screen can say nothing was lost, only set aside. */
     debits: number;
+    /** `YYYY-MM-DD` of the last day the file speaks about, outgoing rows and the closing balance included. */
+    through: string | null;
     unreadable: UnreadableStatementRow[];
     /** The header cells the reader used, as written in the file, so a wrong pick can be seen. */
     columns: { date: string; amount: string; description: string | null; counterparty: string | null; reference: string | null };
@@ -156,6 +158,7 @@ export function parseStatement(content: string): StatementParse {
     const result: StatementParse = {
         lines: [],
         debits: 0,
+        through: null,
         unreadable: [],
         columns: {
             date: cells[column('date') as number].trim(),
@@ -175,6 +178,7 @@ export function parseStatement(content: string): StatementParse {
         if (!dateCell && signed === null) continue; // a spacer, or a footer with nothing in it
 
         const bookedOn = parseStatementDate(dateCell);
+        if (bookedOn && bookedOn > (result.through ?? '')) result.through = bookedOn;
         // George closes the file with a row that has the statement's day and the closing balance.
         if (bookedOn && signed === null && column('description') !== undefined && !cellAt(row, 'description') && !cellAt(row, 'reference')) continue;
         if (!bookedOn) {
@@ -309,7 +313,7 @@ export function parseStatementDate(raw: string): string | null {
  * the same file: two transfers of 350 lei from one parent on one day, with the same details, are
  * two payments, and a hash of the content alone would keep only the first.
  *
- * A George line is its bank reference and its sum: two exports that share their edge day repeat the
+ * A George line is its bank reference, the account it came from and its sum: two exports that share their edge day repeat the
  * line, and the reference is the one part the bank does not rewrite.
  */
 export function fingerprintLines(lines: ParsedStatementLine[]): string[] {
@@ -318,7 +322,7 @@ export function fingerprintLines(lines: ParsedStatementLine[]): string[] {
         const cents = Math.round(line.amount * 100);
         const content =
             line.payerIban && line.reference
-                ? ['ref', line.reference.trim().split(/\s+/)[0], cents].join('|')
+                ? ['ref', line.reference.trim().split(/\s+/)[0], line.payerIban, cents].join('|')
                 : [line.bookedOn, cents, line.reference ?? '', squash(line.description), squash(line.counterparty ?? '')].join('|');
         const occurrence = seen.get(content) ?? 0;
         seen.set(content, occurrence + 1);

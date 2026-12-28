@@ -1,21 +1,21 @@
 import type { StatementImportResult } from "~/types/reconciliation.types";
 import { countOf } from "~/composables/useRomanianCount";
 
-/** What an import did, in one line: what recorded itself, and what is left to decide. */
-export const importHeadline = (result: StatementImportResult): string => {
+/**
+ * What an import did, in one line: what recorded itself, and what is left to decide — `waiting`, every
+ * line on the page below, those of earlier statements included, or the two figures would not agree.
+ */
+export const importHeadline = (result: StatementImportResult, waiting: number): string => {
   if (result.credits === 0) return "Extrasul n-are nicio încasare.";
   if (result.imported === 0) return "Nimic nou: extrasul ăsta era deja încărcat.";
-  const left = result.imported - result.recorded - result.history - result.fromSetAsideAccounts;
   const recorded =
     result.recorded === 1
       ? "O plată s-a înregistrat singură"
       : result.recorded > 1
         ? `${countOf(result.recorded, "plată", "plăți")} s-au înregistrat singure`
         : null;
-  const waiting = left === 0 ? "nimic de decis" : `${left} de decis`;
-  return recorded
-    ? `${recorded}, ${waiting}.`
-    : `${waiting.charAt(0).toUpperCase()}${waiting.slice(1)}.`;
+  const left = waiting === 0 ? "nimic de decis" : `${waiting} de decis`;
+  return recorded ? `${recorded}, ${left}.` : `${left.charAt(0).toUpperCase()}${left.slice(1)}.`;
 };
 
 /** The lines that need nobody, said once so none of them looks lost. */

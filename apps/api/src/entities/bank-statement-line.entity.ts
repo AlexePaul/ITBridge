@@ -62,6 +62,13 @@ export class BankStatementLine {
     @JoinColumn({ name: 'payment_id' })
     payment: Payment | null;
 
+    /**
+     * When it last became a payment. Kept after the payment is deleted or reversed, so a match somebody
+     * undid is known for one: its line and its account wait for a person again.
+     */
+    @Column({ type: 'timestamptz', nullable: true })
+    matchedAt: Date | null;
+
     /** Recorded at import, with nobody pressing anything: a known account and the sum it owed. */
     @Column({ type: 'boolean', default: false })
     automatic: boolean;

@@ -1122,7 +1122,7 @@ export const DATA_INVENTORY: Record<string, EntityInventory> = {
                 basis: 'contract',
                 retention: 'account',
                 readableBy: ['admin'],
-                note: 'Scrise de plătitor, deci pot conține orice nume, al copilului inclusiv. La ștergerea familiei (E07 S4) se înlocuiesc cu „Șters la cererea familiei" pe liniile devenite plățile ei; cifrele, ziua și referința băncii rămân, cu plata. Evidența contabilă e extrasul băncii, nu copia asta.',
+                note: 'Scrise de plătitor, deci pot conține orice nume, al copilului inclusiv. La ștergerea familiei (E07 S4) se înlocuiesc cu „Șters la cererea familiei" pe liniile devenite plățile ei și pe celelalte venite din conturile doar ale ei; cifrele, ziua și referința băncii rămân, cu plata. Evidența contabilă e extrasul băncii, nu copia asta.',
             },
             counterparty: {
                 personal: true,
@@ -1152,6 +1152,11 @@ export const DATA_INVENTORY: Record<string, EntityInventory> = {
                 basis: 'legal_obligation',
                 retention: 'accounting',
                 readableBy: ['admin'],
+            },
+            matchedAt: {
+                personal: false,
+                why: 'state',
+                note: 'Când a devenit plată. Rămâne și după o plată anulată, ca linia să nu se mai înregistreze singură.',
             },
             automatic: { personal: false, why: 'state', note: 'Înregistrată la import, fără nicio apăsare: cont cunoscut și suma datorată.' },
             ignoredAt: { personal: false, why: 'state', note: 'Pusă deoparte: nu e o familie care plătește o factură.' },
@@ -1957,6 +1962,7 @@ export const DATA_INVENTORY: Record<string, EntityInventory> = {
             autoSince: { personal: false, why: 'config' },
             autoPreviewMonth: { personal: false, why: 'state' },
             autoPreviewDay: { personal: false, why: 'state' },
+            statementThrough: { personal: false, why: 'state', note: 'Până în ce zi ajung extrasele încărcate.' },
         },
     },
 

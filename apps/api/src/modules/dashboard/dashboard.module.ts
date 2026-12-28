@@ -9,6 +9,7 @@ import { InvoiceModule } from 'src/modules/invoice/invoice.module';
 import { LeadModule } from 'src/modules/lead/lead.module';
 import { MailModule } from 'src/modules/mail/mail.module';
 import { ProjectModule } from 'src/modules/project/project.module';
+import { ReconciliationModule } from 'src/modules/reconciliation/reconciliation.module';
 import { OverviewController } from './overview.controller';
 import { OverviewService } from './overview.service';
 import { ReportsController } from './reports.controller';
@@ -32,7 +33,17 @@ import { EarlySignalsJob } from './early-signals.job';
     // and it writes it through the outbox like every other message the backend sends. And
     // `DeliveryLogService`, which owns „câte mesaje n-au ajuns la o familie”: the overview asks for
     // that number rather than counting statuses itself, which is this module's whole rule.
-    imports: [EntitiesModule, JwtModule.register({}), ClassSessionModule, EnrollmentModule, InvoiceModule, ProjectModule, LeadModule, MailModule],
+    imports: [
+        EntitiesModule,
+        JwtModule.register({}),
+        ClassSessionModule,
+        EnrollmentModule,
+        InvoiceModule,
+        ProjectModule,
+        LeadModule,
+        MailModule,
+        ReconciliationModule,
+    ],
     controllers: [OverviewController, ReportsController],
     providers: [OverviewService, FinanceReportService, OccupancyReportService, EarlySignalsService, EarlySignalsJob, AuthGuard, RolesGuard],
 })

@@ -57,6 +57,8 @@ export interface FamilyExport {
         plati: ExportedPayment[];
     }[];
     sumeStabilite: { luna: string; suma: number }[];
+    /** Money on the school's statement from an account that pays only for this family, not recorded on an invoice. */
+    incasariNeinregistrate: ExportedStatementLine[];
     reduceri: { nume: string; tip: string; valoare: number; luna: string }[];
     solicitari: {
         stare: string;
@@ -95,14 +97,16 @@ export interface ExportedPayment {
      * The line of the school's bank statement the payment was recorded from — E16/S8 — as the bank
      * wrote it: who sent the money and what they wrote with it. `null` for a payment typed in by hand.
      */
-    dinExtras: {
-        data: string | null;
-        suma: number;
-        platitor: string | null;
-        contPlatitor: string | null;
-        detalii: string;
-        referintaBanca: string | null;
-    } | null;
+    dinExtras: ExportedStatementLine | null;
+}
+
+export interface ExportedStatementLine {
+    data: string | null;
+    suma: number;
+    platitor: string | null;
+    contPlatitor: string | null;
+    detalii: string;
+    referintaBanca: string | null;
 }
 
 export interface ExportedChild {

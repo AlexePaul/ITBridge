@@ -24,6 +24,8 @@ import { isPlatformReference, type PaymentReference } from 'src/modules/invoice/
 export interface OpenInvoice {
     invoiceId: number;
     monthIssued: string;
+    /** `YYYY-MM-DD` it was billed on: money that arrived earlier was sent for something else. */
+    issuedOn: string;
     /** What is left to pay: the arrears list's figure, never a second subtraction. */
     outstanding: number;
     /** What the family was asked to write on the transfer — `null` while there is nothing to ask for yet. */
@@ -45,8 +47,24 @@ export interface KnownFamily {
     firstInvoiceOn: string | null;
 }
 
+/** An invoice with nothing left to pay. A line may still quote it, and then it is about that one. */
+export interface SettledInvoice {
+    parentId: number;
+    reference: PaymentReference | null;
+}
+
+/** A bank transfer typed in by the office, with no statement line behind it. */
+export interface TypedTransfer {
+    parentId: number;
+    amount: number;
+    /** `YYYY-MM-DD`. */
+    date: string;
+}
+
 export interface MatchContext {
     open: OpenInvoice[];
+    settled: SettledInvoice[];
+    typed: TypedTransfer[];
     families: KnownFamily[];
     /** The families each account has paid for. */
     accounts: Map<string, number[]>;
@@ -76,7 +94,12 @@ export interface MatchSuggestion {
      * September 2026).
      */
     coveredByEarlierLines: boolean;
+    /** The office already typed in a transfer of this sum around this day: probably the same money. */
+    alreadyTyped: boolean;
 }
+
+/** How far apart the office's day and the bank's may be for the two to be one transfer. */
+export const SAME_TRANSFER_DAYS = 7;
 
 /** Upper case, no diacritics, anything but letters and digits as one space. */
 export function normalizeText(text: string): string {
@@ -133,17 +156,28 @@ export function suggestMatch(line: StatementLineForMatching, context: MatchConte
     const fits = (invoice: OpenInvoice) => rest(invoice) > 0 && isSameSum(line.amount, rest(invoice));
     const suggestion = (invoice: OpenInvoice, confidence: MatchConfidence, sure: boolean): MatchSuggestion => {
         const overpays = exceeds(line.amount, rest(invoice));
+        const alreadyTyped = context.typed.some(
+            (transfer) =>
+                transfer.parentId === invoice.family.parentId &&
+                isSameSum(transfer.amount, line.amount) &&
+                daysApart(transfer.date, line.bookedOn) <= SAME_TRANSFER_DAYS,
+        );
         return {
             invoiceId: invoice.invoiceId,
             confidence,
-            sure: sure && !overpays,
+            sure: sure && !overpays && !alreadyTyped && line.bookedOn >= invoice.issuedOn && !namesAnotherMonth(line.description, invoice.monthIssued),
             overpays,
             coveredByEarlierLines: overpays && rest(invoice) < invoice.outstanding,
+            alreadyTyped,
         };
     };
 
     const text = normalizeText(`${line.counterparty ?? ''} ${line.description}`);
     const cited = open.filter((invoice) => invoice.reference && namesInvoice(text, invoice.reference.marker, invoice.reference.number));
+    // The families whose settled invoices it quotes: the line is about one of those, not about an open one.
+    const citedSettled = context.settled
+        .filter((invoice) => invoice.reference && namesInvoice(text, invoice.reference.marker, invoice.reference.number))
+        .map((invoice) => invoice.parentId);
     const owners = line.payerIban ? (context.accounts.get(line.payerIban) ?? []) : [];
 
     // Rule 1: the account of exactly one family.
@@ -151,10 +185,12 @@ export function suggestMatch(line: StatementLineForMatching, context: MatchConte
         const [payer] = owners;
         const own = open.filter((invoice) => invoice.family.parentId === payer);
         const ownCited = cited.filter((invoice) => invoice.family.parentId === payer);
-        // Its own invoice by number, then the oldest: a parent reuses an old number for months, so a
-        // number whose sum does not fit says nothing.
-        const exact = ownCited.find(fits) ?? own.find(fits);
-        const aboutAnother = cited.length > ownCited.length || namesAnotherChild(line, payer, context.families);
+        // Its own invoice by number, then by the month it names, then the oldest: a parent reuses an
+        // old number for months, so a number whose sum does not fit says nothing.
+        const named = monthsNamed(line.description);
+        const exact = ownCited.find(fits) ?? own.find((invoice) => named.includes(monthOf(invoice)) && fits(invoice)) ?? own.find(fits);
+        const aboutAnother =
+            cited.length > ownCited.length || citedSettled.some((parentId) => parentId !== payer) || namesAnotherChild(line, payer, context.families);
         if (exact) return suggestion(exact, 'account', !aboutAnother);
         const nearest = ownCited[0] ?? own.find((invoice) => rest(invoice) > 0);
         if (nearest) return suggestion(nearest, 'account', false);
@@ -168,17 +204,17 @@ export function suggestMatch(line: StatementLineForMatching, context: MatchConte
     // one of two families, and a person decides which (review of 27 September 2026).
     const ambiguous = byReference?.reference && isPlatformReference(byReference.reference) && sharesAFiscalNumber(byReference.reference.number, open);
     if (ambiguous) return null;
-    if (byReference && fits(byReference)) return suggestion(byReference, 'reference', owners.length === 0);
+    if (byReference && fits(byReference)) return suggestion(byReference, 'reference', owners.length === 0 && citedSettled.length === 0);
 
     // Rule 3: one family named in the line, with an open invoice of this sum.
     const named = namedFamilies(line, context.families);
     if (named.parentIds.length === 1) {
         const exact = open.find((invoice) => invoice.family.parentId === named.parentIds[0] && fits(invoice));
-        if (exact) return suggestion(exact, 'name', named.inFull && owners.length === 0 && !namesAnotherMonth(text, exact.monthIssued));
+        if (exact) return suggestion(exact, 'name', named.inFull && owners.length === 0 && citedSettled.length === 0);
     }
 
     // The number alone: part of the sum is still that invoice's money, more than it is a person's call.
-    if (byReference) return suggestion(byReference, 'reference', owners.length === 0);
+    if (byReference) return suggestion(byReference, 'reference', owners.length === 0 && citedSettled.length === 0);
     // A whole name and another sum: whose it is, at least, nobody has to look up.
     const oldest = named.inFull && named.parentIds.length === 1 && open.find((invoice) => invoice.family.parentId === named.parentIds[0] && rest(invoice) > 0);
     return oldest ? suggestion(oldest, 'name', false) : null;
@@ -236,17 +272,32 @@ function isNamed(person: PersonName, line: StatementLineForMatching, words: Set<
 function namesAnotherChild(line: StatementLineForMatching, payer: number, families: KnownFamily[]): boolean {
     const details = { ...line, counterparty: null };
     const words = new Set(nameWords(line.description));
-    const ownChild = families.find((family) => family.parentId === payer)?.children.some((child) => isNamed(child, details, words));
-    return !ownChild && families.some((family) => family.parentId !== payer && family.children.some((child) => isNamed(child, details, words)));
+    return families.some((family) => family.parentId !== payer && family.children.some((child) => isNamed(child, details, words)));
 }
 
 const MONTHS = ['IANUARIE', 'FEBRUARIE', 'MARTIE', 'APRILIE', 'MAI', 'IUNIE', 'IULIE', 'AUGUST', 'SEPTEMBRIE', 'OCTOMBRIE', 'NOIEMBRIE', 'DECEMBRIE'];
+/** As people shorten them on a transfer. */
+const SHORT_MONTHS = ['IAN', 'FEB', 'MAR', 'APR', 'MAI', 'IUN', 'IUL', 'AUG', 'SEPT', 'OCT', 'NOV', 'DEC'];
+
+/** The months the details name, 0 for January. The details only: Mai and Martie are last names too. */
+function monthsNamed(description: string): number[] {
+    const words = new Set(normalizeText(description).split(' '));
+    return MONTHS.flatMap((month, index) => (words.has(month) || words.has(SHORT_MONTHS[index]) ? [index] : []));
+}
+
+function monthOf(invoice: { monthIssued: string }): number {
+    return Number(invoice.monthIssued.slice(5, 7)) - 1;
+}
 
 /** The details name a month, and it is not the invoice's: „decembrie" on a line that would pay January. */
-function namesAnotherMonth(text: string, monthIssued: string): boolean {
-    const words = new Set(text.split(' '));
-    const named = MONTHS.filter((month) => words.has(month));
-    return named.length > 0 && !named.includes(MONTHS[Number(monthIssued.slice(5, 7)) - 1]);
+function namesAnotherMonth(description: string, monthIssued: string): boolean {
+    const named = monthsNamed(description);
+    return named.length > 0 && !named.includes(monthOf({ monthIssued }));
+}
+
+/** Whole days between two `YYYY-MM-DD`, either way round. Both read as UTC, so no clock change counts. */
+function daysApart(a: string, b: string): number {
+    return Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
 }
 
 /** Whether an open invoice carries a fiscal number with the same value as the platform's `number`. */

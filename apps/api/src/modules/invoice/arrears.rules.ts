@@ -39,10 +39,11 @@ export const ROUNDING_LEI = 1;
  * it. But once it covers the rest, the reminders say nothing: the family has paid and the school
  * has recorded that it knows, and "your invoice is overdue" to them is the complaint E16/S8 names —
  * a reminder to a family who paid yesterday. A transfer that never arrives is marked failed, and
- * the reminders pick up where they would have been. Compared in bani.
+ * the reminders pick up where they would have been. Compared in bani, and less
+ * than a leu short is the whole: the rest `outstandingOf` would forgive.
  */
 export function restIsAnnounced(outstanding: number, announced: number): boolean {
-    return announced > 0 && Math.round(announced * 100) >= Math.round(outstanding * 100);
+    return announced > 0 && outstandingOf(outstanding, announced) === 0;
 }
 
 /** The last day a family can pay without being late. Inclusive. */

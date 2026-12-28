@@ -2275,13 +2275,15 @@ regulile pure) și `apps/api/src/modules/invoice/fiscal-issuing.*` (coada):
 - **Extrasul din George se potrivește singur după cont; restul e o apăsare** (E16 S8, 28 decembrie
   2026; `apps/api/src/modules/reconciliation/`, ecranul e fila „Extras" din Facturi). Coloanele se
   găsesc după numele lor, deci merge și CSV-ul altei bănci; plătitorul și contul lui stau la George doar
-  în textul detaliilor (`readTransferText`), iar linia lui se recunoaște după referința băncii și sumă,
-  fiindcă două exporturi se suprapun la capete. Regulile, pure, sunt în `statement-matching.rules.ts`:
+  în textul detaliilor (`readTransferText`), iar linia lui se recunoaște după referința băncii, cont și
+  sumă, fiindcă două exporturi se suprapun la capete. Regulile, pure, sunt în `statement-matching.rules.ts`:
   - **Contul cunoscut și suma datorată se înregistrează la import, fără apăsare** — numai liniile
-    noi, și numai dacă detaliile nu numesc factura sau copilul altei familii. Un cont e al familiei cât
+    noi. Întreabă în schimb când detaliile numesc factura (și una deja plătită) sau copilul altei
+    familii, ori o lună care nu e a facturii, când banii au venit înainte să fie emisă factura și când
+    biroul a tastat deja un transfer de aceeași sumă în jurul zilei (`alreadyTyped`). Un cont e al familiei cât
     există o linie din el devenită plata ei (`payerIban`): nu există listă de conturi de întreținut, iar
-    prima plată a fiecărei familii e deci mereu apăsată de cineva. O plată anulată ia încrederea înapoi
-    până la următoarea confirmată, iar un cont care a plătit pentru două familii nu decide nimic.
+    prima plată a fiecărei familii e deci mereu apăsată de cineva. O plată anulată sau ștearsă ia
+    încrederea înapoi până se decide din nou linia ei (`matchedAt` rămâne), iar un cont care a plătit pentru două familii nu decide nimic.
   - **Referința facturii** (`paymentReference`, aceeași din emailul facturii) și **numele întreg al
     mamei, al tatălui sau al copilului cu suma exactă** intră în apăsarea unică; numele de familie
     singur e doar propunere, prenumele singur nu e nimic.
@@ -2291,6 +2293,11 @@ regulile pure) și `apps/api/src/modules/invoice/fiscal-issuing.*` (coada):
     se propune pe o factură mai nouă. Luna facturii de probă nu intră la potrivire.
   - Liniile se judecă **împreună**, cea mai veche întâi (`suggestMatches`): judecate una câte una, două
     linii care citează aceeași factură treceau amândouă. Două plăți din același cont acoperă două luni.
+  - **Nicio familie nu primește „neplătită" până nu s-a uitat cineva în bancă.** Fiecare extras duce
+    înainte `billing_settings.statementThrough`, ultima zi din fișier; un reminder pentru o factură cu
+    termenul după ziua aceea se oprește, iar biroul e rugat să încarce extrasul, pe telefon și pe Azi. La
+    fel tace pentru o factură pe care o plătește o linie încă nedecisă. De aceea `ArrearsJob` e
+    furnizat de modulul de reconciliere, care știe extrasele și citește deja restanțele.
   - „Pune deoparte tot din contul ăsta" e pentru transferurile școlii către ea însăși.
     „Ce mai datorează o factură" vine din `ArrearsService.list`. O linie devine plată prin
     `PaymentService.createPayment`, în tranzacția liniei, deci familia primește confirmarea și plata pleacă
@@ -2298,8 +2305,8 @@ regulile pure) și `apps/api/src/modules/invoice/fiscal-issuing.*` (coada):
     ștearsă o pune singură la loc în coadă, prin `SET NULL`, iar una stornată sau neintrată la fel —
     nu mai e bani, deci linia așteaptă din nou un om, spunând de ce, și nu intră în apăsarea unică:
     referința care a propus-o ar propune exact potrivirea pe care cineva tocmai a desfăcut-o (testarea
-    din 26 septembrie 2026). **O linie devenită plată e a familiei**:
-    intră în exportul ei (E07 S4), iar la ștergere pierde plătitorul, contul și detaliile — familiile scriu
+    din 26 septembrie 2026). **O linie devenită plată e a familiei**, ca și
+    celelalte din conturile care plătesc doar pentru ea (`accountsOnlyOfFamily`): intră în exportul ei (E07 S4), iar la ștergere pierde plătitorul, contul și detaliile — familiile scriu
     acolo numele copilului la fel de des ca numărul facturii —, și păstrează cifrele, referința băncii
     și amprenta. Amprenta trebuie să rămână: fără ea, același extras importat din nou ar aduce numele
     înapoi ca linie nouă. Din același motiv, plata primește ca referință doar referința băncii, nu
