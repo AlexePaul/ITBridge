@@ -51,22 +51,7 @@ export class UpdateProfileDto {
     @IsBoolean()
     marketingOptIn?: boolean;
 
-    /*
-     * Who to call when a child is hurt and the parent does not answer — E11/S2.
-     *
-     * This is the endpoint step two of registration posts to, and the three fields were missing
-     * from this DTO entirely, which is why `/user/profile-setup` never asked for them: `whitelist`
-     * plus `forbidNonWhitelisted` means a field no DTO declares does not get ignored, it rejects
-     * the whole request. So the screen that asks for the missing details (E18/S4, screen 6b) had no
-     * endpoint to send them to, and the school's own families — the ones an admin types in from a
-     * phone call, with nothing but a name — could never supply them at all.
-     *
-     * Optional here, and required on the screen. That is not a contradiction: this DTO is a partial
-     * update, and a parent editing their address must not have to retype an emergency contact to do
-     * it. What makes step two unskippable is `isProfileComplete`, which reads the stored row rather
-     * than any one request — so the rule holds however the fields arrive. The shapes match
-     * `RegisterDto`'s, so the two doors cannot disagree about what a valid contact looks like.
-     */
+    /* Who to call when a child is hurt and the parent does not answer — E11/S2. */
     @ApiProperty({ example: 'Ana Popescu', required: false })
     @EmptyToUndefined()
     @IsOptional()

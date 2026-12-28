@@ -15,7 +15,6 @@ import { User } from 'src/entities/user.entity';
 import { CreateInvoiceDto } from './dto/createInvoice.dto';
 import { UpdateInvoiceDto } from './dto/updateInvoice.dto';
 import { FilterInvoiceDto } from './dto/filterInvoice.dto';
-import { Role } from 'src/enum/role.enum';
 import { DiscountType } from 'src/enum/discount-type.enum';
 import { PdfService } from './pdf.service';
 import { Discount } from 'src/entities/discount.entity';
@@ -220,11 +219,8 @@ export class InvoiceService {
         });
     }
 
-    async findInvoices(filterInvoiceDto: FilterInvoiceDto, role: Role, userId: number) {
+    async findInvoices(filterInvoiceDto: FilterInvoiceDto) {
         const qb = this.invoiceRepository.createQueryBuilder('invoice').leftJoinAndSelect('invoice.parent', 'parent');
-        if (role !== Role.ADMIN) {
-            qb.leftJoin('parent.user', 'user').andWhere('user.id = :userId', { userId });
-        }
         if (filterInvoiceDto.parentId) qb.andWhere('parent.id = :parentId', { parentId: filterInvoiceDto.parentId });
         if (filterInvoiceDto.status) qb.andWhere('invoice.status = :status', { status: filterInvoiceDto.status });
         if (filterInvoiceDto.dateFrom) qb.andWhere('invoice.dateIssued >= :from', { from: filterInvoiceDto.dateFrom });
@@ -248,11 +244,8 @@ export class InvoiceService {
         return rows.map((row) => row.month);
     }
 
-    async findOne(id: number, role: Role, userId: number) {
+    async findOne(id: number) {
         const qb = this.invoiceRepository.createQueryBuilder('invoice').leftJoinAndSelect('invoice.parent', 'parent');
-        if (role !== Role.ADMIN) {
-            qb.leftJoin('parent.user', 'user').andWhere('user.id = :userId', { userId });
-        }
         qb.andWhere('invoice.id = :id', { id });
 
         const invoice = await qb.getOne();
@@ -277,7 +270,7 @@ export class InvoiceService {
      *  - otherwise the payments decide, as they do everywhere else.
      */
     async updateInvoice(id: number, dto: UpdateInvoiceDto, actor: Actor) {
-        const invoice = await this.invoiceRepository.findOne({ where: { id }, relations: ['parent', 'parent.user'] });
+        const invoice = await this.invoiceRepository.findOne({ where: { id }, relations: ['parent'] });
 
         if (!invoice) throw new NotFoundException('Invoice not found');
 
@@ -368,7 +361,7 @@ export class InvoiceService {
     }
 
     async deleteInvoice(id: number, actor: Actor) {
-        const invoice = await this.invoiceRepository.findOne({ where: { id }, relations: ['parent', 'parent.user'] });
+        const invoice = await this.invoiceRepository.findOne({ where: { id }, relations: ['parent'] });
 
         if (!invoice) throw new NotFoundException('Invoice not found');
 
@@ -442,8 +435,8 @@ export class InvoiceService {
         );
     }
 
-    async getInvoicePdf(id: number, role: Role, userId: number) {
-        const invoice = await this.findOne(id, role, userId);
+    async getInvoicePdf(id: number) {
+        const invoice = await this.findOne(id);
 
         // A waived month has no document by design — nothing to print, nobody to ask for money.
         // Said outright rather than left to the storage lookup missing: "this month has no invoice"

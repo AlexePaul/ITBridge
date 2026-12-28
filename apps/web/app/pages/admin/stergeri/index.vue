@@ -18,7 +18,7 @@
         <UIcon name="i-lucide-check-circle" class="text-3xl text-success" />
         <p class="font-medium">Nicio cerere de ștergere.</p>
         <p class="text-muted text-sm">
-          O familie cere ștergerea din portal, de pe pagina de profil. Cererea apare aici imediat.
+          Când o familie cere ștergerea datelor, consemnezi cererea din pagina ei și apare aici.
         </p>
       </div>
     </UCard>
@@ -58,8 +58,8 @@
     </UCard>
 
     <p v-if="rows.length > 0" class="text-xs text-muted">
-      Ștergerea nu se poate anula. Dispar copiii, înscrierile, prezențele, proiectele, mesajele și
-      contul; rămâne rândul familiei, golit, fiindcă facturile atârnă de el. Ce a rămas prin
+      Ștergerea nu se poate anula. Dispar copiii, înscrierile, prezențele, proiectele și mesajele;
+      rămâne rândul familiei, golit, fiindcă facturile atârnă de el. Ce a rămas prin
       <NuxtLink to="/admin/proiecte" class="underline">fișierele neatribuite</NuxtLink> nu se poate
       lega de nicio familie, deci se curăță de acolo, de mână.
     </p>
@@ -120,7 +120,7 @@ import type { AdminTableColumn } from "~/types/admin-ui.types";
 /**
  * The office's side of E07/S4: the queue, and the one button that carries an erasure out.
  *
- * Two presses, like the request in the portal, and for a stronger reason — this one really deletes.
+ * Two presses: this one really deletes.
  * The arming press is per row (`confirmingId`), so arming one family and then pressing another does
  * not erase the second: the second press only counts on the row that armed.
  *

@@ -13,12 +13,10 @@ import { Room } from 'src/entities/room.entity';
 import { Invoice } from 'src/entities/invoice.entity';
 import { ClassSessionStatus } from 'src/enum/class-session-status.enum';
 import { Weekday } from 'src/enum/weekday.enum';
-import { Role } from 'src/enum/role.enum';
 import {
     createMockEntityManager,
     createMockQueryBuilder,
     createMockRepository,
-    isScopedToUser,
     MockEntityManager,
     MockQueryBuilder,
     MockRepository,
@@ -250,8 +248,6 @@ describe('ClassSessionService', () => {
         let qb: MockQueryBuilder;
 
         /** Whoever is asking. The two ids differ so a narrowing to the wrong one cannot pass. */
-        const ADMIN_ID = 1;
-        const PARENT_ID = 42;
 
         function listReturning(rows: unknown[]): void {
             qb = createMockQueryBuilder({ many: rows as Record<string, unknown>[] });
@@ -266,7 +262,7 @@ describe('ClassSessionService', () => {
                 { id: 2, date: '2026-09-09', attendanceCount: 0, attendances: [] },
             ]);
 
-            const rows = await service.findSessions({}, Role.ADMIN, ADMIN_ID);
+            const rows = await service.findSessions({});
 
             expect(rows[0].hasAttendance).toBe(true);
             expect(rows[1].hasAttendance).toBe(false);
@@ -280,13 +276,13 @@ describe('ClassSessionService', () => {
         it('treats a missing count as unmarked', async () => {
             listReturning([{ id: 1, date: '2026-09-02' }]);
 
-            const rows = await service.findSessions({}, Role.ADMIN, ADMIN_ID);
+            const rows = await service.findSessions({});
 
             expect(rows[0].hasAttendance).toBe(false);
         });
 
         it('includes both ends of the interval', async () => {
-            await service.findSessions({ dateFrom: '2026-09-01', dateTo: '2026-09-30' }, Role.ADMIN, ADMIN_ID);
+            await service.findSessions({ dateFrom: '2026-09-01', dateTo: '2026-09-30' });
 
             const conditions = qb.andWhereCalls.map(([condition]) => condition);
             expect(conditions).toContain('session.date >= :dateFrom');
@@ -294,60 +290,20 @@ describe('ClassSessionService', () => {
         });
 
         it('narrows to one group when asked, and to none when not', async () => {
-            await service.findSessions({ groupId: 7 }, Role.ADMIN, ADMIN_ID);
+            await service.findSessions({ groupId: 7 });
             expect(qb.andWhereCalls).toContainEqual(['group.id = :groupId', { groupId: 7 }]);
 
             listReturning([]);
-            await service.findSessions({}, Role.ADMIN, ADMIN_ID);
+            await service.findSessions({});
             expect(qb.andWhereCalls).toEqual([]);
         });
 
         it('rejects a reversed interval instead of answering "nothing found"', async () => {
-            await expect(service.findSessions({ dateFrom: '2026-09-30', dateTo: '2026-09-01' }, Role.ADMIN, ADMIN_ID)).rejects.toThrow(BadRequestException);
+            await expect(service.findSessions({ dateFrom: '2026-09-30', dateTo: '2026-09-01' })).rejects.toThrow(BadRequestException);
         });
 
         it('accepts an interval of a single day', async () => {
-            await expect(service.findSessions({ dateFrom: '2026-09-01', dateTo: '2026-09-01' }, Role.ADMIN, ADMIN_ID)).resolves.toEqual([]);
-        });
-
-        describe('row-level authorization', () => {
-            it('leaves an admin looking at the whole school', async () => {
-                await service.findSessions({}, Role.ADMIN, ADMIN_ID);
-
-                expect(isScopedToUser(qb, ADMIN_ID)).toBe(false);
-                expect(qb.leftJoinCalls).not.toContain('group.children');
-            });
-
-            // The route from a session to a family: it has no parent of its own, so it goes through
-            // the group's enrolled children.
-            it('narrows a parent to the groups their own children are in', async () => {
-                await service.findSessions({}, Role.PARENT, PARENT_ID);
-
-                expect(isScopedToUser(qb, PARENT_ID)).toBe(true);
-                expect(qb.leftJoinCalls).toEqual(['group.children', 'child.parent', 'parent.user']);
-            });
-
-            // A group id in the query string is a request, not a claim. Asking about somebody
-            // else's group must keep the restriction and simply match nothing.
-            it('keeps the restriction when the parent names a group that is not theirs', async () => {
-                await service.findSessions({ groupId: 999 }, Role.PARENT, PARENT_ID);
-
-                expect(isScopedToUser(qb, PARENT_ID)).toBe(true);
-                expect(qb.andWhereCalls).toContainEqual(['group.id = :groupId', { groupId: 999 }]);
-            });
-
-            // The trap from CLAUDE.md: `where` replaces the whole clause, so one anywhere after the
-            // narrowing hands the parent the entire school back without a word.
-            it('composes with andWhere only, never where', async () => {
-                await service.findSessions(
-                    { groupId: 7, dateFrom: '2026-09-01', dateTo: '2026-09-30', status: ClassSessionStatus.SCHEDULED },
-                    Role.PARENT,
-                    PARENT_ID,
-                );
-
-                expect(qb.where).not.toHaveBeenCalled();
-                expect(isScopedToUser(qb, PARENT_ID)).toBe(true);
-            });
+            await expect(service.findSessions({ dateFrom: '2026-09-01', dateTo: '2026-09-01' })).resolves.toEqual([]);
         });
     });
 

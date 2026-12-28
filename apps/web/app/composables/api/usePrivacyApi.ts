@@ -29,43 +29,16 @@ export interface ErasureReport {
   discountsRemoved: number;
   messagesRemoved: number;
   invoicesKept: number;
-  accountRemoved: boolean;
 }
 
 /**
  * The rights a family exercises over its own data — E07/S4.
  *
- * Through `useApi`, like everything else: a raw `fetch` would skip the refresh on 401, and the
- * portal is exactly where an access token is routinely older than fifteen minutes. That is not
- * hypothetical — it is the bug the project archive had, and `no-raw-api-fetch.spec.ts` now fails on
- * it.
- *
- * There is no id in the path. The profile comes from the token, so a family can ask for its own
- * record and for nothing else — the strongest form of the row-level rule, applied where the payload
- * is everything the school holds.
+ * The office acts for the family: every call names it, and the server lets only an admin in.
  */
 export const usePrivacyApi = () => {
   const api = useApi();
   const tokenStore = useTokenStore();
-
-  const fetchOwnExport = async (): Promise<unknown> =>
-    api<unknown>("/privacy/export", {
-      method: "GET",
-      headers: { Authorization: `Bearer ${tokenStore.accessToken}` },
-    });
-
-  /** Records the request and starts the clock. Deletes nothing — the office carries it out. */
-  const requestErasure = async (): Promise<{ requestedAt: string }> =>
-    api<{ requestedAt: string }>("/privacy/erasure", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${tokenStore.accessToken}` },
-    });
-
-  const withdrawErasure = async (): Promise<void> =>
-    api<void>("/privacy/erasure", {
-      method: "DELETE",
-      headers: { Authorization: `Bearer ${tokenStore.accessToken}` },
-    });
 
   /** The office queue, oldest request first. ADMIN. */
   const fetchPendingErasures = async (): Promise<ErasurePending[]> =>
@@ -83,7 +56,7 @@ export const usePrivacyApi = () => {
 
   /**
    * The office writes down a request the family made by phone, by email or at the desk — terms §17
-   * send families to the school, and a family with no account has no other door. ADMIN.
+   * send families to the school. ADMIN.
    */
   const recordErasureRequest = async (
     profileId: number,
@@ -102,7 +75,7 @@ export const usePrivacyApi = () => {
       headers: { Authorization: `Bearer ${tokenStore.accessToken}` },
     });
 
-  /** Everything the school holds about one family, as the family's own export gives it. ADMIN. */
+  /** Everything the school holds about one family. ADMIN. */
   const fetchFamilyExport = async (profileId: number): Promise<unknown> =>
     api<unknown>(`/privacy/export/${profileId}`, {
       method: "GET",
@@ -141,13 +114,6 @@ export const usePrivacyApi = () => {
       headers: { Authorization: `Bearer ${tokenStore.accessToken}` },
     });
 
-  /** The caller's own children and what each may be used for — E07/S2. No id: the token decides. */
-  const fetchOwnConsents = async (): Promise<FamilyConsents> =>
-    api<FamilyConsents>("/privacy/consents", {
-      method: "GET",
-      headers: { Authorization: `Bearer ${tokenStore.accessToken}` },
-    });
-
   /** One family, for its page on the admin side. ADMIN. */
   const fetchFamilyConsents = async (profileId: number): Promise<FamilyConsents> =>
     api<FamilyConsents>(`/privacy/consents/profile/${profileId}`, {
@@ -166,7 +132,7 @@ export const usePrivacyApi = () => {
     });
 
   /**
-   * Gives it, or records it from a paper form when the office presses. Idempotent: a second press
+   * Records it, from a paper form. Idempotent: a second press
    * while one is in force changes nothing. The answer is the child as it now stands.
    */
   const grantConsent = async (
@@ -189,9 +155,6 @@ export const usePrivacyApi = () => {
     });
 
   return {
-    fetchOwnExport,
-    requestErasure,
-    withdrawErasure,
     fetchPendingErasures,
     eraseProfile,
     recordErasureRequest,
@@ -201,7 +164,6 @@ export const usePrivacyApi = () => {
     fetchFamilyRetention,
     withdrawFamily,
     reinstateFamily,
-    fetchOwnConsents,
     fetchFamilyConsents,
     fetchConsentsInForce,
     grantConsent,

@@ -119,85 +119,8 @@
 
       <AdminAdvanced hint="Recomandare, plecare, acorduri, factură de probă, datele familiei">
         <div class="-my-6 divide-y divide-default">
-          <section v-if="profile.account" class="space-y-3 py-6">
-            <h2 class="font-semibold">Cont</h2>
-            <!-- Review of 26 September 2026: an account created from the claim link is not attached to
-             the family until the office approves it, here or in Aprobări — approving is what hands
-             the family's data over. A refused one no longer stands in the way of a new link: it may
-             have been a stranger's, and the real family may still be without a way in. -->
-            <div v-if="profile.account?.viaClaim" class="flex flex-wrap items-center gap-3">
-              <UBadge :color="account.color" variant="subtle">{{ account.label }}</UBadge>
-              <p class="text-sm text-muted flex-1 min-w-0">
-                Cont creat din linkul de cont, încă nelegat de familie. Aprobarea îl leagă și îi
-                arată datele familiei — dacă nu ești sigur că e al familiei, sun-o întâi. Îl poți
-                respinge din
-                <NuxtLink to="/admin/approvals" class="text-primary underline">Aprobări</NuxtLink>.
-              </p>
-              <UButton
-                v-if="account.canApprove"
-                icon="i-lucide-check"
-                class="min-h-11"
-                :loading="approvalBusy"
-                @click="approveAccount"
-              >
-                Aprobă
-              </UButton>
-            </div>
-
-            <!-- Review of 26 September 2026: the account's gates, and a way to approve a refused family
-             again — the refusal mail tells it „ne uităm încă o dată", and this is where somebody
-             who looks again can act on it. -->
-            <div v-else class="flex flex-wrap items-center gap-3">
-              <UBadge :color="account.color" variant="subtle">{{ account.label }}</UBadge>
-              <!-- Terms §14: while suspended, the day and the reason the family was mailed — and the one
-               thing to do, lift it. -->
-              <p v-if="profile.account.suspendedAt" class="text-sm text-muted flex-1 min-w-0">
-                Suspendat pe {{ formatDate(profile.account.suspendedAt) }}.
-                <template v-if="profile.account.suspensionReason">
-                  Motivul trimis familiei: „{{ profile.account.suspensionReason }}"
-                </template>
-              </p>
-              <p v-else class="text-sm text-muted flex-1 min-w-0">
-                <template v-if="profile.account.approvalDecidedAt">
-                  Decizie luată pe {{ formatDate(profile.account.approvalDecidedAt) }}.
-                </template>
-                <template v-if="!profile.account.emailConfirmed">
-                  Adresa de email nu e confirmată încă.
-                </template>
-              </p>
-              <UButton
-                v-if="account.canApprove"
-                icon="i-lucide-check"
-                class="min-h-11"
-                :loading="approvalBusy"
-                @click="approveAccount"
-              >
-                Aprobă
-              </UButton>
-              <UButton
-                v-if="account.canReactivate"
-                icon="i-lucide-lock-open"
-                class="min-h-11"
-                :loading="suspensionBusy"
-                @click="reactivateAccount"
-              >
-                Ridică suspendarea
-              </UButton>
-              <UButton
-                v-if="account.canSuspend"
-                icon="i-lucide-lock"
-                color="error"
-                variant="outline"
-                class="min-h-11"
-                @click="openSuspend"
-              >
-                Suspendă contul
-              </UButton>
-            </div>
-          </section>
           <!--
-        E07/S2 — the office side of the parent's switch: a consent signed on paper, or a withdrawal
-        asked for on the phone. Each button names its child, so a family of three is three distinct
+        E07/S2 — a consent signed on paper, or a withdrawal asked for on the phone. Each button names its child, so a family of three is three distinct
         controls to a screen reader rather than three identical ones.
       -->
           <section v-if="profile.children && profile.children.length > 0" class="space-y-3 py-6">
@@ -239,7 +162,6 @@
               <p class="text-xs text-muted">
                 {{ PURPOSE_LABELS.promotion }}: site, paginile școlii din rețelele sociale,
                 prezentări.
-                <NuxtLink to="/acord-lucrari" class="underline">Textul acordului</NuxtLink>
               </p>
             </div>
           </section>
@@ -354,9 +276,8 @@
 
           <!--
         E07/S4 from the office's side. Terms §17 and the privacy notice §8 send families to the school
-        by phone or email, and a family with no account can reach its data no other way: the export
-        is the document the portal gives, and the request joins the same queue, where the erasure
-        itself happens.
+        by phone or email: the export is everything the school holds about the family, and the request
+        joins the queue where the erasure itself happens.
       -->
           <section v-if="profile && !profile.erasedAt" class="space-y-3 py-6">
             <h2 class="font-semibold">Datele familiei</h2>
@@ -421,7 +342,8 @@
             </div>
           </section>
           <AdminTestInvoice v-if="!profile.erasedAt" :parent-id="profile.id" />
-          <section class="py-6">
+          <!-- Only for a family typed by mistake; one with children leaves through the request above. -->
+          <section v-if="profile.children.length === 0" class="py-6">
             <UButton
               variant="outline"
               color="error"
@@ -452,50 +374,14 @@
           <p v-else>
             Retragi acordul pentru lucrările făcute de
             <strong>{{ consentChild?.firstName }}</strong
-            >. Familia primește confirmarea, iar biroul un mesaj cu ce trebuie scos de pe site și
-            din rețelele sociale.
+            >. Familia primește confirmarea, iar tu scoți lucrările copilului de pe site, din
+            rețelele sociale și din prezentări.
           </p>
         </template>
       </AdminConfirmModal>
     </div>
 
     <AdminPaymentModal v-model:open="paymentOpen" :row="paymentRow" @recorded="loadOwed" />
-
-    <!-- Terms §14. The reason is not a note between admins, as a refusal's is: it goes in the email
-         the family receives, so the form says so, and refuses to send without one. -->
-    <UModal v-model:open="suspendOpen" title="Suspendă contul">
-      <template #body>
-        <div class="space-y-4">
-          <p>
-            Familia nu se mai poate autentifica în portal, iar sesiunile deschise se închid.
-            Înscrierea copiilor, facturile și mesajele despre ore continuă ca până acum (termenii
-            §14).
-          </p>
-          <UFormField
-            label="Motiv"
-            hint="Pleacă în emailul către familie, exact cum îl scrii."
-            required
-            :error="suspendError ?? undefined"
-          >
-            <UTextarea
-              v-model="suspendReason"
-              :rows="3"
-              :maxlength="500"
-              placeholder="Contul a fost folosit de persoane din afara familiei."
-              class="w-full"
-            />
-          </UFormField>
-        </div>
-      </template>
-      <template #footer>
-        <div class="flex justify-end gap-2 w-full">
-          <UButton color="neutral" variant="ghost" @click="suspendOpen = false">Renunță</UButton>
-          <UButton color="error" :loading="suspensionBusy" @click="suspendAccount"
-            >Suspendă</UButton
-          >
-        </div>
-      </template>
-    </UModal>
   </AdminPage>
 </template>
 <script setup lang="ts">
@@ -507,8 +393,6 @@ import {
   type ErasureRequestChannel,
 } from "~/composables/api/usePrivacyApi";
 import { useProfileApi } from "~/composables/api/useProfileApi";
-import { useUserApi } from "~/composables/api/useUserApi";
-import { accountState } from "~/composables/useAccountState";
 import { apiErrorMessage } from "~/composables/useApiError";
 import { useNotifications } from "~/composables/useNotifications";
 import { formatAge, formatDateKey, formatLei, formatMonth } from "~/composables/useAdminFormat";
@@ -601,101 +485,6 @@ const bumpReferral = async (direction: 1 | -1, event?: MouseEvent) => {
     error(apiErrorMessage(err, "Nu am putut schimba reducerea."));
   } finally {
     referralBusy.value = null;
-  }
-};
-
-/**
- * The account's gates, from `Profile.account` — present for an admin only. „Aprobă" is the same
- * `POST /users/:id/approve` the queue uses, which has always accepted a refused account.
- */
-const userApi = useUserApi();
-const approvalBusy = ref(false);
-const account = computed(() => accountState(profile.value?.account));
-
-const approveAccount = async () => {
-  const current = profile.value?.account;
-  if (!profile.value || !current || approvalBusy.value) return;
-  approvalBusy.value = true;
-  try {
-    await userApi.approveAccount(current.userId);
-    // Approving an account created from the claim link attaches it to this family.
-    profile.value = {
-      ...profile.value,
-      hasUser: profile.value.hasUser || current.viaClaim,
-      account: {
-        ...current,
-        approvalStatus: "APPROVED",
-        approvalDecidedAt: new Date().toISOString(),
-        viaClaim: false,
-      },
-    };
-    success("Cont aprobat", "Familia a fost anunțată prin email.");
-  } catch (err: unknown) {
-    error(apiErrorMessage(err, "Nu am putut aproba contul."));
-  } finally {
-    approvalBusy.value = false;
-  }
-};
-
-/**
- * Terms §14: suspend an account used against the rules, and lift it. The server closes the
- * sessions and mails the family the reason; the page only mirrors the new state.
- */
-const suspensionBusy = ref(false);
-const suspendOpen = ref(false);
-const suspendReason = ref("");
-const suspendError = ref<string | null>(null);
-
-// A refusal about an empty reason stops being true the moment somebody types one.
-watch(suspendReason, () => {
-  suspendError.value = null;
-});
-
-const openSuspend = () => {
-  suspendReason.value = "";
-  suspendError.value = null;
-  suspendOpen.value = true;
-};
-
-const suspendAccount = async () => {
-  const current = profile.value?.account;
-  if (!profile.value || !current || suspensionBusy.value) return;
-  const reason = suspendReason.value.trim();
-  if (!reason) {
-    suspendError.value = "Scrie motivul: familia îl primește pe email.";
-    return;
-  }
-  suspensionBusy.value = true;
-  try {
-    await userApi.suspendAccount(current.userId, reason);
-    profile.value = {
-      ...profile.value,
-      account: { ...current, suspendedAt: new Date().toISOString(), suspensionReason: reason },
-    };
-    suspendOpen.value = false;
-    success("Cont suspendat", "Sesiunile s-au închis, iar familia a primit motivul pe email.");
-  } catch (err: unknown) {
-    suspendError.value = apiErrorMessage(err, "Nu am putut suspenda contul.");
-  } finally {
-    suspensionBusy.value = false;
-  }
-};
-
-const reactivateAccount = async () => {
-  const current = profile.value?.account;
-  if (!profile.value || !current || suspensionBusy.value) return;
-  suspensionBusy.value = true;
-  try {
-    await userApi.reactivateAccount(current.userId);
-    profile.value = {
-      ...profile.value,
-      account: { ...current, suspendedAt: null, suspensionReason: null },
-    };
-    success("Suspendarea a fost ridicată", "Familia a fost anunțată că se poate autentifica.");
-  } catch (err: unknown) {
-    error(apiErrorMessage(err, "Nu am putut ridica suspendarea."));
-  } finally {
-    suspensionBusy.value = false;
   }
 };
 
@@ -840,7 +629,7 @@ const confirmConsent = async () => {
       action === "grant" ? "Acordul a fost consemnat." : "Acordul a fost retras.",
       action === "grant"
         ? "Familia primește confirmarea pe email."
-        : "Familia și biroul primesc câte un email."
+        : "Scoate lucrările copilului de pe site și din rețelele sociale."
     );
   } catch (err: unknown) {
     error(apiErrorMessage(err, "Nu am putut salva acordul."));
@@ -903,12 +692,4 @@ definePageMeta({
   middleware: "admin-check" as any,
   title: "Familie",
 });
-
-function formatDate(dateString: string): string {
-  return new Date(dateString).toLocaleDateString("ro-RO", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-}
 </script>

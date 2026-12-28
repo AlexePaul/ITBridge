@@ -27,14 +27,6 @@ export const LEAD_RETENTION_MONTHS = 12;
 export const MESSAGE_RETENTION_MONTHS = 12;
 
 /**
- * Days an expired e-mail confirmation or password reset is kept after its link stopped working.
- *
- * Not zero: a family clicking a week-old link is told it expired and to ask for a new one, which is
- * a sentence the platform can only say while it still has the row. A month of that is enough.
- */
-export const EXPIRED_LINK_RETENTION_DAYS = 30;
-
-/**
  * Days an error on the error screen (E06 S1) is kept after it was last seen — the note's "logurile
  * tehnice ale serverului", which is what the record is: a server log with a screen, holding which
  * account met the error. Counted from the last occurrence, so a fault that keeps happening stays in

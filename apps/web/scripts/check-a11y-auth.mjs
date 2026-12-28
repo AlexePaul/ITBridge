@@ -23,8 +23,8 @@ import { launchChromium, publicPaths, startPreviewServer } from "./preview-site.
  * screens, so a token edited once is 44 screens changed at once, in a place no reviewer opens.
  *
  * **The routes come from the filesystem, not from a list in here** — the same property the public
- * check gets from the sitemap, by the only route available on this side. `app/pages/admin/**` and
- * `app/pages/user/**` are the screens; a new one is checked without anybody remembering to add it
+ * check gets from the sitemap, by the only route available on this side. `app/pages/admin/**` holds
+ * the screens; a new one is checked without anybody remembering to add it
  * twice, and adding it to a list is precisely the step that gets skipped.
  *
  * **Parameterised routes are named, not dropped.** A path with a `[param]` in it cannot be visited
@@ -55,7 +55,7 @@ const PASSWORD = process.env.A11Y_AUTH_PASSWORD ?? "parola123";
 const PAGES_ROOT = join(process.cwd(), "app", "pages");
 
 /** The two trees that live behind the login. `auth/` is public and `check-a11y.mjs` has it. */
-const AREAS = ["admin", "user"];
+const AREAS = ["admin"];
 
 const require = createRequire(import.meta.url);
 const AXE_SOURCE = readFileSync(join(dirname(require.resolve("axe-core")), "axe.min.js"), "utf8");
@@ -159,7 +159,7 @@ function routes(params) {
  * Signs the context in and leaves the tokens in its cookie jar, so every page after this one is
  * simply visited.
  *
- * The wait is for the cookie, not for a URL. Login lands in the portal — `/admin/dashboard` for
+ * The wait is for the cookie, not for a URL. Login lands on `/admin/dashboard` for
  * this account — but waiting on that address would tie this gate to wherever login decides to send
  * people, and what has to be true before the next page is visited is that there are tokens, not
  * that some particular screen drew. A wrong password would otherwise scan every screen's login
@@ -593,7 +593,7 @@ async function main() {
   const { visitable, parameterised } = routes(params);
   if (visitable.length === 0) {
     throw new Error(
-      "No authenticated screens were found under app/pages/admin or app/pages/user, so there is nothing to check — that is itself a failure."
+      "No authenticated screens were found under app/pages/admin, so there is nothing to check — that is itself a failure."
     );
   }
 

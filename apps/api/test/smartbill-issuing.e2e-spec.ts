@@ -3,7 +3,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createClassSession, createRoom, createTestApp, groupBody, ownProfileId, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import { createAdmin, createClassSession, createFamily, createRoom, createTestApp, groupBody, TestUser, truncateAll } from './helpers';
 import { FAKE_CREDENTIALS, FakeSmartBill } from './fake-smartbill';
 import { FiscalIssuingService } from 'src/modules/invoice/fiscal-issuing.service';
 import { SmartBillService } from 'src/modules/smartbill/smartbill.service';
@@ -49,11 +49,11 @@ describe('Issuing invoices through SmartBill (e2e)', () => {
     /** One family with one child, present at all four October sessions: 350 lei. */
     const family = async (groupId: number, sessionIds: number[]): Promise<void> => {
         familySeq.n += 1;
-        const parent = await registerUser(app, `familia${familySeq.n}`);
+        const parent = await createFamily(app, `familia${familySeq.n}`);
         const child = await request(app.getHttpServer())
             .post('/children')
-            .set('Authorization', parent.auth)
-            .send({ parentId: await ownProfileId(app, parent), firstName: `Copil${familySeq.n}`, lastName: 'Test', birthDate: '2016-05-04' })
+            .set('Authorization', admin.auth)
+            .send({ parentId: parent.profileId, firstName: `Copil${familySeq.n}`, lastName: 'Test', birthDate: '2016-05-04' })
             .expect(201);
         await request(app.getHttpServer())
             .post('/enrollments')
@@ -108,7 +108,7 @@ describe('Issuing invoices through SmartBill (e2e)', () => {
         // The lock-out is the service's own memory; one test's ten minutes must not be the next one's.
         (smartBill as unknown as { lockedUntil: number }).lockedUntil = 0;
         process.env.SMARTBILL_MODE = 'live';
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin'));
+        admin = await createAdmin(app, 'admin');
     });
 
     afterAll(async () => {

@@ -9,8 +9,6 @@ import { AbsenceNotice } from 'src/entities/absence-notice.entity';
 import { EnrollmentStatus } from 'src/enum/enrollment-status.enum';
 import { WaitlistStatus } from 'src/enum/waitlist-status.enum';
 import { ClassSessionStatus } from 'src/enum/class-session-status.enum';
-import { ApprovalStatus } from 'src/enum/approval-status.enum';
-import { Role } from 'src/enum/role.enum';
 import { In, LessThan } from 'typeorm';
 import { addDays, parseIsoDate, toIsoDate } from 'src/modules/class-session/class-session.dates';
 import { OutboxService } from 'src/modules/mail/outbox.service';
@@ -40,16 +38,12 @@ describe('EnrollmentService', () => {
     let audit: { record: jest.Mock };
     let manager: MockEntityManager;
 
-    /** A family whose account passes both E11/S2 gates. */
-    const activeParent = { id: 5, role: Role.PARENT, emailConfirmedAt: new Date(), approvalStatus: ApprovalStatus.APPROVED };
     const child = {
         id: 1,
         firstName: 'Maria',
         // Nine years old at the seed date, comfortably inside the 7-12 band below, so the age check
         // stays out of the way of every test that is not about it.
         birthDate: `${new Date().getFullYear() - 9}-01-01`,
-        // Complete, so the E11/S2 profile gate stays out of the way of every test that is not
-        // about it — the same reason `activeParent` passes both account gates above.
         parent: {
             id: 10,
             email: 'ana@example.com',
@@ -58,7 +52,6 @@ describe('EnrollmentService', () => {
             emergencyContactName: 'Bunica Ioana',
             emergencyContactRelation: 'bunică',
             emergencyContactPhone: '+40712345679',
-            user: activeParent,
         },
     };
     const group = (overrides: Record<string, unknown> = {}) => ({
@@ -309,49 +302,12 @@ describe('EnrollmentService', () => {
             expect(audit.record).not.toHaveBeenCalled();
         });
 
-        it('refuses a child whose family account is still waiting', async () => {
-            childRepo.findOne!.mockResolvedValue({ ...child, parent: { ...child.parent, user: { ...activeParent, emailConfirmedAt: null } } });
-
-            const error = await service.enrol({ childId: 1, groupId: 2 }, { userId: 42, username: 'admin' }).catch((e: unknown) => e);
-            expect(responseOf(error).error).toBe('PARENT_ACCOUNT_NOT_ACTIVE');
-        });
-
-        it('enrols a child whose family has no account at all', async () => {
-            // The admin-typed-it-in-from-a-phone-call flow. Nothing to confirm, nobody to approve.
-            childRepo.findOne!.mockResolvedValue({ ...child, parent: { id: 10, user: null } });
+        it('enrols a child whose family has nothing on file but a name', async () => {
+            childRepo.findOne!.mockResolvedValue({ ...child, parent: { id: 10 } });
 
             await service.enrol({ childId: 1, groupId: 2 }, { userId: 42, username: 'admin' });
 
             expect(manager.save).toHaveBeenCalledWith(Enrollment, expect.anything());
-        });
-
-        it('refuses when the family has an account but has not finished step two of registration', async () => {
-            // Registration is two required steps since E11/S2; a child cannot sit in a room while
-            // the school has no phone number and no emergency contact for them.
-            childRepo.findOne!.mockResolvedValue({ ...child, parent: { ...child.parent, emergencyContactPhone: null } });
-
-            await expect(service.enrol({ childId: 1, groupId: 2 }, { userId: 1, username: 'admin' })).rejects.toMatchObject({
-                response: { error: 'PARENT_PROFILE_INCOMPLETE' },
-            });
-        });
-
-        it('says the profile is incomplete rather than that the account is inactive — they are repaired by different people', async () => {
-            childRepo.findOne!.mockResolvedValue({ ...child, parent: { ...child.parent, phone: null } });
-
-            await expect(service.enrol({ childId: 1, groupId: 2 }, { userId: 1, username: 'admin' })).rejects.toMatchObject({
-                response: { error: 'PARENT_PROFILE_INCOMPLETE' },
-            });
-        });
-
-        it('exempts a profile with no account, so the public trial form can still book a seat', async () => {
-            // E20/S2 writes a shell profile with no user, no email and no phone, then enrols
-            // through this same method. Holding it to the rule would refuse every booking.
-            childRepo.findOne!.mockResolvedValue({
-                ...child,
-                parent: { id: 11, email: null, phone: null, user: null },
-            });
-
-            await expect(service.enrol({ childId: 1, groupId: 2 }, null)).resolves.toBeDefined();
         });
 
         it('refuses an inactive group', async () => {

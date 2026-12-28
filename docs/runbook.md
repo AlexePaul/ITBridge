@@ -15,24 +15,24 @@ dau cu numele procesului; un `pm2 restart all`, `stop all` sau `delete all` o op
 
 ## Pe scurt: ce vezi → unde te uiți
 
-| Ce vezi                                                         | Secțiunea                                      |
-| --------------------------------------------------------------- | ---------------------------------------------- |
-| Un mesaj „A apărut o eroare pe server… (cod 3f2a9c1d)"          | [2. Un bug](#2-un-bug)                         |
-| Un toast „Ceva n-a mers pe ecranul acesta", cu un cod           | [2. Un bug](#2-un-bug)                         |
-| Portalul se încarcă, dar nimic nu vine („Nu am putut încărca…") | [3.1](#31-api-ul-nu-răspunde)                  |
-| După un merge, ceva care mergea nu mai merge                    | [3.2](#32-un-deploy-a-stricat-ceva)            |
-| Rularea „Deploy" din GitHub e roșie                             | [3.3](#33-deploy-ul-pică)                      |
-| `/ready` spune că baza nu răspunde                              | [3.4](#34-baza-de-date)                        |
-| „No space left on device" în loguri                             | [3.5](#35-discul-e-plin)                       |
-| Browserul spune că certificatul nu e valid                      | [3.6](#36-https-și-certificatul)               |
-| Facturile nu se descarcă, lucrările nu se încarcă               | [3.7](#37-stocarea-s3)                         |
-| Familiile nu primesc emailuri                                   | [3.8](#38-emailurile)                          |
-| O factură stă „în verificare" la SmartBill                      | [3.9](#39-smartbill)                           |
-| Site-ul public nu se încarcă                                    | [3.10](#310-site-ul-vercel)                    |
-| Cineva nu se poate autentifica                                  | [3.11](#311-conturi)                           |
-| Lucrările copiilor nu mai apar din birou                        | [3.12](#312-agentul-din-birou)                 |
-| Vrei date proaspete, de la zero, înaintea unei testări          | [3.14](#314-date-proaspete-pentru-o-testare)   |
-| Datele sunt greșite și trebuie corectate                        | [4. Corectarea datelor](#4-corectarea-datelor) |
+| Ce vezi                                                           | Secțiunea                                      |
+| ----------------------------------------------------------------- | ---------------------------------------------- |
+| Un mesaj „A apărut o eroare pe server… (cod 3f2a9c1d)"            | [2. Un bug](#2-un-bug)                         |
+| Un toast „Ceva n-a mers pe ecranul acesta", cu un cod             | [2. Un bug](#2-un-bug)                         |
+| Aplicația se deschide, dar nimic nu vine („Nu am putut încărca…") | [3.1](#31-api-ul-nu-răspunde)                  |
+| După un merge, ceva care mergea nu mai merge                      | [3.2](#32-un-deploy-a-stricat-ceva)            |
+| Rularea „Deploy" din GitHub e roșie                               | [3.3](#33-deploy-ul-pică)                      |
+| `/ready` spune că baza nu răspunde                                | [3.4](#34-baza-de-date)                        |
+| „No space left on device" în loguri                               | [3.5](#35-discul-e-plin)                       |
+| Browserul spune că certificatul nu e valid                        | [3.6](#36-https-și-certificatul)               |
+| Facturile nu se descarcă, lucrările nu se încarcă                 | [3.7](#37-stocarea-s3)                         |
+| Familiile nu primesc emailuri                                     | [3.8](#38-emailurile)                          |
+| O factură stă „în verificare" la SmartBill                        | [3.9](#39-smartbill)                           |
+| Site-ul public nu se încarcă                                      | [3.10](#310-site-ul-vercel)                    |
+| Cineva nu se poate autentifica                                    | [3.11](#311-conturi)                           |
+| Lucrările copiilor nu mai apar din birou                          | [3.12](#312-agentul-din-birou)                 |
+| Vrei date proaspete, de la zero, înaintea unei testări            | [3.14](#314-date-proaspete-pentru-o-testare)   |
+| Datele sunt greșite și trebuie corectate                          | [4. Corectarea datelor](#4-corectarea-datelor) |
 
 ## 1. Unde te uiți întâi
 
@@ -177,8 +177,7 @@ care să i-l ceri.
 
 ### 3.1 API-ul nu răspunde
 
-**Ce vezi:** ecranele de admin spun „Nu am putut încărca…" lângă butonul „Încearcă din nou" (portalul
-părintelui: „Nu am putut încărca portalul. Încearcă din nou."), iar
+**Ce vezi:** ecranele de admin spun „Nu am putut încărca…" lângă butonul „Încearcă din nou" , iar
 `https://api.itbridgeschool.com/health` nu răspunde sau răspunde 502.
 
 1. GitHub → Actions → ultima rulare „Deploy". Dacă e roșie la pasul de pe instanță, mergi la
@@ -193,7 +192,7 @@ părintelui: „Nu am putut încărca portalul. Încearcă din nou."), iar
    - **Discul e plin:** `ENOSPC` → [3.5](#35-discul-e-plin).
 4. Pornirea de mână, după ce ai corectat cauza: `pm2 restart <nume>`, apoi `/ready` din nou.
 
-**Rezolvat când:** `/ready` răspunde `ready`, iar portalul își încarcă datele.
+**Rezolvat când:** `/ready` răspunde `ready`, iar aplicația își încarcă datele.
 
 ### 3.2 Un deploy a stricat ceva
 
@@ -385,7 +384,7 @@ verde, dar site-ul e stricat, deploy-ul de dinainte se readuce cu **„Instant R
   pnpm --filter api admin:create --username <nume> --reset-password
   ```
 
-  E singura cale: un admin n-are profil, deci linkul de resetare n-are unde pleca.
+  E singura cale: nu există resetare prin email.
 
 - **„Prea multe parole greșite de la această conexiune":** adresa de IP e blocată la
   autentificare — cinci parole greșite în 15 minute; 15 minute prima dată, dublu la fiecare
@@ -395,14 +394,7 @@ verde, dar site-ul e stricat, deploy-ul de dinainte se readuce cu **„Instant R
   aștepți. Dacă nu e nimeni înăuntru și nu se poate aștepta: `pm2 restart <nume>` pe instanță,
   fiindcă blocările stau în memoria procesului. De aceea și un deploy le ridică pe toate.
 
-- **Până la deschiderea către familii, părinții n-au pe unde intra**: autentificarea lor, resetarea
-  parolei, confirmarea și linkul de cont răspund 404 (`apps/web/shared/parked-pages.ts` și
-  `app-host.ts`). Nu trimite încă linkul de cont. Următoarele două puncte sunt pentru după deschidere.
-- **Un părinte nu se poate autentifica:** „Ți-ai uitat parola?" din formular trimite un link valabil
-  o oră.
-  Dacă intră, dar nu vede nimic: „Conturi în așteptare" (`/admin/approvals`) — contul poate aștepta confirmarea emailului,
-  aprobarea biroului, sau poate fi respins ori suspendat; pagina familiei spune care.
-- **O familie trecută de birou vrea cont:** din pagina familiei, „Trimite linkul de cont".
+- **Părinții n-au cont.** Ce văd e pagina facturii, din linkul primit pe WhatsApp sau pe email.
 
 ### 3.12 Agentul din birou
 
@@ -472,7 +464,6 @@ așteptare, starea facturii recalculată.
 | O factură emisă cu o sumă greșită                          | Facturi → luna → factura (în modul `off`); una emisă în SmartBill se stornează acolo                                     |
 | O plată trecută greșit                                     | Plăți → editează sau stornează; una înregistrată în SmartBill se stornează aici și se șterge acolo                       |
 | O reducere uitată sau în plus                              | Reduceri, cât timp luna nu e facturată                                                                                   |
-| Un cont blocat sau respins din greșeală                    | Conturi în așteptare → „Aprobă"; o suspendare: pagina familiei → „Ridică suspendarea"                                    |
 | Un mesaj care n-a plecat                                   | Livrări spune de ce; adresa se completează în fișa familiei                                                              |
 
 **SQL doar la urmă**, când nu există ecran. Ce ocolește: jurnalul (nu rămâne nicio urmă a cine a

@@ -3,15 +3,14 @@ import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import {
+    createAdmin,
     createClassSession,
+    createFamily,
     createRoom,
     createTestApp,
     enrolChild,
     enrolInNewGroup,
     groupBody,
-    ownProfileId,
-    promoteToAdmin,
-    registerUser,
     TestUser,
     truncateAll,
 } from './helpers';
@@ -61,8 +60,8 @@ describe('The contract, as a month of invoices (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin'));
-        parentId = await ownProfileId(app, await registerUser(app, 'ana'));
+        admin = await createAdmin(app, 'admin');
+        parentId = (await createFamily(app, 'ana')).profileId;
         mara = await makeChild('Mara');
         groupId = await enrolInNewGroup(app, admin, [mara], {}, { startDate: '2027-11-01' });
     });

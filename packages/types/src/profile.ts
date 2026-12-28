@@ -1,12 +1,11 @@
 import type { Child } from './child';
 import type { ISODateTime } from './common';
-import type { ApprovalStatus } from './user';
 
 export type ParentRelation = 'mother' | 'father' | 'other';
 
 /**
  * Contact fields are nullable in `profile.entity.ts`. An admin can create a profile with nothing but
- * a first and last name, and `GET /users/without-profile` serves the later account linking.
+ * a first and last name.
  */
 export interface ProfileSummary {
     id: number;
@@ -41,12 +40,12 @@ export interface ProfileSummary {
      */
     marketingOptIn: boolean;
     /**
-     * When the family asked for the account to be erased, and when it was carried out — E07/S4.
+     * When the family asked for its data to be erased, and when it was carried out — E07/S4.
      *
      * `string`, not `Date`: this describes the wire, and `JSON.stringify` is what a controller
      * returns. Both nullable and both usually null — a family that has not asked has neither.
      *
-     * The portal reads `erasureRequestedAt` to show the request standing rather than offering it
+     * The family page reads `erasureRequestedAt` to show the request standing rather than offering it
      * again, and `erasedAt` is what tells a screen that an emptied row is a shell rather than a
      * family nobody has filled in yet.
      */
@@ -62,30 +61,4 @@ export interface ProfileSummary {
 
 export interface Profile extends ProfileSummary {
     children: Child[];
-    /** Derived, not stored: tells whether the profile has a `User` attached. */
-    hasUser?: boolean;
-    /**
-     * The account's gates, as the office reads them on the family page — present only for an admin,
-     * `null` for a family with no account. The state and the day of the decision, never the admins'
-     * note on it: a family reads its own profile through the same route.
-     */
-    account?: ProfileAccount | null;
-}
-
-/** The account behind a family, for the office — `Profile.account`. */
-export interface ProfileAccount {
-    userId: number;
-    approvalStatus: ApprovalStatus;
-    approvalDecidedAt: ISODateTime | null;
-    emailConfirmed: boolean;
-    /**
-     * Created from a claim link and not attached to the family yet: it waits for the office's
-     * approval, which attaches it. `hasUser` stays `false` meanwhile — the family has no account
-     * the portal would show its data to.
-     */
-    viaClaim: boolean;
-    /** Terms §14: since when the account is suspended — `null` while it may be used. */
-    suspendedAt: ISODateTime | null;
-    /** The reason the family was mailed with the suspension; the office's to read and to lift. */
-    suspensionReason: string | null;
 }

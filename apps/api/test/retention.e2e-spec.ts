@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createTestApp, enrolChild, enrolInNewGroup, ownProfileId, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import { createAdmin, createFamily, createTestApp, enrolChild, enrolInNewGroup, TestFamily, TestUser, truncateAll } from './helpers';
 import { RetentionService } from 'src/modules/privacy/retention.service';
 import { addMonthsToDay } from 'src/modules/privacy/retention.rules';
 import { schoolDay } from 'src/common/school-clock';
@@ -23,7 +23,6 @@ describe('Retention (e2e)', () => {
     let retention: RetentionService;
 
     let admin: TestUser;
-    let ana: TestUser;
     let anaProfileId: number;
     let bogdanProfileId: number;
     let anaChildId: number;
@@ -41,12 +40,12 @@ describe('Retention (e2e)', () => {
     });
 
     /** A family with one child who was enrolled and has left the group — the usual way out. */
-    const familyThatLeft = async (username: string, childName: string): Promise<{ user: TestUser; profileId: number; childId: number }> => {
-        const user = await registerUser(app, username);
-        const profileId = await ownProfileId(app, user);
+    const familyThatLeft = async (username: string, childName: string): Promise<{ user: TestFamily; profileId: number; childId: number }> => {
+        const user = await createFamily(app, username);
+        const profileId = user.profileId;
         const child = await request(app.getHttpServer())
             .post('/children')
-            .set('Authorization', user.auth)
+            .set('Authorization', admin.auth)
             .send({ firstName: childName, lastName: 'Retras', birthDate: '2016-04-02', parentId: profileId })
             .expect(201);
         await enrolInNewGroup(app, admin, [child.body.id as number]);
@@ -82,8 +81,8 @@ describe('Retention (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin.retentie'));
-        ({ user: ana, profileId: anaProfileId, childId: anaChildId } = await familyThatLeft('ana.retentie', 'Maria'));
+        admin = await createAdmin(app, 'admin.retentie');
+        ({ profileId: anaProfileId, childId: anaChildId } = await familyThatLeft('ana.retentie', 'Maria'));
         ({ profileId: bogdanProfileId } = await familyThatLeft('bogdan.retentie', 'Andrei'));
     });
 
@@ -100,7 +99,7 @@ describe('Retention (e2e)', () => {
             const res = await withdraw(anaProfileId, '2026-01-10').expect(200);
 
             expect(res.body).toEqual({
-                terms: { familyMonths: 12, enquiryMonths: 12, messageMonths: 12, expiredLinkDays: 30, errorReportDays: 30 },
+                terms: { familyMonths: 12, enquiryMonths: 12, messageMonths: 12, errorReportDays: 30 },
                 row: expect.objectContaining({ profileId: anaProfileId, withdrawnAt: '2026-01-10', dueOn: '2027-01-10', hold: null }),
             });
             expect(await profileRow(anaProfileId)).toMatchObject({ withdrawnAt: '2026-01-10' });
@@ -132,11 +131,6 @@ describe('Retention (e2e)', () => {
             expect(trail.map((entry) => entry.note)).toEqual(
                 expect.arrayContaining(['familie retrasă', 'retragere anulată', `retragere anulată: copilul ${anaChildId} înscris`]),
             );
-        });
-
-        it('is not a parent’s to see or to make', async () => {
-            await request(app.getHttpServer()).get('/privacy/retention').set('Authorization', ana.auth).expect(403);
-            await request(app.getHttpServer()).post(`/privacy/retention/${anaProfileId}`).set('Authorization', ana.auth).send({}).expect(403);
         });
     });
 
@@ -243,30 +237,6 @@ describe('Retention (e2e)', () => {
             expect(left.map((lead) => lead.parentName)).toEqual(['A Anei', 'Recentă', 'Înscrisă']);
         });
 
-        /**
-         * The same rule as the erasure, from the other side: a family keeps an enquiry past its term
-         * only by an address it has vouched for. A number it typed vouches for nothing, so an
-         * enquiry that nothing else ties to a family goes on its own day.
-         */
-        it('does not keep an enquiry because a family typed its phone number', async () => {
-            const [{ phone }] = await dataSource.query<{ phone: string }[]>('SELECT phone FROM profiles WHERE id = $1', [anaProfileId]);
-            await dataSource.getRepository(Lead).save({
-                status: LeadStatus.CONTACTED,
-                source: LeadSource.PHONE,
-                parentName: 'Alta familie',
-                parentPhone: phone,
-                childFirstName: 'Ioana',
-                childLastName: 'Test',
-                childBirthDate: new Date(2016, 3, 2),
-                lastActivityAt: new Date(`${monthsAgo(13)}T12:00:00Z`),
-            });
-
-            const report = await retention.run(today);
-
-            expect(report.enquiriesRemoved).toBe(1);
-            expect(await dataSource.getRepository(Lead).count()).toBe(0);
-        });
-
         it('takes the shell profile a booking made with its enquiry', async () => {
             const shell = await request(app.getHttpServer())
                 .post('/profiles')
@@ -297,8 +267,9 @@ describe('Retention (e2e)', () => {
         });
 
         it('deletes copies of messages sent more than a year ago, and never one still waiting', async () => {
-            const rows = await dataSource.query<{ id: number }[]>(`SELECT id FROM outbox ORDER BY id LIMIT 3`);
-            expect(rows).toHaveLength(3);
+            const rows = await dataSource.query<{ id: number }[]>(
+                `INSERT INTO outbox ("to", subject, "bodyText") SELECT 'ana.retentie@example.com', 'Mesaj', 'Text' FROM generate_series(1, 3) RETURNING id`,
+            );
             const [old, recent, waiting] = rows.map((row) => row.id);
             await dataSource.query(`UPDATE outbox SET status = 'sent', "sentAt" = $2 WHERE id = $1`, [old, `${monthsAgo(13)}T12:00:00Z`]);
             await dataSource.query(`UPDATE outbox SET status = 'sent', "sentAt" = $2 WHERE id = $1`, [recent, `${monthsAgo(11)}T12:00:00Z`]);
@@ -311,19 +282,6 @@ describe('Retention (e2e)', () => {
                 (row) => row.id,
             );
             expect(left.sort()).toEqual([recent, waiting].sort());
-        });
-
-        it('deletes confirmation links a month after they stopped working', async () => {
-            const links = await dataSource.query<{ id: number }[]>(`SELECT id FROM email_confirmations ORDER BY id LIMIT 2`);
-            expect(links).toHaveLength(2);
-            const now = Date.now();
-            await dataSource.query(`UPDATE email_confirmations SET "expiresAt" = $2 WHERE id = $1`, [links[0].id, new Date(now - 40 * 86_400_000)]);
-            await dataSource.query(`UPDATE email_confirmations SET "expiresAt" = $2 WHERE id = $1`, [links[1].id, new Date(now - 10 * 86_400_000)]);
-
-            const report = await retention.run(today);
-
-            expect(report.expiredLinksRemoved).toBe(1);
-            expect((await dataSource.query<{ id: number }[]>(`SELECT id FROM email_confirmations WHERE id = $1`, [links[1].id])).length).toBe(1);
         });
     });
 });

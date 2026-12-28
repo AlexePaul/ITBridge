@@ -68,11 +68,8 @@ export interface PreviewMailTemplateDto {
 export type DeliveryStatus = 'pending' | 'sent' | 'failed' | 'undeliverable';
 
 /**
- * Why a message had nowhere to go. Two values, not one: they look identical in a list and are
- * resolved differently — the first needs a phone call, the second a resent confirmation link.
- *
- * Not `UndeliverableReason`: E14's send report already owns that name for the same two cases in
- * different words. These are E17/S5's own, and canonical.
+ * Why a message had nowhere to go. `unconfirmed_address` is only on rows written while families had
+ * accounts of their own; nothing writes it any more.
  */
 export type DeliveryFailureReason = 'no_address' | 'unconfirmed_address';
 

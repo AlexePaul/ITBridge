@@ -1,10 +1,10 @@
 import type { ActiveSession } from "~/types/auth.types";
 
 /**
- * How the portal names an open session — terms §4.5: „Portalul reține tipul de browser al fiecărei
- * sesiuni deschise, ca să-l poți recunoaște în listă și să-l închizi dacă nu e al tău."
+ * How „Parola și dispozitivele" names an open session, so somebody can recognise one that is not
+ * theirs and close it.
  *
- * The server keeps the browser's own description, trimmed; a family recognises „Chrome pe Android"
+ * The server keeps the browser's own description, trimmed; a person recognises „Chrome pe Android"
  * where it would not recognise the string behind it. Order matters: Edge and Opera say „Chrome" too,
  * and Chrome says „Safari".
  */

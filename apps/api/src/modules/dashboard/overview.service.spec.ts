@@ -6,7 +6,6 @@ import { ClassSessionService } from 'src/modules/class-session/class-session.ser
 import { ProjectService } from 'src/modules/project/project.service';
 import { EnrollmentService } from 'src/modules/enrollment/enrollment.service';
 import { ArrearsService } from 'src/modules/invoice/arrears.service';
-import { Role } from 'src/enum/role.enum';
 import { createMockRepository, MockRepository, provideMockRepository } from 'src/testing/repository.mock';
 import { DeliveryLogService } from 'src/modules/mail/delivery-log.service';
 import { STUCK_AFTER_MINUTES } from 'src/modules/mail/outbox-health.rules';
@@ -113,9 +112,9 @@ describe('OverviewService', () => {
             expect(overview.today.sessions[1]).toMatchObject({ id: 2, marked: false, locationName: 'Drumul Taberei' });
         });
 
-        it('asks for the day as an admin, so it sees the whole school', async () => {
+        it('asks for one day, the whole school', async () => {
             await service.build(DAY);
-            expect(classSessions.findSessions).toHaveBeenCalledWith({ dateFrom: '2026-03-20', dateTo: '2026-03-20' }, Role.ADMIN, 0);
+            expect(classSessions.findSessions).toHaveBeenCalledWith({ dateFrom: '2026-03-20', dateTo: '2026-03-20' });
         });
 
         it("asks for the school's day, not the server's", async () => {
@@ -123,7 +122,7 @@ describe('OverviewService', () => {
             // showed yesterday's classes as today's for the first three hours of every day.
             await service.build(new Date('2026-03-19T22:30:00Z'));
 
-            expect(classSessions.findSessions).toHaveBeenCalledWith({ dateFrom: '2026-03-20', dateTo: '2026-03-20' }, Role.ADMIN, 0);
+            expect(classSessions.findSessions).toHaveBeenCalledWith({ dateFrom: '2026-03-20', dateTo: '2026-03-20' });
             expect(classSessions.findUnmarkedSessions).toHaveBeenCalledWith({ dateFrom: '2026-03-13', dateTo: '2026-03-19' });
         });
 
@@ -210,14 +209,6 @@ describe('OverviewService', () => {
     });
 
     describe('the queues that go stale', () => {
-        it('counts families waiting to be let in', async () => {
-            userRepo.count!.mockResolvedValue(2);
-            const overview = await service.build(DAY);
-            // E11/S2's own stated risk: an admin who does not open the approvals screen on a Friday
-            // turns an enrolment into silence.
-            expect(overview.pendingApprovals).toBe(2);
-        });
-
         /**
          * Asked of `ProjectService`, not counted here — E17/S8 moved the definition to the service
          * that owns it, and E21's rule is that a report sums what it is handed.

@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
-import { createTestApp, enrolInNewGroup, promoteToAdmin, registerUser, truncateAll, type TestUser } from './helpers';
+import { createAdmin, createTestApp, enrolInNewGroup, TestUser, truncateAll } from './helpers';
 
 /**
  * A child joined to the family it belongs with (QA of 26 September 2026).
@@ -26,7 +26,7 @@ describe('Moving a child to another family (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin.familii'));
+        admin = await createAdmin(app, 'admin.familii');
     });
 
     /** A family the way `/proba` writes one: a shell with a name and nothing to reach it by. */
@@ -105,13 +105,10 @@ describe('Moving a child to another family (e2e)', () => {
         expect(trail.map((entry) => entry.note).join(' ')).toContain('retragere anulată');
     });
 
-    it('says so when the child is already in that family, and is not a parent’s to do', async () => {
+    it('says so when the child is already in that family', async () => {
         const family = await shellFamily('Radu');
         const child = await childIn(family, 'Ioana');
         const already = await move(child, family).expect(400);
         expect(already.body.code).toBe('CHILD_ALREADY_IN_FAMILY');
-
-        const parent = await registerUser(app, 'parinte.familii');
-        await move(child, family, parent.auth).expect(403);
     });
 });

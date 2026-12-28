@@ -1,11 +1,9 @@
-import { ConflictException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { Profile } from 'src/entities/profile.entity';
 import { Child } from 'src/entities/child.entity';
 import { Invoice } from 'src/entities/invoice.entity';
 import { CreateProfileDto } from './dto/createProfile.dto';
-import { User } from 'src/entities/user.entity';
-import { Role } from 'src/enum/role.enum';
 import { FilterProfileDto } from './dto/filterProfile.dto';
 import { DataSource, Repository } from 'typeorm';
 import { UpdateProfileDto } from './dto/updateProfile.dto';
@@ -13,30 +11,7 @@ import { applyDefined } from 'src/common/apply-defined';
 import { AuditService, type Actor } from 'src/modules/audit/audit.service';
 import { AuditAction } from 'src/enum/audit-action.enum';
 import { changedFieldNames } from 'src/modules/audit/personal-fields';
-import { EmailConfirmationService } from 'src/modules/auth/email-confirmation.service';
-import { movesTheAddress } from './address-change';
 import { assertNotErased } from 'src/modules/privacy/erasure.rules';
-import { claimedFamilyOf, waitingAccountsOf } from 'src/modules/auth/claimant';
-
-/**
- * The account behind a family, as the office reads it on the family page: its gates and the day of
- * the decision, never the admins' note on a refusal. `viaClaim` for one created from a claim link
- * and not attached yet — the family page is where the office approves it. A suspension (terms §14)
- * comes with its reason: that one was mailed to the family, and the page is where it is lifted.
- */
-function accountOf(user: User | null, viaClaim: boolean) {
-    return user
-        ? {
-              userId: user.id,
-              approvalStatus: user.approvalStatus,
-              approvalDecidedAt: user.approvalDecidedAt,
-              emailConfirmed: user.emailConfirmedAt !== null,
-              viaClaim,
-              suspendedAt: user.suspendedAt,
-              suspensionReason: user.suspensionReason,
-          }
-        : null;
-}
 
 @Injectable()
 export class ProfileService {
@@ -46,32 +21,13 @@ export class ProfileService {
         @InjectRepository(Invoice) private readonly invoiceRepository: Repository<Invoice>,
         @InjectDataSource() private readonly dataSource: DataSource,
         private readonly audit: AuditService,
-        private readonly confirmations: EmailConfirmationService,
     ) {}
 
-    async createProfile(createProfileDto: CreateProfileDto, userRole: Role, userId: number | undefined, actor: Actor) {
-        if (userRole !== Role.ADMIN) {
-            createProfileDto.userId = userId;
-        }
-        if (createProfileDto.userId) {
-            const existingProfile = await this.profileRepository.findOne({ where: { user: { id: createProfileDto.userId } } });
-            if (existingProfile) {
-                throw new ConflictException('Profile already exists for this user');
-            }
-            // An account created from a claim link has a family already, waiting for the office's
-            // approval to attach it; a profile written here would be a second family beside it
-            // (review of 26 September 2026).
-            if (await claimedFamilyOf(this.dataSource.manager, createProfileDto.userId)) {
-                throw new ConflictException({
-                    message: `Account ${createProfileDto.userId} waits to be attached to the family it was created for.`,
-                    error: 'ACCOUNT_AWAITS_FAMILY',
-                });
-            }
-        }
+    async createProfile(createProfileDto: CreateProfileDto, actor: Actor) {
         // The guards matter: `findOne({ where: { email: undefined } })` drops the undefined
         // condition and degenerates into "find any profile", so a profile with no contact details
-        // used to collide with the first row in the table. Contact fields are nullable by design —
-        // an admin creates a profile with just a name and links an account later.
+        // used to collide with the first row in the table. Contact fields are nullable by design:
+        // the office may know only a name.
         //
         // Each refusal names its field, so the form can say which of the two belongs to another
         // family: the generic `CONFLICT` left the office's screens nothing to say but a raw error.
@@ -89,7 +45,6 @@ export class ProfileService {
             phone: createProfileDto.phone ?? undefined,
             email: createProfileDto.email ?? undefined,
             address: createProfileDto.address ?? undefined,
-            user: (createProfileDto.userId ? { id: createProfileDto.userId } : null) as User,
         });
         // Row and trail in one transaction — E07/S3. They were two loose statements, so a failure
         // between them left a family on file with nothing saying who put it there.
@@ -112,22 +67,15 @@ export class ProfileService {
         });
     }
 
-    async findProfiles(filters: FilterProfileDto, userRole: Role, userId: number) {
-        if (userRole !== Role.ADMIN) {
-            filters.userId = userId;
-        }
+    async findProfiles(filters: FilterProfileDto) {
         const queryBuilder = this.profileRepository
             .createQueryBuilder('profile')
-            .leftJoinAndSelect('profile.user', 'user')
             .leftJoinAndSelect('profile.children', 'child')
             .leftJoinAndSelect('child.group', 'group')
             // Same reason as in `ChildService.findChildren`: the contract's `Group` has a room.
             .leftJoinAndSelect('group.room', 'room')
             .leftJoinAndSelect('room.location', 'location');
 
-        if (filters.userId) {
-            queryBuilder.andWhere('user.id = :userId', { userId: filters.userId });
-        }
         if (filters.email) {
             queryBuilder.andWhere('lower(profile.email) = lower(:email)', { email: filters.email });
         }
@@ -144,53 +92,16 @@ export class ProfileService {
             queryBuilder.andWhere('profile.id = :profileId', { profileId: filters.profileId });
         }
 
-        const profiles = await queryBuilder.getMany();
-        // For the office, the account created from a claim link that waits on a family with none
-        // attached — the account the family page is asked to approve (review of 26 September 2026).
-        const waiting =
-            userRole === Role.ADMIN
-                ? await waitingAccountsOf(
-                      this.dataSource.manager,
-                      profiles.filter((profile) => !profile.user).map((profile) => profile.id),
-                  )
-                : new Map<number, User>();
-        const profilesReturnObject = profiles
-            .map((profile) => ({
-                ...profile,
-                hasUser: profile.user !== null,
-                // The account's gates, for the office only (review of 26 September 2026): the family
-                // page is where a refused family is found again, and it showed nothing about the
-                // account at all. The state and its day, never the admin's note on it — a family
-                // reads its own profile through this same route.
-                ...(userRole === Role.ADMIN
-                    ? {
-                          account: accountOf(profile.user ?? waiting.get(profile.id) ?? null, !profile.user),
-                      }
-                    : {}),
-            }))
-            .map((profile) => {
-                profile.user = undefined;
-                return profile;
-            });
-        return profilesReturnObject;
+        return queryBuilder.getMany();
     }
 
-    async updateProfile(updateProfileDto: UpdateProfileDto, profileId: number, userRole: Role, userId: number, actor: Actor) {
-        const profile = await this.profileRepository.findOne({
-            where: { id: profileId },
-            relations: ['user'],
-        });
+    async updateProfile(updateProfileDto: UpdateProfileDto, profileId: number, actor: Actor) {
+        const profile = await this.profileRepository.findOne({ where: { id: profileId } });
 
         if (!profile) {
             throw new NotFoundException('Profile not found');
         }
         assertNotErased(profile);
-
-        if (userRole !== Role.ADMIN && profile.user?.id !== userId) {
-            throw new UnauthorizedException('You do not have permission to update this profile');
-        }
-        // The office's choice: nobody proves the second address, so a parent does not point mail at it.
-        if (userRole !== Role.ADMIN) delete updateProfileDto.messagesToSecond;
 
         if (updateProfileDto.email && (await this.emailTakenByAnother(updateProfileDto.email, profileId))) {
             throw new ConflictException({ message: 'Email is already in use', error: 'PROFILE_EMAIL_TAKEN' });
@@ -208,43 +119,9 @@ export class ProfileService {
         // leave them here after the family itself is erased — see `recordPersonalDataChange`.
         const moved = changedFieldNames(profile as unknown as Record<string, unknown>, updateProfileDto as unknown as Record<string, unknown>);
 
-        // A changed address is an unproven one, and the gate has to close behind it — E11/S2.
-        // `AuthService.resendConfirmation` already says whose job this is, in as many words: it
-        // refuses to take an address precisely so that nobody can point a confirmation somewhere
-        // else, and leaves reopening the gate to the edit that moved it. The edit never did, so
-        // `emailConfirmedAt` went on standing for an address the family had stopped using — and
-        // `queueOrRecord`'s `confirmed` check, which exists to keep mail away from unverified
-        // addresses, read it and let everything through.
-        //
-        // Whose account it is does not matter: an admin fixing a typo has proved no more than the
-        // family would have. The new link goes out in the same transaction, so the way back is one
-        // click rather than a phone call.
-        const addressChanged = movesTheAddress(profile, updateProfileDto);
-
         applyDefined(profile, updateProfileDto);
-        const updatedProfile = await this.dataSource.transaction(async (manager) => {
-            // The account relation is not the edit's to write. `save` writes back a relation it was
-            // handed, so a family read without an account, saved after an approval attached the
-            // claimant, wrote `user_id = NULL` over it — the account approved and detached, with no
-            // screen able to put it back (review of 27 September 2026). Handed without the relation,
-            // `save` leaves the column as the database has it.
-            const account = profile.user;
-            profile.user = undefined;
+        return this.dataSource.transaction(async (manager) => {
             const saved = await manager.save(Profile, profile);
-            profile.user = account;
-            if (addressChanged && profile.user) {
-                await manager.update(User, profile.user.id, { emailConfirmedAt: null });
-                // The link goes only where there is somewhere to send it: the office can clear an
-                // address (`email: null`), and that closes the gate with nothing to send.
-                if (saved.email) {
-                    await this.confirmations.issueAndSend(
-                        profile.user,
-                        { firstName: saved.firstName, email: saved.email, profileId: profile.id },
-                        new Date(),
-                        manager,
-                    );
-                }
-            }
             // Inside the transaction the edit already opened, not after it: a trail written on its
             // own connection is one that can be lost while the change it describes stands.
             await this.audit.recordPersonalDataChange(
@@ -259,20 +136,13 @@ export class ProfileService {
             );
             return saved;
         });
-        updatedProfile.user = undefined;
-        return updatedProfile;
     }
 
     /**
-     * Whether another family already holds this address — compared the way every lookup reads it,
-     * `lower(email)`, like `AuthService.assertEmailIsFree` at registration.
-     *
-     * The two doors here compared exactly, so a parent could store `Ana@Example.com` beside another
-     * family's `ana@example.com`: the same mailbox for every provider that matters, and two rows that
-     * `forgot-password` then finds with one `getOne()`, in no defined order — the reset link could be
-     * issued for the other account, and the family could not get back into its own. Its own row is
-     * left out, so changing only the capitals of one's own address is not a conflict. The unique
-     * index on `lower(email)` holds the same line for two requests that arrive together.
+     * Whether another family already holds this address, compared as `lower(email)`: two rows that
+     * differ only in capitals are one mailbox. The family's own row is left out, so changing only the
+     * capitals of its address is not a conflict; the unique index on `lower(email)` holds the same
+     * line for two requests that arrive together.
      */
     private async emailTakenByAnother(email: string, ownProfileId?: number): Promise<boolean> {
         const qb = this.profileRepository.createQueryBuilder('profile').andWhere('lower(profile.email) = lower(:email)', { email });
@@ -300,18 +170,11 @@ export class ProfileService {
      * asked to be forgotten goes through `/admin/stergeri`, which keeps the invoices, empties the
      * row, clears the bucket and writes down who did it.
      */
-    async deleteProfile(profileId: number, userRole: Role, userId: number, actor: Actor) {
-        const profile = await this.profileRepository.findOne({
-            where: { id: profileId },
-            relations: ['user'],
-        });
+    async deleteProfile(profileId: number, actor: Actor) {
+        const profile = await this.profileRepository.findOne({ where: { id: profileId } });
 
         if (!profile) {
             throw new NotFoundException('Profile not found');
-        }
-
-        if (userRole !== Role.ADMIN && profile.user?.id !== userId) {
-            throw new UnauthorizedException('You do not have permission to delete this profile');
         }
 
         // The money first: it is the one the platform promised to keep.

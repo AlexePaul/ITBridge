@@ -1,5 +1,4 @@
 import { AuthController } from 'src/modules/auth/auth.controller';
-import { UserController } from 'src/modules/user/user.controller';
 import { ProfileController } from 'src/modules/profile/profile.controller';
 import { ChildController } from 'src/modules/child/child.controller';
 import { EnrollmentController } from 'src/modules/enrollment/enrollment.controller';
@@ -46,7 +45,6 @@ import { PushController } from 'src/modules/push/push.controller';
  */
 export const CONTROLLERS = [
     AuthController,
-    UserController,
     ProfileController,
     ChildController,
     EnrollmentController,

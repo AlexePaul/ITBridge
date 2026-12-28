@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createClassSession, createRoom, createTestApp, groupBody, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import { createAdmin, createClassSession, createFamily, createRoom, createTestApp, groupBody, TestFamily, TestUser, truncateAll } from './helpers';
 
 /**
  * The school calendar, against a real database — E12/S2.
@@ -19,7 +19,7 @@ describe('Non-teaching periods (e2e)', () => {
     let dataSource: DataSource;
 
     let admin: TestUser;
-    let parent: TestUser;
+    let parent: TestFamily;
     let groupId: number;
     let roomId: number;
 
@@ -39,9 +39,8 @@ describe('Non-teaching periods (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        const first = await registerUser(app, 'admin_calendar');
-        admin = await promoteToAdmin(app, dataSource, first);
-        parent = await registerUser(app, 'parinte_calendar');
+        admin = await createAdmin(app, 'admin_calendar');
+        parent = await createFamily(app, 'parinte_calendar');
 
         roomId = await createRoom(app, admin, { slug: 'calendar-loc', name: 'Calendar' });
         const group = await request(app.getHttpServer()).post('/groups').set('Authorization', admin.auth).send(groupBody(roomId)).expect(201);
@@ -78,10 +77,10 @@ describe('Non-teaching periods (e2e)', () => {
          */
         it('releases the children placed in the classes it cancels, and writes to nobody', async () => {
             const inside = await createClassSession(dataSource, groupId, { date: FIRST_MONDAY });
-            const profileId = (await dataSource.query<{ id: number }[]>('SELECT id FROM profiles WHERE user_id = $1', [parent.userId]))[0].id;
+            const profileId = parent.profileId;
             const child = await request(app.getHttpServer())
                 .post('/children')
-                .set('Authorization', parent.auth)
+                .set('Authorization', admin.auth)
                 .send({ firstName: 'Maria', lastName: 'Calendar', birthDate: '2016-04-02', parentId: profileId })
                 .expect(201);
             await request(app.getHttpServer())
@@ -90,7 +89,7 @@ describe('Non-teaching periods (e2e)', () => {
                 .expect(201);
             const visitor = await request(app.getHttpServer())
                 .post('/children')
-                .set('Authorization', parent.auth)
+                .set('Authorization', admin.auth)
                 .send({ firstName: 'Radu', lastName: 'Calendar', birthDate: '2016-04-02', parentId: profileId })
                 .expect(201);
             const missed = await createClassSession(dataSource, groupId, { date: '2027-02-22' });
@@ -284,14 +283,6 @@ describe('Non-teaching periods (e2e)', () => {
     });
 
     describe('who may touch the calendar', () => {
-        it('refuses a parent the list', async () => {
-            await request(app.getHttpServer()).get('/class-sessions/non-teaching').set('Authorization', parent.auth).expect(403);
-        });
-
-        it('refuses a parent the write, so nobody else can cancel a term', async () => {
-            await addPeriod({ name: 'Vacanță', startDate: FIRST_MONDAY, endDate: FIRST_MONDAY }, parent.auth).expect(403);
-        });
-
         it('refuses an anonymous caller', async () => {
             await request(app.getHttpServer()).get('/class-sessions/non-teaching').expect(401);
         });

@@ -1,8 +1,9 @@
+import { officeAddress } from 'src/modules/mail/office-address';
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createTestApp, createRoom, enrolChild, groupBody, ownProfileId, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import { createAdmin, createFamily, createRoom, createTestApp, enrolChild, groupBody, TestUser, truncateAll } from './helpers';
 
 /**
  * Announcements — E17/S7, against the real application and a real database.
@@ -27,16 +28,15 @@ describe('Announcements (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin.anunturi'));
+        admin = await createAdmin(app, 'admin.anunturi');
     });
 
-    const post = (path: string, body: Record<string, unknown>, user: TestUser = admin) =>
-        request(app.getHttpServer()).post(path).set('Authorization', user.auth).send(body);
+    const post = (path: string, body: Record<string, unknown>) => request(app.getHttpServer()).post(path).set('Authorization', admin.auth).send(body);
 
     /** A family with `count` children, all in the same group. Returns the parent's profile id. */
     const familyIn = async (username: string, groupId: number, count = 1): Promise<number> => {
-        const parent = await registerUser(app, username);
-        const profileId = await ownProfileId(app, parent);
+        const parent = await createFamily(app, username);
+        const profileId = parent.profileId;
         for (let index = 0; index < count; index += 1) {
             const child = await post('/children', { firstName: `Copil${index}`, lastName: 'Test', birthDate: '2016-05-04', parentId: profileId }).expect(201);
             await enrolChild(app, admin, child.body.id as number, groupId);
@@ -81,8 +81,8 @@ describe('Announcements (e2e)', () => {
         it('leaves out a family whose child is in no group — a day off does not concern them yet', async () => {
             const { groupId } = await aGroup();
             await familyIn('ana.grupa', groupId);
-            // Registered, approved, and with no child placed anywhere.
-            await registerUser(app, 'bogdan.fara.grupa');
+            // On file, and with no child placed anywhere.
+            await createFamily(app, 'bogdan.fara.grupa');
 
             const res = await post('/announcements', { audience: 'all', ...dayOff }).expect(201);
 
@@ -115,15 +115,12 @@ describe('Announcements (e2e)', () => {
     });
 
     describe('the test send', () => {
-        it('goes to the admin who asked for it, with the subject marked', async () => {
+        it('goes to the office’s address, with the subject marked', async () => {
             const res = await post('/announcements/test', { audience: 'all', ...dayOff }).expect(201);
 
-            expect(res.body.to).toBe('admin.anunturi@example.com');
-            // Newest first: the admin's own registration already put a confirmation mail at that
-            // address, which is the row an unordered query would hand back.
-            const rows = await dataSource.query<{ subject: string }[]>(`SELECT subject FROM outbox WHERE "to" = $1 ORDER BY id DESC`, [
-                'admin.anunturi@example.com',
-            ]);
+            expect(res.body.to).toBe(officeAddress());
+            // Newest first, so the row read is this message's.
+            const rows = await dataSource.query<{ subject: string }[]>(`SELECT subject FROM outbox WHERE "to" = $1 ORDER BY id DESC`, [officeAddress()]);
             expect(rows[0].subject).toBe('[TEST] Sâmbătă e zi liberă');
         });
 
@@ -228,15 +225,6 @@ describe('Announcements (e2e)', () => {
                 camp.subject,
             ]);
             expect(Number(count)).toBe(0);
-        });
-    });
-
-    describe('who may use any of it', () => {
-        it('refuses a parent — the record is a list of who else was written to', async () => {
-            const parent = await registerUser(app, 'parinte.curios');
-
-            await post('/announcements', { audience: 'all', ...dayOff }, parent).expect(403);
-            await request(app.getHttpServer()).get('/announcements').set('Authorization', parent.auth).expect(403);
         });
     });
 });

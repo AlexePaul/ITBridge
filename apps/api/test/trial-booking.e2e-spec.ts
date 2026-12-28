@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createClassSession, createRoom, createTestApp, groupBody, ownProfileId, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import { createAdmin, createClassSession, createFamily, createRoom, createTestApp, groupBody, TestUser, truncateAll } from './helpers';
 import { schoolDay } from 'src/common/school-clock';
 
 /**
@@ -60,7 +60,7 @@ describe('Trial booking, public (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin.lead'));
+        admin = await createAdmin(app, 'admin.lead');
     });
 
     describe('what a stranger can see and do', () => {
@@ -100,9 +100,7 @@ describe('Trial booking, public (e2e)', () => {
 
             // And the shell profile carries no address, because those columns are unique and a
             // public form must not be able to write into another family's row.
-            const shells = await dataSource.query<{ email: string | null; phone: string | null }[]>(
-                'SELECT "email", "phone" FROM "profiles" WHERE "user_id" IS NULL',
-            );
+            const shells = await dataSource.query<{ email: string | null; phone: string | null }[]>('SELECT "email", "phone" FROM "profiles"');
             expect(shells).toEqual([{ email: null, phone: null }]);
         });
 
@@ -258,8 +256,8 @@ describe('Trial booking, public (e2e)', () => {
             const { groupId, sessionId } = await schoolWithAClass({ capacity: 1 });
 
             // Fill the single seat with an ordinary enrolment.
-            const parent = await registerUser(app, 'parinte.plin');
-            const profileId = await ownProfileId(app, parent);
+            const parent = await createFamily(app, 'parinte.plin');
+            const profileId = parent.profileId;
             const child = await request(app.getHttpServer())
                 .post('/children')
                 .set('Authorization', admin.auth)
@@ -302,8 +300,8 @@ describe('Trial booking, public (e2e)', () => {
             expect(before.body[0].sessions).toHaveLength(2);
 
             // A visitor takes the single chair at the first class only.
-            const parent = await registerUser(app, 'parinte.recuperare');
-            const profileId = await ownProfileId(app, parent);
+            const parent = await createFamily(app, 'parinte.recuperare');
+            const profileId = parent.profileId;
             const visitor = await request(app.getHttpServer())
                 .post('/children')
                 .set('Authorization', admin.auth)
@@ -328,8 +326,8 @@ describe('Trial booking, public (e2e)', () => {
          */
         it('does not sell a seat that is offered to the waiting list', async () => {
             const { groupId } = await schoolWithAClass({ capacity: 1 });
-            const parent = await registerUser(app, 'parinte.lista');
-            const profileId = await ownProfileId(app, parent);
+            const parent = await createFamily(app, 'parinte.lista');
+            const profileId = parent.profileId;
             const child = async (firstName: string) =>
                 (
                     await request(app.getHttpServer())
@@ -655,11 +653,11 @@ describe('Trial booking, public (e2e)', () => {
             const later = await createClassSession(dataSource, groupId, { date: weekAfter });
 
             // A visitor takes the one chair of the later class.
-            const parent = await registerUser(app, 'parinte.mai.tarziu');
+            const parent = await createFamily(app, 'parinte.mai.tarziu');
             const visitor = await request(app.getHttpServer())
                 .post('/children')
                 .set('Authorization', admin.auth)
-                .send({ firstName: 'Ana', lastName: 'Ionescu', birthDate: '2016-01-01', parentId: await ownProfileId(app, parent) })
+                .send({ firstName: 'Ana', lastName: 'Ionescu', birthDate: '2016-01-01', parentId: parent.profileId })
                 .expect(201);
             await dataSource.query(
                 `INSERT INTO "absence_notices" ("child_id", "class_session_id", "reason", "inTime", "replacement_session_id")
@@ -737,12 +735,6 @@ describe('Trial booking, public (e2e)', () => {
     });
 
     describe('who may look at the funnel', () => {
-        it('refuses a parent the list of leads — it is other families contact details', async () => {
-            const parent = await registerUser(app, 'parinte.curios.lead');
-            await request(app.getHttpServer()).get('/leads').set('Authorization', parent.auth).expect(403);
-            await request(app.getHttpServer()).get('/reports/funnel').set('Authorization', parent.auth).expect(403);
-        });
-
         it('counts what happened, on the arrival cohort', async () => {
             const { sessionId } = await schoolWithAClass();
             await request(app.getHttpServer())

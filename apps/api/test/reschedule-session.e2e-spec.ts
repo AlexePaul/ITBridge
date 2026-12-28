@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createClassSession, createRoom, createTestApp, groupBody, ownProfileId, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import { createAdmin, createClassSession, createFamily, createRoom, createTestApp, groupBody, TestFamily, TestUser, truncateAll } from './helpers';
 
 /**
  * Recovering a class that cannot be held, against a real database — E12/S9.
@@ -20,7 +20,7 @@ describe('Recovering a class that cannot be held (e2e)', () => {
     let dataSource: DataSource;
 
     let admin: TestUser;
-    let parent: TestUser;
+    let parent: TestFamily;
     let groupId: number;
     let roomId: number;
     let locationId: number;
@@ -40,8 +40,8 @@ describe('Recovering a class that cannot be held (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin.recuperare'));
-        parent = await registerUser(app, 'parinte.recuperare');
+        admin = await createAdmin(app, 'admin.recuperare');
+        parent = await createFamily(app, 'parinte.recuperare');
 
         roomId = await createRoom(app, admin, { slug: 'recup-loc', name: 'Recuperări' });
         locationId = (await dataSource.query<{ location_id: number }[]>('SELECT "location_id" FROM "rooms" WHERE "id" = $1', [roomId]))[0].location_id;
@@ -51,8 +51,8 @@ describe('Recovering a class that cannot be held (e2e)', () => {
         // One family in the group, so there is somebody to write to.
         const child = await request(app.getHttpServer())
             .post('/children')
-            .set('Authorization', parent.auth)
-            .send({ firstName: 'Ana', lastName: 'Pop', birthDate: '2016-01-01', parentId: await ownProfileId(app, parent) })
+            .set('Authorization', admin.auth)
+            .send({ firstName: 'Ana', lastName: 'Pop', birthDate: '2016-01-01', parentId: parent.profileId })
             .expect(201);
         await request(app.getHttpServer())
             .post(`/children/${child.body.id as number}/groups/${groupId}`)
@@ -102,7 +102,7 @@ describe('Recovering a class that cannot be held (e2e)', () => {
 
         const messages = await queued();
         expect(messages).toHaveLength(1);
-        expect(messages[0].to).toBe(`${parent.username}@example.com`);
+        expect(messages[0].to).toBe(`${parent.name}@example.com`);
         expect(messages[0].dedupeKey).toMatch(/^class-moved:/);
         expect(messages[0].subject).toContain('se mută');
     });
@@ -254,8 +254,8 @@ describe('Recovering a class that cannot be held (e2e)', () => {
         // A second child, so the class needs two chairs.
         const second = await request(app.getHttpServer())
             .post('/children')
-            .set('Authorization', parent.auth)
-            .send({ firstName: 'Radu', lastName: 'Pop', birthDate: '2016-01-01', parentId: await ownProfileId(app, parent) })
+            .set('Authorization', admin.auth)
+            .send({ firstName: 'Radu', lastName: 'Pop', birthDate: '2016-01-01', parentId: parent.profileId })
             .expect(201);
         await request(app.getHttpServer())
             .post(`/children/${second.body.id as number}/groups/${groupId}`)
@@ -289,10 +289,5 @@ describe('Recovering a class that cannot be held (e2e)', () => {
 
         const res = await recover().expect(409);
         expect(res.body.code).toBe('CLASS_SESSION_HAS_ATTENDANCE');
-    });
-
-    it('is the office’s, not a family’s', async () => {
-        await windows().set('Authorization', parent.auth).expect(403);
-        await recover().set('Authorization', parent.auth).expect(403);
     });
 });

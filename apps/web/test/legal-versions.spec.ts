@@ -15,8 +15,6 @@ import {
   supersededTextPath,
   type PublishedVersion,
 } from "../shared/legal";
-import { consentTextPath } from "../app/composables/useConsent";
-import type { PurposeConsent } from "../app/types/consent.types";
 
 /**
  * Terms §4.7: the version a family accepted „o poți reciti oricând din portal" — `docs/legal/README.md`,
@@ -250,39 +248,5 @@ describe("the links to a replaced version", () => {
   it("go nowhere for a draft nobody published — there is no text to keep", () => {
     expect(supersededTextPath("termeni", "0.2", publishedTerms)).toBeNull();
     expect(supersededTextPath("confidentialitate", "1.0", publishedTerms)).toBeNull();
-  });
-
-  const consent = (textVersion: string | null, currentVersion = "1.1"): PurposeConsent => ({
-    purpose: "promotion",
-    currentVersion,
-    inForce:
-      textVersion === null
-        ? null
-        : {
-            id: 1,
-            purpose: "promotion",
-            textVersion,
-            grantedAt: "2026-10-02T09:00:00.000Z",
-            grantedVia: "portal",
-            revokedAt: null,
-            revokedVia: null,
-          },
-    history: [],
-  });
-
-  it("from a consent, only once the text it was given under has been replaced", () => {
-    const publishedConsent = {
-      termeni: [],
-      confidentialitate: [],
-      "acord-lucrari": [
-        { version: "1.0", sha256: "a".repeat(64) },
-        { version: "1.1", sha256: "b".repeat(64) },
-      ],
-    };
-
-    expect(consentTextPath(consent("1.0"), publishedConsent)).toBe("/versiuni/acord-lucrari/1.0");
-    expect(consentTextPath(consent("1.1"), publishedConsent)).toBeNull();
-    expect(consentTextPath(consent(null), publishedConsent)).toBeNull();
-    expect(consentTextPath(consent("0.1"), publishedConsent)).toBeNull();
   });
 });

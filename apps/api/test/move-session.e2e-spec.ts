@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createClassSession, createRoom, createTestApp, groupBody, ownProfileId, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import { createAdmin, createClassSession, createFamily, createRoom, createTestApp, groupBody, TestUser, truncateAll } from './helpers';
 
 /**
  * Moving a class, against a real database — E12/S5.
@@ -33,7 +33,7 @@ describe('Moving a class session (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin.move'));
+        admin = await createAdmin(app, 'admin.move');
 
         const roomId = await createRoom(app, admin, { slug: 'move-loc', name: 'Move' });
         const group = await request(app.getHttpServer()).post('/groups').set('Authorization', admin.auth).send(groupBody(roomId)).expect(201);
@@ -106,11 +106,11 @@ describe('Moving a class session (e2e)', () => {
 
     it('a taught class stays where it was', async () => {
         // Mark somebody present, which is what "taught" means to the register.
-        const parent = await registerUser(app, 'parinte.move');
-        const profileId = await ownProfileId(app, parent);
+        const parent = await createFamily(app, 'parinte.move');
+        const profileId = parent.profileId;
         const child = await request(app.getHttpServer())
             .post('/children')
-            .set('Authorization', parent.auth)
+            .set('Authorization', admin.auth)
             .send({ firstName: 'Ana', lastName: 'Pop', birthDate: '2016-01-01', parentId: profileId })
             .expect(201);
         await request(app.getHttpServer())
@@ -129,12 +129,12 @@ describe('Moving a class session (e2e)', () => {
 
     /** The review of 25 September 2026: the move checked that the room was free, and never that the class fit in it. */
     it('refuses a room too small for the children coming, and takes one that holds them', async () => {
-        const parent = await registerUser(app, 'parinte.sala');
-        const profileId = await ownProfileId(app, parent);
+        const parent = await createFamily(app, 'parinte.sala');
+        const profileId = parent.profileId;
         for (const firstName of ['Ana', 'Radu', 'Ioana']) {
             const child = await request(app.getHttpServer())
                 .post('/children')
-                .set('Authorization', parent.auth)
+                .set('Authorization', admin.auth)
                 .send({ firstName, lastName: 'Pop', birthDate: '2016-01-01', parentId: profileId })
                 .expect(201);
             await request(app.getHttpServer())

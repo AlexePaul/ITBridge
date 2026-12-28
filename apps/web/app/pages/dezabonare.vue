@@ -10,10 +10,7 @@
           despre ore și lucrările copilului vin în continuare — pe acelea nu le-ai oprit și nu se
           pot opri de aici.
         </p>
-        <p class="body-text">
-          Dacă te răzgândești, poți porni mesajele la loc din
-          <NuxtLink to="/user/profile" class="link">Profil</NuxtLink>, când ești autentificat.
-        </p>
+        <p class="body-text">Dacă te răzgândești, scrie-ne și le pornim la loc.</p>
       </template>
 
       <template v-else-if="!token">
@@ -66,9 +63,8 @@ import { SCHOOL_EMAIL } from "#shared/school";
  * Dezabonare — E17/S4.
  *
  * Legea 506/2004 art. 12 asks that a promotional message let the reader refuse from inside it, and
- * GDPR art. 7 alin. 3 that refusing be no harder than agreeing. The toggle in the portal is behind
- * a login, on a device that is often not the one the e-mail was opened on, so this page exists to
- * be reachable with nothing but the link.
+ * GDPR art. 7 alin. 3 that refusing be no harder than agreeing. Families have
+ * no account, so this page is reachable with nothing but the link.
  *
  * **Not in `PUBLIC_PAGES`, and `noindex`.** It is not a page anybody searches for, it says nothing
  * without a token, and a crawler that indexed it would be indexing somebody's unsubscribe link.

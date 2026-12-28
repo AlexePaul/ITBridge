@@ -1,5 +1,4 @@
 import { exportLabel } from './export-labels';
-import { ApprovalStatus } from 'src/enum/approval-status.enum';
 import { EnrollmentStatus } from 'src/enum/enrollment-status.enum';
 import { LeadSource } from 'src/enum/lead-source.enum';
 import { LeadStatus } from 'src/enum/lead-status.enum';
@@ -11,7 +10,6 @@ import { InvoiceStatus } from 'src/entities/invoice.entity';
 /** QA of 26 September 2026: the export's values were database codes a family cannot read. */
 describe('exportLabel', () => {
     it('says the codes a family meets in Romanian', () => {
-        expect(exportLabel('approval', ApprovalStatus.APPROVED)).toBe('aprobat');
         expect(exportLabel('payment', PaymentStatus.SUCCEEDED)).toBe('încasată');
         expect(exportLabel('paymentMethod', PaymentMethod.BANK_TRANSFER)).toBe('transfer bancar');
         expect(exportLabel('invoice', InvoiceStatus.OVERDUE)).toBe('restantă');
@@ -30,6 +28,6 @@ describe('exportLabel', () => {
 
     it('passes an unknown code through, and keeps null as null', () => {
         expect(exportLabel('payment', 'something_new')).toBe('something_new');
-        expect(exportLabel('role', null)).toBeNull();
+        expect(exportLabel('invoice', null)).toBeNull();
     });
 });

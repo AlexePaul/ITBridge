@@ -7,7 +7,7 @@ import { BROWSER_REPORTS_PER_ACCOUNT_PER_HOUR, ErrorReportService } from 'src/mo
 import { RetentionService } from 'src/modules/privacy/retention.service';
 import { ErrorSource } from 'src/enum/error-source.enum';
 import { runningVersion } from 'src/common/running-version';
-import { createTestApp, promoteToAdmin, registerUser, truncateAll, TestUser } from './helpers';
+import { createAdmin, createTestApp, TestUser, truncateAll } from './helpers';
 
 /**
  * E06 S1 — the error record. A 500 a family met, a job that failed at night and a screen that broke
@@ -18,7 +18,6 @@ describe('Error record (e2e)', () => {
     let app: INestApplication<App>;
     let dataSource: DataSource;
     let admin: TestUser;
-    let parent: TestUser;
     let reports: ErrorReportService;
 
     beforeAll(async () => {
@@ -33,8 +32,7 @@ describe('Error record (e2e)', () => {
     beforeEach(async () => {
         jest.restoreAllMocks();
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin'));
-        parent = await registerUser(app, 'parinte');
+        admin = await createAdmin(app, 'admin');
     });
 
     const server = () => app.getHttpServer();
@@ -52,7 +50,7 @@ describe('Error record (e2e)', () => {
     it('lists a 500 under the code its response carried, with the route and the account that met it', async () => {
         breakLocations();
 
-        const res = await request(server()).get('/locations').set('Authorization', parent.auth).expect(500);
+        const res = await request(server()).get('/locations').set('Authorization', admin.auth).expect(500);
         expect(res.body.code).toBe('INTERNAL_ERROR');
 
         const found = await listed(`?ref=${String(res.body.requestId).slice(0, 8)}`);
@@ -70,9 +68,8 @@ describe('Error record (e2e)', () => {
         expect(found[0].stack).toContain('at ');
         expect(found[0].recent[0]).toMatchObject({
             ref: res.body.requestId,
-            userId: parent.userId,
-            username: 'parinte',
-            familyName: 'parinte Test',
+            userId: admin.userId,
+            username: 'admin',
             path: '/locations',
             // So a fault that comes back after a fix says on which commit it came back.
             commit: runningVersion().commit,
@@ -83,7 +80,7 @@ describe('Error record (e2e)', () => {
         jest.spyOn(app.get(LocationService), 'findLocationById').mockRejectedValue(new Error('boom'));
 
         await request(server()).get('/locations/1').set('Authorization', admin.auth).expect(500);
-        await request(server()).get('/locations/2').set('Authorization', parent.auth).expect(500);
+        await request(server()).get('/locations/2').set('Authorization', admin.auth).expect(500);
 
         const open = await listed();
         expect(open).toHaveLength(1);
@@ -130,17 +127,17 @@ describe('Error record (e2e)', () => {
         expect(await listed()).toHaveLength(3);
     });
 
-    it("records a screen that broke in a family's browser, scrubbed, under the browser's reference", async () => {
+    it("records a screen that broke in the browser, scrubbed, under the browser's reference", async () => {
         await request(server())
             .post('/errors/client')
-            .set('Authorization', parent.auth)
+            .set('Authorization', admin.auth)
             .send({
                 name: 'TypeError',
                 message: 'Cannot read properties of undefined, invoice for ana.pop@example.com',
                 stack: 'TypeError: x\n    at Proxy.render (https://stage.example/_nuxt/Bx3k.js:1:2345)',
-                route: '/user/plati',
-                path: '/user/plati?token=secret',
-                component: 'PaymentsTable < PortalPage',
+                route: '/admin/payments',
+                path: '/admin/payments?token=secret',
+                component: 'PaymentsTable < AdminPage',
                 kind: 'vue',
                 reference: 'b7e1c04a',
             })
@@ -149,38 +146,33 @@ describe('Error record (e2e)', () => {
         const [report] = await listed('?ref=b7e1c04a');
         expect(report).toMatchObject({
             source: 'browser',
-            origin: '/user/plati · PaymentsTable < PortalPage',
+            origin: '/admin/payments · PaymentsTable < AdminPage',
             code: 'vue',
             message: 'Cannot read properties of undefined, invoice for [email]',
-            recent: [expect.objectContaining({ ref: 'b7e1c04a', userId: parent.userId, path: '/user/plati?token=[redacted]' })],
+            recent: [expect.objectContaining({ ref: 'b7e1c04a', userId: admin.userId, path: '/admin/payments?token=[redacted]' })],
         });
     });
 
     /**
-     * Review of 27 September 2026: every field of a browser report is the caller's, so a fresh
-     * registration and a loop could file a row per request, each kept thirty days. Taken from an
-     * active account only, and at most so many an hour each. The answer says which (QA of 27
+     * Review of 27 September 2026: every field of a browser report is the caller's, so a loop
+     * could file a row per request, each kept thirty days: at most so many an hour each. The answer says which (QA of 27
      * September 2026): the screen tells the person "am notat eroarea, cu codul X" only when it is so.
      */
-    it('takes browser reports from an active account only, and only so many an hour', async () => {
+    it('takes browser reports only so many an hour from one account', async () => {
         // The budget is per account id, and ids start again after every truncate: the earlier tests'
         // reports would count against this one. Two hours on, their windows are over.
         const real = reports.takesBrowserReport.bind(reports);
         jest.spyOn(reports, 'takesBrowserReport').mockImplementation((userId: number) => real(userId, Date.now() + 2 * 60 * 60 * 1000));
-        const stranger = await registerUser(app, 'strain', undefined, { active: false });
         const report = (auth: string, message: string) =>
             request(server())
                 .post('/errors/client')
                 .set('Authorization', auth)
-                .send({ name: 'Error', message, route: '/user/dashboard', kind: 'vue' })
+                .send({ name: 'Error', message, route: '/admin/dashboard', kind: 'vue' })
                 .expect(202);
-
-        expect((await report(stranger.auth, 'from a stranger')).body).toEqual({ accepted: false });
-        expect(await listed('?state=all')).toEqual([]);
 
         const answers: unknown[] = [];
         for (let i = 0; i < BROWSER_REPORTS_PER_ACCOUNT_PER_HOUR + 5; i++) {
-            answers.push((await report(parent.auth, `fault number ${'x'.repeat(i + 1)}`)).body);
+            answers.push((await report(admin.auth, `fault number ${'x'.repeat(i + 1)}`)).body);
         }
         expect(await listed('?state=all')).toHaveLength(BROWSER_REPORTS_PER_ACCOUNT_PER_HOUR);
         expect(answers.slice(0, BROWSER_REPORTS_PER_ACCOUNT_PER_HOUR)).toEqual(Array(BROWSER_REPORTS_PER_ACCOUNT_PER_HOUR).fill({ accepted: true }));
@@ -216,15 +208,9 @@ describe('Error record (e2e)', () => {
     });
 
     it('refuses a report with no route, and one from nobody', async () => {
-        await request(server()).post('/errors/client').set('Authorization', parent.auth).send({ name: 'Error', message: 'x', kind: 'vue' }).expect(400);
+        await request(server()).post('/errors/client').set('Authorization', admin.auth).send({ name: 'Error', message: 'x', kind: 'vue' }).expect(400);
         await request(server()).post('/errors/client').send({ name: 'Error', message: 'x', route: '/', kind: 'vue' }).expect(401);
         expect(await listed('?state=all')).toEqual([]);
-    });
-
-    it('shows the record to the office only', async () => {
-        await request(server()).get('/errors').set('Authorization', parent.auth).expect(403);
-        await request(server()).get('/errors/summary').set('Authorization', parent.auth).expect(403);
-        await request(server()).post('/errors/1/resolve').set('Authorization', parent.auth).expect(403);
     });
 
     it('counts the open reports for the menu', async () => {

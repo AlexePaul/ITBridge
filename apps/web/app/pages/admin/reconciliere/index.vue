@@ -58,9 +58,9 @@
         <p class="text-sm text-muted">
           Exportă extrasul din bancă în CSV, o lună o dată. Se păstrează doar încasările, iar un
           extras importat de două ori nu adaugă nimic. Potrivirea sigură e după referința facturii
-          scrisă de familie în detaliile transferului, așa cum i-o cer emailul facturii și portalul
-          — numărul fiscal, sau „factura nr. …” cât factura n-are unul; cealaltă, după numele
-          plătitorului și suma rămasă, e doar o propunere.
+          scrisă de familie în detaliile transferului, așa cum i-o cere emailul facturii — numărul
+          fiscal, sau „factura nr. …” cât factura n-are unul; cealaltă, după numele plătitorului și
+          suma rămasă, e doar o propunere.
         </p>
 
         <div v-if="lastImport" class="text-sm" role="status">

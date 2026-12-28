@@ -30,15 +30,9 @@ import { FamilyMonthAmountDto } from './dto/familyMonthAmount.dto';
 import { SessionCountOverrideDto } from './dto/sessionCountOverride.dto';
 import { ArrearsService } from './arrears.service';
 import { withPaymentReference } from './payment-reference';
-import { invoiceForParent } from './invoice-for-parent';
 import { familyContact } from 'src/modules/mail/family-contact';
-import { transferDetails, type TransferDetails } from './school-identity';
 import { smartBillMode } from 'src/modules/smartbill/smartbill.config';
 
-/** What `GET /invoices/payment-details` answers — `Wire.PaymentDetails` in `contract.ts`. */
-export interface PaymentDetails {
-    transfer: TransferDetails | null;
-}
 import type { AuthenticatedRequest } from 'src/types/authenticated-request';
 import { actorFrom } from 'src/modules/audit/actor';
 import { FiscalIssuingService } from './fiscal-issuing.service';
@@ -87,19 +81,17 @@ export class InvoiceController {
     }
 
     @Get()
-    @UseGuards(AuthGuard)
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
     @ApiBearerAuth()
-    async findInvoices(@Query() filter: FilterInvoiceDto, @Request() req: AuthenticatedRequest) {
-        // With what arrived against each and what is left: the portal's "de plătit" is that figure,
-        // not the invoice's total. And with the words to write on a transfer — the ones the email
+    async findInvoices(@Query() filter: FilterInvoiceDto) {
+        // With what arrived against each and what is left: "de plătit" is that figure, not the
+        // invoice's total. And with the words to write on a transfer — the ones the email
         // printed and the statement import looks for, from the one function all three read.
         const mode = smartBillMode();
-        const invoices = await this.arrearsService.withBalances(await this.invoiceService.findInvoices(filter, req.user.role, req.user.sub));
-        // The reference first, from the row as it is; then a parent's copy without the fiscal queue.
-        const withReference = invoices.map((invoice) => withPaymentReference(invoice, mode));
-        if (req.user.role !== Role.ADMIN) return withReference.map(invoiceForParent);
+        const invoices = await this.arrearsService.withBalances(await this.invoiceService.findInvoices(filter));
         // Who the month's message goes to, so the office can write to each family from the list.
-        return withReference.map((invoice) => ({ ...invoice, contactPhone: familyContact(invoice.parent).phone }));
+        return invoices.map((invoice) => ({ ...withPaymentReference(invoice, mode), contactPhone: familyContact(invoice.parent).phone }));
     }
 
     /**
@@ -126,20 +118,6 @@ export class InvoiceController {
             throw new BadRequestException({ message: ['Luna se scrie AAAA-LL, de exemplu 2026-09'], error: 'VALIDATION_FAILED' });
         }
         return this.invoiceService.getWorksheet(monthIssued);
-    }
-
-    /**
-     * Where a bank transfer goes — terms §11.3 — from the school's settings (`school-identity.ts`).
-     * Any account: it is what the portal's payments page prints under „Cum se plătește". `transfer`
-     * is `null` until both the beneficiary and the IBAN are set. Declared above `/:id`.
-     */
-    @Get('/payment-details')
-    @UseGuards(AuthGuard)
-    @ApiBearerAuth()
-    @ApiOperation({ summary: 'Where a bank transfer goes, from the school settings' })
-    @ApiResponse({ status: 200, description: '`{ transfer: { beneficiary, iban, bank } | null }`' })
-    paymentDetails(): PaymentDetails {
-        return { transfer: transferDetails() };
     }
 
     /** The billing months that have invoices, oldest first. Declared above `/:id`, like the rest. */
@@ -277,12 +255,12 @@ export class InvoiceController {
     }
 
     @Get('/:id')
-    @UseGuards(AuthGuard)
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
     @ApiBearerAuth()
-    async findOne(@Param('id', ParseIntPipe) id: number, @Request() req: AuthenticatedRequest) {
-        const [invoice] = await this.arrearsService.withBalances([await this.invoiceService.findOne(id, req.user.role, req.user.sub)]);
-        const withReference = withPaymentReference(invoice, smartBillMode());
-        return req.user.role === Role.ADMIN ? withReference : invoiceForParent(withReference);
+    async findOne(@Param('id', ParseIntPipe) id: number) {
+        const [invoice] = await this.arrearsService.withBalances([await this.invoiceService.findOne(id)]);
+        return withPaymentReference(invoice, smartBillMode());
     }
 
     @Put('/:id')
@@ -393,14 +371,15 @@ export class InvoiceController {
     }
 
     @Get('/:id/pdf')
-    @UseGuards(AuthGuard)
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
     @ApiBearerAuth()
     @ApiResponse({ status: 200, description: 'Invoice PDF retrieved' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden' })
     @ApiResponse({ status: 404, description: 'Invoice not found' })
-    async getInvoicePdf(@Param('id', ParseIntPipe) id: number, @Request() req: AuthenticatedRequest) {
-        const pdfBuffer = await this.invoiceService.getInvoicePdf(id, req.user.role, req.user.sub);
+    async getInvoicePdf(@Param('id', ParseIntPipe) id: number) {
+        const pdfBuffer = await this.invoiceService.getInvoicePdf(id);
 
         return new StreamableFile(pdfBuffer, {
             type: 'application/pdf',

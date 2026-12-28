@@ -13,7 +13,6 @@ import {
 } from 'src/testing/repository.mock';
 import { ProjectDeliveryService } from './project-delivery.service';
 import { ProjectService } from './project.service';
-import { Role } from 'src/enum/role.enum';
 
 /**
  * The send. E14/S4, carried by E17/S8.
@@ -35,7 +34,11 @@ interface ProjectRow {
         firstName: string;
         parent: { id: number; firstName: string; lastName: string; email: string | null; user?: { emailConfirmedAt: Date | null } | null };
     };
-    versions: { files: { uploadedAt: Date | null }[] }[];
+    versions: {
+        id?: number;
+        versionNumber?: number;
+        files: { uploadedAt: Date | null; id?: number; originalName?: string; contentType?: string; sizeBytes?: number }[];
+    }[];
 }
 
 function row(overrides: Partial<ProjectRow> = {}): ProjectRow {
@@ -163,22 +166,6 @@ describe('ProjectDeliveryService', () => {
         expect(outbox.queueOrRecord).toHaveBeenCalledWith(expect.objectContaining({ email: null }), expect.anything());
     });
 
-    it('refuses to write to an address nobody has proved is theirs', async () => {
-        projectRepo.find!.mockResolvedValue([
-            row({
-                child: {
-                    id: 12,
-                    firstName: 'Andrei',
-                    parent: { id: 3, firstName: 'Maria', lastName: 'P', email: 'maria@example.com', user: { emailConfirmedAt: null } },
-                },
-            }),
-        ]);
-
-        const report = await service.send({ projectIds: [41] }, 1);
-
-        expect(report.undeliverable[0].reason).toBe('email_unconfirmed');
-    });
-
     it('attaches the thumbnail by key and marks the documents sent in the same transaction', async () => {
         projectRepo.find!.mockResolvedValue([row()]);
 
@@ -203,51 +190,56 @@ describe('ProjectDeliveryService', () => {
         const [message] = outbox.queue.mock.calls[0] as [{ attachments: unknown[]; bodyHtml: string }];
         expect(message.attachments).toHaveLength(3);
         expect(message.bodyHtml).not.toContain('cid:proiect-44');
-        // Still listed, though — nothing is hidden, only unpictured.
-        expect(message.bodyHtml).toContain('uuid-44');
+    });
+
+    it('attaches the work itself, and says which file has to be asked for', async () => {
+        const file = (id: number, originalName: string, contentType: string, sizeBytes: number) => ({
+            id,
+            originalName,
+            contentType,
+            sizeBytes,
+            uploadedAt: new Date(),
+        });
+        projectRepo.find!.mockResolvedValue([
+            row({
+                versions: [
+                    { id: 7, versionNumber: 1, files: [file(1, 'vechi.sb3', 'application/x.scratch.sb3', 1000)] },
+                    { id: 8, versionNumber: 2, files: [file(2, 'joc.sb3', 'application/x.scratch.sb3', 1000), file(3, 'film.mp4', 'video/mp4', 1000)] },
+                ],
+            }),
+        ]);
+
+        await service.send({ projectIds: [41] }, 1);
+
+        const [message] = outbox.queue.mock.calls[0] as [{ attachments: { filename: string; contentId?: string }[]; bodyText: string }];
+        expect(message.attachments.map((attachment) => attachment.filename)).toEqual(['proiect-41.jpg', 'joc.sb3']);
+        expect(message.attachments[1].contentId).toBeUndefined();
+        expect(message.bodyText).toContain('scrie-ne și ți-l trimitem');
+    });
+
+    it('leaves out a file the message has no room for', async () => {
+        projectRepo.find!.mockResolvedValue([
+            row({
+                versions: [
+                    {
+                        id: 7,
+                        versionNumber: 1,
+                        files: [{ id: 1, originalName: 'mare.pdf', contentType: 'application/pdf', sizeBytes: 20 * 1024 * 1024, uploadedAt: new Date() }],
+                    },
+                ],
+            }),
+        ]);
+
+        await service.send({ projectIds: [41] }, 1);
+
+        const [message] = outbox.queue.mock.calls[0] as [{ attachments: unknown[]; bodyText: string }];
+        expect(message.attachments).toHaveLength(1);
+        expect(message.bodyText).toContain('scrie-ne și ți-l trimitem');
     });
 
     it('refuses the whole press when one of the documents does not exist', async () => {
         projectRepo.find!.mockResolvedValue([row()]);
 
         await expect(service.send({ projectIds: [41, 999] }, 1)).rejects.toBeInstanceOf(NotFoundException);
-    });
-
-    describe('a parent reporting a document', () => {
-        const reported = {
-            id: 41,
-            title: 'Joc',
-            child: { id: 12, firstName: 'Andrei', lastName: 'P', parent: { firstName: 'Maria', lastName: 'P' }, group: { id: 5 } },
-        };
-
-        beforeEach(() => {
-            jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
-        });
-
-        it('keys the day on the school clock, not on UTC', async () => {
-            projectService.findByPublicId.mockResolvedValue(reported);
-
-            // 00:30 in Bucharest on the 12th is still the 11th in UTC. The key promises "one per
-            // day, and a different complaint tomorrow still gets through" — read in UTC, a report
-            // at 23:30 and another half an hour later, on what is plainly the next day to the
-            // person sending it, shared a key and the office never heard the second.
-            jest.setSystemTime(new Date('2026-03-11T22:30:00Z'));
-            await service.report('uuid-41', {}, Role.PARENT, 9);
-
-            const [message] = outbox.queue.mock.calls[0] as [{ dedupeKey: string }];
-            expect(message.dedupeKey).toBe('project-report:41:9:2026-03-12');
-        });
-
-        it('gives the same day the same key, so a double tap is one message', async () => {
-            projectService.findByPublicId.mockResolvedValue(reported);
-
-            jest.setSystemTime(new Date('2026-03-12T08:00:00Z'));
-            await service.report('uuid-41', {}, Role.PARENT, 9);
-            jest.setSystemTime(new Date('2026-03-12T08:00:20Z'));
-            await service.report('uuid-41', {}, Role.PARENT, 9);
-
-            const keys = outbox.queue.mock.calls.map(([message]) => (message as { dedupeKey: string }).dedupeKey);
-            expect(keys[0]).toBe(keys[1]);
-        });
     });
 });

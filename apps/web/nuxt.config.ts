@@ -62,7 +62,7 @@ export default defineNuxtConfig({
   // pre-bundling — it serves them to the browser as source. The package is compiled to CommonJS,
   // for `apps/api`, so the browser got `exports.Weekday = ...` and refused it with "does not
   // provide an export named 'Weekday'". Every admin page imports a runtime value from the
-  // contract (`WEEKDAY_LABELS`), so the whole portal answered 500 under `pnpm dev` while the
+  // contract (`WEEKDAY_LABELS`), so the whole admin area answered 500 under `pnpm dev` while the
   // public pages — which import types only, erased at compile time — were fine.
   //
   // Listing it here makes Vite pre-bundle it into ESM like any other CommonJS dependency. It is
@@ -158,8 +158,7 @@ export default defineNuxtConfig({
     vercel: { config: { routes: vercelAppHostRoutes(process.env.APP_HOST) } },
     prerender: {
       // Only the declared pages, never what they link to. Left on, the crawler
-      // would follow the header into /auth/login and the footer into the
-      // portal — pages that are noindex and, without the API, error out.
+      // would follow the header into /auth/login, which is noindex.
       crawlLinks: false,
     },
   },
@@ -223,8 +222,7 @@ export default defineNuxtConfig({
      *
      * Not a performance choice — a correctness one. Authentication is client-only by design
      * (`plugins/01.auth.client.ts`), so when Nitro renders `/admin/...` it has no user: the admin
-     * shell comes out with the parent's menu, the portal comes out without the family's name, and
-     * the browser then hydrates the real thing over the top. Vue patches the text and **leaves the
+     * shell comes out with nobody's menu, and the browser then hydrates the real thing over the top. Vue patches the text and **leaves the
      * attributes alone** — its own warning says so — which is how the sidebar ended up with an
      * entry labelled "Rapoarte" whose `href` was `/`: a left click worked, because the router uses
      * the component's props, while ctrl-click, "open in new tab" and "copy link address" all went
@@ -238,10 +236,6 @@ export default defineNuxtConfig({
     // is never held back by a cached copy.
     "/sw.js": { headers: { "cache-control": "no-cache" } },
     "/admin/**": { ssr: false },
-    "/user/**": { ssr: false },
-    // The link in the email about a child's work. Same layout, same portal chrome, same reason —
-    // and on the server it rendered a signed-in shell for a visitor nobody had signed in.
-    "/files/**": { ssr: false },
     // A family's invoice, opened from WhatsApp: rendered per request, kept by nobody.
     "/invoices/**": {
       headers: { "cache-control": "private, no-store", "x-robots-tag": "noindex, nofollow" },

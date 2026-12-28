@@ -1,25 +1,20 @@
 import * as bcrypt from 'bcrypt';
 import { DataSource, IsNull } from 'typeorm';
 import { User } from 'src/entities/user.entity';
-import { ApprovalStatus } from 'src/enum/approval-status.enum';
 import { Session } from 'src/entities/session.entity';
 import { AuditLog } from 'src/entities/audit-log.entity';
 import { AuditAction } from 'src/enum/audit-action.enum';
 import { Role } from 'src/enum/role.enum';
+import { MIN_PASSWORD_LENGTH } from 'src/modules/auth/password.service';
 
 /**
  * The school's admin accounts from the command line — `pnpm --filter api admin:create`.
  *
  * Production has no seed (it truncates every table, and `checkSeedTarget` refuses a production
  * backend outright), so the first admin needs another door, and one that writes one row and
- * deletes nothing. It is also the only way back in for an admin who forgot the password: `forgot-
- * password` finds an account by the email on its family's profile, and an admin has no profile.
- *
- * Longer passwords than a parent's minimum (`MIN_PASSWORD_LENGTH`, 6): an admin account reads every
- * family in the school.
+ * deletes nothing. It is also the only way back in for
+ * an admin who forgot the password.
  */
-export const ADMIN_MIN_PASSWORD_LENGTH = 12;
-
 export interface AdminAccountInput {
     username: string;
     password: string;
@@ -35,8 +30,8 @@ export function adminAccountProblems(input: { username: string; password: string
     const username = input.username.trim();
     if (username.length < 1 || username.length > 30) problems.push('The username must be between 1 and 30 characters.');
     if (/\s/.test(username)) problems.push('The username cannot contain spaces.');
-    if (input.password.length < ADMIN_MIN_PASSWORD_LENGTH) {
-        problems.push(`An admin password must be at least ${ADMIN_MIN_PASSWORD_LENGTH} characters.`);
+    if (input.password.length < MIN_PASSWORD_LENGTH) {
+        problems.push(`An admin password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
     }
     if (input.confirmation !== undefined && input.confirmation !== input.password) problems.push('The two passwords differ.');
     return problems;
@@ -65,18 +60,12 @@ export async function createOrResetAdmin(dataSource: DataSource, input: AdminAcc
                 username,
                 passwordHash,
                 role: Role.ADMIN,
-                // Both gates written as open: `isAccountActive` exempts admins anyway, and a row that
-                // says what is true beats column defaults implying an admin awaits approval.
-                emailConfirmedAt: now,
-                approvalStatus: ApprovalStatus.APPROVED,
-                approvalDecidedAt: now,
             });
             await trail(manager, created.id, AuditAction.CREATED, ['user', 'role'], 'cont de admin creat din linia de comandă (admin:create)');
             return { userId: created.id, created: true };
         }
 
         if (!existing) throw new Error(`No account named "${username}" to reset.`);
-        if (existing.role !== Role.ADMIN) throw new Error(`"${username}" is not an admin account; a parent changes their own password.`);
         await manager.update(User, existing.id, { passwordHash });
         await manager.update(Session, { user: { id: existing.id }, revokedAt: IsNull() }, { revokedAt: now });
         await trail(manager, existing.id, AuditAction.UPDATED, ['password'], 'parola de admin schimbată din linia de comandă (admin:create)');

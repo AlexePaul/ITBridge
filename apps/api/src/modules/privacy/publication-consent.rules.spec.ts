@@ -1,6 +1,6 @@
 import { ConsentChannel } from 'src/enum/consent-channel.enum';
 import { PublicationPurpose } from 'src/enum/publication-purpose.enum';
-import { consentsByPurpose, recordedByForOffice, recordedByInWords, type ConsentRowLike } from './publication-consent.rules';
+import { consentsByPurpose, type ConsentRowLike } from './publication-consent.rules';
 
 const row = (overrides: Partial<ConsentRowLike> & Pick<ConsentRowLike, 'id'>): ConsentRowLike => ({
     purpose: PublicationPurpose.PROMOTION,
@@ -51,17 +51,5 @@ describe('consentsByPurpose', () => {
         const newer = row({ id: 8, grantedAt: at });
 
         expect(consentsByPurpose([older, newer])[0].history.map((consent) => consent.id)).toEqual([8, 7]);
-    });
-});
-
-describe('who wrote it down, in words', () => {
-    it('tells the family whether it was them or the office', () => {
-        expect(recordedByInWords(ConsentChannel.PORTAL)).toBe('din contul tău');
-        expect(recordedByInWords(ConsentChannel.OFFICE)).toBe('de birou, la cererea ta');
-    });
-
-    it('tells the office the same fact from its side', () => {
-        expect(recordedByForOffice(ConsentChannel.PORTAL)).toBe('din portal, de familie');
-        expect(recordedByForOffice(ConsentChannel.OFFICE)).toBe('de birou');
     });
 });

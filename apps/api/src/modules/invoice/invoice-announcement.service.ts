@@ -13,7 +13,6 @@ import { formatLeiRo, romanianDay, romanianMonth } from './money-words';
 import { paymentReference } from './payment-reference';
 import { paymentInstructions, transferDetails } from './school-identity';
 import { familyContact } from 'src/modules/mail/family-contact';
-import { familyAccount } from 'src/modules/mail/portal-line';
 import { PaymentStatus } from 'src/enum/payment-status.enum';
 
 /** One email per invoice, ever: the key carries nothing but the id, as a receipt's does. */
@@ -24,8 +23,8 @@ export type AnnouncedInvoice = Pick<Invoice, 'id' | 'publicId' | 'amount' | 'mon
 };
 
 /**
- * Tells the family a month's invoice is there — terms §11.2 („o vezi în portal și ești anunțat pe
- * email când apare") and §13, where „factura lunii" is a service message. The template was sketched
+ * Tells the family a month's invoice is there — terms §11.2 and §13, where „factura
+ * lunii" is a service message. The template was sketched
  * by E17 and never sent: the seed even carried a sample of it in the delivery log, and nothing in the
  * code queued one, so the first a family heard of a month's bill was the reminder three days before
  * it was due.
@@ -61,12 +60,11 @@ export class InvoiceAnnouncementService {
         const outstanding = outstandingOf(invoice.amount, await this.paidOn(reader, invoice.id));
         if (outstanding <= 0) return;
 
-        // The reference a transfer is matched by, from the one function the statement import and the
-        // portal read too: the fiscal number when SmartBill gave one, the platform's own number while
+        // The reference a transfer is matched by, from the one function the statement import reads
+        // too: the fiscal number when SmartBill gave one, the platform's own number while
         // its PDF is the invoice. Never absent here in practice — `live` announces once the number is in.
         const reference = paymentReference(invoice, smartBillMode());
 
-        const account = await familyAccount(reader, invoice.parent.id);
         const contact = familyContact(invoice.parent);
         const mail = await this.mailTemplates.render('invoice-issued', {
             firstName: contact.firstName,
@@ -80,10 +78,8 @@ export class InvoiceAnnouncementService {
             officeEmail: officeAddress(),
         });
 
-        // The address gate (E11/S2): an amount, a reference and an account number do not go to an
-        // address the family has not proven since it last changed it.
         await this.outbox.queueOrRecord(
-            { email: contact.email, confirmed: account.addressProven },
+            { email: contact.email },
             {
                 subject: mail.subject,
                 bodyText: mail.bodyText,

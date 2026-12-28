@@ -19,7 +19,7 @@ import { launchChromium, publicPaths, startPreviewServer } from "./preview-site.
  *
  * **Cookies are checked too**, because the story's other half is "no non-essential cookie before
  * accepting". On the public site the honest number is zero — the five cookies the policy names all
- * belong to the portal, behind a login — so anything at all here is a finding. That is a stronger
+ * belong to the app, behind a login — so anything at all here is a finding. That is a stronger
  * line than "no non-essential cookie" and a much easier one to check, and the cookie policy makes
  * the same promise to the reader in as many words.
  *

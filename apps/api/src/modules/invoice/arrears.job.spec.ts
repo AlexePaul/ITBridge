@@ -165,16 +165,6 @@ describe('ArrearsJob', () => {
         });
     });
 
-    /** E11/S2: a debt is not announced to an address the family has not proven since it changed it. */
-    it('asks the outbox to hold a reminder for an address the account has not proven', async () => {
-        accountLookup.mockResolvedValue({ id: 4, user: { id: 9, emailConfirmedAt: null, suspendedAt: null } });
-        arrears.list.mockResolvedValue([row({ daysOverdue: 0 })]);
-
-        await job.runFor(new Date(2026, 2, 15 - NOTICE_DAYS_BEFORE));
-
-        expect(outbox.queueOrRecord).toHaveBeenCalledWith(expect.objectContaining({ confirmed: false }), expect.anything());
-    });
-
     describe('safety', () => {
         it('dedupes per invoice per day, so a re-run writes nothing new', async () => {
             arrears.list.mockResolvedValue([row({ daysOverdue: 7 })]);
@@ -197,7 +187,7 @@ describe('ArrearsJob', () => {
         it('hands a family with no address to the outbox anyway, so S5 records it', async () => {
             arrears.list.mockResolvedValue([row({ daysOverdue: 7, email: null })]);
             await job.runFor(DAY);
-            expect(outbox.queueOrRecord).toHaveBeenCalledWith({ email: null, confirmed: true }, expect.anything());
+            expect(outbox.queueOrRecord).toHaveBeenCalledWith({ email: null }, expect.anything());
         });
     });
 });

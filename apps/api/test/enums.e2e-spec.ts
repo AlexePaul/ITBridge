@@ -2,10 +2,9 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createClassSession, createRoom, createTestApp, groupBody, promoteToAdmin, registerUser, truncateAll, TestUser } from './helpers';
+import { createAdmin, createClassSession, createRoom, createTestApp, groupBody, TestUser, truncateAll } from './helpers';
 import { Weekday } from 'src/enum/weekday.enum';
 import { AttendanceType } from 'src/enum/attendance-type.enum';
-import { Role } from 'src/enum/role.enum';
 
 /**
  * Cover for the three columns that used to hold bare strings and numbers. The point is not that the
@@ -28,7 +27,7 @@ describe('Checked value types (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin'));
+        admin = await createAdmin(app, 'admin');
         roomId = await createRoom(app, admin);
     });
 
@@ -102,21 +101,7 @@ describe('Checked value types (e2e)', () => {
     });
 
     describe('role', () => {
-        it('rejects a wrongly cased role at the API', async () => {
-            const user = await registerUser(app, 'obisnuit');
-
-            await request(app.getHttpServer()).put(`/users/${user.userId}`).set('Authorization', admin.auth).send({ role: 'admin' }).expect(400);
-        });
-
-        it('accepts a correctly cased role', async () => {
-            const user = await registerUser(app, 'promovat');
-
-            const res = await request(app.getHttpServer()).put(`/users/${user.userId}`).set('Authorization', admin.auth).send({ role: Role.ADMIN }).expect(200);
-
-            expect(res.body.role).toBe(Role.ADMIN);
-        });
-
-        it('rejects a wrongly cased role at the database too', async () => {
+        it('rejects a wrongly cased role at the database', async () => {
             await expect(dataSource.query(`UPDATE users SET role = 'admin'`)).rejects.toThrow(/invalid input value for enum/);
         });
     });

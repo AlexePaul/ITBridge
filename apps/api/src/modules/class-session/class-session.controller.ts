@@ -18,7 +18,6 @@ import { NonTeachingImpactQueryDto } from './dto/nonTeachingImpactQuery.dto';
 import { FilterClassSessionDto } from './dto/filterClassSession.dto';
 import { GenerateClassSessionsDto } from './dto/generateClassSessions.dto';
 import { UnmarkedClassSessionsDto } from './dto/unmarkedClassSessions.dto';
-import type { AuthenticatedRequest } from 'src/types/authenticated-request';
 
 @Controller('class-sessions')
 export class ClassSessionController {
@@ -115,7 +114,8 @@ export class ClassSessionController {
 
     @Get()
     @ApiBearerAuth()
-    @UseGuards(AuthGuard)
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
     @ApiOperation({
         summary: 'The timetable, filtered',
         description:
@@ -123,8 +123,8 @@ export class ClassSessionController {
     })
     @ApiResponse({ status: 200, description: 'Sessions retrieved successfully' })
     @ApiResponse({ status: 400, description: 'The interval is reversed, or a date is not a real day' })
-    async getSessions(@Query() filters: FilterClassSessionDto, @Request() req: AuthenticatedRequest) {
-        return this.classSessionService.findSessions(filters, req.user.role, req.user.sub);
+    async getSessions(@Query() filters: FilterClassSessionDto) {
+        return this.classSessionService.findSessions(filters);
     }
 
     /**

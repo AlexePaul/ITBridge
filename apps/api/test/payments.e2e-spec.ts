@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createTestApp, enrolInNewGroup, ownProfileId, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import { createAdmin, createFamily, createTestApp, enrolInNewGroup, TestFamily, TestUser, truncateAll } from './helpers';
 import { schoolDay } from 'src/common/school-clock';
 
 /**
@@ -23,7 +23,7 @@ describe('Payments (e2e)', () => {
     let dataSource: DataSource;
 
     let admin: TestUser;
-    let parent: TestUser;
+    let parent: TestFamily;
     let invoiceId: number;
 
     beforeAll(async () => {
@@ -36,13 +36,13 @@ describe('Payments (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin.payments'));
-        parent = await registerUser(app, 'parinte.payments');
+        admin = await createAdmin(app, 'admin.payments');
+        parent = await createFamily(app, 'parinte.payments');
 
-        const profileId = await ownProfileId(app, parent);
+        const profileId = parent.profileId;
         const child = await request(app.getHttpServer())
             .post('/children')
-            .set('Authorization', parent.auth)
+            .set('Authorization', admin.auth)
             .send({ firstName: 'Copil', lastName: 'Plătitor', birthDate: '2016-01-01', parentId: profileId })
             .expect(201);
         await enrolInNewGroup(app, admin, [child.body.id as number]);
@@ -254,69 +254,6 @@ describe('Payments (e2e)', () => {
         });
 
         /**
-         * The username is how an admin signs in, and the login route is throttled per address, not
-         * per account — so handing it to every family with a payment is handing out half of the
-         * credential that opens every family's record. No parent screen shows who recorded a payment.
-         */
-        it('does not tell a parent the login name of the admin who recorded their payment', async () => {
-            const payment = await pay({ amount: 350 }).expect(201);
-
-            const list = await request(app.getHttpServer()).get('/payments').set('Authorization', parent.auth).expect(200);
-            const one = await request(app.getHttpServer())
-                .get(`/payments/${payment.body.id as number}`)
-                .set('Authorization', parent.auth)
-                .expect(200);
-
-            expect(list.body).toHaveLength(1);
-            expect(list.body[0].recordedBy).toBeUndefined();
-            expect(one.body.recordedBy).toBeUndefined();
-            expect(JSON.stringify([list.body, one.body])).not.toContain('admin.payments');
-        });
-
-        /**
-         * Security pass of 27 September 2026: a parent's payment carried the office's note — where
-         * reconciliation writes the transfer's own text — and the fiscal queue's error and attempts;
-         * the invoice joined to it, and the parent's own invoices, carried the same on their side.
-         */
-        it('gives a parent the money and the documents, not the office’s note nor the fiscal queue', async () => {
-            const payment = await pay({ amount: 350, notes: 'plata martie Maria Pop' }).expect(201);
-            await dataSource.query(`UPDATE "payments" SET "fiscalLastError" = 'SmartBill: token invalid', "fiscalAttempts" = 3 WHERE "id" = $1`, [
-                payment.body.id,
-            ]);
-            await dataSource.query(`UPDATE "invoices" SET "fiscalLastError" = 'SmartBill: seria lipsește', "fiscalExpectedNumber" = 41 WHERE "id" = $1`, [
-                invoiceId,
-            ]);
-
-            const payments = await request(app.getHttpServer()).get('/payments').set('Authorization', parent.auth).expect(200);
-            const one = await request(app.getHttpServer())
-                .get(`/payments/${payment.body.id as number}`)
-                .set('Authorization', parent.auth)
-                .expect(200);
-            const invoices = await request(app.getHttpServer()).get('/invoices').set('Authorization', parent.auth).expect(200);
-            const invoice = await request(app.getHttpServer()).get(`/invoices/${invoiceId}`).set('Authorization', parent.auth).expect(200);
-
-            const everything = JSON.stringify([payments.body, one.body, invoices.body, invoice.body]);
-            expect(everything).not.toContain('Maria Pop');
-            expect(everything).not.toContain('SmartBill:');
-            expect(one.body).toMatchObject({ amount: 350, notes: null, fiscalAttempts: 0, invoice: { fiscalExpectedNumber: null } });
-            expect(invoice.body).toMatchObject({ amount: 350, outstanding: 0, fiscalLastError: null });
-
-            // The office still reads all of it.
-            const office = await request(app.getHttpServer())
-                .get(`/payments/${payment.body.id as number}`)
-                .set('Authorization', admin.auth)
-                .expect(200);
-            expect(office.body).toMatchObject({ notes: 'plata martie Maria Pop', fiscalLastError: 'SmartBill: token invalid' });
-        });
-
-        it('a parent sees their own payments and not the figures of another family', async () => {
-            await pay({ amount: 350 }).expect(201);
-            const other = await registerUser(app, 'alt.parinte');
-            const list = await request(app.getHttpServer()).get('/payments').set('Authorization', other.auth).expect(200);
-            expect(list.body).toEqual([]);
-        });
-
-        /**
          * The review of 25 September 2026: the portal showed a family that had paid 100 of 350 the
          * whole 350 as still to pay. Only succeeded money counts, as on the arrears screen.
          */
@@ -324,8 +261,8 @@ describe('Payments (e2e)', () => {
             await pay({ amount: 100 }).expect(201);
             await pay({ amount: 50, method: 'bank_transfer', status: 'initiated' }).expect(201);
 
-            const list = await request(app.getHttpServer()).get('/invoices').set('Authorization', parent.auth).expect(200);
-            const one = await request(app.getHttpServer()).get(`/invoices/${invoiceId}`).set('Authorization', parent.auth).expect(200);
+            const list = await request(app.getHttpServer()).get('/invoices').set('Authorization', admin.auth).expect(200);
+            const one = await request(app.getHttpServer()).get(`/invoices/${invoiceId}`).set('Authorization', admin.auth).expect(200);
 
             expect(list.body[0]).toMatchObject({ id: invoiceId, amount: 350, paid: 100, outstanding: 250 });
             expect(one.body).toMatchObject({ amount: 350, paid: 100, outstanding: 250 });

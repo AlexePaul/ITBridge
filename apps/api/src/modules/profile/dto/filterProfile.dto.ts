@@ -46,11 +46,4 @@ export class FilterProfileDto {
     // (QA of 27 September 2026 read "profileId must be a number conforming to the specified constraints").
     @IsNumber({}, { message: 'Numărul familiei din adresă nu e valid' })
     profileId?: number;
-
-    @ApiPropertyOptional({ example: 1, required: false, description: 'User ID' })
-    @EmptyToUndefined()
-    @IsOptional()
-    @Type(() => Number)
-    @IsNumber({}, { message: 'Numărul contului din adresă nu e valid' })
-    userId?: number;
 }

@@ -21,12 +21,10 @@ describe('ClassSessionNotifier', () => {
     let outbox: { queueOrRecord: jest.Mock };
     let templates: { render: jest.Mock };
 
-    // Families with an account to sign in with: the portal link is for them (QA of 27 September
-    // 2026 — a family the office typed in, with an address and no account, gets the contact page).
-    const ana = { id: 11, firstName: 'Ana', email: 'ana@example.com', user: { id: 111, emailConfirmedAt: new Date(2026, 0, 5), suspendedAt: null } };
-    const bogdan = { id: 12, firstName: 'Bogdan', email: 'bogdan@example.com', user: { id: 112, emailConfirmedAt: new Date(2026, 0, 5), suspendedAt: null } };
+    const ana = { id: 11, firstName: 'Ana', email: 'ana@example.com' };
+    const bogdan = { id: 12, firstName: 'Bogdan', email: 'bogdan@example.com' };
     /** A parent from another group, whose child booked a make-up into this class. */
-    const carmen = { id: 13, firstName: 'Carmen', email: 'carmen@example.com', user: { id: 113, emailConfirmedAt: new Date(2026, 0, 5), suspendedAt: null } };
+    const carmen = { id: 13, firstName: 'Carmen', email: 'carmen@example.com' };
 
     const session = {
         id: 3,
@@ -142,7 +140,7 @@ describe('ClassSessionNotifier', () => {
             expect(noticeRepo.find).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ replacementSession: { id: 3 } }) }));
             const carmenMail = templates.render.mock.calls.find((call) => call[1].firstName === 'Carmen')![1];
             expect(carmenMail.makeUpNote).toContain('mutasem');
-            expect(carmenMail.portalUrl).toContain('/user/absente');
+            expect(carmenMail.portalUrl).toMatch(/\/contact$/);
             expect(keys()).toContain(`${CANCELLED_DEDUPE_PREFIX}3:0:13`);
         });
 
@@ -169,7 +167,7 @@ describe('ClassSessionNotifier', () => {
 
             await notifier.notifyCancelled(3, 'Profesor bolnav', asManager());
 
-            expect(outbox.queueOrRecord).toHaveBeenCalledWith({ email: null, confirmed: true }, expect.anything(), manager);
+            expect(outbox.queueOrRecord).toHaveBeenCalledWith({ email: null }, expect.anything(), manager);
         });
 
         /**
@@ -186,54 +184,14 @@ describe('ClassSessionNotifier', () => {
 
             await notifier.notifyCancelled(3, 'Profesor bolnav', asManager());
 
-            expect(outbox.queueOrRecord).toHaveBeenCalledWith({ email: 'ioana@example.com', confirmed: true }, expect.anything(), manager);
+            expect(outbox.queueOrRecord).toHaveBeenCalledWith({ email: 'ioana@example.com' }, expect.anything(), manager);
             expect(templates.render).toHaveBeenCalledWith(
                 'class-cancelled',
                 expect.objectContaining({ makeUpNote: expect.stringContaining('Proba copilului tău era la ora asta') }),
             );
-            // QA of 26 September 2026: the family has no account, so the login page is no use to it.
             const mail = templates.render.mock.calls[0][1] as Record<string, string>;
             expect(mail.portalUrl).toMatch(/\/contact$/);
             expect(mail.portalNote).not.toContain('portal');
-        });
-
-        it('sends a family with an account to the portal, in the sentence the template always had', async () => {
-            await notifier.notifyCancelled(3, 'Profesor bolnav', asManager());
-
-            const mail = templates.render.mock.calls[0][1] as Record<string, string>;
-            expect(mail.portalUrl).toMatch(/\/auth\/login$/);
-            expect(mail.portalNote).toBe('Restul orelor rămân neschimbate, iar orarul actualizat e mereu în portal:');
-        });
-
-        it('sends a family the office typed in, with an address and no account, to the contact page', async () => {
-            const typedIn = { id: 22, firstName: 'Cristina', email: 'cristina@example.com', user: null };
-            sessionRepo.findOne!.mockResolvedValue({ ...session, group: { ...session.group, children: [{ id: 11, parent: typedIn }] } });
-
-            await notifier.notifyCancelled(3, 'Profesor bolnav', asManager());
-
-            const mail = templates.render.mock.calls[0][1] as Record<string, string>;
-            expect(mail.portalUrl).toMatch(/\/contact$/);
-            expect(mail.portalNote).not.toContain('portal');
-        });
-
-        /**
-         * Review of 27 September 2026. A suspended family still hears about its classes (terms §14),
-         * with the contact page instead of a login that refuses it; and an account that moved its
-         * address and has not proven the new one is held back by the outbox (E11/S2).
-         */
-        it('sends a suspended family to the contact page, and holds an unproven address back', async () => {
-            const suspended = {
-                id: 23,
-                firstName: 'Sorin',
-                email: 'sorin@example.com',
-                user: { id: 123, emailConfirmedAt: null, suspendedAt: new Date(2026, 8, 1) },
-            };
-            sessionRepo.findOne!.mockResolvedValue({ ...session, group: { ...session.group, children: [{ id: 11, parent: suspended }] } });
-
-            await notifier.notifyCancelled(3, 'Profesor bolnav', asManager());
-
-            expect((templates.render.mock.calls[0][1] as Record<string, string>).portalUrl).toMatch(/\/contact$/);
-            expect(outbox.queueOrRecord).toHaveBeenCalledWith({ email: 'sorin@example.com', confirmed: false }, expect.anything(), manager);
         });
 
         // QA of 26 September 2026: the sentence followed the address, not the enrolment, so a

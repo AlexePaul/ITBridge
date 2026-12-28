@@ -26,25 +26,6 @@ export interface FamilyExport {
         acceptaComunicariComerciale: boolean;
         retrasaLa: string | null;
     };
-    cont: {
-        utilizator: string;
-        rol: string;
-        creatLa: string | null;
-        emailConfirmatLa: string | null;
-        stareAprobare: string;
-        /** The day the school decided, approval or rejection alike — it was `aprobatLa`, which a rejected family misread. */
-        deciziaLa: string | null;
-        /**
-         * The office's note on a rejection. Never in the email and never on a screen of the portal,
-         * but it is a note about the family, and this file is everything the school holds about it
-         * (GDPR art. 15) — the portal says so, and so does the rejection form.
-         */
-        motivRespingere: string | null;
-        /** Terms §14: since when the account is suspended, `null` when it is not. */
-        suspendatLa: string | null;
-        /** The reason the family was mailed with the suspension. */
-        motivSuspendare: string | null;
-    } | null;
     copii: ExportedChild[];
     facturi: {
         luna: string;
@@ -73,13 +54,6 @@ export interface FamilyExport {
     }[];
     /** Subject and delivery only. The body is the school's text, and the family already has it. */
     mesajePrimite: { subiect: string; trimisLa: string | null; stare: string }[];
-    /** No token, ever: what a family may want is that a session existed and from what device. */
-    autentificari: { inceputa: string | null; expiraLa: string | null; revocataLa: string | null; dispozitiv: string | null }[];
-    confirmariDeEmail: { adresa: string; trimisLa: string | null; deschisLa: string | null }[];
-    resetariDeParola: { adresa: string; cerutLa: string | null; folositLa: string | null }[];
-    /** Links sent to create an account on this family (E11 S2) — when, to where, and whether one was. */
-    linkuriDeCont: { adresa: string; trimisLa: string | null; folositLa: string | null }[];
-    documenteAcceptate: { document: string; versiune: string; acceptatLa: string | null }[];
 }
 
 export interface ExportedPayment {

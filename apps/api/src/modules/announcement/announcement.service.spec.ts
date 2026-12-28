@@ -270,18 +270,11 @@ describe('AnnouncementService', () => {
 
     describe('the preview', () => {
         it('splits the audience into what can and cannot be written to', async () => {
-            withAudience([
-                childOf(1),
-                childOf(2, { email: undefined }),
-                childOf(3, { user: { id: 3, emailConfirmedAt: null } as never }),
-                childOf(4, { user: null }),
-            ]);
+            withAudience([childOf(1), childOf(2, { email: undefined }), childOf(3)]);
 
             const preview = await service.preview(announcement());
 
-            // The fourth is a family an admin typed in from a phone call: no account, so nothing to
-            // confirm, and the address they gave is the one to use.
-            expect(preview.recipients).toEqual({ total: 4, deliverable: 2, noAddress: 1, unconfirmedAddress: 1, declined: 0 });
+            expect(preview.recipients).toEqual({ total: 3, deliverable: 2, noAddress: 1, declined: 0 });
         });
 
         it('counts the families a marketing announcement would not reach', async () => {
@@ -326,7 +319,7 @@ describe('AnnouncementService', () => {
 
     describe('the test send', () => {
         it('carries the same way out the preview showed, on a promotional message — E17/S4', async () => {
-            await service.sendTest(announcement({ kind: MessageKind.MARKETING }), 99);
+            await service.sendTest(announcement({ kind: MessageKind.MARKETING }));
 
             // Both tools that exist to let somebody check a message before it goes out have to show
             // the same message. The real footer is added by `queueMarketing`, which a test send does
@@ -336,7 +329,7 @@ describe('AnnouncementService', () => {
         });
 
         it('shows a sample token there, never a working link for anybody', async () => {
-            await service.sendTest(announcement({ kind: MessageKind.MARKETING }), 99);
+            await service.sendTest(announcement({ kind: MessageKind.MARKETING }));
 
             // Pressing „test" must not be able to unsubscribe the admin pressing it, and a real
             // family's link has no business in a message addressed to somebody else.
@@ -345,14 +338,14 @@ describe('AnnouncementService', () => {
         });
 
         it('leaves an operational message without one', async () => {
-            await service.sendTest(announcement(), 99);
+            await service.sendTest(announcement());
 
             const sent = outbox.queue.mock.calls[0][0] as { bodyText: string };
             expect(sent.bodyText).not.toContain('/dezabonare');
         });
 
         it('still prefixes the subject, so it cannot be mistaken for the real thing', async () => {
-            await service.sendTest(announcement({ kind: MessageKind.MARKETING }), 99);
+            await service.sendTest(announcement({ kind: MessageKind.MARKETING }));
 
             const sent = outbox.queue.mock.calls[0][0] as { subject: string };
             expect(sent.subject).toContain('Sâmbătă e zi liberă');

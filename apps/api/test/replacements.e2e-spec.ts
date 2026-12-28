@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createClassSession, createRoom, createTestApp, groupBody, ownProfileId, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import { createAdmin, createClassSession, createFamily, createRoom, createTestApp, groupBody, TestFamily, TestUser, truncateAll } from './helpers';
 
 /**
  * Moving a child to another group for one week, end to end — E12/S4.
@@ -21,7 +21,8 @@ describe('Temporary group moves (e2e)', () => {
     let dataSource: DataSource;
 
     let admin: TestUser;
-    let parent: TestUser;
+    let profileId: number;
+    let parent: TestFamily;
     let childId: number;
     let ownGroupId: number;
     let hostGroupId: number;
@@ -47,13 +48,13 @@ describe('Temporary group moves (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin.mutari'));
-        parent = await registerUser(app, 'parinte.mutari');
+        admin = await createAdmin(app, 'admin.mutari');
+        parent = await createFamily(app, 'parinte.mutari');
 
-        const profileId = await ownProfileId(app, parent);
+        profileId = parent.profileId;
         const child = await request(app.getHttpServer())
             .post('/children')
-            .set('Authorization', parent.auth)
+            .set('Authorization', admin.auth)
             .send({ firstName: 'Ana', lastName: 'Pop', birthDate: '2016-01-01', parentId: profileId })
             .expect(201);
         childId = child.body.id as number;
@@ -83,11 +84,10 @@ describe('Temporary group moves (e2e)', () => {
         noticeId = announced.body.id as number;
     });
 
-    const options = (user: TestUser = admin) =>
-        request(app.getHttpServer()).get(`/attendance/absences/${noticeId}/replacement-options`).set('Authorization', user.auth);
+    const options = () => request(app.getHttpServer()).get(`/attendance/absences/${noticeId}/replacement-options`).set('Authorization', admin.auth);
 
-    const place = (sessionId: number, user: TestUser = admin) =>
-        request(app.getHttpServer()).put(`/attendance/absences/${noticeId}/replacement`).set('Authorization', user.auth).send({ classSessionId: sessionId });
+    const place = (sessionId: number) =>
+        request(app.getHttpServer()).put(`/attendance/absences/${noticeId}/replacement`).set('Authorization', admin.auth).send({ classSessionId: sessionId });
 
     const mailTo = (address: string) =>
         dataSource.query<{ subject: string; bodyText: string }[]>('SELECT "subject", "bodyText" FROM "outbox" WHERE "to" = $1 ORDER BY id DESC', [address]);
@@ -127,19 +127,7 @@ describe('Temporary group moves (e2e)', () => {
             const mail = await mailTo('parinte.mutari@example.com');
             expect(mail[0].subject).toContain('Ana');
             expect(mail[0].bodyText).toContain('Python');
-            expect(mail[0].bodyText).toContain('/user/absente');
-        });
-
-        // QA of 27 September 2026: a family the office typed in has an address and no account, and
-        // the move email sent it to "contul tău" — a portal it cannot open.
-        it('sends a family with no account to the contact page instead of its account', async () => {
-            await dataSource.query('UPDATE "profiles" SET "user_id" = NULL WHERE "email" = $1', ['parinte.mutari@example.com']);
-
-            await place(hostSessionId).expect(200);
-
-            const mail = await mailTo('parinte.mutari@example.com');
             expect(mail[0].bodyText).toContain('/contact');
-            expect(mail[0].bodyText).not.toContain('/user/absente');
             expect(mail[0].bodyText).not.toContain('contul tău');
         });
 
@@ -166,12 +154,11 @@ describe('Temporary group moves (e2e)', () => {
             expect(mail.filter((row) => row.subject.includes('Ana')).length).toBe(1);
         });
 
-        it('the family reads the move from their own absences list — group, day, hour and room', async () => {
-            // This is the payload `/user/absente` and the Acasă to-do render from. Without the
-            // replacement joined in, both would read every notice as "not placed yet".
+        it('the absences list carries the move — group, day, hour and room', async () => {
+            // Without the replacement joined in, the office's screen would read every notice as "not placed yet".
             await place(hostSessionId).expect(200);
 
-            const mine = await request(app.getHttpServer()).get('/attendance/absences').set('Authorization', parent.auth).expect(200);
+            const mine = await request(app.getHttpServer()).get('/attendance/absences').set('Authorization', admin.auth).expect(200);
             expect(mine.body).toHaveLength(1);
             expect(mine.body[0].replacementSession).toMatchObject({
                 id: hostSessionId,
@@ -186,7 +173,7 @@ describe('Temporary group moves (e2e)', () => {
             // QA of 27 September 2026: the export listed the absence and not where the office moved the child.
             await place(hostSessionId).expect(200);
 
-            const copy = await request(app.getHttpServer()).get('/privacy/export').set('Authorization', parent.auth).expect(200);
+            const copy = await request(app.getHttpServer()).get(`/privacy/export/${profileId}`).set('Authorization', admin.auth).expect(200);
             const absences = (copy.body.copii as { absenteAnuntate: unknown[] }[]).flatMap((child) => child.absenteAnuntate);
             expect(absences).toEqual([expect.objectContaining({ data: iso(0), mutatLa: { data: iso(3), ora: '18:00', grupa: 'Python' } })]);
         });
@@ -349,12 +336,6 @@ describe('Temporary group moves (e2e)', () => {
     });
 
     describe('who may do it', () => {
-        it('a parent cannot move their own child — the office decides', async () => {
-            await place(hostSessionId, parent).expect(403);
-            await options(parent).expect(403);
-            expect(await placedSessionId()).toBeNull();
-        });
-
         it('the office worklist is this week’s announced absences nobody has placed', async () => {
             const before = await request(app.getHttpServer()).get('/attendance/replacements/unplaced').set('Authorization', admin.auth).expect(200);
             expect(before.body.map((notice: { id: number }) => notice.id)).toContain(noticeId);
@@ -363,10 +344,6 @@ describe('Temporary group moves (e2e)', () => {
 
             const after = await request(app.getHttpServer()).get('/attendance/replacements/unplaced').set('Authorization', admin.auth).expect(200);
             expect(after.body.map((notice: { id: number }) => notice.id)).not.toContain(noticeId);
-        });
-
-        it('a parent cannot read the worklist at all', async () => {
-            await request(app.getHttpServer()).get('/attendance/replacements/unplaced').set('Authorization', parent.auth).expect(403);
         });
     });
 
@@ -386,11 +363,11 @@ describe('Temporary group moves (e2e)', () => {
             await place(tightSession).expect(200);
 
             // A second family, announcing the same week, is not offered the hour that is now taken.
-            const other = await registerUser(app, 'alta.familie.mutari');
-            const otherProfile = await ownProfileId(app, other);
+            const other = await createFamily(app, 'alta.familie.mutari');
+            const otherProfile = other.profileId;
             const otherChild = await request(app.getHttpServer())
                 .post('/children')
-                .set('Authorization', other.auth)
+                .set('Authorization', admin.auth)
                 .send({ firstName: 'Radu', lastName: 'Ion', birthDate: '2016-01-01', parentId: otherProfile })
                 .expect(201);
             await request(app.getHttpServer()).post(`/children/${otherChild.body.id}/groups/${ownGroupId}`).set('Authorization', admin.auth).expect(201);

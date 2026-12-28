@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createClassSession, createRoom, createTestApp, groupBody, ownProfileId, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import { createAdmin, createClassSession, createFamily, createRoom, createTestApp, groupBody, TestUser, truncateAll } from './helpers';
 import { Invoice, InvoiceFiscalStatus } from 'src/entities/invoice.entity';
 import { Payment } from 'src/entities/payment.entity';
 import { OutboxMessage } from 'src/entities/outbox-message.entity';
@@ -32,13 +32,13 @@ describe('Reconciling a bank statement (e2e)', () => {
             ['ana', 'Ana', 'Popescu'],
             ['mihai', 'Mihai', 'Ionescu'],
         ]) {
-            const parent = await registerUser(app, username);
+            const parent = await createFamily(app, username);
             // The names a bank statement would carry; registration's own are placeholders.
-            await dataSource.getRepository(Profile).update(await ownProfileId(app, parent), { firstName, lastName });
+            await dataSource.getRepository(Profile).update(parent.profileId, { firstName, lastName });
             const child = await request(app.getHttpServer())
                 .post('/children')
-                .set('Authorization', parent.auth)
-                .send({ parentId: await ownProfileId(app, parent), firstName: 'Copil', lastName, birthDate: '2016-05-04' })
+                .set('Authorization', admin.auth)
+                .send({ parentId: parent.profileId, firstName: 'Copil', lastName, birthDate: '2016-05-04' })
                 .expect(201);
             await request(app.getHttpServer())
                 .post('/enrollments')
@@ -88,7 +88,7 @@ describe('Reconciling a bank statement (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin'));
+        admin = await createAdmin(app, 'admin');
         await issueOctober();
     });
 
@@ -322,11 +322,5 @@ describe('Reconciling a bank statement (e2e)', () => {
         const res = await importStatement('ceva;altceva\n1;2').expect(400);
 
         expect(res.body.code).toBe('STATEMENT_UNREADABLE');
-    });
-
-    it('is not a parent’s to see', async () => {
-        const parent = await registerUser(app, 'curios');
-
-        await request(app.getHttpServer()).get('/reconciliation/lines').set('Authorization', parent.auth).expect(403);
     });
 });

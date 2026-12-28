@@ -20,10 +20,6 @@
           </UFormField>
         </div>
 
-        <UFormField label="Fel" :help="KIND_HINTS[draft.kind]">
-          <USelect v-model="draft.kind" :items="kindItems" class="w-full" />
-        </UFormField>
-
         <UFormField label="Subiect" required>
           <UInput v-model="draft.subject" placeholder="Sâmbătă e zi liberă" class="w-full" />
         </UFormField>
@@ -31,7 +27,7 @@
         <UFormField
           label="Mesaj"
           required
-          help="Salutul și semnătura se adaugă singure, pentru fiecare familie în parte."
+          help="Doar despre ore și școală, nu oferte. Salutul și semnătura se adaugă singure."
         >
           <UTextarea v-model="draft.body" :rows="10" class="w-full" />
         </UFormField>
@@ -57,10 +53,6 @@
         <p v-if="nobodyInAudience" class="text-sm border-l-2 border-warning pl-3 py-1">
           Nicio familie nu e în audiența aleasă, deci anunțul n-ar avea cui să plece. Alege altă
           grupă sau altă locație.
-        </p>
-        <p v-else-if="nobodyAccepts" class="text-sm border-l-2 border-warning pl-3 py-1">
-          Nicio familie din audiența aleasă n-a acceptat mesajele promoționale, deci anunțul n-ar
-          ajunge la nimeni. Dacă e despre ore sau despre școală, trimite-l ca anunț obișnuit.
         </p>
 
         <div class="flex flex-wrap gap-2">
@@ -103,15 +95,7 @@
             </p>
             <ul class="text-sm text-muted mt-2 space-y-0.5">
               <li v-if="preview.recipients.noAddress > 0">
-                {{ preview.recipients.noAddress }} fără adresă — sună-le, nu primesc nimic
-              </li>
-              <li v-if="preview.recipients.unconfirmedAddress > 0">
-                {{ preview.recipients.unconfirmedAddress }} cu adresă neconfirmată — retrimite-le
-                linkul
-              </li>
-              <li v-if="preview.recipients.declined > 0">
-                {{ preview.recipients.declined }}
-                {{ preview.recipients.declined === 1 ? "n-a" : "n-au" }} bifat mesajele promoționale
+                {{ preview.recipients.noAddress }} fără email, scrie-le pe WhatsApp
               </li>
             </ul>
           </UCard>
@@ -158,16 +142,6 @@
           :title="announcement.subject"
           :subtitle="`${audienceOf(announcement)} · ${formatDateKey(announcement.createdAt)}${announcement.sentByUsername ? ` · ${announcement.sentByUsername}` : ''}`"
         >
-          <template #badges>
-            <UBadge
-              v-if="announcement.kind === 'marketing'"
-              color="neutral"
-              variant="subtle"
-              size="sm"
-            >
-              {{ KIND_LABELS.marketing }}
-            </UBadge>
-          </template>
           <template #actions>
             <UBadge
               v-for="state in statesWithMessages(announcement)"
@@ -177,14 +151,6 @@
               size="sm"
             >
               {{ announcement.deliveries[state] }} {{ DELIVERY_STATUS_LABELS[state].toLowerCase() }}
-            </UBadge>
-            <UBadge
-              v-if="announcement.declinedCount > 0"
-              color="neutral"
-              variant="subtle"
-              size="sm"
-            >
-              {{ announcement.declinedCount }} refuzate
             </UBadge>
           </template>
         </AdminListRow>
@@ -224,11 +190,10 @@ import { formatDateKey } from "~/composables/useAdminFormat";
 import { useAlreadySentGuard, type AnnouncementDraft } from "~/composables/useAnnouncementDraft";
 import type {
   AnnouncementAudience,
-  AnnouncementKind,
   AnnouncementPreview,
   AnnouncementSummary,
 } from "~/types/announcement.types";
-import { AUDIENCE_LABELS, KIND_HINTS, KIND_LABELS } from "~/types/announcement.types";
+import { AUDIENCE_LABELS } from "~/types/announcement.types";
 import type { DeliveryStatus } from "~/types/delivery.types";
 import { DELIVERY_STATUS_COLORS, DELIVERY_STATUS_LABELS } from "~/types/delivery.types";
 import type { Group } from "~/types/group.types";
@@ -258,7 +223,6 @@ const draft = reactive({
   audience: "all" as AnnouncementAudience,
   groupId: undefined as number | undefined,
   locationId: undefined as number | undefined,
-  kind: "transactional" as AnnouncementKind,
   subject: "",
   body: "",
 });
@@ -279,13 +243,6 @@ const audienceItems = computed(() =>
   (["all", "location", "group"] as AnnouncementAudience[]).map((value) => ({
     value,
     label: AUDIENCE_LABELS[value],
-  }))
-);
-
-const kindItems = computed(() =>
-  (["transactional", "marketing"] as AnnouncementKind[]).map((value) => ({
-    value,
-    label: KIND_LABELS[value],
   }))
 );
 
@@ -322,7 +279,8 @@ const payload = (): AnnouncementDraft => ({
   audience: draft.audience,
   groupId: draft.audience === "group" ? draft.groupId : undefined,
   locationId: draft.audience === "location" ? draft.locationId : undefined,
-  kind: draft.kind,
+  // Promotional mail needs a consent no screen collects, so only the school's own news leaves here.
+  kind: "transactional",
   subject: draft.subject,
   body: draft.body,
 });
@@ -346,19 +304,7 @@ const canTest = computed(
  */
 const nobodyInAudience = computed(() => preview.value?.recipients.total === 0);
 
-/**
- * A promotional message every family in the audience declined: the server refuses it too
- * (`ANNOUNCEMENT_NOBODY_OPTED_IN`). The preview said "0 familii" and the button sent it anyway, into
- * a record of an announcement nobody received (QA of 27 September 2026).
- */
-const nobodyAccepts = computed(() => {
-  const recipients = preview.value?.recipients;
-  return Boolean(recipients && recipients.total > 0 && recipients.declined === recipients.total);
-});
-
-const canSend = computed(
-  () => canTest.value && !refusedAsSent.value && !nobodyInAudience.value && !nobodyAccepts.value
-);
+const canSend = computed(() => canTest.value && !refusedAsSent.value && !nobodyInAudience.value);
 
 const load = async () => {
   loading.value = true;
@@ -410,7 +356,7 @@ const refreshPreview = async () => {
 
 let previewTimer: ReturnType<typeof setTimeout> | undefined;
 watch(
-  () => [draft.audience, draft.groupId, draft.locationId, draft.kind, draft.subject, draft.body],
+  () => [draft.audience, draft.groupId, draft.locationId, draft.subject, draft.body],
   () => {
     previewStale.value = true;
     clearTimeout(previewTimer);

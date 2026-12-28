@@ -57,13 +57,6 @@ export const useProjectsApi = () => {
     return api<Project[]>("/projects", { method: "GET", headers: authHeader(), query });
   };
 
-  /** What the link in a parent's email opens. 403 when it is another family's, never a blank page. */
-  const fetchByPublicId = async (publicId: string) =>
-    api<Project>(`/projects/link/${encodeURIComponent(publicId)}`, {
-      method: "GET",
-      headers: authHeader(),
-    });
-
   /**
    * A short-lived download URL for one file.
    *
@@ -98,24 +91,6 @@ export const useProjectsApi = () => {
   };
 
   /**
-   * Every document of one child, as a zip blob.
-   *
-   * The same shape as `fetchThumbnail`, and for the same two reasons: the endpoint needs the bearer
-   * token, which a plain link does not carry, and the bytes have to arrive as a blob.
-   *
-   * It lives here rather than in the page because the page was calling `fetch` directly. That skips
-   * `useApi`, and with it the 401 refresh — so on a portal left open past the access token's fifteen
-   * minutes, every other call on the screen refreshed silently and this one alone failed. The
-   * parent read "Nu am putut descărca arhiva" on a session that was working perfectly.
-   */
-  const fetchChildArchive = async (childId: number): Promise<Blob> =>
-    api<Blob>(`/projects/child/${childId}/archive`, {
-      method: "GET",
-      headers: authHeader(),
-      responseType: "blob",
-    });
-
-  /**
    * Queues one email per parent for the ticked documents. E14/S4.
    *
    * The answer is a report, not a delivery confirmation: it says what was queued, what was skipped
@@ -142,14 +117,6 @@ export const useProjectsApi = () => {
       headers: authHeader(),
     });
 
-  /** A parent saying a document does not look like their child's work. Queues a note to the office. */
-  const reportProject = async (publicId: string, note?: string) =>
-    api<{ reported: boolean }>(`/projects/link/${encodeURIComponent(publicId)}/report`, {
-      method: "POST",
-      headers: authHeader(),
-      body: { note },
-    });
-
   /** Children in the group with nothing on that day — a nudge while the class is still in the room. */
   const childrenWithoutProjects = async (groupId: number, on: string) =>
     api<Child[]>(`/projects/group/${groupId}/missing`, {
@@ -170,14 +137,11 @@ export const useProjectsApi = () => {
   return {
     fetchPendingProjects,
     fetchProjects,
-    fetchByPublicId,
     fileDownloadUrl,
     fetchThumbnail,
-    fetchChildArchive,
     sendProjects,
     reassignProject,
     deleteProject,
-    reportProject,
     childrenWithoutProjects,
     createLinkProject,
   };

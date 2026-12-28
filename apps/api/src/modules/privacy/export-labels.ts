@@ -8,8 +8,6 @@
  * silently dropped.
  */
 const LABELS = {
-    role: { PARENT: 'părinte', ADMIN: 'administrator' },
-    approval: { PENDING: 'în așteptare', APPROVED: 'aprobat', REJECTED: 'respins' },
     enrollment: { TRIAL: 'probă', ACTIVE: 'activă', COMPLETED: 'încheiată', WITHDRAWN: 'retrasă', TRANSFERRED: 'mutată în altă grupă' },
     waitlist: {
         WAITING: 'în așteptare',
@@ -49,7 +47,6 @@ const LABELS = {
     message: { pending: 'în curs de trimitere', sent: 'trimis', failed: 'netrimis', undeliverable: 'fără adresă la care să plece' },
     consentPurpose: { promotion: 'materialele școlii' },
     consentChannel: { portal: 'din portal', office: 'la birou' },
-    document: { terms: 'termenii și condițiile', privacy: 'politica de confidențialitate', unusual_clauses: 'clauzele neuzuale (§14, §15, §18)' },
 } as const;
 
 export type ExportLabelKind = keyof typeof LABELS;

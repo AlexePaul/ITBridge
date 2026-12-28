@@ -5,7 +5,7 @@ adunate într-un loc.
 
 **Ultima actualizare:** 28 decembrie 2026. **Platforma e în producție**, ca unealtă a biroului, iar mediul
 de stage a fost oprit ([E01](E01-infrastructura-medii.md) S4); unde rândurile de mai jos spun „pe stage",
-vorbesc despre mediul de atunci. Înainte, pe 27 septembrie: **pregătirea testării integrale de
+vorbesc despre mediul de atunci. **Conturile de părinte și portalul lor au fost șterse pe 28 decembrie 2026, din cod și din bază**: ce scrie mai jos despre înregistrare, aprobare, portal sau `/user/…` e istorie. Înainte, pe 27 septembrie: **pregătirea testării integrale de
 săptămâna viitoare.** Seara, o revizuire a tot ce se construise în ultimele două zile a găsit și a
 reparat, printre altele, anunțul facturii cu totalul în loc de rest, mesaje care plecau la adrese pe
 care nu le dovedise nimeni, o familie retrasă care primea un copil și rămânea retrasă, și un cod de

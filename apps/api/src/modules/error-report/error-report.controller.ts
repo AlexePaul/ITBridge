@@ -46,24 +46,23 @@ export class ErrorReportController {
     }
 
     /**
-     * Any signed-in account, because the screens that break are the families' as much as the office's.
      * Throttled per address: the body is the caller's choice, and so is how often it is sent.
      */
     @Post('client')
-    @UseGuards(AuthGuard)
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
     @Throttle({ default: { ttl: 60_000, limit: 20 } })
     @HttpCode(HttpStatus.ACCEPTED)
     @ApiBearerAuth()
     @ApiOperation({
         summary: 'A screen broke in this browser',
-        description: 'Recorded after the answer. `accepted: false` when the account may not file one (not active, or over its hourly budget).',
+        description: 'Recorded after the answer. `accepted: false` when the account may not file one (over its hourly budget).',
     })
     @ApiResponse({ status: 202, description: 'Taken, or not: `accepted` says which' })
     async reportFromBrowser(@Request() req: AuthenticatedRequest, @Body() dto: ClientErrorDto): Promise<{ accepted: boolean }> {
         // Said, not hidden: the screen that sent it tells the person "am notat eroarea, cu codul X"
-        // only when this is true. Answered `true` either way, an account still waiting for approval
-        // read a code to the office that found nothing (QA of 27 September 2026). It tells the caller
-        // nothing about anybody else — whether its own account is active, and its own count.
+        // only when this is true. Answered `true` either way, somebody would
+        // look for a code that finds nothing.
         if (!(await this.errorReports.takesBrowserReport(req.user.sub))) return { accepted: false };
         this.errorReports.record({
             source: ErrorSource.BROWSER,

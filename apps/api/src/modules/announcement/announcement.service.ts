@@ -26,8 +26,6 @@ interface Recipient {
     firstName: string;
     lastName: string;
     email: string | null;
-    /** False only when there is an account whose confirmation link nobody has opened (E11/S2). */
-    confirmed: boolean;
     marketingOptIn: boolean;
     /** What builds the „nu mai vreau" link on a promotional announcement — E17/S4. */
     unsubscribeToken: string;
@@ -38,7 +36,6 @@ export interface AudienceBreakdown {
     total: number;
     deliverable: number;
     noAddress: number;
-    unconfirmedAddress: number;
     /** Marketing only. Always zero on a transactional announcement, which consults no preference. */
     declined: number;
 }
@@ -57,7 +54,7 @@ export interface AnnouncementPreview {
 export interface UndeliverableRecipient {
     parentId: number;
     parentName: string;
-    reason: 'no_address' | 'unconfirmed_address';
+    reason: 'no_address';
 }
 
 export interface AnnouncementResult {
@@ -152,17 +149,15 @@ export class AnnouncementService {
      * One copy to the person about to press send — the test send E17's risk section asks for before
      * any mass mailing.
      *
-     * It goes to the admin's own address when they have one, and to the office otherwise, and the
-     * reply says which: a test whose destination is a guess is a test nobody can go and read. The
+     * It goes to the office's address, and the reply says which that is: a test whose destination is a guess is a test nobody can go and read. The
      * subject is prefixed, so a copy landing in a shared office inbox cannot be mistaken for the
      * real announcement.
      *
      * No dedupe key. Tests are meant to be repeated after a wording change; that is what they are.
      */
-    async sendTest(dto: SendAnnouncementDto, userId: number): Promise<{ to: string }> {
-        const profile = await this.profileRepository.findOne({ where: { user: { id: userId } } });
-        const to = profile?.email ?? officeAddress();
-        const composed = composeAnnouncement(profile?.firstName ?? SAMPLE_FIRST_NAME, dto.subject, dto.body);
+    async sendTest(dto: SendAnnouncementDto): Promise<{ to: string }> {
+        const to = officeAddress();
+        const composed = composeAnnouncement(SAMPLE_FIRST_NAME, dto.subject, dto.body);
 
         // The same sample footer the preview shows, for the same reason and then one more: a test
         // send exists to be read as the thing that will go out, and a promotional message that will
@@ -304,7 +299,7 @@ export class AnnouncementService {
                     undeliverable.push({
                         parentId: recipient.parentId,
                         parentName: `${recipient.firstName} ${recipient.lastName}`.trim(),
-                        reason: queued.undeliverableReason,
+                        reason: 'no_address',
                     });
                 }
             }
@@ -418,8 +413,7 @@ export class AnnouncementService {
             // `select: false` on the column, so it has to be asked for by name — the same shape as
             // `AuthService.login` and the password hash. This is the one query that needs it: a
             // promotional announcement has to carry the way out of promotional announcements.
-            .addSelect('parent.unsubscribeToken')
-            .leftJoinAndSelect('parent.user', 'user');
+            .addSelect('parent.unsubscribeToken');
 
         let group: Group | undefined;
         let location: Location | undefined;
@@ -456,9 +450,6 @@ export class AnnouncementService {
                 firstName: familyContact(parent).firstName,
                 lastName: parent.lastName,
                 email: familyContact(parent).email,
-                // No account at all is not "unconfirmed": that is the family an admin typed in from
-                // a phone call, and the address they gave is the one the school was told to use.
-                confirmed: !parent.user || parent.user.emailConfirmedAt !== null,
                 marketingOptIn: parent.marketingOptIn,
                 unsubscribeToken: parent.unsubscribeToken,
             });
@@ -490,14 +481,13 @@ export class AnnouncementService {
 
 function breakdown(recipients: Recipient[], kind: MessageKind): AudienceBreakdown {
     const marketing = kind === MessageKind.MARKETING;
-    const counts: AudienceBreakdown = { total: recipients.length, deliverable: 0, noAddress: 0, unconfirmedAddress: 0, declined: 0 };
+    const counts: AudienceBreakdown = { total: recipients.length, deliverable: 0, noAddress: 0, declined: 0 };
 
     for (const recipient of recipients) {
         // The order matters and matches the send: a family that has not opted in is not written to
         // at all, so it is counted as declined rather than as one address problem or another.
         if (marketing && !recipient.marketingOptIn) counts.declined += 1;
         else if (!recipient.email) counts.noAddress += 1;
-        else if (!recipient.confirmed) counts.unconfirmedAddress += 1;
         else counts.deliverable += 1;
     }
 
