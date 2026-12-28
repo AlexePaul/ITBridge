@@ -28,6 +28,7 @@ import { AllExceptionsFilter } from './common/all-exceptions.filter';
 import { RequestIdMiddleware } from './common/request-id.middleware';
 import { SecurityHeadersMiddleware } from './common/security-headers.middleware';
 import { AppThrottlerGuard } from './common/app-throttler.guard';
+import { PARKED_ROUTES, PARKED_ROUTES_TOKEN, ParkedRoutesGuard } from './common/parked-routes';
 import { RequestLoggerMiddleware } from './common/request-logger.middleware';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { AnnouncementModule } from './modules/announcement/announcement.module';
@@ -77,6 +78,11 @@ import { ErrorReportModule } from './modules/error-report/error-report.module';
         {
             provide: APP_GUARD,
             useClass: AppThrottlerGuard,
+        },
+        { provide: PARKED_ROUTES_TOKEN, useValue: PARKED_ROUTES },
+        {
+            provide: APP_GUARD,
+            useClass: ParkedRoutesGuard,
         },
         {
             // One error shape for everything that leaves the API, and database errors never
