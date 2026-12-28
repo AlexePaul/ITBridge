@@ -46,7 +46,8 @@ jobs:
         run: |
           set -euo pipefail
 
-          # The script travels with the command, as in the deploy.
+          # The script travels with the command, as in the deploy. What the AWS CLI says when it is
+          # refused names the account, and this log is public.
           SCRIPT=$(base64 -w0 scripts/check-backup.sh)
           COMMAND_ID=$(aws ssm send-command \
             --instance-ids "$INSTANCE_ID" \
@@ -54,7 +55,8 @@ jobs:
             --comment "backup check" \
             --timeout-seconds 600 \
             --parameters "commands=echo $SCRIPT | base64 -d | bash -s prod" \
-            --query Command.CommandId --output text)
+            --query Command.CommandId --output text 2>/dev/null) ||
+            { echo "::error::AWS refused to send the check to the instance"; exit 1; }
 
           STATUS=Pending
           for _ in $(seq 1 150); do
@@ -68,14 +70,16 @@ jobs:
           done
 
           aws ssm get-command-invocation --command-id "$COMMAND_ID" \
-            --instance-id "$INSTANCE_ID" --query '[StandardOutputContent, StandardErrorContent]' --output text
+            --instance-id "$INSTANCE_ID" --query '[StandardOutputContent, StandardErrorContent]' --output text 2>/dev/null ||
+            echo "::error::The instance's answer could not be read"
 
           echo "status: $STATUS"
           [ "$STATUS" = "Success" ]
 
   report:
     needs: restore
-    if: always() && needs.restore.result != 'cancelled'
+    # Another branch cannot assume the role, so its failure says nothing about the backup.
+    if: always() && needs.restore.result != 'cancelled' && github.ref == 'refs/heads/release/prod'
     runs-on: ubuntu-latest
     permissions:
       issues: write
@@ -97,7 +101,7 @@ jobs:
           elif [ -n "$OPEN" ]; then
             gh issue comment "$OPEN" --body "Tot nu trece: $RUN"
           else
-            gh issue create --title "$TITLE" --assignee "$GITHUB_REPOSITORY_OWNER" --body "Verificarea zilnică n-a putut restaura ultimul backup. Platforma merge în continuare, dar până se repară nu există o copie sigură de azi. Motivul e pe linia „BACKUP CHECK FAILED”: $RUN
+            gh issue create --title "$TITLE" --assignee "$GITHUB_REPOSITORY_OWNER" --body "Verificarea zilnică n-a putut restaura ultimul backup. Platforma merge în continuare, dar până se repară nu există o copie sigură de azi. Motivul e pe linia „BACKUP CHECK FAILED”; dacă linia lipsește, verificarea n-a ajuns la server: $RUN
 
           Pașii sunt în docs/runbook.md, secțiunea 3.13. Issue-ul se închide singur când verificarea trece din nou."
           fi

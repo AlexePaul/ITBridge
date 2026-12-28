@@ -24,6 +24,7 @@ MAX_AGE_HOURS=24
 
 fail() {
     echo "BACKUP CHECK FAILED: $1" >&2
+    [ -z "${LOG:-}" ] || echo "FAILED: $1" >> "$LOG"
     exit 1
 }
 
@@ -83,12 +84,14 @@ aws s3 ls "s3://$BUCKET" --recursive > "$WORK/listing" 2>> "$LOG" || fail "canno
 # `date time size key`. The bucket also holds the families' invoices and the children's work.
 grep -E '\.(dump|pgdump|backup|sql|gz)$' "$WORK/listing" |
     awk '$4 !~ /^(invoices|projects)\//' | sort > "$WORK/dumps" || true
-# The bucket may hold other databases' dumps; where a key names this one, only those count. Whether
-# the dump really is this database's is settled below, from what is in it.
-if grep -E "(^|[^A-Za-z0-9_])$DB([^A-Za-z0-9]|_[0-9]|\$)" "$WORK/dumps" > "$WORK/own"; then
-    mv "$WORK/own" "$WORK/dumps"
-fi
 [ -s "$WORK/dumps" ] || fail "there is no database dump in the bucket"
+# The bucket holds other databases' dumps too, another application's among them. Only a key that
+# names this database counts or, when none does, one that names the environment. Whether the dump
+# really is this database's is settled below, from what is in it.
+grep -E "(^|[^A-Za-z0-9_])$DB([^A-Za-z0-9_]|_[0-9]|\$)" "$WORK/dumps" > "$WORK/own" ||
+    grep -E "(^|[^A-Za-z0-9])$ENV([^A-Za-z0-9]|\$)" "$WORK/dumps" > "$WORK/own" ||
+    fail "no dump in the bucket is named after this database"
+mv "$WORK/own" "$WORK/dumps"
 
 read -r DAY TIME SIZE KEY < <(tail -n 1 "$WORK/dumps")
 DUMPED_AT=$(date -d "$DAY $TIME" +%s)
@@ -163,11 +166,13 @@ fi
 # The newest thing the journal recorded before the dump has to be in it. This is what tells last
 # night's copy of this database from an old one, or from another database with the same tables.
 LAST=$(live "SELECT id || ' ' || extract(epoch FROM occurred_at) FROM audit_log WHERE occurred_at < to_timestamp($DUMPED_AT) - interval '1 hour' ORDER BY id DESC LIMIT 1")
-if [ -n "$LAST" ]; then
-    FOUND=$(restored "SELECT id || ' ' || extract(epoch FROM occurred_at) FROM audit_log WHERE id = ${LAST%% *}")
-    [ "$FOUND" = "$LAST" ] || fail "the dump lacks what the live database held when it was made"
-fi
+[ -n "$LAST" ] || fail "the live journal has nothing from before the dump to recognise it by"
+FOUND=$(restored "SELECT id || ' ' || extract(epoch FROM occurred_at) FROM audit_log WHERE id = ${LAST%% *}")
+[ "$FOUND" = "$LAST" ] || fail "the dump lacks what the live database held when it was made"
 ACCOUNTS=$(restored "SELECT EXISTS (SELECT 1 FROM users)")
 [ "$ACCOUNTS" = t ] || fail "the restored database has no accounts"
+
+# A copy of every family's data is not left behind under a green check.
+as_postgres dropdb --if-exists --force "$SCRATCH" || fail "cannot drop $SCRATCH, see $LOG"
 
 echo "BACKUP CHECK OK: $(wc -l < "$WORK/restored") tables restored"

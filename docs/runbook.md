@@ -440,7 +440,11 @@ Motivul e pe linia „BACKUP CHECK FAILED":
 - „the nightly backup is not running" sau „there is no database dump": `backup.sh` n-a rulat sau a sărit
   peste un dump gol. `sudo grep -rn backup /etc/cron.d /var/spool/cron` arată dacă e programat, iar
   `sudo /srv/itbridge/backup.sh`, rulat de mână, ce spune;
+- „no dump in the bucket is named after this database": backup-ul bazei ăsteia lipsește, sau `backup.sh`
+  numește altfel fișierele decât le caută `scripts/check-backup.sh`;
 - „cannot list the bucket" sau „cannot download the dump": rolul instanței nu mai poate citi bucket-ul;
+- linia lipsește: verificarea n-a ajuns la server sau n-a răspuns la timp. Se pornește din nou de mână,
+  iar dacă pică la fel, problema e la rolul AWS sau la SSM, ca la un deploy care nu pornește;
 - orice altceva: `sudo cat /var/backups/itbridge/restore-check.log`. Detaliile stau acolo, nu în GitHub,
   fiindcă repo-ul și logurile lui sunt publice.
 
