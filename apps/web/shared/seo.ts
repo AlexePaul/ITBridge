@@ -70,10 +70,10 @@ const STATIC_PAGES: PageSeo[] = [
     path: "/",
     // "IT" is the word parents type — "cursuri it" is the one Romanian query
     // Search Console shows for this site — and it appeared in no title outside
-    // the brand. The suffix pushes this past 60 characters; Google shows the
-    // site name on its own line from the WebSite node, so the part it may
-    // truncate is the part it already prints.
-    title: "Cursuri IT și programare pentru copii în București | IT Bridge School",
+    // the brand. No brand suffix, as on the location pages: with it the title
+    // ran to 69 characters and Google cut the end of it, and the site name is
+    // printed on its own line from the WebSite node anyway.
+    title: "Cursuri IT și programare pentru copii în București",
     // The service first, then the price, then both sectors: a snippet is read
     // against the query, and "cursuri it sector 6" should find its words in it.
     description:
@@ -85,20 +85,26 @@ const STATIC_PAGES: PageSeo[] = [
   },
   {
     path: "/cursuri",
-    title: "Cursuri de programare pentru copii, 6–19 ani | IT Bridge School",
+    // "Informatică" and "elevi" joined the title in December 2026: Search Console
+    // showed "cursuri informatica elevi" at position 58, and neither word was in
+    // any title outside the Bacalaureat page. Added beside "programare" and
+    // "copii", not in their place. No brand suffix, as on the location pages:
+    // with it the title runs past 85 characters.
+    title: "Cursuri de informatică și programare pentru copii și elevi, 6–19 ani",
     // "Informatică" here and "IT" on the home page: the two pages used to open
     // with the same phrase and compete for it. Each now owns one.
     // The price inside the first eighty characters: a snippet is cut at about
     // 155 on a desktop and 120 on a phone, and the price is what gets the click.
     description:
-      `Cursuri de informatică și programare pentru copii de 6–19 ani, ${PRICE_ONE_CHILD} lei pe lună. ` +
+      `Cursuri de informatică și programare pentru copii și elevi de 6–19 ani, ${PRICE_ONE_CHILD} lei pe lună. ` +
       "Șase niveluri, de la primii pași pe calculator la C++ și BAC, în module de " +
       `${MODULE_WEEKS_MIN}–${MODULE_WEEKS_MAX} săptămâni.`,
     summary:
       "Cele șase niveluri de curs pe vârste, cum decurge înscrierea, prețurile și întrebările frecvente.",
     priority: 0.9,
-    // The Bacalaureat price by the session joined the price answer.
-    updated: "2026-12-10",
+    // "Informatică" and "elevi" joined the title, the description and the lede;
+    // four days later the <h1> took the searched phrase and the city.
+    updated: "2026-12-19",
   },
   {
     path: "/despre-noi",
@@ -146,6 +152,8 @@ const LOCATIONS_INDEX: PageSeo = {
     "(Sector 6), și Șos. București-Târgoviște 19A, Străulești (Sector 1).",
   summary: "Cele două locații, cu adresă și zonele pe care le acoperă fiecare.",
   priority: 0.8,
+  // The <h1> names the two sectors, as the title does.
+  updated: "2026-12-19",
 };
 
 // Written one at a time, on purpose. A template over SCHOOL_LOCATIONS would
@@ -170,6 +178,8 @@ const LOCATION_PAGES: PageSeo[] = [
       "Locația din Drumul Taberei: cum ajungi cu metroul M5 sau cu autobuzul, program, preț și " +
       "întrebări frecvente.",
     priority: 0.8,
+    // Links to the C++ and Bacalaureat pages joined the text.
+    updated: "2026-12-19",
   },
   {
     path: "/locatii/straulesti",
@@ -277,6 +287,8 @@ const SUBJECT_PAGES: PageSeo[] = [
     summary:
       "C++ la 13–19 ani: ce probleme rezolvă elevii la fiecare nivel, de ce C++ și nu Python, BAC.",
     priority: 0.8,
+    // The exam is taken in C/C++ or Pascal; the lede said C++ alone.
+    updated: "2026-12-28",
   },
   {
     path: "/cursuri/bac-informatica",
@@ -295,8 +307,9 @@ const SUBJECT_PAGES: PageSeo[] = [
       "Meditații pentru BAC la informatică: cum arată o ședință, cine predă, la ce nivel, la " +
       "ambele locații sau online.",
     priority: 0.8,
-    // One-to-one at a price by the session, a group only when one forms.
-    updated: "2026-12-10",
+    // One-to-one at a price by the session, a group only when one forms. The
+    // <h1> opens with "Pregătire", the word the December queries start with.
+    updated: "2026-12-28",
   },
 ];
 
@@ -328,7 +341,7 @@ const GUIDE_PAGES: PageSeo[] = [
       "Ce poate învăța un copil la 6, 9, 11 și 13 ani, și cum îți dai seama că e pregătit pentru " +
       "programare.",
     priority: 0.6,
-    updated: "2026-12-10",
+    updated: "2026-12-28",
   },
   {
     path: "/ghid/scratch-python-sau-cpp",
@@ -339,7 +352,7 @@ const GUIDE_PAGES: PageSeo[] = [
     summary:
       "Cele trei limbaje comparate pe vârste și scopuri, și de ce școala merge de la Scratch la C++.",
     priority: 0.6,
-    updated: "2026-12-10",
+    updated: "2026-12-28",
   },
   {
     path: "/ghid/cum-alegi-curs-programare-copii",
@@ -363,7 +376,7 @@ const GUIDE_PAGES: PageSeo[] = [
       "Cine dă proba de informatică la Bacalaureat, ce cer cele trei subiecte și cum se " +
       "pregătește un elev.",
     priority: 0.6,
-    updated: "2026-12-10",
+    updated: "2026-12-28",
   },
 ];
 

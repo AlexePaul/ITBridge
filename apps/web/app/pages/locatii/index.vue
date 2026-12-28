@@ -1,8 +1,9 @@
 <template>
   <div class="page">
     <section class="section-lead" data-intro>
-      <span class="kicker">Locații</span>
-      <h1 class="page-title">Două săli de curs în București</h1>
+      <!-- The <h1> is the small line, in the words of a sector-level search; see the home page. -->
+      <h1 class="kicker">Cursuri IT pentru copii în Sectorul 6 și Sectorul 1</h1>
+      <p class="page-title">Două săli de curs în București</p>
       <p class="lede">
         La IT Bridge School se predă în două locații: în Drumul Taberei, Sectorul 6, și în
         Străulești, Sectorul 1. Aceeași programă, aceleași șase niveluri și același preț la

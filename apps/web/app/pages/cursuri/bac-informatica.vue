@@ -3,7 +3,7 @@
     <section class="section-lead" data-intro>
       <span class="kicker">Cursuri · Bacalaureat</span>
       <h1 class="page-title">
-        Meditații pentru Bacalaureatul la informatică, în Drumul Taberei și Străulești
+        Pregătire și meditații pentru Bacalaureatul la informatică, în Drumul Taberei și Străulești
       </h1>
       <p class="lede">
         Pregătire pentru proba de informatică de la Bacalaureat, individual sau în grupă mică, la
@@ -52,8 +52,8 @@
         <NuxtLink to="/despre-noi" class="link">Alexe Vasile Paul</NuxtLink>: Bacalaureatul luat cu
         10 la informatică, admis la Universitatea din București pe baza rezultatelor la olimpiadele
         școlare, licențiat în Informatică, cu experiență de predare la nivel universitar. Același
-        profesor de la un modul la altul. Limbajul e C++, fiindcă în el se dă examenul; mai mult pe
-        pagina de <NuxtLink to="/cursuri/cpp" class="link">C++</NuxtLink>.
+        profesor de la un modul la altul. Limbajul e C++, unul dintre cele două în care se dă
+        examenul; mai mult pe pagina de <NuxtLink to="/cursuri/cpp" class="link">C++</NuxtLink>.
       </p>
     </section>
 
@@ -170,8 +170,9 @@ const faq = [
   {
     question: "În ce limbaj se lucrează?",
     answer:
-      "În C++, fiindcă în el se dă examenul. Se poate preda și Python, dar la BAC ar însemna de " +
-      "tradus; recomandăm C și C++, și pentru olimpiadă.",
+      "În C++. Subiectele de BAC vin în C/C++ și în Pascal, iar cele mai multe licee predau C++. Se " +
+      "poate preda și Python, dar la BAC ar însemna de tradus; recomandăm C și C++, și pentru " +
+      "olimpiadă.",
   },
   {
     question: "Cât costă?",

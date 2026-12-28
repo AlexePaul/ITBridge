@@ -20,7 +20,8 @@
         <span><span>La noi învață să o creeze</span></span>
       </p>
       <p class="lede lede-loose">
-        IT Bridge School este o școală de informatică pentru copii, cu două locații în București:
+        IT Bridge School este o școală de informatică pentru copii și elevi de 6–19 ani, cu două
+        locații în București:
         <NuxtLink to="/locatii/drumul-taberei" class="link">Drumul Taberei</NuxtLink> și
         <NuxtLink to="/locatii/straulesti" class="link">Străulești</NuxtLink>. De la primii pași pe
         calculator până la C++, olimpiade și
