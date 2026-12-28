@@ -418,9 +418,29 @@ Dacă deploy-ul se oprește cu „BACKUP FAILED", nu s-a schimbat nimic: motivul
 versiunea veche servește mai departe.
 
 `/srv/itbridge/backup.sh` face zilnic, la 03:15, un `pg_dump` al fiecărei baze și îl urcă în S3;
-bucket-ul și prefixul sunt scrise în script. **Procedura de mai jos n-a fost încă probată pe instanță**
-([E04](epics/E04-migrari-date.md) S4 rămâne deschis până se face), deci se încearcă întâi pe o bază
-de probă, nu peste cea bună:
+bucket-ul și prefixul sunt scrise în script.
+
+**Că backup-ul chiar se restaurează se verifică singur, în fiecare dimineață.** Workflow-ul „Backup
+check" (`scripts/check-backup.sh`) ia de pe instanță cel mai nou dump din S3, îl restaurează în baza
+temporară `itbridge_restore_check`, o compară cu cea bună, pe care doar o citește, și o șterge. Când nu
+iese, deschide pe GitHub un issue pe numele proprietarului repo-ului, deci vine pe email; issue-ul se
+închide singur la prima verificare care trece. Se pornește și de mână: GitHub → Actions → „Backup
+check" → **Run workflow**. Rularea spune și cât a durat restaurarea.
+
+Motivul e pe linia „BACKUP CHECK FAILED":
+
+- „the nightly backup is not running" sau „there is no database dump": `backup.sh` n-a rulat sau a sărit
+  peste un dump gol. `sudo grep -rn backup /etc/cron.d /var/spool/cron` arată dacă e programat, iar
+  `sudo /srv/itbridge/backup.sh`, rulat de mână, ce spune;
+- „no dump in the bucket is named after this database": backup-ul bazei ăsteia lipsește, sau `backup.sh`
+  numește altfel fișierele decât le caută `scripts/check-backup.sh`;
+- „cannot list the bucket" sau „cannot download the dump": rolul instanței nu mai poate citi bucket-ul;
+- linia lipsește: verificarea n-a ajuns la server sau n-a răspuns la timp. Se pornește din nou de mână,
+  iar dacă pică la fel, problema e la rolul AWS sau la SSM, ca la un deploy care nu pornește;
+- orice altceva: `sudo cat /var/backups/itbridge/restore-check.log`. Detaliile stau acolo, nu în GitHub,
+  fiindcă repo-ul și logurile lui sunt publice.
+
+Pentru o restaurare de mână, întâi pe o bază de probă, nu peste cea bună:
 
 ```sh
 aws s3 ls s3://<bucket>/<prefix>/ | tail -5                 # cel mai nou dump
