@@ -2,6 +2,7 @@ import { useApi } from "./useApi";
 import { useClassSessionStore } from "~/stores/classSessionStore";
 import { useTokenStore } from "~/stores/tokenStore";
 import type {
+  ClassAnnouncement,
   ClassSession,
   ClassSessionStatus,
   ClassSessionWithAttendance,
@@ -269,6 +270,10 @@ export const useClassSessionsApi = () => {
       query: range,
     });
 
+  /** Who was told about the class's last change, and in what words — for writing it on WhatsApp too. */
+  const fetchAnnouncement = async (sessionId: EntityId) =>
+    api<ClassAnnouncement>(`/class-sessions/${sessionId}/announcement`);
+
   /** Removes a period. The sessions it cancelled stay cancelled — the API is explicit about that. */
   const deleteNonTeachingPeriod = async (id: EntityId) =>
     api<{ message: string; restored: number }>(`/class-sessions/non-teaching/${id}`, {
@@ -277,6 +282,7 @@ export const useClassSessionsApi = () => {
     });
 
   return {
+    fetchAnnouncement,
     fetchSessions,
     fetchUnmarkedSessions,
     fetchGroupSessions,

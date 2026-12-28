@@ -11,6 +11,7 @@ import { UnmarkedAttendanceJob } from './unmarked-attendance.job';
 import { LateRegisterJob } from './late-register.job';
 import { TimetableHorizonJob } from './timetable-horizon.job';
 import { ClassSessionNotifier } from './class-session-notifier';
+import { ClassAnnouncementService } from './class-announcement.service';
 import { RescheduleService } from './reschedule.service';
 import { AttendanceModule } from 'src/modules/attendance/attendance.module';
 import { EnrollmentModule } from 'src/modules/enrollment/enrollment.module';
@@ -34,6 +35,7 @@ import { PushModule } from 'src/modules/push/push.module';
         NonTeachingPeriodService,
         ClassSessionNotifier,
         RescheduleService,
+        ClassAnnouncementService,
         UnmarkedAttendanceJob,
         LateRegisterJob,
         TimetableHorizonJob,

@@ -10,6 +10,7 @@ import { ClassSessionController } from 'src/modules/class-session/class-session.
 import { AttendanceController } from 'src/modules/attendance/attendance.controller';
 import { InvoiceController } from 'src/modules/invoice/invoice.controller';
 import { SmartBillClientController } from 'src/modules/invoice/smartbill-client.controller';
+import { PublicInvoiceController } from 'src/modules/invoice/public-invoice.controller';
 import { PaymentController } from 'src/modules/payment/payment.controller';
 import { DiscountController } from 'src/modules/discount/discount.controller';
 import { HealthController } from 'src/modules/health/health.controller';
@@ -57,6 +58,7 @@ export const CONTROLLERS = [
     AttendanceController,
     InvoiceController,
     SmartBillClientController,
+    PublicInvoiceController,
     PaymentController,
     DiscountController,
     HealthController,

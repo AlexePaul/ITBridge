@@ -98,6 +98,11 @@ export function paymentsUrl(): string {
     return `${siteBase()}/user/payments`;
 }
 
+/** One invoice, readable without an account by whoever holds the link. */
+export function invoiceUrl(publicId: string): string {
+    return `${siteBase()}/invoices/${encodeURIComponent(publicId)}`;
+}
+
 /** One family's page on the admin side — where the office records or withdraws a consent (E07 S2). */
 export function adminFamilyUrl(profileId: number): string {
     return `${appBase()}/admin/profiles/${profileId}`;

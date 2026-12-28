@@ -14,6 +14,7 @@ import type { Invoice } from 'src/entities/invoice.entity';
 export function invoiceForParent<T extends Invoice>(invoice: T): T {
     return {
         ...invoice,
+        whatsappOpenedAt: null,
         fiscalStatus: null,
         fiscalDocumentId: null,
         fiscalDocumentUrl: null,

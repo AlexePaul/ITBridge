@@ -6,6 +6,7 @@ import { Roles } from 'src/decorators/role.decorator';
 import { Role } from 'src/enum/role.enum';
 import { ClassSessionService } from './class-session.service';
 import { NonTeachingPeriodService } from './non-teaching-period.service';
+import { ClassAnnouncementService } from './class-announcement.service';
 import { RescheduleService } from './reschedule.service';
 import { CancelClassSessionDto } from './dto/cancelClassSession.dto';
 import { RescheduleClassSessionDto } from './dto/rescheduleClassSession.dto';
@@ -25,6 +26,7 @@ export class ClassSessionController {
         private readonly classSessionService: ClassSessionService,
         private readonly nonTeachingPeriodService: NonTeachingPeriodService,
         private readonly rescheduleService: RescheduleService,
+        private readonly announcements: ClassAnnouncementService,
     ) {}
 
     @Post('generate')
@@ -225,6 +227,16 @@ export class ClassSessionController {
     @ApiResponse({ status: 409, description: 'Already cancelled, or attendance has already been recorded for it' })
     async cancelSession(@Param('id', ParseIntPipe) id: number, @Body() cancelClassSessionDto: CancelClassSessionDto) {
         return this.classSessionService.cancelSession(id, cancelClassSessionDto);
+    }
+
+    @Get(':id/announcement')
+    @ApiBearerAuth()
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
+    @ApiOperation({ summary: 'The families told about the last change to a class, each with its words, those without an email first' })
+    @ApiResponse({ status: 200, description: 'Empty when nothing was ever announced about the class' })
+    async announcement(@Param('id', ParseIntPipe) id: number) {
+        return this.announcements.latestFor(id);
     }
 
     @Put(':id/vacation')

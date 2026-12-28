@@ -13,6 +13,7 @@ export type {
   FamilyMonthAmountDto,
   SessionCountOverrideDto,
   PaymentDetails,
+  PublicInvoice,
 } from "@itbridge/types";
 
 import type { Invoice, InvoiceFiscalStatus, SmartBillMode } from "@itbridge/types";
