@@ -9,6 +9,7 @@ import { ArrearsService } from 'src/modules/invoice/arrears.service';
 import { createMockRepository, MockRepository, provideMockRepository } from 'src/testing/repository.mock';
 import { DeliveryLogService } from 'src/modules/mail/delivery-log.service';
 import { STUCK_AFTER_MINUTES } from 'src/modules/mail/outbox-health.rules';
+import { ReconciliationService } from 'src/modules/reconciliation/reconciliation.service';
 import { LeadService } from 'src/modules/lead/lead.service';
 
 /**
@@ -29,6 +30,7 @@ describe('OverviewService', () => {
     let enrollments: { occupancyOf: jest.Mock; withoutContract: jest.Mock };
     let arrears: { list: jest.Mock };
     /** The lead module owns who needs a call; the overview counts what it is handed. */
+    let reconciliation: { officeWork: jest.Mock };
     let leads: { followUp: jest.Mock };
 
     const DAY = new Date(2026, 2, 20);
@@ -44,6 +46,7 @@ describe('OverviewService', () => {
     });
 
     beforeEach(async () => {
+        reconciliation = { officeWork: jest.fn().mockResolvedValue({ waiting: 0, statementNeeded: false }) };
         groupRepo = createMockRepository();
         projects = { pendingSummary: jest.fn() };
         userRepo = createMockRepository();
@@ -73,6 +76,7 @@ describe('OverviewService', () => {
                 { provide: ArrearsService, useValue: arrears },
                 { provide: DeliveryLogService, useValue: deliveries },
                 { provide: ProjectService, useValue: projects },
+                { provide: ReconciliationService, useValue: reconciliation },
                 { provide: LeadService, useValue: leads },
             ],
         }).compile();

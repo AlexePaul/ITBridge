@@ -2,6 +2,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { ArrearsJob, DEDUPE_PREFIX, NOTICE_DAYS_BEFORE, REMINDER_INTERVAL_DAYS, STOP_WRITING_AFTER_DAYS } from './arrears.job';
 import { ArrearsService, ArrearsRow } from './arrears.service';
+import { PushService } from 'src/modules/push/push.service';
+import { ReconciliationService } from 'src/modules/reconciliation/reconciliation.service';
 import { OutboxService } from 'src/modules/mail/outbox.service';
 import { MailTemplateService } from 'src/modules/mail/mail-template.service';
 import { MailTemplate } from 'src/entities/mail-template.entity';
@@ -19,6 +21,8 @@ describe('ArrearsJob', () => {
     let arrears: { list: jest.Mock; markOverdue: jest.Mock; awaitingDocument: jest.Mock };
     let outbox: { queueOrRecord: jest.Mock };
     let accountLookup: jest.Mock;
+    let bank: { statementThrough: jest.Mock; invoicesWithProposal: jest.Mock };
+    let push: { notifyOffice: jest.Mock };
 
     const DAY = new Date(2026, 2, 20);
 
@@ -50,12 +54,17 @@ describe('ArrearsJob', () => {
             awaitingDocument: jest.fn().mockResolvedValue(new Set()),
         };
         outbox = { queueOrRecord: jest.fn().mockResolvedValue({ id: 1 }) };
+        // A statement that reaches past every term below: what most of these are about is the calendar.
+        bank = { statementThrough: jest.fn().mockResolvedValue('2027-01-01'), invoicesWithProposal: jest.fn().mockResolvedValue(new Set()) };
+        push = { notifyOffice: jest.fn().mockResolvedValue(1) };
         accountLookup = jest.fn().mockResolvedValue({ id: 4, user: null });
 
         const module: TestingModule = await Test.createTestingModule({
             providers: [
                 ArrearsJob,
                 { provide: ArrearsService, useValue: arrears },
+                { provide: ReconciliationService, useValue: bank },
+                { provide: PushService, useValue: push },
                 { provide: OutboxService, useValue: outbox },
                 // Families the office typed in: their address is the office's word (E11/S2).
                 { provide: DataSource, useValue: { manager: { getRepository: () => ({ findOne: accountLookup }) } } },
@@ -67,6 +76,47 @@ describe('ArrearsJob', () => {
     });
 
     const message = () => outbox.queueOrRecord.mock.calls[0][1] as { subject: string; bodyText: string; dedupeKey: string };
+
+    describe('before the bank statement is loaded', () => {
+        const late = (daysOverdue: number) => arrears.list.mockResolvedValue([row({ daysOverdue })]);
+
+        it('writes to nobody whose term no statement reaches, and asks the office for it', async () => {
+            bank.statementThrough.mockResolvedValue('2026-03-14');
+            late(7);
+
+            expect(await job.runFor(new Date(2026, 2, 22))).toMatchObject({ notified: 0, held: 1 });
+            expect(push.notifyOffice).toHaveBeenCalledWith(expect.objectContaining({ url: '/admin/reconciliere' }));
+        });
+
+        it('holds them while no statement was ever loaded', async () => {
+            bank.statementThrough.mockResolvedValue(null);
+            late(7);
+            expect(await job.runFor(new Date(2026, 2, 22))).toMatchObject({ notified: 0, held: 1 });
+        });
+
+        it('writes once a statement reaches the term', async () => {
+            bank.statementThrough.mockResolvedValue('2026-03-15');
+            late(7);
+            expect(await job.runFor(new Date(2026, 2, 22))).toMatchObject({ notified: 1, held: 0 });
+            expect(push.notifyOffice).not.toHaveBeenCalled();
+        });
+
+        it('asks on the first morning past the term, and not every morning', async () => {
+            bank.statementThrough.mockResolvedValue(null);
+            late(1);
+            await job.runFor(new Date(2026, 2, 16));
+            expect(push.notifyOffice).toHaveBeenCalledTimes(1);
+            late(2);
+            await job.runFor(new Date(2026, 2, 17));
+            expect(push.notifyOffice).toHaveBeenCalledTimes(1);
+        });
+
+        it('leaves alone a family whose money waits on the statement page', async () => {
+            bank.invoicesWithProposal.mockResolvedValue(new Set([7]));
+            late(7);
+            expect(await job.runFor(new Date(2026, 2, 22))).toMatchObject({ notified: 0, held: 0 });
+        });
+    });
 
     describe('the calendar', () => {
         it('writes a friendly notice three days before the term', async () => {

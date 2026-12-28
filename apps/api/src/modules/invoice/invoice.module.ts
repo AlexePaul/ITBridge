@@ -13,7 +13,6 @@ import { JwtModule } from '@nestjs/jwt/dist/jwt.module';
 import { PdfService } from './pdf.service';
 import { Discount } from 'src/entities/discount.entity';
 import { ArrearsService } from './arrears.service';
-import { ArrearsJob } from './arrears.job';
 import { MailModule } from 'src/modules/mail/mail.module';
 import { Enrollment } from 'src/entities/enrollment.entity';
 import { StorageModule } from 'src/modules/storage/storage.module';
@@ -86,7 +85,6 @@ import { AutoInvoicingJob } from './auto-invoicing.job';
         BillableSessionsService,
         PdfService,
         ArrearsService,
-        ArrearsJob,
         FiscalIssuingService,
         FiscalIssuingJob,
         // E16/S8: SmartBill's side of every issued invoice, read a day apart, against the platform's.

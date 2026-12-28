@@ -1,8 +1,18 @@
 import { InvoiceFiscalStatus } from 'src/entities/invoice.entity';
 import { paymentReference } from 'src/modules/invoice/payment-reference';
-import { namesInvoice, normalizeText, suggestMatch, withRunningRemainder, type MatchSuggestion, type OpenInvoice } from './statement-matching.rules';
+import {
+    isHistory,
+    namesInvoice,
+    normalizeText,
+    suggestMatch as judge,
+    suggestMatches,
+    type KnownFamily,
+    type MatchContext,
+    type OpenInvoice,
+    type StatementLineForMatching,
+} from './statement-matching.rules';
 
-/** Which invoice a statement line pays — E16/S8. A proposal, never a decision. */
+/** Which invoice a statement line pays — E16/S8. */
 describe('statement matching', () => {
     /** The references the email prints, from the function that prints them — not a copy of their shape. */
     const fiscal = (fiscalNumber: string) => paymentReference({ id: 0, fiscalSeries: 'ITB', fiscalNumber, fiscalStatus: InvoiceFiscalStatus.ISSUED }, 'live');
@@ -13,12 +23,40 @@ describe('statement matching', () => {
         return {
             invoiceId: 1,
             monthIssued: '2026-10',
+            issuedOn: '2026-10-31',
             outstanding: 350,
             reference: fiscal('0041'),
             ...rest,
             family: { parentId: 10, firstName: 'Ana', lastName: 'Popescu', ...family },
         };
     };
+
+    /** The families of the open invoices, with nothing else known about them. */
+    const familiesOf = (open: OpenInvoice[]): KnownFamily[] =>
+        [...new Map(open.map(({ family }) => [family.parentId, family])).values()].map(({ parentId, firstName, lastName }) => ({
+            parentId,
+            parents: [{ firstName, lastName }],
+            children: [],
+            firstInvoiceOn: '2026-10-31',
+        }));
+    const contextOf = (open: OpenInvoice[], more: Partial<MatchContext> = {}): MatchContext => ({
+        open,
+        settled: [],
+        typed: [],
+        families: familiesOf(open),
+        accounts: new Map(),
+        ...more,
+    });
+    const line = (overrides: Partial<StatementLineForMatching>): StatementLineForMatching => ({
+        bookedOn: '2026-11-05',
+        amount: 350,
+        description: '',
+        counterparty: null,
+        payerIban: null,
+        ...overrides,
+    });
+    const suggestMatch = (overrides: Partial<StatementLineForMatching>, open: OpenInvoice[], more: Partial<MatchContext> = {}) =>
+        judge(line(overrides), contextOf(open, more));
 
     describe('namesInvoice', () => {
         it('knows the reference however the family typed it', () => {
@@ -41,7 +79,10 @@ describe('statement matching', () => {
             expect(suggestMatch({ amount: 350, description: 'plata ITB 0042', counterparty: 'BUNICA MARIA' }, open)).toEqual({
                 invoiceId: 2,
                 confidence: 'reference',
+                sure: true,
                 overpays: false,
+                coveredByEarlierLines: false,
+                alreadyTyped: false,
             });
         });
 
@@ -59,7 +100,10 @@ describe('statement matching', () => {
             expect(suggestMatch({ amount: 350, description: `plata ${platform(29)!.text} octombrie`, counterparty: 'BUNICA MARIA' }, open)).toEqual({
                 invoiceId: 29,
                 confidence: 'reference',
+                sure: true,
                 overpays: false,
+                coveredByEarlierLines: false,
+                alreadyTyped: false,
             });
         });
 
@@ -124,12 +168,16 @@ describe('statement matching', () => {
             expect(suggestMatch({ amount: 350, description: 'plata cursuri', counterparty: 'POPESCU ANA' }, [invoice()])).toEqual({
                 invoiceId: 1,
                 confidence: 'name',
+                sure: true,
                 overpays: false,
+                coveredByEarlierLines: false,
+                alreadyTyped: false,
             });
         });
 
-        it('does not guess by name when the sum fits nothing', () => {
-            expect(suggestMatch({ amount: 300, description: 'plata cursuri', counterparty: 'POPESCU ANA' }, [invoice()])).toBeNull();
+        it('only proposes by a whole name when the sum fits nothing, and never by a last name', () => {
+            expect(suggestMatch({ amount: 300, description: 'plata cursuri', counterparty: 'POPESCU ANA' }, [invoice()])).toMatchObject({ sure: false });
+            expect(suggestMatch({ amount: 300, description: 'plata cursuri', counterparty: 'POPESCU' }, [invoice()])).toBeNull();
         });
 
         it('needs the first name when two families share the last one', () => {
@@ -144,93 +192,191 @@ describe('statement matching', () => {
             expect(suggestMatch({ amount: 350, description: '', counterparty: 'TARANU STEFAN' }, open)).toMatchObject({ confidence: 'name' });
         });
     });
-    describe('withRunningRemainder', () => {
-        const open = [invoice({ invoiceId: 41, outstanding: 350 })];
-        const sure = (overpays = false): MatchSuggestion => ({ invoiceId: 41, confidence: 'reference', overpays });
+
+    describe('names', () => {
+        const family: KnownFamily = {
+            parentId: 10,
+            parents: [
+                { firstName: 'Ana Maria', lastName: 'Popescu' },
+                { firstName: 'Dan', lastName: 'Georgescu' },
+            ],
+            children: [{ firstName: 'Ilinca', lastName: 'Georgescu' }],
+            firstInvoiceOn: '2026-10-31',
+        };
+        const other: KnownFamily = { ...family, parentId: 11, parents: [{ firstName: 'Ion', lastName: 'Ionescu' }], children: [] };
+        const by = (overrides: Partial<StatementLineForMatching>) => suggestMatch(overrides, [invoice()], { families: [family, other] });
+
+        it('knows the family by the mother, the father or the child', () => {
+            for (const named of [
+                { counterparty: 'GEORGESCU DAN' },
+                { counterparty: 'DNA POPESCU MARIA' },
+                { counterparty: 'BUNICA', description: 'curs Ilinca Georgescu' },
+            ]) {
+                expect(by(named)).toMatchObject({ invoiceId: 1, confidence: 'name', sure: true });
+            }
+        });
+
+        it('never by a first name alone, and by a last name alone only as a proposal', () => {
+            expect(by({ counterparty: 'BUNICA', description: 'curs Ilinca' })).toBeNull();
+            expect(by({ counterparty: 'POPESCU VASILE' })).toMatchObject({ confidence: 'name', sure: false });
+        });
+
+        it('leaves to a person a line that names another month', () => {
+            expect(by({ counterparty: 'GEORGESCU DAN', description: 'septembrie' })).toMatchObject({ sure: false });
+            expect(by({ counterparty: 'GEORGESCU DAN', description: 'octombrie' })).toMatchObject({ sure: true });
+        });
+
+        it('pays the oldest of two months of the same sum', () => {
+            const open = [invoice({ invoiceId: 2, monthIssued: '2026-11' }), invoice()];
+            expect(suggestMatch({ counterparty: 'GEORGESCU DAN' }, open, { families: [family] })).toMatchObject({ invoiceId: 1 });
+        });
+    });
+
+    describe('a known account', () => {
+        const iban = 'RO49AAAA1B31007593840000';
+        const ana = invoice();
+        const anaNext = invoice({ invoiceId: 2, monthIssued: '2026-11', reference: fiscal('0051') });
+        const ion = invoice({ invoiceId: 3, reference: fiscal('0042'), family: { parentId: 11, firstName: 'Ion', lastName: 'Ionescu' } });
+        const accounts = new Map([[iban, [10]]]);
+        const from = (overrides: Partial<StatementLineForMatching>, open = [ana, anaNext, ion], more: Partial<MatchContext> = {}) =>
+            suggestMatch({ payerIban: iban, ...overrides }, open, { accounts, ...more });
+
+        it('pays the oldest invoice of the sum, whoever the name says', () => {
+            expect(from({ counterparty: 'BUNICA' })).toEqual({
+                invoiceId: 1,
+                confidence: 'account',
+                sure: true,
+                overpays: false,
+                coveredByEarlierLines: false,
+                alreadyTyped: false,
+            });
+        });
+
+        it('takes less than a leu apart for the same sum, and a leu for another', () => {
+            expect(from({ amount: 350.99 })).toMatchObject({ sure: true, overpays: false });
+            expect(from({ amount: 349.01 })).toMatchObject({ sure: true });
+            expect(from({ amount: 349 })).toMatchObject({ invoiceId: 1, sure: false });
+            expect(from({ amount: 351 })).toMatchObject({ invoiceId: 1, sure: false, overpays: true });
+        });
+
+        it('prefers its own invoice named in the details, unless the sum does not fit that one', () => {
+            expect(from({ description: 'ITB 51' })).toMatchObject({ invoiceId: 2, sure: true });
+            const partlyPaid = { ...ana, outstanding: 100 };
+            expect(from({ description: 'ITB 41' }, [partlyPaid, anaNext])).toMatchObject({ invoiceId: 2, sure: true });
+        });
+
+        it("asks when the details name another family's invoice or child", () => {
+            expect(from({ description: 'ITB 42' })).toMatchObject({ sure: false });
+            const families = familiesOf([ana, ion]).map((family) =>
+                family.parentId === 11 ? { ...family, children: [{ firstName: 'Matei', lastName: 'Ionescu' }] } : family,
+            );
+            expect(from({ description: 'Matei Ionescu' }, undefined, { families })).toMatchObject({ sure: false });
+        });
+
+        it('asks when the details name both an own child and another family’s', () => {
+            const families = familiesOf([ana, ion]).map((family) => ({
+                ...family,
+                children: [family.parentId === 11 ? { firstName: 'Matei', lastName: 'Ionescu' } : { firstName: 'Ilinca', lastName: 'Popescu' }],
+            }));
+            expect(from({ description: 'Ilinca Popescu' }, undefined, { families })).toMatchObject({ sure: true });
+            expect(from({ description: 'Ilinca Popescu si Matei Ionescu' }, undefined, { families })).toMatchObject({ sure: false });
+        });
+
+        it("asks when the details quote another family's settled invoice, and not for an old number of its own", () => {
+            expect(from({ description: 'ITB 30' }, undefined, { settled: [{ parentId: 11, reference: fiscal('0030') }] })).toMatchObject({ sure: false });
+            expect(from({ description: 'ITB 30' }, undefined, { settled: [{ parentId: 10, reference: fiscal('0030') }] })).toMatchObject({ sure: true });
+        });
+
+        it('pays the month the details name, and asks when that one is not open', () => {
+            expect(from({ description: 'curs noiembrie' })).toMatchObject({ invoiceId: 2, sure: true });
+            expect(from({ description: 'NOV.' })).toMatchObject({ invoiceId: 2, sure: true });
+            expect(from({ description: 'septembrie' })).toMatchObject({ invoiceId: 1, sure: false });
+        });
+
+        it('asks when the money arrived before the invoice was issued', () => {
+            const later = { ...anaNext, issuedOn: '2026-11-30' };
+            expect(from({ bookedOn: '2026-11-05' }, [later])).toMatchObject({ invoiceId: 2, sure: false });
+            expect(from({ bookedOn: '2026-11-30' }, [later])).toMatchObject({ invoiceId: 2, sure: true });
+        });
+
+        it('asks when the office already typed in the same transfer', () => {
+            const typed = (date: string, amount = 350) => ({ typed: [{ parentId: 10, amount, date }] });
+            expect(from({}, undefined, typed('2026-11-02'))).toMatchObject({ sure: false, alreadyTyped: true });
+            expect(from({}, undefined, typed('2026-10-05'))).toMatchObject({ sure: true, alreadyTyped: false });
+            expect(from({}, undefined, typed('2026-11-02', 200))).toMatchObject({ sure: true });
+        });
+
+        it('asks when the account paid for two families', () => {
+            const shared = new Map([[iban, [10, 11]]]);
+            expect(from({ counterparty: 'POPESCU ANA' }, undefined, { accounts: shared })).toMatchObject({ invoiceId: 1, confidence: 'name', sure: false });
+            expect(from({ counterparty: 'FIRMA' }, undefined, { accounts: shared })).toBeNull();
+        });
+    });
+
+    describe('money older than the first invoice', () => {
+        const families = [
+            { ...familiesOf([invoice()])[0], firstInvoiceOn: '2026-10-31' },
+            { ...familiesOf([invoice({ family: { parentId: 11, firstName: 'Ion', lastName: 'Ionescu' } })])[0], firstInvoiceOn: '2026-11-30' },
+        ];
+        const context = contextOf([], { families });
+
+        it('is history, by family when the line says whose it is', () => {
+            expect(isHistory(line({ bookedOn: '2026-10-30' }), context)).toBe(true);
+            expect(isHistory(line({ bookedOn: '2026-10-31' }), context)).toBe(false);
+            expect(isHistory(line({ bookedOn: '2026-11-05', counterparty: 'IONESCU ION' }), context)).toBe(true);
+            expect(isHistory(line({ bookedOn: '2026-11-05', counterparty: 'POPESCU ANA' }), context)).toBe(false);
+            expect(isHistory(line({}), contextOf([]))).toBe(true);
+        });
+
+        it('is never proposed on a newer invoice', () => {
+            const open = [invoice({ family: { parentId: 11, firstName: 'Ion', lastName: 'Ionescu' } })];
+            expect(suggestMatch({ counterparty: 'IONESCU ION', description: 'ITB 41' }, open, { families })).toBeNull();
+        });
+    });
+
+    describe('suggestMatches', () => {
+        const arrives = (id: number, bookedOn: string, amount: number, overrides: Partial<StatementLineForMatching> = {}) => ({
+            id,
+            ...line({ bookedOn, amount, description: 'ITB 41', ...overrides }),
+        });
+        const judgeAll = (lines: ReturnType<typeof arrives>[], open = [invoice()], more: Partial<MatchContext> = {}) =>
+            suggestMatches(lines, contextOf(open, more));
 
         it('lets the first of two lines citing one invoice through, and leaves the second to a person', () => {
-            const lines = [
-                { id: 2, bookedOn: '2026-11-05', amount: 350 },
-                { id: 1, bookedOn: '2026-11-03', amount: 350 },
-            ];
-            const judged = withRunningRemainder(
-                lines,
-                new Map([
-                    [1, sure()],
-                    [2, sure()],
-                ]),
-                open,
-            );
+            const judged = judgeAll([arrives(2, '2026-11-05', 350), arrives(1, '2026-11-03', 350)]);
 
-            expect(judged.get(1)?.overpays).toBe(false);
-            expect(judged.get(2)?.overpays).toBe(true);
+            expect(judged.get(1)).toMatchObject({ sure: true, overpays: false });
             // And says why: the line above covers the rest, which is not "this amount is too big".
-            expect(judged.get(2)?.coveredByEarlierLines).toBe(true);
+            expect(judged.get(2)).toMatchObject({ sure: false, overpays: true, coveredByEarlierLines: true });
         });
 
         it('tells an overpayment on its own from one the lines above caused', () => {
-            const judged = withRunningRemainder([{ id: 1, bookedOn: '2026-11-03', amount: 400 }], new Map([[1, sure()]]), open);
-
-            expect(judged.get(1)).toMatchObject({ overpays: true, coveredByEarlierLines: false });
+            expect(judgeAll([arrives(1, '2026-11-03', 400)]).get(1)).toMatchObject({ overpays: true, coveredByEarlierLines: false });
         });
 
-        it('lets two partial payments through while together they fit, and stops the one that does not', () => {
-            const lines = [
-                { id: 1, bookedOn: '2026-11-03', amount: 200 },
-                { id: 2, bookedOn: '2026-11-04', amount: 150 },
-                { id: 3, bookedOn: '2026-11-05', amount: 0.01 },
-            ];
-            const judged = withRunningRemainder(
-                lines,
-                new Map([
-                    [1, sure()],
-                    [2, sure()],
-                    [3, sure()],
-                ]),
-                open,
-            );
+        it('lets partial payments through while together they fit, and stops the one that does not', () => {
+            const judged = judgeAll([arrives(1, '2026-11-03', 200), arrives(2, '2026-11-04', 150), arrives(3, '2026-11-05', 0.01)]);
 
             expect([1, 2, 3].map((id) => judged.get(id)?.overpays)).toEqual([false, false, true]);
         });
 
         it('orders by the day the money arrived, then by line, whatever order the page shows', () => {
-            const lines = [
-                { id: 9, bookedOn: '2026-11-03', amount: 350 },
-                { id: 4, bookedOn: '2026-11-03', amount: 350 },
-            ];
-            const judged = withRunningRemainder(
-                lines,
-                new Map([
-                    [9, sure()],
-                    [4, sure()],
-                ]),
-                open,
-            );
+            const judged = judgeAll([arrives(9, '2026-11-03', 350), arrives(4, '2026-11-03', 350)]);
 
-            expect(judged.get(4)?.overpays).toBe(false);
-            expect(judged.get(9)?.overpays).toBe(true);
+            expect(judged.get(4)?.sure).toBe(true);
+            expect(judged.get(9)?.sure).toBe(false);
         });
 
-        it('leaves name suggestions, lines without one, and a line that already overpays as they were', () => {
-            const byName: MatchSuggestion = { invoiceId: 41, confidence: 'name', overpays: false };
-            const lines = [
-                { id: 1, bookedOn: '2026-11-03', amount: 500 },
-                { id: 2, bookedOn: '2026-11-04', amount: 350 },
-                { id: 3, bookedOn: '2026-11-05', amount: 350 },
-            ];
-            const judged = withRunningRemainder(
-                lines,
-                new Map([
-                    [1, sure(true)],
-                    [2, byName],
-                    [3, null],
-                ]),
+        it('settles two months with two payments from one account, the oldest first', () => {
+            const iban = 'RO49AAAA1B31007593840000';
+            const open = [invoice(), invoice({ invoiceId: 2, monthIssued: '2026-11' })];
+            const judged = judgeAll(
+                [arrives(1, '2026-12-03', 350, { payerIban: iban, description: '' }), arrives(2, '2026-12-04', 350, { payerIban: iban, description: '' })],
                 open,
+                { accounts: new Map([[iban, [10]]]) },
             );
 
-            expect(judged.get(1)).toEqual(sure(true));
-            expect(judged.get(2)).toEqual(byName);
-            expect(judged.get(3)).toBeNull();
+            expect([judged.get(1)?.invoiceId, judged.get(2)?.invoiceId]).toEqual([1, 2]);
         });
     });
 });

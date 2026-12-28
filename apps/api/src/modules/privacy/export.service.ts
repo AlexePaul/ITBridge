@@ -14,13 +14,13 @@ import { FamilyMonthAmount } from 'src/entities/family-month-amount.entity';
 import { SessionCountOverride } from 'src/entities/session-count-override.entity';
 import { Project } from 'src/entities/project.entity';
 import { Lead } from 'src/entities/lead.entity';
-import { leadsOfFamily, messagesOfFamily } from './family-rows';
+import { accountsOnlyOfFamily, leadsOfFamily, messagesOfFamily } from './family-rows';
 import { sameAddress } from 'src/common/same-address';
 import { ProjectStatus } from 'src/enum/project-status.enum';
 import { OutboxMessage } from 'src/entities/outbox-message.entity';
 import { BankStatementLine } from 'src/entities/bank-statement-line.entity';
 import { PublicationConsent } from 'src/entities/publication-consent.entity';
-import type { ExportedPayment, FamilyExport } from './export.types';
+import type { ExportedPayment, ExportedStatementLine, FamilyExport } from './export.types';
 import { exportLabel } from './export-labels';
 
 /**
@@ -132,10 +132,15 @@ export class ExportService {
             ? await this.payments.find({ where: { invoice: { id: In(invoiceIds) } }, relations: { invoice: true }, order: { id: 'ASC' } })
             : [];
         // E16/S8: a line of the school's bank statement reaches a family only through the payment it
-        // became — the inventory's `linkedVia`. A line nobody matched belongs to no family yet.
+        // became — the inventory's `linkedVia` — or through an account that pays only for this family.
         const paymentIds = payments.map((payment) => payment.id);
+        const accounts = await accountsOnlyOfFamily(this.statementLines.manager, profileId);
         const statementLines = paymentIds.length
-            ? await this.statementLines.find({ where: { payment: { id: In(paymentIds) } }, relations: { payment: true }, order: { id: 'ASC' } })
+            ? await this.statementLines.find({
+                  where: [{ payment: { id: In(paymentIds) } }, { payerIban: In(accounts) }],
+                  relations: { payment: true },
+                  order: { id: 'ASC' },
+              })
             : [];
         const discounts = await this.discounts.find({ where: { parent: { id: profileId } }, order: { id: 'ASC' } });
         // Not `{ profile: { id } }` alone: a lead an admin typed in from a phone call has no link
@@ -303,6 +308,7 @@ export class ExportService {
                         dinExtras: fromStatement(statementLines.find((line) => line.payment?.id === payment.id)),
                     })),
             })),
+            incasariNeinregistrate: statementLines.filter((line) => !paymentIds.includes(line.payment?.id ?? 0)).map(statementLineOf),
             sumeStabilite: customAmounts.map((row) => ({ luna: row.monthIssued, suma: row.amount })),
             reduceri: discounts.map((discount) => ({
                 nume: discount.name,
@@ -352,11 +358,15 @@ function toDay(value: Date | string | null | undefined): string | null {
 
 /** The statement line a payment was recorded from, as the bank wrote it; `null` when there is none. */
 function fromStatement(line: BankStatementLine | undefined): ExportedPayment['dinExtras'] {
-    if (!line) return null;
+    return line ? statementLineOf(line) : null;
+}
+
+function statementLineOf(line: BankStatementLine): ExportedStatementLine {
     return {
         data: toDay(line.bookedOn),
         suma: line.amount,
         platitor: line.counterparty,
+        contPlatitor: line.payerIban,
         detalii: line.description,
         referintaBanca: line.bankReference,
     };

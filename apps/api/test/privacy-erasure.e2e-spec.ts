@@ -438,6 +438,29 @@ describe('Privacy erasure (e2e)', () => {
             expect(await countRows('SELECT count(*) FROM bank_statement_lines')).toBe(1);
         });
 
+        it('blanks the lines nobody recorded too, when only this family pays from the account', async () => {
+            const invoices = await request(app.getHttpServer()).get('/invoices').query({ parentId: anaProfileId }).set('Authorization', admin.auth).expect(200);
+            const header = 'Data;Detalii;Referinta;Credit';
+            const row = (reference: string, amount: string) =>
+                `05.03.2026;"Plata -Platitor: POP ELENA; RO49AAAA1B31007593840000-Beneficiar: SCOALA; RO66BACX0000001234567890-Detalii: Maria Pop";${reference};${amount}`;
+            await request(app.getHttpServer())
+                .post('/reconciliation/statements')
+                .set('Authorization', admin.auth)
+                .send({ content: [header, row('R1', '100,00'), row('R2', '77,00')].join('\n') })
+                .expect(200);
+            const [line] = await dataSource.query('SELECT id FROM bank_statement_lines WHERE amount = 100');
+            await request(app.getHttpServer())
+                .post(`/reconciliation/lines/${line.id as number}/match`)
+                .set('Authorization', admin.auth)
+                .send({ invoiceId: invoices.body[0].id as number })
+                .expect(200);
+
+            await erase(anaProfileId).expect(201);
+
+            const rows = await dataSource.query('SELECT counterparty, description, "payerIban" FROM bank_statement_lines');
+            expect(rows).toEqual([1, 2].map(() => ({ counterparty: null, description: 'Șters la cererea familiei', payerIban: null })));
+        });
+
         /**
          * The review of 25 September 2026. The consents go with the children, and the erasure told
          * nobody — while the work may still be on the school's page, which the platform does not

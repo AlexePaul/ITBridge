@@ -3,6 +3,7 @@ export type {
   FiscalDivergenceRow,
   FiscalDivergenceReport,
   MatchConfidence,
+  StatementIgnoredReason,
   StatementImportResult,
   StatementLineState,
   StatementLineSuggestion,
@@ -37,10 +38,21 @@ export const STATEMENT_LINE_STATE_LABELS: Record<
   ignored: "Puse deoparte",
 };
 
-/** How sure a proposal is — said beside it, so nobody confirms a guess as if it were a reference. */
+/** How the proposal was made, said beside it, so nobody confirms a guess as if it were a reference. */
 export const MATCH_CONFIDENCE_LABELS: Record<import("@itbridge/types").MatchConfidence, string> = {
+  account: "după cont",
   reference: "după numărul facturii",
-  name: "după nume și sumă",
+  name: "după nume",
+};
+
+/** Why a line sits among the ones set aside. */
+export const IGNORED_REASON_LABELS: Record<
+  import("@itbridge/types").StatementIgnoredReason,
+  string
+> = {
+  line: "Pusă deoparte de tine",
+  account: "Din contul pus deoparte de tine",
+  history: "Dinainte de prima factură din platformă",
 };
 
 /**

@@ -4,6 +4,9 @@ import { EntitiesModule } from 'src/entities/entities.module';
 import { AuthGuard } from 'src/guards/auth.guard';
 import { RolesGuard } from 'src/guards/role.guard';
 import { InvoiceModule } from 'src/modules/invoice/invoice.module';
+import { ArrearsJob } from 'src/modules/invoice/arrears.job';
+import { MailModule } from 'src/modules/mail/mail.module';
+import { PushModule } from 'src/modules/push/push.module';
 import { PaymentModule } from 'src/modules/payment/payment.module';
 import { ReconciliationController } from './reconciliation.controller';
 import { ReconciliationService } from './reconciliation.service';
@@ -15,8 +18,11 @@ import { ReconciliationService } from './reconciliation.service';
  * it reads.
  */
 @Module({
-    imports: [EntitiesModule, JwtModule.register({}), InvoiceModule, PaymentModule],
+    imports: [EntitiesModule, JwtModule.register({}), InvoiceModule, PaymentModule, MailModule, PushModule],
     controllers: [ReconciliationController],
-    providers: [ReconciliationService, AuthGuard, RolesGuard],
+    // The payment reminders run here because they wait for the bank statement; see `ArrearsJob`.
+    providers: [ReconciliationService, ArrearsJob, AuthGuard, RolesGuard],
+    // The overview asks what the bank side needs from the office.
+    exports: [ReconciliationService],
 })
 export class ReconciliationModule {}

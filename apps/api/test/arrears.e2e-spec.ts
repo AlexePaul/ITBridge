@@ -57,7 +57,15 @@ describe('Arrears (e2e)', () => {
             .send({ monthIssued: '2026-03', dateIssued: '2026-03-01' })
             .expect(201);
         invoiceId = issued.body.issued[0].id as number;
+        // The bank has been looked at past the term, or no reminder leaves at all.
+        await seen('2026-03-20');
     });
+
+    const seen = (day: string | null) =>
+        dataSource.query(
+            `INSERT INTO billing_settings (id, "statementThrough") VALUES (1, $1) ON CONFLICT (id) DO UPDATE SET "statementThrough" = EXCLUDED."statementThrough"`,
+            [day],
+        );
 
     const arrears = () => request(app.getHttpServer()).get('/invoices/arrears').set('Authorization', admin.auth);
 
@@ -109,6 +117,11 @@ describe('Arrears (e2e)', () => {
                 'parinte.restante@example.com',
             ]);
             expect(mail[0].bodyText).toContain('150 lei');
+        });
+
+        it('holds the reminder until a statement reaches the term', async () => {
+            await seen('2026-03-07');
+            expect(await job.runFor(new Date(2026, 2, 22))).toMatchObject({ notified: 0, held: 1 });
         });
 
         it('writes nothing at all once the invoice is settled', async () => {

@@ -559,7 +559,7 @@ Pagina: `apps/web/app/pages/admin/rapoarte/index.vue`
 | `GET /reports/occupancy` | `ReportsController.occupancyReport` în `apps/api/src/modules/dashboard/reports.controller.ts` | `OccupancyReportService.build` în `apps/api/src/modules/dashboard/occupancy-report.service.ts` |
 | `GET /reports/signals` | `ReportsController.signalsReport` în `apps/api/src/modules/dashboard/reports.controller.ts` | `EarlySignalsService.build` în `apps/api/src/modules/dashboard/early-signals.service.ts` |
 
-### `/admin/reconciliere` — Extras bancar și SmartBill
+### `/admin/reconciliere` — Extras bancar
 
 Pagina: `apps/web/app/pages/admin/reconciliere/index.vue`
 
@@ -574,6 +574,7 @@ Pagina: `apps/web/app/pages/admin/reconciliere/index.vue`
 | `POST /reconciliation/lines/:id/reopen` | `ReconciliationController.reopen` în `apps/api/src/modules/reconciliation/reconciliation.controller.ts` | `ReconciliationService.reopen` în `apps/api/src/modules/reconciliation/reconciliation.service.ts` |
 | `POST /reconciliation/lines/confirm-suggested` | `ReconciliationController.confirmSuggested` în `apps/api/src/modules/reconciliation/reconciliation.controller.ts` | `ReconciliationService.confirmSure` în `apps/api/src/modules/reconciliation/reconciliation.service.ts` |
 | `POST /reconciliation/statements` | `ReconciliationController.importStatement` în `apps/api/src/modules/reconciliation/reconciliation.controller.ts` | `ReconciliationService.importStatement` în `apps/api/src/modules/reconciliation/reconciliation.service.ts` |
+| `PUT /payments/:id` | `PaymentController.updatePayment` în `apps/api/src/modules/payment/payment.controller.ts` | `PaymentService.updatePayment` în `apps/api/src/modules/payment/payment.service.ts` |
 
 ### `/admin/reduceri` — Reduceri
 

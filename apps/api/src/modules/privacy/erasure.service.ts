@@ -17,7 +17,7 @@ import { S3Service } from 'src/modules/storage/s3.service';
 import { EnrollmentService } from 'src/modules/enrollment/enrollment.service';
 import { projectFileKey, projectThumbnailKey } from 'src/modules/project/project.keys';
 import { ERASED_STATEMENT_TEXT, erasedProfileFields, isErased } from './erasure.rules';
-import { leadsOfFamily, messagesOfFamily } from './family-rows';
+import { accountsOnlyOfFamily, leadsOfFamily, messagesOfFamily } from './family-rows';
 import { PublicationConsentService } from './publication-consent.service';
 
 /**
@@ -34,9 +34,8 @@ const ERASURE_NOTES: Record<ErasureReason, string> = {
 };
 
 /**
- * How a request the office writes down reached it. Terms §17 and the privacy notice §8 send families
- * to the school by phone or email as well as to the portal, and a family with no account has no
- * other door — so the office records the request on its behalf and the queue takes it from there.
+ * How a request the office writes down reached it. Families ask the school by phone, by email or in
+ * person; the office records the request on their behalf and the queue takes it from there.
  */
 export type ErasureRequestChannel = 'phone' | 'email' | 'in_person';
 
@@ -296,12 +295,13 @@ export class ErasureService {
             // Two steps: an `UPDATE` cannot join, and the line reaches the family through the
             // payment and then the invoice.
             const payments = invoiceIds.length ? await manager.find(Payment, { where: { invoice: { id: In(invoiceIds) } }, select: { id: true } }) : [];
+            const accounts = await accountsOnlyOfFamily(manager, profileId);
             if (payments.length) {
-                await manager.update(
-                    BankStatementLine,
-                    { payment: { id: In(payments.map((payment) => payment.id)) } },
-                    { counterparty: null, description: ERASED_STATEMENT_TEXT },
-                );
+                await manager.update(BankStatementLine, [{ payment: { id: In(payments.map((payment) => payment.id)) } }, { payerIban: In(accounts) }], {
+                    counterparty: null,
+                    payerIban: null,
+                    description: ERASED_STATEMENT_TEXT,
+                });
             }
 
             const now = new Date();
