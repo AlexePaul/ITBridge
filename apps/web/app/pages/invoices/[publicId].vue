@@ -46,7 +46,7 @@
           </p>
         </div>
 
-        <p v-if="pdfFailed" class="body-text" role="alert">
+        <p v-if="pdfFailed" class="body-text pdf-failed" role="alert">
           Factura nu poate fi descărcată acum. Încercați din nou peste câteva minute sau sunați-ne
           la
           <a :href="SCHOOL_PHONE_HREF" class="link">{{ SCHOOL_PHONE }}</a
@@ -122,6 +122,10 @@ useSeo({
 </script>
 
 <style scoped>
+.pdf-failed {
+  margin-top: var(--rhythm-1);
+}
+
 .pay {
   max-width: 560px;
   margin-top: var(--rhythm-1);
