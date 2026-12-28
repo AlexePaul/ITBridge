@@ -6,8 +6,9 @@ rezultatul e exact cel descris; orice altceva e un bug, chiar și o propoziție 
 
 Totul se face **pe laptop**, la `http://localhost:3001`, pe datele de seed — nu în producție, unde
 fiecare pas de mai jos ar scrie într-o bază adevărată. **Paginile parcate**
-(`apps/web/shared/parked-pages.ts`) răspund 404 și aici: V3–V5, V7 și P1–P5 se pot face abia când se
-deschid, sau scoțându-le local din listă. Ordinea contează doar în interiorul unei secțiuni;
+(`apps/web/shared/parked-pages.ts`) răspund 404 și aici: V3–V5, V7, P1–P5, P16, P21, linkurile din P24,
+B2.4 și partea cu `/proba` din T2 se pot face abia când se deschid, sau golind local, fără commit,
+`PARKED_PAGES` și `PARKED_SERVER_ROUTES` din fișierul acela. Ordinea contează doar în interiorul unei secțiuni;
 secțiunile se pot lua în orice ordine, cu excepția lui 2.1–2.3, care fac un cont nou de la zero.
 
 ## 0. Pregătire
@@ -40,7 +41,9 @@ se repară. La „Versiunea", commit-ul trebuie să fie cel pe care vrei să-l t
 
 **SmartBill** e oprit: facturile au PDF-ul platformei, nu număr fiscal.
 
-**Un telefon** pentru secțiunile 2 și 4, sau browserul pe 390 px lățime.
+**Lățimea de telefon** pentru secțiunile 2 și 4: browserul pe 390 px. Un telefon real nu ajunge la
+`localhost`-ul laptopului. La T3, „mod avion" înseamnă DevTools → Network → Offline, iar la P13 al
+doilea dispozitiv e alt browser sau o fereastră privată.
 
 **Când ceva nu merge:** notează ID-ul punctului (de exemplu **B9.2**), pașii, ce ai văzut și **codul
 de pe ecran**, dacă apare unul („cod 3f2a9c1d"). Codul găsește eroarea pe `/admin/erori`, cu tot ce

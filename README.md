@@ -181,8 +181,8 @@ prezențe pe două luni în urmă și facturi în toate stările. Șterge tot î
 ### Seed în afara laptopului
 
 Producția nu se populează niciodată: seed-ul **șterge tot** înainte să scrie și refuză
-`NODE_ENV=production` fără nicio excepție. Pe orice altă bază care nu e a laptopului cere două lucruri,
-amândouă refuzuri, nu avertismente:
+`NODE_ENV=production` fără nicio excepție. Pe un host care nu e localhost cere două lucruri, amândouă
+refuzuri, nu avertismente (pe un backend deployat cu baza alături, doar `SEED_PASSWORD`):
 
 - **`SEED_ALLOW_NON_LOCAL` numește baza de date**, nu spune „da". Un `=1` ar rămâne în fișierul de
   mediu pentru totdeauna, iar de acolo încolo autorizează orice scrie `DB_NAME` luna viitoare.

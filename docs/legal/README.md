@@ -14,9 +14,8 @@ plus al patrulea, pe care îl acceptă doar cine vrea:
 0.3, acordul pentru lucrări la 0.1** (itemii 12 și 13, mai jos). Textele **sunt pagini**, parcate până le citește avocatul —
 `/termeni`, `/confidentialitate`, `/cookies`, `/acord-lucrari`, randate din fișierele de aici de
 `apps/web/server/api/legal/[doc].get.ts` —, iar înregistrarea cere bifa de acceptare și scrie în
-`document_acceptances` versiunea fiecărui document (E22 S4, prima jumătate). Pe `release/prod` nu
-ajung până nu trec pe la avocat și nu se umplu placeholder-ele: acolo ar fi un contract cu
-`[[CUI]]` în el.
+`document_acceptances` versiunea fiecărui document (E22 S4, prima jumătate). Nu se
+deschid până nu trec pe la avocat și nu se umplu placeholder-ele: ar fi un contract cu `[[CUI]]` în el.
 
 ## De unde vin faptele
 

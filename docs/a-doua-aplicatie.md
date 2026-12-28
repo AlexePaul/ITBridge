@@ -54,8 +54,8 @@ numele se rezolvă întâi la `::1` iar aplicația ascultă pe IPv4.
 
 **3. Postgres e aceeași instanță.** Îți faci **baza ta și rolul tău**, iar rolul tău nu primește
 niciun drept pe baza ITBridge. Nu e eleganță: ITBridge are un script de seed care golește tabelele,
-iar singurul lucru care-l ține departe de o bază greșită e o regulă care compară
-`SEED_ALLOW_NON_LOCAL` cu `DB_NAME`. Un rol fără drepturi încrucișate e apărarea care nu depinde de
+iar pe instanța asta, unde baza e pe `localhost`, singurul lucru care-l oprește e
+`NODE_ENV=production` din fișierul de mediu. Un rol fără drepturi încrucișate e apărarea care nu depinde de
 corectitudinea scriptului celuilalt. Două lucruri în plus:
 
 - `max_connections` e partajat (implicit 100). Două pool-uri de TypeORM pe o instanță mică le
@@ -85,7 +85,8 @@ chei, deci copia ta diferă doar prin prefix și prin fișierul pe care-l scrie
 acolo. Rolul de deploy al tău primește `ssm:GetParametersByPath` **numai pe prefixul tău**.
 
 Pe laptop, editarea în masă e `pnpm secrets:edit` din ITBridge (`scripts/secrets.mjs`), care ia
-prefixul din `ITBRIDGE_SSM_PREFIX` — deci merge și pe al tău, fără să copiezi scriptul. E în Node, nu
+prefixul din `ITBRIDGE_SSM_PREFIX` — deci merge și pe al tău, fără să copiezi scriptul:
+`ITBRIDGE_SSM_PREFIX=/<numele-tău>/<mediu>/ pnpm secrets:edit prod`, cu `/` la final. E în Node, nu
 în bash, și motivul e scris în [secrete.md](secrete.md): pe Windows, bash plus AWS CLI plus jq pe
 același PATH sunt trei probleme în loc de una.
 

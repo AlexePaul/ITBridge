@@ -44,7 +44,7 @@ Legendă: ✅ livrat · 🟡 parțial · ⬜ neînceput.
 
 1. **Textele juridice** — [E22](epics/E22-termeni-si-date.md) S2. Se umplu `[[…]]`-urile din
    `docs/legal/README.md`, trec pe la avocat, apoi paginile `/termeni`, `/confidentialitate` și
-   `/cookies` se scot din `apps/web/shared/parked-pages.ts` — sunt pagini randate din Markdown la
+   `/cookies` se scot din `apps/web/shared/parked-pages.ts`, odată cu `/api/legal` din a doua listă — sunt pagini randate din Markdown la
    build, deci se pot deschide înaintea înregistrării, care așteaptă cu restul portalului.
 2. **Viteza pe trafic real** — [E19](epics/E19-seo-geo.md) S5. Nu e cod, e o citire din Search
    Console peste câteva săptămâni, consemnată în epic lângă linia de bază.

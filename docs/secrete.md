@@ -108,7 +108,7 @@ Până atunci agentul nu poate urca, iar fișierele așteaptă pe partajare — 
 și atât — nu în Parameter Store, nu într-un `.env`.
 
 **`SEED_PASSWORD`** — parola conturilor scrise de seed pe orice bază care nu e a laptopului. Azi nu
-există o astfel de bază, deci nu e setată nicăieri; producția refuză seed-ul oricum.
+există o astfel de bază, deci nu e setată nicăieri; cu `NODE_ENV=production`, seed-ul refuză oricum.
 
 ## Dacă a scăpat unul
 

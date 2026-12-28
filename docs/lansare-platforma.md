@@ -35,7 +35,8 @@ pentru site, în **Vercel**, la Production.
 **Ce refuză singur să pornească**, ca să nu se descopere lipsa de la un părinte: un backend cu
 `NODE_ENV=production` fără `AWS_S3_BUCKET`, sau fără `MAIL_RESEND_API_KEY` și `MAIL_FROM` cât timp
 trimite email — `MAIL_OUTBOX_ENABLED=false` spune că nu trimite, cum a pornit la lansare, deci variabila
-**se scoate** în ziua în care emailurile trebuie să plece; un IBAN cu o cifră
+**se scoate** în ziua în care emailurile trebuie să plece, după ce s-a citit `/admin/livrari` (coada
+adunată de la lansare pleacă toată deodată); un IBAN cu o cifră
 greșită sau fără beneficiar; `SMARTBILL_MODE=live` fără serii, fără `SMARTBILL_LIVE_DB` sau în afara
 producției; secretele JWT scurte, egale sau implicite. Mesajul numește variabila. Cu linia din pasul 6
 în `deploy.sh`, un refuz oprește deploy-ul, nu API-ul.
@@ -86,11 +87,17 @@ producției; secretele JWT scurte, egale sau implicite. Mesajul numește variabi
    caractere). Nu șterge nimic; seed-ul, în schimb, **refuză** o bază de producție. Aceeași comandă cu
    `--reset-password` e singura cale înapoi pentru un admin care și-a uitat parola.
 8. **Școala în platformă**, din ecranele de admin: locațiile și sălile, grupele, calendarul școlar
-   (vacanțe, sărbători), apoi familiile — cele care au sunat se trec de la birou și primesc linkul de
-   cont.
+   (vacanțe, sărbători), apoi familiile — cele care au sunat se trec de la birou. **Linkul de cont nu
+   se trimite încă**: pagina lui e parcată până la pasul 10.
 9. **Agentul din birou**, repornit cu adresa producției.
 10. **Deschiderea către familii**, după textele juridice și Resend: paginile se scot din
-    `apps/web/shared/parked-pages.ts`, iar linkurile spre ele se pun la loc pe site.
+    `apps/web/shared/parked-pages.ts` (cu `/api/legal` din a doua listă), iar linkurile spre ele se pun
+    la loc pe site. **Mai cere două schimbări de cod**, nefăcute încă:
+    - cu `APP_HOST` setată, `/auth/login` e 404 pe site-ul public (`apps/web/shared/app-host.ts`), deci
+      un părinte n-are unde se autentifica;
+    - linkurile din emailurile către birou (`/admin/…`) se construiesc din același `SITE_URL` ca ale
+      familiilor (`portal-urls.ts`), deci duc la un 404 pe site în loc de `app.itbridgeschool.com`. Asta
+      se repară înainte să pornească emailurile.
 
 ## 3. După prima lună
 

@@ -235,25 +235,24 @@ repetă cu orice record rămas după un mediu oprit. Descoperit pe 1 septembrie
 2026, pornind de la un 404 raportat de Search Console. Faptele verificate: există un record **A**
 către `51.20.70.79`, care e un IP **EC2** (AWS, zona nordică); nu răspunde nimic acolo, nici pe 80
 nici pe 443; Google a primit totuși **404** de la el pe 1 iulie 2026, deci la un moment dat ceva a
-răspuns; iar backend-ul nu e deployat nicăieri, deci nimic al nostru n-ar avea ce să asculte acolo.
+răspuns; iar backend-ul nu era deployat nicăieri, deci nimic al nostru n-ar fi avut ce să asculte acolo.
 
-Concluzia e un **record DNS orfan**, iar riscul lui e cel clasic de preluare de subdomeniu: IP-urile
+Concluzia era un **record DNS orfan**, iar riscul lui e cel clasic de preluare de subdomeniu: IP-urile
 publice EC2 se reciclează, iar cine pornește o instanță și primește exact IP-ul ăla decide ce se
 servește pe un hostname care poartă numele școlii. Poate chiar obține un certificat valid pentru el,
 fiindcă validarea HTTP-01 cere doar să răspunzi pe acel nume — deci un site cu lacăt, pe domeniul
 școlii, către familiile care au încredere în el.
 
-**Decizia patronului: recordul rămâne**, fiindcă subdomeniul revine oricum în ziua în care backendul
-se deployează, iar ștergerea lui acum ar fi urmată de recrearea lui peste puțin timp.
+**Decizia patronului a fost ca recordul să rămână**, fiindcă subdomeniul revenea oricum în ziua
+deploy-ului.
 
 Ce rămâne adevărat, ca să fie scris undeva și nu doar spus o dată: expunerea nu e **numele**, e
 faptul că un record **A** arată spre un IP pe care nu-l controlăm. Numele poate sta oricât; dacă
 cineva vrea și una și alta, varianta care le împacă e să rămână intenția și să plece adresa — fie
-ștergând doar recordul A până la deploy, fie mutându-l pe un IP al nostru. Până atunci riscul e cel
-descris mai sus și e asumat.
+ștergând doar recordul A până la deploy, fie mutându-l pe un IP al nostru.
 
-**Când se face S4, primul pas e să se verifice unde arată recordul înainte să fie refolosit** — nu
-să se presupună că e liber. E același tipar cu cheia Let's Encrypt de mai jos: infrastructură veche,
+**Un record se verifică unde arată înainte să fie refolosit**, iar unul rămas după un mediu oprit se
+șterge — nu se presupune că e liber. E același tipar cu cheia Let's Encrypt de mai jos: infrastructură veche,
 moartă, care încă are un nume care arată spre ea.
 
 **Postgres în producție e o decizie separată de Postgres local.** Docker local e comod. În

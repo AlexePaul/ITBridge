@@ -7,7 +7,7 @@ API-ul pe `api.itbridgeschool.com`, aplicația biroului pe `app.itbridgeschool.c
 `itbridgeschool.com`.
 
 **„Deploy" pornește numai la un push pe `release/prod`.** `release/stage` e branch-ul unde se adună
-munca; un merge acolo rulează verificările și nu schimbă nimic pe server. Mediul de stage
+munca: verificările rulează pe fiecare PR, iar un merge acolo nu schimbă nimic pe server. Mediul de stage
 (`api-stage`, `stage.itbridgeschool.com`) a fost oprit în decembrie 2026.
 
 **Pe aceeași instanță rulează și altă aplicație**, sub același user PM2. Comenzile `pm2` de mai jos se
@@ -65,7 +65,8 @@ Nu există SSH și nu există chei: se intră prin **AWS Systems Manager**.
 - **Din terminal**, cu AWS CLI și pluginul Session Manager instalate:
   `aws ssm start-session --target <id-ul instanței> --region eu-north-1`.
 
-Aplicația rulează ca `admin`, adică exact userul cu care intri, deci comenzile merg direct:
+Aplicația rulează ca `admin`. Dacă `whoami` spune altceva (din consolă poate fi `ssm-user`), treci
+întâi pe el cu `sudo -iu admin`; altfel `pm2 ls` arată o listă goală, deși API-ul merge:
 
 ```sh
 pm2 ls                                   # procesele și numele lor; coloana „status" trebuie să fie „online"
@@ -151,7 +152,7 @@ nu există: un fișier editat pe instanță dispare la următorul deploy.
 6. **PR în `release/stage`**, pe un branch nou, unit cu squash. CI-ul rulează aceleași verificări plus
    cele de accesibilitate; pe server nu se schimbă încă nimic.
 7. **PR din `release/stage` în `release/prod`**, unit cu **„Create a merge commit"**, nu cu squash.
-   Merge-ul pornește „Deploy", care durează vreo douăzeci de minute, cu tot cu verificări. Duce în
+   Merge-ul pornește „Deploy", care durează zece-cincisprezece minute, cu tot cu verificări. Duce în
    producție tot ce s-a adunat pe `release/stage`, nu doar reparația ta: citește întâi lista de
    commituri din PR.
 8. **Verifică în producție** — întâi că `/admin/sistem` arată commit-ul merge-ului tău, apoi pașii din
@@ -176,8 +177,8 @@ care să i-l ceri.
 
 ### 3.1 API-ul nu răspunde
 
-**Ce vezi:** portalul se încarcă, dar Acasă spune „Nu am putut încărca portalul. Încearcă din nou."
-(ecranele de admin: „Nu am putut încărca…" lângă butonul „Încearcă din nou"), iar
+**Ce vezi:** ecranele de admin spun „Nu am putut încărca…" lângă butonul „Încearcă din nou" (portalul
+părintelui: „Nu am putut încărca portalul. Încearcă din nou."), iar
 `https://api.itbridgeschool.com/health` nu răspunde sau răspunde 502.
 
 1. GitHub → Actions → ultima rulare „Deploy". Dacă e roșie la pasul de pe instanță, mergi la
@@ -216,15 +217,26 @@ apoi adu `release/prod` înapoi în `release/stage` printr-un merge.
 **Dacă PR-ul stricat avea o migrare** (un fișier nou în `apps/api/src/migrations/`), revert-ul
 scoate fișierul, dar nu și schimbarea din bază. Aproape întotdeauna nu contează — o coloană nouă e
 ignorată de codul vechi. Dacă migrarea a șters sau a redenumit ceva de care codul vechi are nevoie,
-**înainte** de merge-ul revert-ului, pe instanță, cât timp codul cu migrarea e încă acolo:
+se desface și ea, pe instanță, cât timp codul cu migrarea e încă acolo. Trei lucruri înainte:
+
+- **Se pierd date.** Desfacerea șterge coloanele și tabelele adăugate de migrare, cu tot ce s-a scris
+  în ele de atunci. Primul pas de mai jos face un dump; fără el nu există cale înapoi.
+- **Se desface ultima migrare rulată, nu neapărat cea stricată.** Un merge în `release/prod` poate
+  aduce mai multe: verifică în `apps/api/src/migrations/` că ultima e cea pe care o vrei.
+- **Momentul e chiar înaintea merge-ului în `release/prod`**, cu PR-ul verde și gata de unit, nu
+  înaintea celui în `release/stage`: până termină „Deploy", codul de pe server lucrează pe o schemă
+  care nu mai e a lui.
 
 ```sh
 cd /srv/itbridge/prod
 set -a; . /etc/itbridge/prod.env; set +a
+PGPASSWORD="$DB_PASSWORD" pg_dump -Fc -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" "$DB_NAME" > ~/inainte-de-revert.dump
+ls -lh ~/inainte-de-revert.dump          # nu e gol? abia apoi linia următoare
 pnpm --filter api migration:revert       # desface ultima migrare rulată, una singură
 ```
 
-**Rezolvat când:** ecranul merge din nou, iar rularea „Deploy" a revert-ului e verde.
+**Rezolvat când:** ecranul merge din nou, iar rularea „Deploy" a revert-ului e verde. Dump-ul, dacă
+ai făcut unul, se șterge atunci (`rm ~/inainte-de-revert.dump`): are datele tuturor familiilor.
 
 ### 3.3 Deploy-ul pică
 
@@ -254,7 +266,8 @@ branch. Două căi, în ordinea asta:
 - `pnpm redeploy prod`, de pe laptop: trimite exact cele două comenzi ale workflow-ului, prin
   SSM, și verifică `/ready` la final. Cere `ITBRIDGE_INSTANCE_ID_PROD` și credențiale AWS. Sare
   peste CI — de aia citește verificările commitului și se oprește pe una roșie — iar ce deployează
-  e capul lui `origin/release/prod`, ca orice deploy, nu ce ai în arborele de lucru.
+  e capul lui `origin/release/prod`, ca orice deploy, nu ce ai în arborele de lucru. **Scrie mereu
+  `prod`**: fără argument, scriptul țintește încă stage-ul oprit, aflat pe aceeași instanță.
 
 ### 3.4 Baza de date
 
@@ -281,7 +294,7 @@ sudo du -xh / --max-depth=2 2>/dev/null | sort -h | tail -20
 
 Ce se poate șterge fără grijă, în ordinea în care crește de obicei:
 
-- logurile PM2: `pm2 flush`. Rotația lor e modulul `pm2-logrotate`; `pm2 conf
+- logurile PM2: `pm2 flush itbridge-api-prod`, cu numele, altfel se golesc și ale celeilalte aplicații. Rotația lor e modulul `pm2-logrotate`; `pm2 conf
 pm2-logrotate` arată dacă e pornit;
 - jurnalul sistemului: `sudo journalctl --vacuum-time=7d`;
 - depozitul pnpm: `pnpm store prune`.
@@ -319,7 +332,9 @@ e a lui. Pe instanță: `aws s3 ls s3://<bucket> --region <regiunea>` trebuie s�
 
 - **blocat** (coada nu s-a mișcat de 15 minute) — cheia de trimitere lipsește sau dispecerul e oprit.
   `/admin/sistem` spune care. Cu `MAIL_OUTBOX_ENABLED=false`, cum a pornit producția la lansare, e
-  dinadins și nu pleacă nimic; altfel se verifică `MAIL_RESEND_API_KEY` și `MAIL_FROM` în Parameter Store; când apar, coada pleacă singură, întreagă;
+  dinadins și nu pleacă nimic; altfel se verifică `MAIL_RESEND_API_KEY` și `MAIL_FROM` în Parameter
+  Store. **Când emailurile pornesc, coada pleacă întreagă, oricât de veche**: citește întâi
+  `/admin/livrari`, fiindcă pleacă și anunțuri despre ore trecute, și linkuri expirate între timp;
 - **eșuat** — furnizorul a refuzat; motivul e pe rând;
 - **nelivrabil** — familia n-are adresă sau n-a confirmat-o. Se completează adresa în fișa familiei;
   rândul numește familia.
@@ -370,6 +385,9 @@ verde, dar site-ul e stricat, deploy-ul de dinainte se readuce cu **„Instant R
   aștepți. Dacă nu e nimeni înăuntru și nu se poate aștepta: `pm2 restart <nume>` pe instanță,
   fiindcă blocările stau în memoria procesului. De aceea și un deploy le ridică pe toate.
 
+- **Până la deschiderea către familii, părinții n-au pe unde intra**: autentificarea lor, resetarea
+  parolei, confirmarea și linkul de cont răspund 404 (`apps/web/shared/parked-pages.ts` și
+  `app-host.ts`). Nu trimite încă linkul de cont. Următoarele două puncte sunt pentru după deschidere.
 - **Un părinte nu se poate autentifica:** „Ți-ai uitat parola?" din formular trimite un link valabil
   o oră.
   Dacă intră, dar nu vede nimic: „Conturi în așteptare" (`/admin/approvals`) — contul poate aștepta confirmarea emailului,
@@ -393,20 +411,26 @@ de probă, nu peste cea bună:
 ```sh
 aws s3 ls s3://<bucket>/<prefix>/ | tail -5                 # cel mai nou dump
 aws s3 cp s3://<bucket>/<prefix>/<fișier> /tmp/restore.dump
-sudo -u postgres createdb restore_proba
-sudo -u postgres pg_restore --no-owner -d restore_proba /tmp/restore.dump   # format custom (-Fc)
+# <rolul> e DB_USER din /etc/itbridge/prod.env: fără el, tabelele ar fi ale lui postgres, nu ale aplicației
+sudo -u postgres createdb -O <rolul> restore_proba
+sudo -u postgres pg_restore --no-owner --role=<rolul> -d restore_proba /tmp/restore.dump   # format custom (-Fc)
 # sau, pentru un .sql.gz: gunzip -c /tmp/restore.dump | sudo -u postgres psql restore_proba
 ```
 
 Se verifică în `restore_proba` că tabelele au rânduri (`SELECT count(*) FROM profiles;`), apoi, doar
-dacă baza bună e pierdută, se oprește aplicația (`pm2 stop <nume>`), se restaurează la fel în baza
-din `DB_NAME` și se repornește. Durata se notează în E04 S4 — e acceptanța story-ului.
+dacă baza bună e pierdută, se oprește aplicația (`pm2 stop <nume>`), se restaurează la fel într-o bază
+**nouă și goală**, nu peste cea existentă, se pune numele ei la `DB_NAME` în Parameter Store
+(și la `SMARTBILL_LIVE_DB`, dacă SmartBill e pe `live`: altfel API-ul refuză să pornească) și se face un
+deploy. Durata se notează în E04 S4 — e acceptanța story-ului. După probă se șterg amândouă, fiindcă
+au datele tuturor familiilor: `sudo -u postgres dropdb restore_proba` și `rm /tmp/restore.dump`.
 
 ### 3.14 Date proaspete pentru o testare
 
 **Când:** înaintea unei testări de la cap la coadă ([plan-de-testare.md](plan-de-testare.md)), sau când
 baza locală a ajuns într-o stare din care nu mai înveți nimic. **Numai pe laptop**: seed-ul **golește
-toate tabelele** și scrie datele de dezvoltare. În producție refuză, oricât de explicit i s-ar cere.
+toate tabelele** și scrie datele de dezvoltare. Cu `NODE_ENV=production` încărcat
+refuză, oricât de explicit i s-ar cere; fără el, o bază de pe `localhost` arată ca un laptop, deci seed-ul
+nu se rulează pe instanță și nici printr-un tunel către ea.
 
 ```sh
 docker compose up -d
@@ -462,7 +486,8 @@ SELECT ...;
 COMMIT;   -- sau ROLLBACK; dacă verificarea arată altceva
 ```
 
-Și se notează undeva ce s-a schimbat și de ce — jurnalul platformei nu o face pentru SQL.
+Și se notează undeva ce s-a schimbat și de ce — jurnalul platformei nu o face pentru SQL. După ce ai
+verificat, șterge dump-ul (`rm ~/inainte-de-corectura.dump`): are datele tuturor familiilor.
 
 ## 5. Ce nu e în repo
 
