@@ -3,8 +3,8 @@ import { fingerprintLines, parseAmount, parseStatement, parseStatementDate, Stat
 /**
  * The bank statement reader — E16/S8. The exports here are shaped like the ones Romanian banks
  * produce — a preamble above the header, `;` with a decimal comma, a credit and a debit column —
- * and like the generic English CSV. No real statement was available when this was written; the
- * first one the school exports is the real test, and its shape belongs here once it has been seen.
+ * and like the generic English CSV. The
+ * school's own bank is the last case: George, BCR's, with invented names and accounts.
  */
 describe('parseStatement', () => {
     it('finds the header under a preamble and keeps only the money coming in', () => {
@@ -23,8 +23,24 @@ describe('parseStatement', () => {
         );
 
         expect(parsed.lines).toEqual([
-            { row: 6, bookedOn: '2026-11-05', amount: 350, description: 'Incasare OP - POPESCU ANA - plata ITB 0041', counterparty: null, reference: null },
-            { row: 8, bookedOn: '2026-11-06', amount: 1200, description: 'IONESCU MIHAI; factura ITB-42', counterparty: null, reference: null },
+            {
+                row: 6,
+                bookedOn: '2026-11-05',
+                amount: 350,
+                description: 'Incasare OP - POPESCU ANA - plata ITB 0041',
+                counterparty: null,
+                payerIban: null,
+                reference: null,
+            },
+            {
+                row: 8,
+                bookedOn: '2026-11-06',
+                amount: 1200,
+                description: 'IONESCU MIHAI; factura ITB-42',
+                counterparty: null,
+                payerIban: null,
+                reference: null,
+            },
         ]);
         expect(parsed.debits).toBe(1);
         // A total row is reported, never swallowed: a statement that loses a line is worse than one that complains.
@@ -51,7 +67,9 @@ describe('parseStatement', () => {
             ].join('\n'),
         );
 
-        expect(parsed.lines).toEqual([{ row: 2, bookedOn: '2026-11-05', amount: 350, description: 'ITB0041', counterparty: 'Popescu Ana', reference: 'TRX1' }]);
+        expect(parsed.lines).toEqual([
+            { row: 2, bookedOn: '2026-11-05', amount: 350, description: 'ITB0041', counterparty: 'Popescu Ana', payerIban: null, reference: 'TRX1' },
+        ]);
         expect(parsed.debits).toBe(1);
     });
 
@@ -69,6 +87,30 @@ describe('parseStatement', () => {
             [2, 'plata\nITB 41'],
             [4, 'ITB 42'],
         ]);
+    });
+
+    it('reads George: the payer and the account out of the details, the footer skipped', () => {
+        const george = [
+            "Issuing date of the statement,Account owner,Transaction completion date,Transaction completion hour,Transaction's details,Operation's reference,Debit (amount),Credit (amount),Final accounting balance",
+            '28.12.2026,SCOALA SRL,05.02.2027,10:11:12,"Referinta 123S456, data valutei 05-02-2027, Plata Instant -Platitor: POP MARIA; RO49AAAA1B31007593840000-Beneficiar: SCOALA SRL; RO09BCYP0000001234567890-Detalii: ianuarie, Ana Pop",7001 Data de valuta 05.02.2027,,"1,350.00",',
+            '28.12.2026,SCOALA SRL,06.02.2027,10:11:12,Comision,7002 Data,"3,484.43",,',
+            ',,28.02.2027,,,,,,"8,061.33"',
+        ].join('\n');
+        const parsed = parseStatement(george);
+
+        expect(parsed.lines).toEqual([
+            {
+                row: 2,
+                bookedOn: '2027-02-05',
+                amount: 1350,
+                description: 'ianuarie, Ana Pop',
+                counterparty: 'POP MARIA',
+                payerIban: 'RO49AAAA1B31007593840000',
+                reference: '7001 Data de valuta 05.02.2027',
+            },
+        ]);
+        expect(parsed.debits).toBe(1);
+        expect(parsed.unreadable).toEqual([]);
     });
 
     it('refuses a file with no recognisable header, naming what it looked for', () => {
@@ -115,7 +157,7 @@ describe('parseStatementDate', () => {
 });
 
 describe('fingerprintLines', () => {
-    const line = { row: 2, bookedOn: '2026-11-05', amount: 350, description: 'ITB 41', counterparty: 'Popescu Ana', reference: null };
+    const line = { row: 2, bookedOn: '2026-11-05', amount: 350, description: 'ITB 41', counterparty: 'Popescu Ana', payerIban: null, reference: null };
 
     it('gives the same line the same identity, wherever it sits in the file', () => {
         expect(fingerprintLines([line])[0]).toBe(fingerprintLines([{ ...line, row: 40 }])[0]);
@@ -130,5 +172,22 @@ describe('fingerprintLines', () => {
 
     it('ignores spacing and case in the details, which exports rewrite freely', () => {
         expect(fingerprintLines([{ ...line, description: '  itb   41 ' }])[0]).toBe(fingerprintLines([line])[0]);
+    });
+
+    it('knows a George line by its bank reference and sum, whatever else the next export rewrites', () => {
+        const line = {
+            row: 1,
+            bookedOn: '2027-02-05',
+            amount: 350,
+            description: 'a',
+            counterparty: 'POP MARIA',
+            payerIban: 'RO49AAAA1B31007593840000',
+            reference: '7001 Data',
+        };
+        const [first] = fingerprintLines([line]);
+
+        expect(fingerprintLines([{ ...line, row: 9, description: 'b', reference: '7001 Data de valuta' }])[0]).toBe(first);
+        expect(fingerprintLines([{ ...line, amount: 351 }])[0]).not.toBe(first);
+        expect(fingerprintLines([{ ...line, reference: '7002 Data' }])[0]).not.toBe(first);
     });
 });

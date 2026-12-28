@@ -6,7 +6,7 @@ import { Payment } from 'src/entities/payment.entity';
 import { PaymentMethod } from 'src/enum/payment-method.enum';
 import { PaymentStatus } from 'src/enum/payment-status.enum';
 import { ArrearsService } from 'src/modules/invoice/arrears.service';
-import { ArrearsBucket } from 'src/modules/invoice/arrears.rules';
+import { ArrearsBucket, outstandingOf } from 'src/modules/invoice/arrears.rules';
 import { roundToBani } from 'src/modules/invoice/pricing';
 import { toIsoDate } from 'src/modules/class-session/class-session.dates';
 import { billingMonthOf, firstDayOf, lastDayOf, monthsBetween } from './reports.rules';
@@ -150,7 +150,7 @@ export class FinanceReportService {
             row.invoiced += invoice.amount;
             row.invoices += 1;
             row.collectedForMonth += paid;
-            row.outstanding += Math.max(0, invoice.amount - paid);
+            row.outstanding += outstandingOf(invoice.amount, paid);
             const parentId = invoice.parent.id;
             familiesInRange.add(parentId);
             if (!familiesByMonth.has(invoice.monthIssued)) familiesByMonth.set(invoice.monthIssued, new Set());

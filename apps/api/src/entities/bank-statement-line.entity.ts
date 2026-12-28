@@ -2,6 +2,8 @@ import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, Primary
 import { Payment } from './payment.entity';
 import { decimalAsNumber } from './decimal.transformer';
 
+export type StatementIgnoredReason = 'line' | 'account' | 'history';
+
 /**
  * One line of money coming in, as the bank's statement has it — E16/S8.
  *
@@ -43,6 +45,15 @@ export class BankStatementLine {
     @Column({ type: 'varchar', length: 200, nullable: true })
     counterparty: string | null;
 
+    /**
+     * The account it came from. **This is how the platform remembers who pays**: an account is a
+     * family's once a line from it became that family's payment, so there is no list to keep and
+     * nothing to clean up when a payment is undone or a family is erased.
+     */
+    @Index('IDX_bank_statement_lines_payer_iban')
+    @Column({ type: 'varchar', length: 34, nullable: true })
+    payerIban: string | null;
+
     @Column({ type: 'varchar', length: 100, nullable: true })
     bankReference: string | null;
 
@@ -51,9 +62,28 @@ export class BankStatementLine {
     @JoinColumn({ name: 'payment_id' })
     payment: Payment | null;
 
-    /** Set when somebody said the line is not a family paying an invoice. */
+    /**
+     * When it last became a payment. Kept after the payment is deleted or reversed, so a match somebody
+     * undid is known for one: its line and its account wait for a person again.
+     */
+    @Column({ type: 'timestamptz', nullable: true })
+    matchedAt: Date | null;
+
+    /** Recorded at import, with nobody pressing anything: a known account and the sum it owed. */
+    @Column({ type: 'boolean', default: false })
+    automatic: boolean;
+
+    /** Set when the line is not a family paying a platform invoice. */
     @Column({ type: 'timestamptz', nullable: true })
     ignoredAt: Date | null;
+
+    /**
+     * Why it was set aside: `line` by a person, this one; `account` by a person, with every line that
+     * comes from the same account (the owner's own transfers); `history` by the import, a payment older
+     * than the first invoice the platform issued to that family.
+     */
+    @Column({ type: 'varchar', length: 10, nullable: true })
+    ignoredReason: StatementIgnoredReason | null;
 
     @CreateDateColumn({ type: 'timestamptz' })
     importedAt: Date;

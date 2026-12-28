@@ -67,6 +67,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
       { label: "Facturi", to: "/admin/invoices" },
       { label: "De încasat", to: "/admin/restante" },
       { label: "Plăți", to: "/admin/payments" },
+      { label: "Extras", to: "/admin/reconciliere" },
     ],
     also: [],
   },
@@ -112,14 +113,7 @@ export const MORE_LINKS: AdminNavLink[] = [
 export const ADVANCED_LINKS: { label: string; links: AdminNavLink[] }[] = [
   {
     label: "Bani",
-    links: [
-      { label: "Reduceri", to: "/admin/reduceri", icon: "i-lucide-percent" },
-      {
-        label: "Extras bancar și SmartBill",
-        to: "/admin/reconciliere",
-        icon: "i-lucide-scale",
-      },
-    ],
+    links: [{ label: "Reduceri", to: "/admin/reduceri", icon: "i-lucide-percent" }],
   },
   {
     label: "Înscrieri",

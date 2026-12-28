@@ -6,6 +6,10 @@ import { MailTemplateService } from 'src/modules/mail/mail-template.service';
 import { officeAddress } from 'src/modules/mail/office-address';
 import { familyAccount } from 'src/modules/mail/portal-line';
 import { toIsoDate } from 'src/modules/class-session/class-session.dates';
+import { PushService } from 'src/modules/push/push.service';
+import { ReconciliationService } from 'src/modules/reconciliation/reconciliation.service';
+import { statementCovers } from 'src/modules/reconciliation/statement-coverage.rules';
+import { countOf } from 'src/common/romanian-count';
 import { ArrearsService } from './arrears.service';
 import { daysUntilDue, restIsAnnounced } from './arrears.rules';
 import { formatLeiRo, romanianMonth, romanianDay } from './money-words';
@@ -22,6 +26,14 @@ import { formatLeiRo, romanianMonth, romanianDay } from './money-words';
  * four in the afternoon takes the family off tomorrow's run without anybody cancelling anything.
  * That is the acceptance criterion "memento-urile se opresc imediat la încasare", expressed as the
  * absence of a row rather than as a rule somebody has to remember to apply.
+ *
+ * **And nobody is told they have not paid before somebody looked.** A transfer is known only once the
+ * bank statement is loaded, so a reminder about an invoice due after the last loaded day waits, and so
+ * does one a waiting statement line would pay. The office is asked for the statement instead: once on
+ * the first morning past the term, and again on each day a reminder was held.
+ *
+ * It is provided by the reconciliation module, which knows the statements and already asks this one
+ * what is owed; the other way round would be a circle.
  *
  * **The selection is a plain method**, as in every other job here; the cron decides only the hour.
  *
@@ -56,6 +68,8 @@ export interface ArrearsRunResult {
     markedOverdue: number;
     /** How many families were written to. */
     notified: number;
+    /** How many reminders waited for a bank statement that reaches the invoice's term. */
+    held: number;
 }
 
 @Injectable()
@@ -68,6 +82,8 @@ export class ArrearsJob {
         private readonly outbox: OutboxService,
         private readonly mailTemplates: MailTemplateService,
         private readonly dataSource: DataSource,
+        private readonly reconciliation: ReconciliationService,
+        private readonly push: PushService,
     ) {}
 
     @Cron(MORNING_AT_NINE, { timeZone: SCHOOL_TIME_ZONE, disabled: process.env.NODE_ENV === 'test' })
@@ -80,14 +96,24 @@ export class ArrearsJob {
         const rows = await this.arrears.list(day);
         const undelivered = await this.arrears.awaitingDocument();
 
+        const through = await this.reconciliation.statementThrough();
+        const paidByALine = await this.reconciliation.invoicesWithProposal();
+
         let notified = 0;
+        let held = 0;
+        const unseen = new Set<number>();
         for (const row of rows) {
             // The rest is on its way, and the school knows it: nothing to remind anybody of.
             if (restIsAnnounced(row.outstanding, row.announced)) continue;
             if (undelivered.has(row.invoiceId)) continue;
             const until = daysUntilDue(row.dateIssued, day);
             const kind = this.dueToday(until, row.daysOverdue);
-            if (!kind) continue;
+            if (row.daysOverdue > 0 && !statementCovers(through, row.dueOn)) {
+                if (kind || row.daysOverdue === 1) unseen.add(row.parentId);
+                if (kind) held += 1;
+                continue;
+            }
+            if (!kind || paidByALine.has(row.invoiceId)) continue;
 
             const mail = await this.mailTemplates.render(kind === 'notice' ? 'payment-due-soon' : 'payment-overdue', {
                 firstName: row.contactName,
@@ -118,8 +144,17 @@ export class ArrearsJob {
             if (queued) notified += 1;
         }
 
-        this.logger.log(`Arrears on ${toIsoDate(day)}: ${markedOverdue} newly overdue, wrote to ${notified} family(ies).`);
-        return { date: toIsoDate(day), markedOverdue, notified };
+        if (unseen.size > 0) {
+            await this.push.notifyOffice({
+                title: 'Încarcă extrasul din George',
+                body: `${countOf(unseen.size, 'familie a trecut', 'familii au trecut')} de termen. Până nu văd extrasul, nu le scriu.`,
+                url: '/admin/reconciliere',
+                tag: 'statement-needed',
+            });
+        }
+
+        this.logger.log(`Arrears on ${toIsoDate(day)}: ${markedOverdue} newly overdue, wrote to ${notified} family(ies), held ${held}.`);
+        return { date: toIsoDate(day), markedOverdue, notified, held };
     }
 
     /**

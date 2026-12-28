@@ -2272,35 +2272,45 @@ regulile pure) și `apps/api/src/modules/invoice/fiscal-issuing.*` (coada):
   emiterii. În București localitatea e `Sector 1`…`Sector 6`, altfel e-Factura refuză. Altă persoană pe
   factură înseamnă alt client, deci schimbarea numelui părintelui golește legătura. Cât așteaptă,
   familia nu primește mementouri, iar când e legată factura ia data zilei, ca termenul să curgă de atunci.
-- **Extrasul bancar se potrivește cu propuneri, niciodată singur** (E16 S8,
-  `apps/api/src/modules/reconciliation/`). CSV-ul băncii se citește după cuvintele din capul de
-  tabel, nu după o bancă anume — preambul, `;` sau `,`, credit și debit sau o sumă cu semn,
-  `1.234,56` sau `1,234.56` —, iar un rând care nu se citește se raportează cu numărul lui, nu se
-  sare. Se păstrează doar intrările, iar amprenta liniei (conținutul plus locul printre liniile
-  identice) e unică, deci un extras importat de două ori nu adaugă nimic. Propunerile sunt două:
-  **după referința facturii** din detalii — sigure, se confirmă toate dintr-o apăsare — și
-  **după numele plătitorului și suma rămasă exact** — doar propunere, câte una. Referința e
-  `paymentReference` (`invoice/payment-reference.ts`), aceeași pe care o tipăresc emailul facturii și
-  portalul: numărul fiscal (`factura ITB 0041`) când l-a dat SmartBill, iar cât PDF-ul platformei e
-  factura (`off`, `draft`) numărul platformei, `factura nr. 28`. Până la testarea din
-  27 septembrie 2026 potrivirea știa doar forma fiscală, deci fără `live` nicio linie care scria ce cerea
-  emailul nu ajungea la apăsarea unică. Cele sigure se judecă
-  **împreună**, cea mai veche întâi, fiecare față de ce au lăsat cele dinainte
-  (`withRunningRemainder`): judecate una câte una, două linii care citează aceeași factură treceau
-  amândouă, iar o apăsare o înregistra plătită de două ori. „Ce mai datorează o
-  factură" vine din `ArrearsService.list`, nu dintr-o interogare nouă. O linie confirmată devine plată
-  prin `PaymentService.createPayment`, în tranzacția liniei — `createPayment` primește acum
-  `EntityManager`-ul apelantului —, deci familia primește confirmarea și plata pleacă spre SmartBill
-  ca oricare alta. Starea liniei se derivă (are plată, e pusă deoparte, sau așteaptă); o plată
-  ștearsă o pune singură la loc în coadă, prin `SET NULL`, iar una stornată sau neintrată la fel —
-  nu mai e bani, deci linia așteaptă din nou un om, spunând de ce, și nu intră în apăsarea unică:
-  referința care a propus-o ar propune exact potrivirea pe care cineva tocmai a desfăcut-o (testarea
-  din 26 septembrie 2026). **O linie devenită plată e a familiei**:
-  intră în exportul ei (E07 S4), iar la ștergere pierde plătitorul și detaliile — familiile scriu
-  acolo numele copilului la fel de des ca numărul facturii —, și păstrează cifrele, referința băncii
-  și amprenta. Amprenta trebuie să rămână: fără ea, același extras importat din nou ar aduce numele
-  înapoi ca linie nouă. Din același motiv, plata primește ca referință doar referința băncii, nu
-  detaliile — referința supraviețuiește ștergerii, nota nu.
+- **Extrasul din George se potrivește singur după cont; restul e o apăsare** (E16 S8, 28 decembrie
+  2026; `apps/api/src/modules/reconciliation/`, ecranul e fila „Extras" din Facturi). Coloanele se
+  găsesc după numele lor, deci merge și CSV-ul altei bănci; plătitorul și contul lui stau la George doar
+  în textul detaliilor (`readTransferText`), iar linia lui se recunoaște după referința băncii, cont și
+  sumă, fiindcă două exporturi se suprapun la capete. Regulile, pure, sunt în `statement-matching.rules.ts`:
+  - **Contul cunoscut și suma datorată se înregistrează la import, fără apăsare** — numai liniile
+    noi. Întreabă în schimb când detaliile numesc factura (și una deja plătită) sau copilul altei
+    familii, ori o lună care nu e a facturii, când banii au venit înainte să fie emisă factura și când
+    biroul a tastat deja un transfer de aceeași sumă în jurul zilei (`alreadyTyped`). Un cont e al familiei cât
+    există o linie din el devenită plata ei (`payerIban`): nu există listă de conturi de întreținut, iar
+    prima plată a fiecărei familii e deci mereu apăsată de cineva. O plată anulată sau ștearsă ia
+    încrederea înapoi până se decide din nou linia ei (`matchedAt` rămâne), iar un cont care a plătit pentru două familii nu decide nimic.
+  - **Referința facturii** (`paymentReference`, aceeași din emailul facturii) și **numele întreg al
+    mamei, al tatălui sau al copilului cu suma exactă** intră în apăsarea unică; numele de familie
+    singur e doar propunere, prenumele singur nu e nimic.
+  - **Sub un leu diferență e aceeași sumă**, și pentru factură: `outstandingOf` dă zero, altfel familia
+    primea memento pentru cincizeci de bani.
+  - **Ce e dinaintea primei facturi din platformă a familiei e istorie**: se pune deoparte singur și nu
+    se propune pe o factură mai nouă. Luna facturii de probă nu intră la potrivire.
+  - Liniile se judecă **împreună**, cea mai veche întâi (`suggestMatches`): judecate una câte una, două
+    linii care citează aceeași factură treceau amândouă. Două plăți din același cont acoperă două luni.
+  - **Nicio familie nu primește „neplătită" până nu s-a uitat cineva în bancă.** Fiecare extras duce
+    înainte `billing_settings.statementThrough`, ultima zi din fișier; un reminder pentru o factură cu
+    termenul după ziua aceea se oprește, iar biroul e rugat să încarce extrasul, pe telefon și pe Azi. La
+    fel tace pentru o factură pe care o plătește o linie încă nedecisă. De aceea `ArrearsJob` e
+    furnizat de modulul de reconciliere, care știe extrasele și citește deja restanțele.
+  - „Pune deoparte tot din contul ăsta" e pentru transferurile școlii către ea însăși.
+    „Ce mai datorează o factură" vine din `ArrearsService.list`. O linie devine plată prin
+    `PaymentService.createPayment`, în tranzacția liniei, deci familia primește confirmarea și plata pleacă
+    spre SmartBill ca oricare alta. Starea liniei se derivă (are plată, e pusă deoparte, sau așteaptă); o plată
+    ștearsă o pune singură la loc în coadă, prin `SET NULL`, iar una stornată sau neintrată la fel —
+    nu mai e bani, deci linia așteaptă din nou un om, spunând de ce, și nu intră în apăsarea unică:
+    referința care a propus-o ar propune exact potrivirea pe care cineva tocmai a desfăcut-o (testarea
+    din 26 septembrie 2026). **O linie devenită plată e a familiei**, ca și
+    celelalte din conturile care plătesc doar pentru ea (`accountsOnlyOfFamily`): intră în exportul ei (E07 S4), iar la ștergere pierde plătitorul, contul și detaliile — familiile scriu
+    acolo numele copilului la fel de des ca numărul facturii —, și păstrează cifrele, referința băncii
+    și amprenta. Amprenta trebuie să rămână: fără ea, același extras importat din nou ar aduce numele
+    înapoi ca linie nouă. Din același motiv, plata primește ca referință doar referința băncii, nu
+    detaliile — referința supraviețuiește ștergerii, nota nu.
 - **Plata cu cardul, dacă vine, vine prin SmartBill**, nu printr-un procesator integrat aici: ei au
   deja Netopia, EuPlătesc și Stripe, cu link pe factură și încasare înregistrată singură acolo. Dar
   **starea plății trebuie adusă înapoi din SmartBill înaintea linkului** (E16 S8), altfel mementoul
@@ -3018,6 +3028,11 @@ deploy-ul și lasă versiunea veche să servească, ca verificarea lui `dist/mai
 **`ecosystem.config.js`, `deploy.sh`, `fetch-env.sh` și `backup.sh` nu sunt în repo.** Stau în
 `/srv/itbridge/` pe instanță. Dacă le cauți aici și nu le găsești, acolo sunt. Backup-ul e un
 `pg_dump` zilnic la 03:15 către S3.
+
+**Că backup-ul se restaurează o verifică `scripts/check-backup.sh`, în fiecare dimineață**, prin
+workflow-ul „Backup check": ia cel mai nou dump din S3, îl restaurează într-o bază temporară, o compară
+cu producția și o șterge, iar la eșec deschide un issue. GitHub rulează un `schedule` numai de pe
+`release/prod`. Scriptul nu tipărește nimic despre date: logurile sunt publice.
 
 `docker-compose.yml` conține Postgres și MinIO — infrastructura, și numai ea. Aplicația rulează
 direct pe Node, local și în producție. Nu adăuga servicii de aplicație acolo.

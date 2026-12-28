@@ -28,4 +28,11 @@ export class BillingSettings {
     /** The school day it was announced on. */
     @Column({ type: 'date', nullable: true })
     autoPreviewDay: string | null;
+
+    /**
+     * The last day the bank statements loaded so far speak about. No reminder goes out about an invoice
+     * due after it: the family may have paid, and nobody has looked yet.
+     */
+    @Column({ type: 'date', nullable: true })
+    statementThrough: string | null;
 }
