@@ -57,6 +57,10 @@ function start(args, { cwd, env, log }) {
   const file = createWriteStream(log, { flags: "a" });
   child.stdout.pipe(file);
   child.stderr.pipe(file);
+  // Whatever way the robot itself ends, nothing it started is left running.
+  const kill = () => child.kill("SIGKILL");
+  process.once("exit", kill);
+  void child.once("exit", () => process.off("exit", kill));
   const gone = new Promise((done) => child.once("exit", (code, signal) => done(signal ?? code)));
   return {
     gone,
@@ -131,11 +135,16 @@ export async function startStack({ out, at, name = "month", apiDir = join(REPO, 
   const web = `http://127.0.0.1:${webPort}`;
   const storage = await startStorage();
   const smartBill = new FakeSmartBill();
-  smartBill.pdf = fiscalPdf;
+  const papers = new Map();
+  smartBill.pdf = async (document) => {
+    if (!papers.has(document.number)) papers.set(document.number, await fiscalPdf(document));
+    return papers.get(document.number);
+  };
   const smartBillUrl = await smartBill.start();
 
   // Nothing of the caller's environment but what Node needs to run: a `.env` with a real token in
-  // it, sourced in this shell, stays out of the servers.
+  // it, sourced in this shell, stays out of the servers. The site has two values from its build,
+  // which are emptied below.
   const base = {
     PATH: process.env.PATH,
     HOME: process.env.HOME,
@@ -225,6 +234,8 @@ export async function startStack({ out, at, name = "month", apiDir = join(REPO, 
       PORT: String(webPort),
       HOST: "127.0.0.1",
       NUXT_PUBLIC_API_BASE: api,
+      NUXT_RESEND_API_KEY: "",
+      NUXT_PUBLIC_APP_HOST: "",
       NUXT_PUBLIC_SITE_URL: web,
     },
     log: webLog,
@@ -235,6 +246,8 @@ export async function startStack({ out, at, name = "month", apiDir = join(REPO, 
     api,
     web,
     smartBill,
+    /** The file SmartBill made for one of its invoices, byte for byte. */
+    paperOf: (number) => papers.get(number),
     /** The school's clock, now. */
     now: () => new Date(Date.now() + offset),
     /** Moves every server and the database to another moment. */

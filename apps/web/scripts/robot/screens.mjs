@@ -1,6 +1,6 @@
 import { readdirSync } from "node:fs";
 import { join, relative } from "node:path";
-import { inkOf, lookAt, openContext, settled, signIn } from "./browser.mjs";
+import { isDrawn, lookAt, openContext, settled, signIn } from "./browser.mjs";
 
 /**
  * Opens every screen of the admin area, the way a link or a bookmark opens it, and reports what a
@@ -13,13 +13,10 @@ import { inkOf, lookAt, openContext, settled, signIn } from "./browser.mjs";
 const PAGES = join(process.cwd(), "app", "pages");
 const AT_ONCE = 4;
 
-/** A page of an invoice shows a drawing of paper; less ink than this and it is a blank sheet. */
-const BLANK_BELOW = 0.002;
-
 function screens() {
   return readdirSync(join(PAGES, "admin"), { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && entry.name.endsWith(".vue"))
-    .map((entry) => `/${relative(PAGES, join(entry.parentPath, entry.name))}`)
+    .map((entry) => `/${relative(PAGES, join(entry.parentPath, entry.name)).replaceAll("\\", "/")}`)
     .map((file) => file.replace(/\.vue$/, "").replace(/\/index$/, ""))
     .sort();
 }
@@ -57,20 +54,14 @@ export async function openEveryScreen(browser, { device, stack }) {
       await page.goto(`${stack.web}${path}`);
       await settled(page);
       for (const wrong of await lookAt(page, { phone: device === "iphone" })) note(page, wrong);
-      if (path.endsWith("/pdf")) await checkPaper(page, note);
+      const landed = new URL(page.url()).pathname;
+      if (landed !== path) note(page, `Am cerut ${path} și am ajuns pe ${landed}`);
+      if (path.endsWith("/pdf") && !(await isDrawn(page.locator("iframe, canvas").first()))) {
+        note(page, "Foaia facturii e albă");
+      }
     }
   };
   await Promise.all(Array.from({ length: AT_ONCE }, visit));
   await context.close();
   return { opened, skipped, problems };
-}
-
-/** The invoice on the screen has to be a drawn sheet: a frame that loaded can still be white. */
-export async function checkPaper(page, note) {
-  const paper = page.locator("main iframe, main canvas, main img, iframe, canvas").first();
-  if ((await paper.count()) === 0) return note(page, "Previzualizarea facturii lipsește");
-  // Long enough for a viewer to draw; there is no event that says it has.
-  await page.waitForTimeout(1_500);
-  const ink = await inkOf(await paper.screenshot());
-  if (ink < BLANK_BELOW) note(page, "Previzualizarea facturii e o foaie albă");
 }

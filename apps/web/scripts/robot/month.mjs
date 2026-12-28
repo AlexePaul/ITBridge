@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { openContext, inkOf, settled, signIn } from "./browser.mjs";
+import { isDrawn, openContext, settled, signIn } from "./browser.mjs";
 import { SCHOOL } from "./stack.mjs";
 
 /**
@@ -144,7 +144,7 @@ export async function liveTheMonth(browser, { device, stack, out }) {
   const seenAt = (family, where, sum) => {
     sums.find((row) => row.family === parentOf(family))[where] = sum;
   };
-  const { context, problems, note } = await openContext(browser, { device, stack });
+  const { context, problems } = await openContext(browser, { device, stack });
   const page = await context.newPage();
   page.setDefaultTimeout(Number(process.env.ROBOT_PATIENCE ?? 15_000));
 
@@ -170,7 +170,7 @@ export async function liveTheMonth(browser, { device, stack, out }) {
       });
       // What a screen reader would hear there: enough to see why a button was not found.
       writeFileSync(
-        join(out, "blocat.txt"),
+        join(out, `${device}-blocat.txt`),
         await page.locator("body").ariaSnapshot().catch(String)
       );
       throw error;
@@ -195,7 +195,6 @@ export async function liveTheMonth(browser, { device, stack, out }) {
 
   const link = (name) => page.getByRole("link", { name, exact: true });
   const button = (name) => page.getByRole("button", { name, exact: true });
-  const main = page.locator("main, [id^=dashboard-panel]").first();
 
   /** Through the menu, as a finger goes: the section, then its tab. No page is loaded anew. */
   const menu = async (section, tab) => {
@@ -240,6 +239,11 @@ export async function liveTheMonth(browser, { device, stack, out }) {
     await context.clock.setFixedTime(stack.now());
     await context.clearCookies();
     await signIn(page, stack);
+  };
+  /** As many as were expected, and then no more of them: the queue passes every second and a half. */
+  const exactly = async (what, count, list) => {
+    await eventually(what, () => list().length >= count);
+    await new Promise((done) => setTimeout(done, 3_500));
   };
   const eventually = async (what, ready) => {
     const deadline = Date.now() + 20_000;
@@ -299,12 +303,10 @@ export async function liveTheMonth(browser, { device, stack, out }) {
         .click();
     }
     for (const [at, child] of family.children.entries()) {
-      const heading = family.children.length > 1 && at > 0 ? `Copilul ${at + 1}` : /^Copil/;
       if (at > 0) await button("Încă un copil").click();
       const card = page
         .locator('[data-slot="root"]')
         .filter({
-          has: page.getByRole("heading", { level: 2, name: heading }),
           has: page.getByRole("button", { name: `Scoate copilul ${at + 1} din formular` }),
         })
         .last();
@@ -428,9 +430,7 @@ export async function liveTheMonth(browser, { device, stack, out }) {
           const onTheDay = page.locator("section", {
             has: page.getByRole("heading", { name: /20 ian/ }),
           });
-          await onTheDay
-            .getByRole("button", { name: new RegExp(name === "" ? "" : GROUPS.miercuri.name) })
-            .click();
+          await onTheDay.getByRole("button", { name: new RegExp(GROUPS.miercuri.name) }).click();
           await button("Nu se ține").click();
           await page.getByLabel("Motivul").fill("Profesorul este bolnav");
           await send("Anulează ora");
@@ -588,7 +588,7 @@ export async function liveTheMonth(browser, { device, stack, out }) {
       await open("/admin/invoices/emitere?luna=2027-01");
       await issue();
       await open("/admin/invoices/2027-01");
-      await eventually("ciornele în SmartBill", () => stack.smartBill.documents.length >= 4);
+      await exactly("ciornele în SmartBill", 4, () => stack.smartBill.documents);
       check(
         "Ciorne ajunse în SmartBill (Stanciu așteaptă clientul)",
         4,
@@ -604,16 +604,17 @@ export async function liveTheMonth(browser, { device, stack, out }) {
       }
     });
 
-    const drafts = await invoiceLinks(page);
+    const drafts = await stack.query(`SELECT "publicId" FROM invoices`);
     await step("PDF-ul unei ciorne se vede pe ecran", async () => {
       await page
         .getByRole("button", { name: `Vezi PDF-ul facturii familiei ${parentOf(FAMILIES[0])}` })
         .click();
       await arrive("**/pdf");
-      await page.waitForTimeout(1_500);
-      const paper = page.locator("iframe, canvas").first();
-      const drawn = (await paper.count()) > 0 ? await inkOf(await paper.screenshot()) : 0;
-      check("Foaia nu e albă", true, drawn > 0.002);
+      check(
+        "Factura e desenată pe foaie",
+        true,
+        await isDrawn(page.locator("iframe, canvas").first())
+      );
     });
 
     await step("Ciornele se șterg, ca luna să se emită de-adevăratelea", async () => {
@@ -644,7 +645,7 @@ export async function liveTheMonth(browser, { device, stack, out }) {
       for (const family of BILLED) seenAt(family, "screen", await sumOf(family));
       await issue();
       await open("/admin/invoices/2027-01");
-      await eventually("facturile în SmartBill", () => stack.smartBill.issued.length >= 4);
+      await exactly("facturile în SmartBill", 4, () => stack.smartBill.issued);
       check("Facturi în SmartBill (Stanciu așteaptă clientul)", 4, stack.smartBill.issued.length);
     });
 
@@ -658,7 +659,7 @@ export async function liveTheMonth(browser, { device, stack, out }) {
       await form.getByLabel("Localitate").fill(sector(late));
       await form.getByLabel("Județ").fill("Bucuresti");
       await form.getByRole("button", { name: "Salvează" }).click();
-      await eventually("factura lui Stanciu", () => stack.smartBill.issued.length >= 5);
+      await exactly("factura lui Stanciu", 5, () => stack.smartBill.issued);
     });
 
     await step("Ce a primit SmartBill", async () => {
@@ -711,7 +712,7 @@ export async function liveTheMonth(browser, { device, stack, out }) {
         check(
           `${family.name}: nu e linkul ciornei`,
           false,
-          Object.values(drafts).some((draft) => draft.address === address)
+          drafts.some(({ publicId }) => address.endsWith(publicId))
         );
 
         const seen = await context.newPage();
@@ -737,13 +738,13 @@ export async function liveTheMonth(browser, { device, stack, out }) {
         );
         const pdf = await context.request.get(`${address}/pdf`);
         check(
-          `${family.name}: PDF-ul se descarcă`,
-          "application/pdf",
-          pdf.headers()["content-type"]
+          `${family.name}: PDF-ul e chiar documentul din SmartBill`,
+          true,
+          stack.paperOf(fiscal.number)?.equals(await pdf.body()) ?? false
         );
         await seen.close();
       }
-      const old = await context.request.get(Object.values(drafts)[0].address);
+      const old = await context.request.get(`${stack.web}/invoices/${drafts[0].publicId}`);
       check(
         "Linkul unei ciorne șterse nu mai arată o factură",
         false,
@@ -759,12 +760,8 @@ export async function liveTheMonth(browser, { device, stack, out }) {
         true,
         (await page.locator("body").innerText()).replace(/\s/g, "").includes(SCHOOL.SCHOOL_IBAN)
       );
-      const paper = page.locator("canvas").first();
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-      await settled(page);
-      await page.waitForTimeout(1_000);
-      const drawn = (await paper.count()) > 0 && (await inkOf(await paper.screenshot())) > 0.002;
-      check("PDF-ul se vede în josul paginii", true, drawn);
+      check("PDF-ul se vede în josul paginii", true, await isDrawn(page.locator("canvas").first()));
     });
 
     await step("Luna nu se poate emite de două ori", async () => {
@@ -785,7 +782,7 @@ export async function liveTheMonth(browser, { device, stack, out }) {
     await nextDay("2027-02-09T10:00");
     await step("Extrasul din George", async () => {
       await menu("Facturi", "Extras");
-      const file = join(out, "extras.csv");
+      const file = join(out, `${device}-extras.csv`);
       writeFileSync(
         file,
         statement([
@@ -875,7 +872,7 @@ export async function liveTheMonth(browser, { device, stack, out }) {
         1,
         await page.getByText("A plătit 200 lei din 300 lei").count()
       );
-      await eventually("încasările în SmartBill", () => stack.smartBill.collections.length >= 5);
+      await exactly("încasările în SmartBill", 5, () => stack.smartBill.collections);
       const collected = stack.smartBill.collections
         .map(({ type, value }) => `${type} ${value}`)
         .sort();

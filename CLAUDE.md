@@ -2793,7 +2793,8 @@ foaie de PDF albă. Raportul cu poze e `robot-report/raport.html`, în CI atașa
 - **`ROBOT_API_DIR` e API-ul altei versiuni**, construit: site-ul nou cu serverul vechi, adică minutele
   de după un release. `ROBOT_DEVICE` alege un singur dispozitiv.
 
-Ce nu dovedește: contul SmartBill adevărat, un iPhone adevărat, fișierul real al băncii.
+Ce nu dovedește: contul SmartBill adevărat, un iPhone adevărat, fișierul real al băncii și job-urile cu
+oră fixă (`@Cron`: facturile automate, reminderele, orizontul de orar), fiindcă ceasul sare peste ele.
 
 `apps/agent` folosește `node --test`, fără jest și fără nicio unealtă proprie — n-are motiv să
 capete una. `pnpm --filter agent test` compilează întâi și rulează din `dist`: un `.ts` cu `import`

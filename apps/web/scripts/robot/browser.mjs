@@ -153,6 +153,8 @@ export async function lookAt(page, { phone }) {
   if (/Se încarcă/.test(text)) wrong.push("A rămas pe „Se încarcă…”");
   const half = HALF_DRAWN.exec(text);
   if (half) wrong.push(`Pe ecran scrie „${half[0]}”`);
+  const failed = /Eroare \d{3}/i.exec(text);
+  if (failed) wrong.push(`Pagina de eroare: „${failed[0]}”`);
   if (text.trim().length < 20) wrong.push("Ecranul e gol");
   if (phone) {
     const extra = await page.evaluate(
@@ -164,7 +166,7 @@ export async function lookAt(page, { phone }) {
 }
 
 /** The share of an image that is not its background: how much is actually drawn there. */
-export async function inkOf(png) {
+async function inkOf(png) {
   const { width, height } = await sharp(png).metadata();
   // The middle of it: a frame with nothing inside still has corners, and the menu below it.
   const edge = Math.round(Math.min(width, height) * 0.04);
@@ -181,4 +183,18 @@ export async function inkOf(png) {
   const counts = new Uint32Array(256);
   for (let at = 0; at < data.length; at += info.channels) counts[data[at]] += 1;
   return 1 - Math.max(...counts) / (info.width * info.height);
+}
+
+/** Less of a sheet covered than this, and it is a blank one. */
+const BLANK_BELOW = 0.002;
+
+/** Whether the invoice is drawn on its sheet. No event says that it has been, so it is looked at until it is. */
+export async function isDrawn(paper) {
+  const deadline = Date.now() + 10_000;
+  do {
+    if ((await paper.count()) > 0 && (await inkOf(await paper.screenshot())) > BLANK_BELOW)
+      return true;
+    await new Promise((done) => setTimeout(done, 300));
+  } while (Date.now() < deadline);
+  return false;
 }

@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { launch, DEVICES } from "./browser.mjs";
 import { liveTheMonth } from "./month.mjs";
@@ -14,30 +14,53 @@ import { startStack } from "./stack.mjs";
  * `ROBOT_OUT` is where the report goes (`robot-report/` otherwise). `ROBOT_API_DIR` points at the
  * built `apps/api` of another checkout: the new site against the API that is still in production.
  */
+/** What says that a folder is the robot's to empty. */
+const MARK = "robot.txt";
+
 const only = process.env.ROBOT_DEVICE;
 if (only && !DEVICES[only])
   throw new Error(`Unknown ROBOT_DEVICE: ${only}. Use iphone or desktop.`);
 const out = resolve(process.env.ROBOT_OUT ?? "robot-report");
+if (existsSync(out) && readdirSync(out).length > 0 && !existsSync(join(out, MARK))) {
+  throw new Error(
+    `${out} has files in it that are not the robot's. Give ROBOT_OUT another folder.`
+  );
+}
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
+writeFileSync(join(out, MARK), "This folder is emptied by every run of the robot.\n");
 
+/** One device from start to end. What stops it is one more failure in the report, never the end of it. */
 async function run(device) {
-  const stack = await startStack({
-    out: join(out, `${device}-logs`),
-    at: "2027-01-02T10:00",
-    name: device,
-    apiDir: process.env.ROBOT_API_DIR,
-  });
-  let browser;
+  const result = {
+    device,
+    month: { steps: [], sums: [], problems: [] },
+    screens: { opened: 0, skipped: [], problems: [] },
+    broken: [],
+  };
+  let stack, browser;
   try {
+    stack = await startStack({
+      out: join(out, `${device}-logs`),
+      at: "2027-01-02T10:00",
+      name: device,
+      apiDir: process.env.ROBOT_API_DIR,
+    });
     browser = await launch(device);
-    const month = await liveTheMonth(browser, { device, stack, out });
-    const screens = await openEveryScreen(browser, { device, stack });
-    return { device, month, screens };
+    result.month = await liveTheMonth(browser, { device, stack, out });
+    result.screens = await openEveryScreen(browser, { device, stack });
+    // Work nobody is looking at while it fails: a job of the API leaves a row here and no red card.
+    const errors = await stack.query("SELECT origin, message FROM error_reports");
+    result.broken.push(
+      ...errors.map(({ origin, message }) => `Eroare pe server, ${origin}: ${message}`)
+    );
+  } catch (error) {
+    result.broken.push(`Robotul s-a oprit: ${error.message}`);
   } finally {
     await browser?.close();
-    await stack.stop();
+    await stack?.stop();
   }
+  return result;
 }
 
 const runs = await Promise.all((only ? [only] : Object.keys(DEVICES)).map(run));
@@ -58,3 +81,5 @@ for (const result of runs) {
   if (failures.length > 0) process.exitCode = 1;
 }
 console.log(`Report: ${join(out, "raport.html")}`);
+// Anything a half-started run left open would keep the process waiting for it.
+process.exit();

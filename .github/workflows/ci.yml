@@ -232,6 +232,8 @@ jobs:
   # is kept with the run whether it passed or not.
   month:
     name: A whole month (${{ matrix.device }})
+    # Not again on the push that deploys: the release pull request ran it on the same code.
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
