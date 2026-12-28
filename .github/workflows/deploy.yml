@@ -1,20 +1,18 @@
 name: Deploy
 
-# A push to a deployable release branch deploys it. CI runs first as a called workflow rather than
-# a separate one, so the checks and the deploy are a single run in the Actions tab and the deploy
-# job simply never starts when something is red.
+# A push to `release/prod` deploys the API, and nothing else does. CI runs first as a called workflow
+# rather than a separate one, so the checks and the deploy are a single run in the Actions tab and
+# the deploy job simply never starts when something is red.
 #
-# `release/prod` is listed but gated. That branch carries the pre-E08 API until the platform moves
-# there - ten modules against twenty-four on `release/stage`, missing `enrollment`, `class-session`,
-# `storage` and `mail` among others - so deploying it early would not be a premature release of this
-# platform, it would be a different and much older application. Two things keep that from happening:
-# a push to `release/prod` runs the workflows *on that branch*, and it has no deploy workflow at all,
-# so nothing runs until this file arrives with the platform; and the deploy job then waits for the
-# repository variable `PROD_API_DEPLOY=enabled`, set by hand in step 6 of
-# `docs/lansare-platforma.md`, with the production instance in `EC2_INSTANCE_ID_PROD`.
+# `release/stage` used to deploy too. The school keeps one backend, so that branch is now only where
+# work is gathered: its pull requests run CI, and it reaches a server by being merged here.
+#
+# The deploy job waits for the repository variable `PROD_API_DEPLOY=enabled`, set by hand once the
+# instance is prepared (step 6 of `docs/lansare-platforma.md`). Until then a push runs the checks and
+# skips the deploy.
 on:
   push:
-    branches: [release/stage, release/prod]
+    branches: [release/prod]
 
 # One deploy per environment at a time, and never cancel one that is already running: a deploy
 # interrupted between `migration:run` and `pm2 reload` leaves the schema ahead of the code that
@@ -35,21 +33,12 @@ jobs:
 
   deploy:
     needs: verify
-    # Production deploys only once the school switches it on — see the note at the top.
-    if: github.ref_name != 'release/prod' || vars.PROD_API_DEPLOY == 'enabled'
+    # Off until the instance is ready for it - see the note at the top.
+    if: vars.PROD_API_DEPLOY == 'enabled'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
-      - name: Resolve the target environment
-        id: target
-        run: |
-          case "${{ github.ref_name }}" in
-            release/stage) echo "env=stage" >> "$GITHUB_OUTPUT" ;;
-            release/prod)  echo "env=prod" >> "$GITHUB_OUTPUT" ;;
-            *) echo "::error::${{ github.ref_name }} is not a deployable branch"; exit 1 ;;
-          esac
-
       # No stored AWS keys: the role is assumed through OIDC, and its trust policy is scoped to
       # this repository's release branches, so a run on any other ref cannot obtain credentials.
       - name: Assume the deploy role
@@ -60,23 +49,17 @@ jobs:
 
       - name: Run the deploy on the instance
         env:
-          # Production has its own id, even if it names the same machine as stage, and an unset one
-          # stops the run rather than falling back: the deploy of one environment must never be one
-          # missing secret away from the other's instance.
-          STAGE_INSTANCE_ID: ${{ secrets.EC2_INSTANCE_ID }}
-          PROD_INSTANCE_ID: ${{ secrets.EC2_INSTANCE_ID_PROD }}
-          TARGET: ${{ steps.target.outputs.env }}
+          INSTANCE_ID: ${{ secrets.EC2_INSTANCE_ID }}
         run: |
           set -euo pipefail
 
-          if [ "$TARGET" = "prod" ]; then INSTANCE_ID="$PROD_INSTANCE_ID"; else INSTANCE_ID="$STAGE_INSTANCE_ID"; fi
           if [ -z "$INSTANCE_ID" ]; then
-            echo "::error::No instance id for $TARGET (EC2_INSTANCE_ID for stage, EC2_INSTANCE_ID_PROD for prod)"
+            echo "::error::The EC2_INSTANCE_ID secret is not set"
             exit 1
           fi
 
           # Two commands, in this order and as these users. `fetch-env.sh` regenerates
-          # /etc/itbridge/$TARGET.env from Parameter Store and must run as root, because
+          # /etc/itbridge/prod.env from Parameter Store and must run as root, because
           # /etc/itbridge is 750. `deploy.sh` then runs *as* `admin`, the login user that owns
           # the checkout: SSM runs commands as root, and a root-owned node_modules or a second
           # PM2 daemon under root would break every later deploy while this one appears to
@@ -86,9 +69,9 @@ jobs:
           COMMAND_ID=$(aws ssm send-command \
             --instance-ids "$INSTANCE_ID" \
             --document-name AWS-RunShellScript \
-            --comment "deploy $TARGET ${GITHUB_SHA::7}" \
+            --comment "deploy prod ${GITHUB_SHA::7}" \
             --timeout-seconds 1800 \
-            --parameters "commands=/srv/itbridge/fetch-env.sh $TARGET && sudo -iu admin /srv/itbridge/deploy.sh $TARGET" \
+            --parameters "commands=/srv/itbridge/fetch-env.sh prod && sudo -iu admin /srv/itbridge/deploy.sh prod" \
             --query Command.CommandId --output text)
 
           echo "SSM command: $COMMAND_ID"
@@ -119,15 +102,9 @@ jobs:
       # `/ready` rather than `/health`: it checks Postgres and S3, so it fails on a deploy that
       # started a process against a database the migration never reached.
       - name: Check the deployed instance answers
-        env:
-          TARGET: ${{ steps.target.outputs.env }}
         run: |
           set -euo pipefail
-          if [ "$TARGET" = "prod" ]; then
-            HOST=api.itbridgeschool.com
-          else
-            HOST=api-stage.itbridgeschool.com
-          fi
+          HOST=api.itbridgeschool.com
           for _ in $(seq 1 12); do
             if curl -fsS "https://$HOST/ready" > /dev/null; then
               echo "$HOST is ready"

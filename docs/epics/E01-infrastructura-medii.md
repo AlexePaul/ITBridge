@@ -142,6 +142,10 @@ instanță ca `/etc/itbridge/<env>.env` (640, `root:admin`), regenerat la fiecar
 motiv, `ecosystem.config.js`, `deploy.sh`, `fetch-env.sh` și `backup.sh` stau în `/srv/itbridge/` pe
 instanță, nu în arborele ăsta.
 
+**Schimbat în decembrie 2026: un singur backend, deployat numai din `release/prod`**, pe instanța pe
+care a rulat stage-ul. `release/stage` nu mai pornește niciun deploy; paragrafele de aici descriu cum a
+fost livrat întâi.
+
 **Rămâne deschis: producția.** `deploy.yml` ascultă și de `release/prod`, dar deploy-ul de acolo
 așteaptă variabila `PROD_API_DEPLOY=enabled`, iar pe `release/prod` nu există încă niciun
 `deploy.yml` — branch-ul ăla poartă API-ul de dinainte de E08, zece module față de douăzeci și patru,

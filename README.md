@@ -129,19 +129,18 @@ Variabilele de mediu, toate în `turbo.json` la `globalEnv`:
 | `SITE_URL`       | **nesetată**         | Domeniul din care se construiesc canonical, `og:url`, `sitemap.xml`, `robots.txt` și `@id`-urile din JSON-LD. Nesetată, `nuxt.config.ts` cade pe domeniul real. O valoare de localhost aici scoate tot site-ul din index. Se setează doar dacă se schimbă domeniul. |
 
 **Backend, pe EC2.** O singură instanță în `eu-north-1`, cu Postgres 17 pe aceeași mașină, PM2
-pentru proces și Caddy pentru TLS. Deployat pentru **stage**, la `api-stage.itbridgeschool.com`;
-producția n-are încă backend.
+pentru proces și Caddy pentru TLS. Producția e la
+`api.itbridgeschool.com`; până e pregătită instanța, pe ea rulează ultima versiune de stage.
 
-**Deploy-ul e un push pe `release/stage`.** `.github/workflows/deploy.yml` cheamă `ci.yml` prin
+**Deploy-ul e un push pe `release/prod`**, și numai acolo; `release/stage` nu mai deployează API-ul. `.github/workflows/deploy.yml` cheamă `ci.yml` prin
 `workflow_call`, deci verificările și deploy-ul sunt o singură rulare și nimic nu pleacă pe un commit
 roșu. Nicio cheie AWS nu e stocată în GitHub: workflow-ul schimbă un token OIDC pe un rol de o oră și
 trimite comanda prin SSM, deci instanța n-are niciun port deschis pentru deploy și nu există cheie
-SSH. Pe instanță, `fetch-env.sh` regenerează `/etc/itbridge/stage.env` din SSM Parameter Store, apoi
+SSH. Pe instanță, `fetch-env.sh` regenerează `/etc/itbridge/prod.env` din SSM Parameter Store, apoi
 `deploy.sh` construiește, rulează migrările și dă `pm2 reload`. La final, workflow-ul cere `/ready`.
 
-`release/prod` **nu** e în trigger, și `deploy.yml` îl refuză pe nume: branch-ul ăla poartă API-ul de
-dinainte de E08 — zece module față de nouăsprezece — deci un deploy de acolo ar publica altă
-aplicație, mai veche, nu o versiune timpurie a ăsteia.
+Jobul de deploy așteaptă variabila de repository `PROD_API_DEPLOY=enabled`, pusă după ce instanța e
+pregătită — vezi [docs/lansare-platforma.md](docs/lansare-platforma.md), pasul 6.
 
 Scripturile de pe instanță (`ecosystem.config.js`, `deploy.sh`, `fetch-env.sh`, `backup.sh`) stau în
 `/srv/itbridge/`, nu în repo.
