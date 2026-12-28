@@ -90,10 +90,22 @@ export class SmartBillService implements OnModuleInit {
         return this.lockedUntil > now.getTime() ? new Date(this.lockedUntil) : null;
     }
 
-    /** VAT rates configured in the account. Read-only: the check script's first question. */
+    /**
+     * VAT rates configured in the account. Read-only: the check script's first question.
+     *
+     * A company that is not a VAT payer has none, and SmartBill says so as an error rather than as an
+     * empty list. It is an answer about the account, given to credentials it accepted, so it reads as
+     * no rates: thrown, it stopped the check before the series for exactly the school this is.
+     */
     async taxes(): Promise<TaxEntry[]> {
         const config = this.readyConfig();
-        const body = await this.call(config, 'GET', `/tax?cif=${encodeURIComponent(config.cif)}`, undefined, READ_TIMEOUT_MS);
+        let body: unknown;
+        try {
+            body = await this.call(config, 'GET', `/tax?cif=${encodeURIComponent(config.cif)}`, undefined, READ_TIMEOUT_MS);
+        } catch (error: unknown) {
+            if (error instanceof SmartBillError && isNotVatPayer(error.message)) return [];
+            throw error;
+        }
         return entriesOf(body, 'taxes').flatMap((entry) =>
             typeof entry.name === 'string' && typeof entry.percentage === 'number' ? [{ name: entry.name, percentage: entry.percentage }] : [],
         );
@@ -332,6 +344,11 @@ export class SmartBillService implements OnModuleInit {
             release();
         }
     }
+}
+
+/** "Firma este neplatitoare de tva." — what `GET /tax` answers for a company without VAT. */
+function isNotVatPayer(message: string): boolean {
+    return /nepl[aă]titoare de tva/i.test(message);
 }
 
 /** The objects in a list field of a V1 answer, whatever else the list holds. */
