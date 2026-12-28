@@ -2,8 +2,7 @@ import { AttendanceController } from './attendance.controller';
 import { AttendanceService } from './attendance.service';
 import { AbsenceNoticeService } from './absence-notice.service';
 import { ReplacementService } from './replacement.service';
-import { buildController, requestOf } from 'src/testing/controller.spec-helpers';
-import { Role } from 'src/enum/role.enum';
+import { buildController } from 'src/testing/controller.spec-helpers';
 
 describe('AttendanceController', () => {
     const build = () =>
@@ -37,12 +36,6 @@ describe('AttendanceController', () => {
         clear: jest.fn().mockResolvedValue({ id: 1 }),
     };
 
-    it('getAttendanceByChild receives the role and user id from the token', async () => {
-        const { controller, service } = await build();
-        await controller.getAttendanceByChild(7, requestOf(Role.PARENT, 42));
-        expect((service.getAttendanceByChild as jest.Mock).mock.calls[0].slice(-2)).toEqual([Role.PARENT, 42]);
-    });
-
     it('createAttendance passes the class session id from the path, and a body with nothing else in it', async () => {
         // The path parameter used to be a group id and the body carried the date and the hour. Both
         // moved: the session is the class, and it is named rather than described.
@@ -52,12 +45,6 @@ describe('AttendanceController', () => {
         await controller.createAttendance(3, body);
 
         expect((service.createAttendance as jest.Mock).mock.calls[0]).toEqual([3, body]);
-    });
-
-    it('announceAbsence carries the role and user id, so the service can check whose child it is', async () => {
-        const { controller } = await build();
-        await controller.announceAbsence({ childId: 5, classSessionId: 9, reason: 'Răcit' }, requestOf(Role.PARENT, 42));
-        expect(absenceNotices.announce.mock.calls[0].slice(-2)).toEqual([Role.PARENT, 42]);
     });
 
     it('placeReplacement forwards the notice from the path and the session from the body', async () => {

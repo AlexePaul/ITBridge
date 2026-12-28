@@ -64,7 +64,7 @@ describe("the service worker", () => {
 
   it("is registered from the admin layout only, scoped to /admin/", () => {
     expect(layout).toMatch(/serviceWorker\.register\("\/sw\.js", \{ scope: "\/admin\/" \}\)/);
-    for (const other of ["app/layouts/default.vue", "app/layouts/portal.vue", "app/app.vue"]) {
+    for (const other of ["app/layouts/default.vue", "app/app.vue"]) {
       expect(read(other), other).not.toContain("serviceWorker");
     }
   });

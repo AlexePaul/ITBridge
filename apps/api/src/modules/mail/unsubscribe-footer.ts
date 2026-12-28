@@ -5,8 +5,7 @@ import { appendInsideFrame } from './mail-frame';
  * The refusal line every marketing message carries — E17 S4.
  *
  * Legea 506/2004 art. 12 wants a way to refuse **from inside the message**, not only a setting
- * somewhere; GDPR art. 7 alin. 3 wants withdrawing to be no harder than consenting. A parent
- * reading a newsletter on a phone that is not signed in cannot reach the toggle in the portal, so
+ * somewhere; GDPR art. 7 alin. 3 wants withdrawing to be no harder than consenting. So
  * the message carries the way out with it.
  *
  * Romanian, because a parent reads it. The sentence says who is writing and what stopping costs —

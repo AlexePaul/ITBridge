@@ -26,24 +26,11 @@ ecran; dacă un număr din meniu e greșit, aici e cererea lui.
 | `GET /rooms` | `RoomController.getRooms` în `apps/api/src/modules/room/room.controller.ts` | `RoomService.findRooms` în `apps/api/src/modules/room/room.service.ts` |
 | `POST /auth/logout` | `AuthController.logout` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.logout` în `apps/api/src/modules/auth/auth.service.ts` |
 
-### `apps/web/app/layouts/portal.vue` — în jurul fiecărei pagini a portalului
-
-| Cerere | Răspunde | Serviciile |
-| --- | --- | --- |
-| `GET /profiles` | `ProfileController.findProfiles` în `apps/api/src/modules/profile/profile.controller.ts` | `ProfileService.findProfiles` în `apps/api/src/modules/profile/profile.service.ts` |
-| `POST /auth/logout` | `AuthController.logout` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.logout` în `apps/api/src/modules/auth/auth.service.ts` |
-
 ### `apps/web/app/plugins/01.auth.client.ts` — la încărcarea oricărei pagini, cu o sesiune salvată
 
 | Cerere | Răspunde | Serviciile |
 | --- | --- | --- |
 | `GET /auth/me` | `AuthController.getProfile` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.getUserProfile` în `apps/api/src/modules/auth/auth.service.ts` |
-
-### `apps/web/app/plugins/03.profile.client.ts` — la încărcarea oricărei pagini, pentru un părinte
-
-| Cerere | Răspunde | Serviciile |
-| --- | --- | --- |
-| `GET /profiles` | `ProfileController.findProfiles` în `apps/api/src/modules/profile/profile.controller.ts` | `ProfileService.findProfiles` în `apps/api/src/modules/profile/profile.service.ts` |
 
 ### `apps/web/app/plugins/05.error-report.client.ts` — când un ecran se strică în browser
 
@@ -52,14 +39,6 @@ ecran; dacă un număr din meniu e greșit, aici e cererea lui.
 | `POST /errors/client` | `ErrorReportController.reportFromBrowser` în `apps/api/src/modules/error-report/error-report.controller.ts` | `ErrorReportService.takesBrowserReport` în `apps/api/src/modules/error-report/error-report.service.ts`, apoi `ErrorReportService.record` în `apps/api/src/modules/error-report/error-report.service.ts` |
 
 ### `apps/web/app/middleware/01.auth.global.ts` — la fiecare navigare
-
-Nu face nicio cerere către API.
-
-### `apps/web/app/middleware/02.profile-setup.global.ts` — la fiecare navigare
-
-Nu face nicio cerere către API.
-
-### `apps/web/app/middleware/03.legal-acceptance.global.ts` — la fiecare navigare
 
 Nu face nicio cerere către API.
 
@@ -107,19 +86,6 @@ Pagina: `apps/web/app/pages/admin/anunturi/index.vue`
 | `POST /announcements` | `AnnouncementController.send` în `apps/api/src/modules/announcement/announcement.controller.ts` | `AnnouncementService.send` în `apps/api/src/modules/announcement/announcement.service.ts` |
 | `POST /announcements/preview` | `AnnouncementController.preview` în `apps/api/src/modules/announcement/announcement.controller.ts` | `AnnouncementService.preview` în `apps/api/src/modules/announcement/announcement.service.ts` |
 | `POST /announcements/test` | `AnnouncementController.sendTest` în `apps/api/src/modules/announcement/announcement.controller.ts` | `AnnouncementService.sendTest` în `apps/api/src/modules/announcement/announcement.service.ts` |
-
-### `/admin/approvals` — Conturi în așteptare
-
-Pagina: `apps/web/app/pages/admin/approvals/index.vue`
-
-| Cerere | Răspunde | Serviciile |
-| --- | --- | --- |
-| `GET /users/pending` | `UserController.getPendingAccounts` în `apps/api/src/modules/user/user.controller.ts` | `AccountApprovalService.listPending` în `apps/api/src/modules/user/account-approval.service.ts` |
-| `GET /users/rejected` | `UserController.getRejectedAccounts` în `apps/api/src/modules/user/user.controller.ts` | `AccountApprovalService.listRejected` în `apps/api/src/modules/user/account-approval.service.ts` |
-| `GET /users/suspended` | `UserController.getSuspendedAccounts` în `apps/api/src/modules/user/user.controller.ts` | `AccountSuspensionService.listSuspended` în `apps/api/src/modules/user/account-suspension.service.ts` |
-| `POST /users/:id/approve` | `UserController.approveAccount` în `apps/api/src/modules/user/user.controller.ts` | `AccountApprovalService.approve` în `apps/api/src/modules/user/account-approval.service.ts` |
-| `POST /users/:id/reactivate` | `UserController.reactivateAccount` în `apps/api/src/modules/user/user.controller.ts` | `AccountSuspensionService.reactivate` în `apps/api/src/modules/user/account-suspension.service.ts` |
-| `POST /users/:id/reject` | `UserController.rejectAccount` în `apps/api/src/modules/user/user.controller.ts` | `AccountApprovalService.reject` în `apps/api/src/modules/user/account-approval.service.ts` |
 
 ### `/admin/attendance/azi` — Prezența
 
@@ -216,6 +182,18 @@ Pagina: `apps/web/app/pages/admin/children/[childId]/edit.vue`
 | `PUT /children/:childId/family` | `ChildController.moveToFamily` în `apps/api/src/modules/child/child.controller.ts` | `ChildService.moveToFamily` în `apps/api/src/modules/child/child.service.ts` |
 | `PUT /enrollments/:id/close` | `EnrollmentController.close` în `apps/api/src/modules/enrollment/enrollment.controller.ts` | `EnrollmentService.close` în `apps/api/src/modules/enrollment/enrollment.service.ts` |
 | `PUT /enrollments/:id/contract` | `EnrollmentController.recordContract` în `apps/api/src/modules/enrollment/enrollment.controller.ts` | `EnrollmentService.recordContract` în `apps/api/src/modules/enrollment/enrollment.service.ts` |
+
+### `/admin/cont` — Parola și dispozitivele
+
+Pagina: `apps/web/app/pages/admin/cont/index.vue`
+
+| Cerere | Răspunde | Serviciile |
+| --- | --- | --- |
+| `DELETE /auth/sessions/:id` | `AuthController.closeSession` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.closeSession` în `apps/api/src/modules/auth/auth.service.ts` |
+| `POST /auth/change-password` | `AuthController.changePassword` în `apps/api/src/modules/auth/auth.controller.ts` | `PasswordService.change` în `apps/api/src/modules/auth/password.service.ts` |
+| `POST /auth/logout` | `AuthController.logout` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.logout` în `apps/api/src/modules/auth/auth.service.ts` |
+| `POST /auth/logout-all` | `AuthController.logoutEverywhere` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.logoutEverywhere` în `apps/api/src/modules/auth/auth.service.ts` |
+| `POST /auth/sessions` | `AuthController.sessionsWithCurrent` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.listSessions` în `apps/api/src/modules/auth/auth.service.ts` |
 
 ### `/admin/contracte` — Contracte nesemnate
 
@@ -502,9 +480,6 @@ Pagina: `apps/web/app/pages/admin/profiles/[profileId]/index.vue`
 | `POST /payments` | `PaymentController.createPayment` în `apps/api/src/modules/payment/payment.controller.ts` | `PaymentService.createPayment` în `apps/api/src/modules/payment/payment.service.ts` |
 | `POST /privacy/erasure/:profileId/request` | `PrivacyController.recordErasureRequest` în `apps/api/src/modules/privacy/privacy.controller.ts` | `ErasureService.request` în `apps/api/src/modules/privacy/erasure.service.ts` |
 | `POST /privacy/retention/:profileId` | `PrivacyController.withdraw` în `apps/api/src/modules/privacy/privacy.controller.ts` | `RetentionService.withdraw` în `apps/api/src/modules/privacy/retention.service.ts` |
-| `POST /users/:id/approve` | `UserController.approveAccount` în `apps/api/src/modules/user/user.controller.ts` | `AccountApprovalService.approve` în `apps/api/src/modules/user/account-approval.service.ts` |
-| `POST /users/:id/reactivate` | `UserController.reactivateAccount` în `apps/api/src/modules/user/user.controller.ts` | `AccountSuspensionService.reactivate` în `apps/api/src/modules/user/account-suspension.service.ts` |
-| `POST /users/:id/suspend` | `UserController.suspendAccount` în `apps/api/src/modules/user/user.controller.ts` | `AccountSuspensionService.suspend` în `apps/api/src/modules/user/account-suspension.service.ts` |
 | `PUT /privacy/consents/:childId/:purpose` | `ConsentController.grant` în `apps/api/src/modules/privacy/consent.controller.ts` | `PublicationConsentService.grant` în `apps/api/src/modules/privacy/publication-consent.service.ts` |
 | `PUT /smartbill-clients/:parentId` | `SmartBillClientController.link` în `apps/api/src/modules/invoice/smartbill-client.controller.ts` | `SmartBillClientService.link` în `apps/api/src/modules/invoice/smartbill-client.service.ts` |
 
@@ -568,6 +543,7 @@ Pagina: `apps/web/app/pages/admin/proiecte/grupa/[groupId].vue`
 | `DELETE /projects/:id` | `ProjectController.deleteProject` în `apps/api/src/modules/project/project.controller.ts` | `ProjectService.deleteProject` în `apps/api/src/modules/project/project.service.ts` |
 | `GET /children` | `ChildController.findChildren` în `apps/api/src/modules/child/child.controller.ts` | `ChildService.findChildren` în `apps/api/src/modules/child/child.service.ts` |
 | `GET /projects` | `ProjectController.findProjects` în `apps/api/src/modules/project/project.controller.ts` | `ProjectService.findProjects` în `apps/api/src/modules/project/project.service.ts` |
+| `GET /projects/:id/files/:fileId` | `ProjectController.fileDownload` în `apps/api/src/modules/project/project.controller.ts` | `ProjectService.fileDownloadUrl` în `apps/api/src/modules/project/project.service.ts` |
 | `GET /projects/:id/thumbnail` | `ProjectController.thumbnail` în `apps/api/src/modules/project/project.controller.ts` | `ProjectService.thumbnail` în `apps/api/src/modules/project/project.service.ts` |
 | `GET /projects/group/:groupId/missing` | `ProjectController.childrenWithoutProjects` în `apps/api/src/modules/project/project.controller.ts` | `ProjectService.childrenWithoutProjects` în `apps/api/src/modules/project/project.service.ts` |
 | `POST /projects/send` | `ProjectController.send` în `apps/api/src/modules/project/project.controller.ts` | `ProjectDeliveryService.send` în `apps/api/src/modules/project/project-delivery.service.ts` |
@@ -652,135 +628,7 @@ Pagina: `apps/web/app/pages/admin/stergeri/index.vue`
 | `GET /privacy/retention` | `PrivacyController.retention` în `apps/api/src/modules/privacy/privacy.controller.ts` | `RetentionService.overview` în `apps/api/src/modules/privacy/retention.service.ts` |
 | `POST /privacy/erasure/:profileId` | `PrivacyController.erase` în `apps/api/src/modules/privacy/privacy.controller.ts` | `ErasureService.erase` în `apps/api/src/modules/privacy/erasure.service.ts` |
 
-## Portalul părintelui
-
-### `/user/absente` — Absențe și recuperări
-
-Pagina: `apps/web/app/pages/user/absente.vue`
-
-| Cerere | Răspunde | Serviciile |
-| --- | --- | --- |
-| `GET /attendance/absences` | `AttendanceController.upcomingAbsences` în `apps/api/src/modules/attendance/attendance.controller.ts` | `AbsenceNoticeService.upcoming` în `apps/api/src/modules/attendance/absence-notice.service.ts` |
-| `GET /children` | `ChildController.findChildren` în `apps/api/src/modules/child/child.controller.ts` | `ChildService.findChildren` în `apps/api/src/modules/child/child.service.ts` |
-| `GET /class-sessions` | `ClassSessionController.getSessions` în `apps/api/src/modules/class-session/class-session.controller.ts` | `ClassSessionService.findSessions` în `apps/api/src/modules/class-session/class-session.service.ts` |
-
-### `/user/dashboard` — Acasă
-
-Pagina: `apps/web/app/pages/user/dashboard.vue`
-
-| Cerere | Răspunde | Serviciile |
-| --- | --- | --- |
-| `GET /attendance/absences` | `AttendanceController.upcomingAbsences` în `apps/api/src/modules/attendance/attendance.controller.ts` | `AbsenceNoticeService.upcoming` în `apps/api/src/modules/attendance/absence-notice.service.ts` |
-| `GET /attendance/child/:childId` | `AttendanceController.getAttendanceByChild` în `apps/api/src/modules/attendance/attendance.controller.ts` | `AttendanceService.getAttendanceByChild` în `apps/api/src/modules/attendance/attendance.service.ts` |
-| `GET /children` | `ChildController.findChildren` în `apps/api/src/modules/child/child.controller.ts` | `ChildService.findChildren` în `apps/api/src/modules/child/child.service.ts` |
-| `GET /class-sessions` | `ClassSessionController.getSessions` în `apps/api/src/modules/class-session/class-session.controller.ts` | `ClassSessionService.findSessions` în `apps/api/src/modules/class-session/class-session.service.ts` |
-| `GET /invoices` | `InvoiceController.findInvoices` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.findInvoices` în `apps/api/src/modules/invoice/invoice.service.ts`, apoi `ArrearsService.withBalances` în `apps/api/src/modules/invoice/arrears.service.ts` |
-| `GET /projects` | `ProjectController.findProjects` în `apps/api/src/modules/project/project.controller.ts` | `ProjectService.findProjects` în `apps/api/src/modules/project/project.service.ts` |
-| `POST /auth/resend-confirmation` | `AuthController.resendConfirmation` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.resendConfirmation` în `apps/api/src/modules/auth/auth.service.ts` |
-
-### `/user/payments` — Plăți și facturi
-
-Pagina: `apps/web/app/pages/user/payments.vue`
-
-| Cerere | Răspunde | Serviciile |
-| --- | --- | --- |
-| `GET /discounts/family` | `DiscountController.familyDiscounts` în `apps/api/src/modules/discount/discount.controller.ts` | `DiscountService.familyDiscounts` în `apps/api/src/modules/discount/discount.service.ts` |
-| `GET /invoices` | `InvoiceController.findInvoices` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.findInvoices` în `apps/api/src/modules/invoice/invoice.service.ts`, apoi `ArrearsService.withBalances` în `apps/api/src/modules/invoice/arrears.service.ts` |
-| `GET /invoices/:id/pdf` | `InvoiceController.getInvoicePdf` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.getInvoicePdf` în `apps/api/src/modules/invoice/invoice.service.ts` |
-| `GET /invoices/payment-details` | `InvoiceController.paymentDetails` în `apps/api/src/modules/invoice/invoice.controller.ts` | — |
-| `GET /payments` | `PaymentController.findPayments` în `apps/api/src/modules/payment/payment.controller.ts` | `PaymentService.findPayments` în `apps/api/src/modules/payment/payment.service.ts` |
-
-### `/user/prezenta` — Prezența
-
-Pagina: `apps/web/app/pages/user/prezenta.vue`
-
-| Cerere | Răspunde | Serviciile |
-| --- | --- | --- |
-| `GET /attendance/child/:childId` | `AttendanceController.getAttendanceByChild` în `apps/api/src/modules/attendance/attendance.controller.ts` | `AttendanceService.getAttendanceByChild` în `apps/api/src/modules/attendance/attendance.service.ts` |
-| `GET /children` | `ChildController.findChildren` în `apps/api/src/modules/child/child.controller.ts` | `ChildService.findChildren` în `apps/api/src/modules/child/child.service.ts` |
-| `GET /class-sessions` | `ClassSessionController.getSessions` în `apps/api/src/modules/class-session/class-session.controller.ts` | `ClassSessionService.findSessions` în `apps/api/src/modules/class-session/class-session.service.ts` |
-
-### `/user/profile` — Profil
-
-Pagina: `apps/web/app/pages/user/profile.vue`
-
-| Cerere | Răspunde | Serviciile |
-| --- | --- | --- |
-| `DELETE /auth/sessions/:id` | `AuthController.closeSession` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.closeSession` în `apps/api/src/modules/auth/auth.service.ts` |
-| `DELETE /children/:childId` | `ChildController.deleteChild` în `apps/api/src/modules/child/child.controller.ts` | `ChildService.deleteChild` în `apps/api/src/modules/child/child.service.ts` |
-| `DELETE /privacy/consents/:childId/:purpose` | `ConsentController.revoke` în `apps/api/src/modules/privacy/consent.controller.ts` | `PublicationConsentService.revoke` în `apps/api/src/modules/privacy/publication-consent.service.ts` |
-| `DELETE /privacy/erasure` | `PrivacyController.withdrawErasure` în `apps/api/src/modules/privacy/privacy.controller.ts` | `ErasureService.withdrawRequest` în `apps/api/src/modules/privacy/erasure.service.ts` |
-| `GET /auth/documents` | `AuthController.legalRecord` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.legalRecord` în `apps/api/src/modules/auth/auth.service.ts` |
-| `GET /privacy/consents` | `ConsentController.ownConsents` în `apps/api/src/modules/privacy/consent.controller.ts` | `Repository<Profile>.findOne`, apoi `PublicationConsentService.forProfile` în `apps/api/src/modules/privacy/publication-consent.service.ts` |
-| `GET /privacy/export` | `PrivacyController.exportOwn` în `apps/api/src/modules/privacy/privacy.controller.ts` | `ExportService.forProfile` în `apps/api/src/modules/privacy/export.service.ts` |
-| `GET /profiles` | `ProfileController.findProfiles` în `apps/api/src/modules/profile/profile.controller.ts` | `ProfileService.findProfiles` în `apps/api/src/modules/profile/profile.service.ts` |
-| `POST /auth/change-password` | `AuthController.changePassword` în `apps/api/src/modules/auth/auth.controller.ts` | `PasswordResetService.change` în `apps/api/src/modules/auth/password-reset.service.ts` |
-| `POST /auth/logout` | `AuthController.logout` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.logout` în `apps/api/src/modules/auth/auth.service.ts` |
-| `POST /auth/logout-all` | `AuthController.logoutEverywhere` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.logoutEverywhere` în `apps/api/src/modules/auth/auth.service.ts` |
-| `POST /auth/sessions` | `AuthController.sessionsWithCurrent` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.listSessions` în `apps/api/src/modules/auth/auth.service.ts` |
-| `POST /children` | `ChildController.createChild` în `apps/api/src/modules/child/child.controller.ts` | `ChildService.createChild` în `apps/api/src/modules/child/child.service.ts` |
-| `POST /privacy/erasure` | `PrivacyController.requestErasure` în `apps/api/src/modules/privacy/privacy.controller.ts` | `ErasureService.request` în `apps/api/src/modules/privacy/erasure.service.ts` |
-| `PUT /children/:childId` | `ChildController.updateChild` în `apps/api/src/modules/child/child.controller.ts` | `ChildService.updateChild` în `apps/api/src/modules/child/child.service.ts` |
-| `PUT /privacy/consents/:childId/:purpose` | `ConsentController.grant` în `apps/api/src/modules/privacy/consent.controller.ts` | `PublicationConsentService.grant` în `apps/api/src/modules/privacy/publication-consent.service.ts` |
-| `PUT /profiles/:profileId` | `ProfileController.updateProfile` în `apps/api/src/modules/profile/profile.controller.ts` | `ProfileService.updateProfile` în `apps/api/src/modules/profile/profile.service.ts` |
-
-### `/user/profile-setup` — Completează profilul
-
-Pagina: `apps/web/app/pages/user/profile-setup.vue`
-
-| Cerere | Răspunde | Serviciile |
-| --- | --- | --- |
-| `GET /auth/me` | `AuthController.getProfile` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.getUserProfile` în `apps/api/src/modules/auth/auth.service.ts` |
-| `GET /profiles` | `ProfileController.findProfiles` în `apps/api/src/modules/profile/profile.controller.ts` | `ProfileService.findProfiles` în `apps/api/src/modules/profile/profile.service.ts` |
-| `POST /profiles` | `ProfileController.createProfile` în `apps/api/src/modules/profile/profile.controller.ts` | `ProfileService.createProfile` în `apps/api/src/modules/profile/profile.service.ts` |
-| `PUT /profiles/:profileId` | `ProfileController.updateProfile` în `apps/api/src/modules/profile/profile.controller.ts` | `ProfileService.updateProfile` în `apps/api/src/modules/profile/profile.service.ts` |
-
-### `/user/proiecte` — Proiectele copiilor
-
-Pagina: `apps/web/app/pages/user/proiecte.vue`
-
-| Cerere | Răspunde | Serviciile |
-| --- | --- | --- |
-| `GET /children` | `ChildController.findChildren` în `apps/api/src/modules/child/child.controller.ts` | `ChildService.findChildren` în `apps/api/src/modules/child/child.service.ts` |
-| `GET /projects` | `ProjectController.findProjects` în `apps/api/src/modules/project/project.controller.ts` | `ProjectService.findProjects` în `apps/api/src/modules/project/project.service.ts` |
-| `GET /projects/:id/files/:fileId` | `ProjectController.fileDownload` în `apps/api/src/modules/project/project.controller.ts` | `ProjectService.fileDownloadUrl` în `apps/api/src/modules/project/project.service.ts` |
-| `GET /projects/:id/thumbnail` | `ProjectController.thumbnail` în `apps/api/src/modules/project/project.controller.ts` | `ProjectService.thumbnail` în `apps/api/src/modules/project/project.service.ts` |
-| `GET /projects/child/:childId/archive` | `ProjectController.archive` în `apps/api/src/modules/project/project.controller.ts` | `ProjectArchiveService.forChild` în `apps/api/src/modules/project/project-archive.service.ts` |
-
-### `/user/termeni-noi` — Am schimbat termenii
-
-Pagina: `apps/web/app/pages/user/termeni-noi.vue`
-
-| Cerere | Răspunde | Serviciile |
-| --- | --- | --- |
-| `POST /auth/accept-documents` | `AuthController.acceptDocuments` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.acceptDocuments` în `apps/api/src/modules/auth/auth.service.ts` |
-
-## Autentificare și cont
-
-### `/auth/confirm-email` — Confirmare email
-
-Pagina: `apps/web/app/pages/auth/confirm-email.vue`
-
-| Cerere | Răspunde | Serviciile |
-| --- | --- | --- |
-| `GET /auth/me` | `AuthController.getProfile` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.getUserProfile` în `apps/api/src/modules/auth/auth.service.ts` |
-| `POST /auth/confirm-email` | `AuthController.confirmEmail` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.confirmEmail` în `apps/api/src/modules/auth/auth.service.ts` |
-
-### `/auth/cont-familie` — Termină-ți contul
-
-Pagina: `apps/web/app/pages/auth/cont-familie.vue`
-
-| Cerere | Răspunde | Serviciile |
-| --- | --- | --- |
-| `POST /auth/claim` | `AuthController.claim` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.claimAccount` în `apps/api/src/modules/auth/auth.service.ts` |
-
-### `/auth/forgot-password` — Resetare parolă
-
-Pagina: `apps/web/app/pages/auth/forgot-password.vue`
-
-| Cerere | Răspunde | Serviciile |
-| --- | --- | --- |
-| `POST /auth/forgot-password` | `AuthController.forgotPassword` în `apps/api/src/modules/auth/auth.controller.ts` | `PasswordResetService.request` în `apps/api/src/modules/auth/password-reset.service.ts` |
+## Autentificare
 
 ### `/auth/login` — Autentificare
 
@@ -789,22 +637,6 @@ Pagina: `apps/web/app/pages/auth/login.vue`
 | Cerere | Răspunde | Serviciile |
 | --- | --- | --- |
 | `POST /auth/login` | `AuthController.login` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.login` în `apps/api/src/modules/auth/auth.service.ts` |
-
-### `/auth/register` — Înregistrare
-
-Pagina: `apps/web/app/pages/auth/register.vue`
-
-| Cerere | Răspunde | Serviciile |
-| --- | --- | --- |
-| `POST /auth/register` | `AuthController.register` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.register` în `apps/api/src/modules/auth/auth.service.ts` |
-
-### `/auth/reset-password` — Alege o parolă nouă
-
-Pagina: `apps/web/app/pages/auth/reset-password.vue`
-
-| Cerere | Răspunde | Serviciile |
-| --- | --- | --- |
-| `POST /auth/reset-password` | `AuthController.resetPassword` în `apps/api/src/modules/auth/auth.controller.ts` | `PasswordResetService.reset` în `apps/api/src/modules/auth/password-reset.service.ts` |
 
 ## Site-ul public și paginile fără cont
 
@@ -894,17 +726,6 @@ Pagina: `apps/web/app/pages/dezabonare.vue`
 | --- | --- | --- |
 | `POST /marketing/unsubscribe` | `UnsubscribeController.unsubscribe` în `apps/api/src/modules/mail/unsubscribe.controller.ts` | `UnsubscribeService.unsubscribe` în `apps/api/src/modules/mail/unsubscribe.service.ts` |
 
-### `/files/:publicId` — Lucrarea copilului
-
-Pagina: `apps/web/app/pages/files/[publicId].vue`
-
-| Cerere | Răspunde | Serviciile |
-| --- | --- | --- |
-| `GET /projects/:id/files/:fileId` | `ProjectController.fileDownload` în `apps/api/src/modules/project/project.controller.ts` | `ProjectService.fileDownloadUrl` în `apps/api/src/modules/project/project.service.ts` |
-| `GET /projects/:id/thumbnail` | `ProjectController.thumbnail` în `apps/api/src/modules/project/project.controller.ts` | `ProjectService.thumbnail` în `apps/api/src/modules/project/project.service.ts` |
-| `GET /projects/link/:publicId` | `ProjectController.findByPublicId` în `apps/api/src/modules/project/project.controller.ts` | `ProjectService.findByPublicId` în `apps/api/src/modules/project/project.service.ts` |
-| `POST /projects/link/:publicId/report` | `ProjectController.reportProject` în `apps/api/src/modules/project/project.controller.ts` | `ProjectDeliveryService.report` în `apps/api/src/modules/project/project-delivery.service.ts` |
-
 ### `/ghid`
 
 Pagina: `apps/web/app/pages/ghid/index.vue`
@@ -989,11 +810,9 @@ păstrate pe server. Nu sunt neapărat de șters; sunt locul în care nu caută 
 pe un ecran.
 
 - `DELETE /groups/:id` — `GroupController.deleteGroup`
-- `DELETE /users/:id` — `UserController.deleteUser`
 - `GET /agent/mirror` — `AgentController.mirror`
 - `GET /announcements/:id` — `AnnouncementController.findOne`
 - `GET /audit` — `AuditController.find`
-- `GET /auth/sessions` — `AuthController.sessions`
 - `GET /groups/:id` — `GroupController.getGroupById`
 - `GET /health` — `HealthController.health`
 - `GET /leads/:id` — `LeadController.findOne`
@@ -1003,18 +822,13 @@ pe un ecran.
 - `GET /public-invoices/:publicId/pdf` — `PublicInvoiceController.pdf`
 - `GET /ready` — `HealthController.ready`
 - `GET /rooms/:id` — `RoomController.getRoomById`
-- `GET /users` — `UserController.getAllUsers`
-- `GET /users/:id` — `UserController.getUserById`
-- `GET /users/without-profile` — `UserController.getUsersWithoutProfile`
 - `PATCH /attendance/:attendanceId` — `AttendanceController.updateAttendance`
 - `POST /agent/heartbeat` — `AgentController.heartbeat`
 - `POST /agent/unassigned` — `AgentController.reportUnassigned`
 - `POST /invoices` — `InvoiceController.createInvoice`
 - `POST /invoices/preview` — `InvoiceController.previewInvoicePdf`
-- `POST /profiles/:profileId/account-claim` — `ProfileController.sendAccountClaim`
 - `POST /projects` — `ProjectController.createProject`
 - `POST /projects/files/:fileId/complete` — `ProjectController.completeUpload`
 - `POST /projects/ingest` — `ProjectController.ingest`
 - `POST /projects/uploads/register` — `ProjectController.registerLargeFile`
 - `PUT /invoices/:id` — `InvoiceController.update`
-- `PUT /users/:id` — `UserController.updateUser`

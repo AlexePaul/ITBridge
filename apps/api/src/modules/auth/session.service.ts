@@ -100,24 +100,13 @@ export class SessionService implements OnModuleInit, OnModuleDestroy {
             // and then sees the successor it wrote. Without it the sweep — one UPDATE, under READ
             // COMMITTED — waited on the row locked below, skipped it as already revoked, and never
             // saw the successor, which committed after its snapshot: a refresh caught mid-way
-            // through a password reset kept a new token for seven days.
+            // through a change of password kept a new token for seven days.
             //
             // The owner is read before any lock, because only the row knows it. Account, then
-            // session, is the order every path that takes both keeps — the erasure's `DELETE` on
-            // the user cascades the same way — so no two of them can each hold one and wait on the
+            // session, is the order every path that takes both keeps, so no two of them can each hold one and wait on the
             // other.
             const owners = await manager.query<{ user_id: number }[]>('SELECT user_id FROM sessions WHERE "tokenHash" = $1', [tokenHash]);
-            if (owners[0]) {
-                // Read under the same lock: a suspension (terms §14) takes the row exclusively and
-                // closes every session in its transaction, so a rotation queued behind it wakes to a
-                // suspended account and a revoked token — answered as the suspension, not as a replay.
-                const accounts = await manager.query<{ suspendedAt: Date | null }[]>('SELECT "suspendedAt" FROM users WHERE id = $1 FOR SHARE', [
-                    owners[0].user_id,
-                ]);
-                if (accounts[0]?.suspendedAt) {
-                    throw new UnauthorizedException('Account suspended');
-                }
-            }
+            if (owners[0]) await manager.query('SELECT 1 FROM users WHERE id = $1 FOR SHARE', [owners[0].user_id]);
 
             // A raw `SELECT ... FOR UPDATE` rather than `findOne({ lock })`: TypeORM turns a
             // `relations` option into a LEFT JOIN, and Postgres refuses `FOR UPDATE` on the

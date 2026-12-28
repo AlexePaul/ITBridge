@@ -11,23 +11,28 @@
 /** What the school signs off as. Written once, as in every other message. */
 const SIGNATURE = ['Cu drag,', 'Echipa IT Bridge School'].join('\n');
 
+/** For what was not attached — a video, a large file, code a mail client refuses. */
+const WANT_THE_FILE = 'Dacă vrei fișierul unei lucrări, scrie-ne și ți-l trimitem.';
+
 export interface ComposedMail {
     subject: string;
     bodyText: string;
     bodyHtml?: string;
 }
 
-/** One document in the message: whose it is, what it is called, and where it opens. */
+/** One document in the message: whose it is and what it is called. */
 export interface DeliveredProject {
     childFirstName: string;
     title: string;
-    /** The `/files/<uuid>` link. Requires a login; carries no name and no storage URL. */
-    url: string;
     /**
      * The `cid:` reference of the thumbnail attached to this message, when there is one. Absent
      * means the message simply has no picture for that document — never a broken image.
      */
     contentId?: string;
+    /** Work saved as a link — a Scratch or Tinkercad project — opens where it lives. */
+    links?: string[];
+    /** A file of it stays at the school, so the message says how to get it. */
+    fileLeftOut?: boolean;
 }
 
 /**
@@ -39,9 +44,9 @@ export interface DeliveredProject {
  *
  * **There is no "ce s-a învățat" line**, and its absence is deliberate rather than forgotten: the
  * text would come from the lesson in E10, which is out of MVP. The email works without it — a
- * picture, a title and a way in — and the line appears when modules exist.
+ * picture and a title — and the line appears when modules exist.
  */
-export function composeProjectDelivery(parentFirstName: string, projects: DeliveredProject[], galleryUrl: string): ComposedMail {
+export function composeProjectDelivery(parentFirstName: string, projects: DeliveredProject[]): ComposedMail {
     const children = uniqueChildNames(projects);
     const intro =
         projects.length === 1
@@ -53,17 +58,15 @@ export function composeProjectDelivery(parentFirstName: string, projects: Delive
         '',
         intro,
         '',
-        ...projects.map((project) => [`${project.childFirstName} — ${project.title}`, project.url, ''].join('\n')),
-        'Linkurile cer autentificare, ca lucrarea copilului să nu se deschidă pentru oricine primește mesajul mai departe.',
+        ...projects.flatMap((project) => [`${project.childFirstName} — ${project.title}`, ...(project.links ?? [])]),
         '',
-        `Toate proiectele copiilor tăi sunt aici: ${galleryUrl}`,
-        '',
+        ...(projects.some((project) => project.fileLeftOut) ? [WANT_THE_FILE, ''] : []),
         'Dacă un document nu pare să fie al copilului tău, spune-ne — se întâmplă ca o lucrare să fie salvată din greșeală în alt folder.',
         '',
         SIGNATURE,
     ].join('\n');
 
-    return { subject: subjectFor(children, projects.length), bodyText, bodyHtml: renderHtml(parentFirstName, intro, projects, galleryUrl) };
+    return { subject: subjectFor(children, projects.length), bodyText, bodyHtml: renderHtml(parentFirstName, intro, projects) };
 }
 
 function subjectFor(children: string[], count: number): string {
@@ -82,7 +85,7 @@ function subjectFor(children: string[], count: number): string {
  * image by the next morning, and not a long-lived one, which would leave a picture of a minor's
  * work reachable from a mailbox forever.
  */
-function renderHtml(parentFirstName: string, intro: string, projects: DeliveredProject[], galleryUrl: string): string {
+function renderHtml(parentFirstName: string, intro: string, projects: DeliveredProject[]): string {
     const items = projects
         .map((project) => {
             const image = project.contentId
@@ -92,7 +95,7 @@ function renderHtml(parentFirstName: string, intro: string, projects: DeliveredP
                 '<div style="margin:0 0 28px">',
                 image,
                 `<div style="font-weight:600;font-size:16px">${escapeHtml(project.childFirstName)} — ${escapeHtml(project.title)}</div>`,
-                `<div style="margin-top:6px"><a href="${escapeHtml(project.url)}" style="color:#1d4ed8">Deschide lucrarea</a></div>`,
+                ...(project.links ?? []).map((url) => `<div><a href="${escapeHtml(url)}">${escapeHtml(url)}</a></div>`),
                 '</div>',
             ].join('');
         })
@@ -103,44 +106,10 @@ function renderHtml(parentFirstName: string, intro: string, projects: DeliveredP
         `<p>Bună, ${escapeHtml(parentFirstName)}!</p>`,
         `<p>${escapeHtml(intro)}</p>`,
         items,
-        '<p style="color:#6b7280;font-size:13px">Linkurile cer autentificare, ca lucrarea copilului să nu se deschidă pentru oricine primește mesajul mai departe.</p>',
-        `<p><a href="${escapeHtml(galleryUrl)}" style="color:#1d4ed8">Toate proiectele copiilor tăi</a></p>`,
+        ...(projects.some((project) => project.fileLeftOut) ? [`<p>${escapeHtml(WANT_THE_FILE)}</p>`] : []),
         `<p style="white-space:pre-line">${escapeHtml(SIGNATURE)}</p>`,
         '</div>',
     ].join('');
-}
-
-/**
- * The internal message a parent's "this does not look like my child's work" produces. E14/S7.
- *
- * It goes to the office, not back to the family, and it deliberately does not offer the parent a
- * way to delete anything: the authorization matrix enumerates what a parent may write, and a parent
- * deleting a `Project` would need a new exception in exactly the list that keeps such things
- * deliberate.
- */
-export function composeProjectReport(
-    project: { id: number; title: string; childName: string },
-    reportedBy: string,
-    note: string | null,
-    adminUrl: string,
-): ComposedMail {
-    const bodyText = [
-        `${reportedBy} a semnalat o problemă la un document trimis.`,
-        '',
-        `Document: ${project.title} (#${project.id})`,
-        `Atribuit lui: ${project.childName}`,
-        ...(note ? ['', `Ce spune părintele: ${note}`] : []),
-        '',
-        'Ecranul de proiecte:',
-        adminUrl,
-        '',
-        'Dacă documentul chiar a plecat greșit, sună familia. Nu trimite un al doilea email de corectare:',
-        'un mesaj care spune „ignorați poza primită" atrage atenția asupra ei mai mult decât un telefon.',
-        '',
-        'Mesaj automat.',
-    ].join('\n');
-
-    return { subject: `Sesizare pe un proiect: ${project.title}`, bodyText };
 }
 
 function uniqueChildNames(projects: DeliveredProject[]): string[] {

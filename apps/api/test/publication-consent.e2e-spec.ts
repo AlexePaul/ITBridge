@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createTestApp, ownProfileId, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import { createAdmin, createFamily, createTestApp, TestFamily, TestUser, truncateAll } from './helpers';
 import { officeAddress } from 'src/modules/mail/office-address';
 
 interface PurposeState {
@@ -31,7 +31,7 @@ describe('Publication consent (e2e)', () => {
     let dataSource: DataSource;
 
     let admin: TestUser;
-    let parent: TestUser;
+    let parent: TestFamily;
     let profileId: number;
     let elder: number;
     let younger: number;
@@ -44,10 +44,10 @@ describe('Publication consent (e2e)', () => {
         await app.close();
     });
 
-    const addChild = async (user: TestUser, parentId: number, firstName: string): Promise<number> => {
+    const addChild = async (parentId: number, firstName: string): Promise<number> => {
         const res = await request(app.getHttpServer())
             .post('/children')
-            .set('Authorization', user.auth)
+            .set('Authorization', admin.auth)
             .send({ firstName, lastName: 'Popescu', birthDate: '2016-05-01', parentId })
             .expect(201);
         return res.body.id as number;
@@ -55,18 +55,18 @@ describe('Publication consent (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin.acord'));
-        parent = await registerUser(app, 'parinte.acord');
-        profileId = await ownProfileId(app, parent);
-        elder = await addChild(parent, profileId, 'Matei');
-        younger = await addChild(parent, profileId, 'Ioana');
+        admin = await createAdmin(app, 'admin.acord');
+        parent = await createFamily(app, 'parinte.acord');
+        profileId = parent.profileId;
+        elder = await addChild(profileId, 'Matei');
+        younger = await addChild(profileId, 'Ioana');
     });
 
-    const grant = (childId: number, user: TestUser = parent, purpose = 'promotion') =>
-        request(app.getHttpServer()).put(`/privacy/consents/${childId}/${purpose}`).set('Authorization', user.auth);
+    const grant = (childId: number, purpose = 'promotion') =>
+        request(app.getHttpServer()).put(`/privacy/consents/${childId}/${purpose}`).set('Authorization', admin.auth);
 
-    const revoke = (childId: number, user: TestUser = parent, purpose = 'promotion') =>
-        request(app.getHttpServer()).delete(`/privacy/consents/${childId}/${purpose}`).set('Authorization', user.auth);
+    const revoke = (childId: number, purpose = 'promotion') =>
+        request(app.getHttpServer()).delete(`/privacy/consents/${childId}/${purpose}`).set('Authorization', admin.auth);
 
     const inForce = async () =>
         (await request(app.getHttpServer()).get('/privacy/consents/in-force').set('Authorization', admin.auth).expect(200)).body as {
@@ -83,21 +83,22 @@ describe('Publication consent (e2e)', () => {
         );
 
     describe('the acceptance: one child yes, the other no', () => {
-        it('a parent agrees for the elder and not the younger, and the office list shows exactly that', async () => {
+        it('the family agrees for the elder and not the younger, and the office list shows exactly that', async () => {
             const res = await grant(elder).expect(200);
             const answer = res.body as ChildState;
 
             expect(answer.childId).toBe(elder);
-            expect(answer.purposes[0].inForce).toMatchObject({ grantedVia: 'portal', textVersion: '0.1' });
+            expect(answer.purposes[0].inForce).toMatchObject({ grantedVia: 'office', textVersion: '0.1' });
 
             const list = await inForce();
             expect(list.map((row) => row.child.id)).toEqual([elder]);
-            expect(list[0]).toMatchObject({ family: { id: profileId }, grantedVia: 'portal', textVersion: '0.1' });
+            expect(list[0]).toMatchObject({ family: { id: profileId }, grantedVia: 'office', textVersion: '0.1' });
             // The day of birth, as a day: the office prints the age next to the work from it.
             expect(list[0].child.birthDate).toBe('2016-05-01');
 
             // And the family's own page tells the two apart: the younger was never asked about.
-            const family = (await request(app.getHttpServer()).get('/privacy/consents').set('Authorization', parent.auth).expect(200)).body as {
+            const family = (await request(app.getHttpServer()).get(`/privacy/consents/profile/${profileId}`).set('Authorization', admin.auth).expect(200))
+                .body as {
                 profileId: number;
                 children: ChildState[];
             };
@@ -109,16 +110,15 @@ describe('Publication consent (e2e)', () => {
     });
 
     describe('giving it', () => {
-        it('confirms it to the family by email, with the version they read', async () => {
+        it('confirms it to the family by email', async () => {
             await grant(elder).expect(200);
 
             const sent = await messages(`"to" = $1`, ['parinte.acord@example.com']);
             const confirmation = sent.find((row) => row.subject.startsWith('Acordul pentru lucrările făcute de Matei'));
             expect(confirmation).toBeDefined();
             expect(confirmation?.status).toBe('pending');
-            expect(confirmation?.bodyText).toContain('din contul tău');
-            expect(confirmation?.bodyText).toContain('versiunea 0.1');
-            expect(confirmation?.bodyText).toContain('/acord-lucrari');
+            expect(confirmation?.bodyText).toContain('de birou');
+            expect(confirmation?.bodyText).toContain('/contact');
         });
 
         it('a second press changes nothing — not the row, not the day, not the email', async () => {
@@ -151,7 +151,7 @@ describe('Publication consent (e2e)', () => {
                 [consentId],
             );
             expect(trail).toHaveLength(1);
-            expect(trail[0].actor_user_id).toBe(parent.userId);
+            expect(trail[0].actor_user_id).toBe(admin.userId);
             expect(Object.keys(trail[0].changes).sort()).toEqual(['grantedAt', 'grantedVia', 'purpose', 'textVersion']);
         });
     });
@@ -163,23 +163,17 @@ describe('Publication consent (e2e)', () => {
 
             expect(answer.purposes[0].inForce).toBeNull();
             expect(answer.purposes[0].history).toHaveLength(1);
-            expect(answer.purposes[0].history[0]).toMatchObject({ grantedVia: 'portal', revokedVia: 'portal' });
+            expect(answer.purposes[0].history[0]).toMatchObject({ grantedVia: 'office', revokedVia: 'office' });
             expect(answer.purposes[0].history[0].revokedAt).not.toBeNull();
             expect(await inForce()).toEqual([]);
         });
 
-        it('tells the office, because what was already published has to come down by hand', async () => {
+        it('tells the family, and nobody else: the office is the one that pressed', async () => {
             await grant(elder).expect(200);
             await revoke(elder).expect(200);
 
-            const notices = await messages(`"to" = $1 AND "subject" LIKE 'Acord retras%'`, [officeAddress()]);
-            expect(notices).toHaveLength(1);
-            expect(notices[0].subject).toBe('Acord retras: lucrările făcute de Matei Popescu');
-            expect(notices[0].bodyText).toContain('din portal, de familie');
-            expect(notices[0].bodyText).toContain(`/admin/profiles/${profileId}`);
-
-            const toFamily = await messages(`"to" = $1 AND "subject" LIKE '%a fost retras'`, ['parinte.acord@example.com']);
-            expect(toFamily).toHaveLength(1);
+            expect(await messages(`"to" = $1 AND "subject" LIKE 'Acord retras%'`, [officeAddress()])).toHaveLength(0);
+            expect(await messages(`"to" = $1 AND "subject" LIKE '%a fost retras'`, ['parinte.acord@example.com'])).toHaveLength(1);
         });
 
         it('with nothing in force there is nothing to withdraw and nobody to tell', async () => {
@@ -188,7 +182,7 @@ describe('Publication consent (e2e)', () => {
             await revoke(elder).expect(200);
             await revoke(elder).expect(200);
 
-            const notices = await messages(`"subject" LIKE 'Acord retras%'`, []);
+            const notices = await messages(`"subject" LIKE '%a fost retras'`, []);
             expect(notices).toHaveLength(1);
         });
 
@@ -206,33 +200,9 @@ describe('Publication consent (e2e)', () => {
         });
     });
 
-    describe('whose children', () => {
-        it("refuses a parent deciding for another family's child, both ways", async () => {
-            const other = await registerUser(app, 'alta.familie.acord');
-
-            await grant(elder, other).expect(403);
-            await grant(elder).expect(200);
-            await revoke(elder, other).expect(403);
-
-            expect((await inForce()).map((row) => row.child.id)).toEqual([elder]);
-        });
-
-        it('a parent sees only their own family, and neither the list nor another family by id', async () => {
-            const other = await registerUser(app, 'alta.familie.acord');
-            const theirs = await addChild(other, await ownProfileId(app, other), 'Radu');
-            await grant(theirs, other).expect(200);
-
-            const mine = (await request(app.getHttpServer()).get('/privacy/consents').set('Authorization', parent.auth).expect(200)).body as {
-                children: ChildState[];
-            };
-            expect(mine.children.map((child) => child.childId).sort()).toEqual([elder, younger].sort());
-
-            await request(app.getHttpServer()).get('/privacy/consents/in-force').set('Authorization', parent.auth).expect(403);
-            await request(app.getHttpServer()).get(`/privacy/consents/profile/${profileId}`).set('Authorization', parent.auth).expect(403);
-        });
-
+    describe('what it refuses', () => {
         it('an unknown purpose is refused, not stored', async () => {
-            await grant(elder, parent, 'showcase').expect(400);
+            await grant(elder, 'showcase').expect(400);
         });
 
         it('a missing child is a 404', async () => {
@@ -248,9 +218,9 @@ describe('Publication consent (e2e)', () => {
                 .send({ firstName: 'Elena', lastName: 'Ionescu', email: 'elena.ionescu@example.com' })
                 .expect(201);
             const theirProfile = typedIn.body.id as number;
-            const child = await addChild(admin, theirProfile, 'Sofia');
+            const child = await addChild(theirProfile, 'Sofia');
 
-            const answer = (await grant(child, admin).expect(200)).body as ChildState;
+            const answer = (await grant(child).expect(200)).body as ChildState;
             expect(answer.purposes[0].inForce).toMatchObject({ grantedVia: 'office' });
 
             // No account is not "unconfirmed": the address the office was given is the one to use.
@@ -264,15 +234,6 @@ describe('Publication consent (e2e)', () => {
             expect(family.children).toHaveLength(1);
             expect(family.children[0].purposes[0].inForce?.grantedVia).toBe('office');
         });
-
-        it("withdraws a parent's own consent on their behalf, and the row says who wrote it", async () => {
-            await grant(elder).expect(200);
-            const answer = (await revoke(elder, admin).expect(200)).body as ChildState;
-
-            expect(answer.purposes[0].history[0]).toMatchObject({ grantedVia: 'portal', revokedVia: 'office' });
-            const notices = await messages(`"to" = $1 AND "subject" LIKE 'Acord retras%'`, [officeAddress()]);
-            expect(notices[0].bodyText).toContain('(de birou)');
-        });
     });
 
     describe('what the family can read back, and what goes with the child', () => {
@@ -281,7 +242,7 @@ describe('Publication consent (e2e)', () => {
             await revoke(elder).expect(200);
             await grant(elder).expect(200);
 
-            const res = await request(app.getHttpServer()).get('/privacy/export').set('Authorization', parent.auth).expect(200);
+            const res = await request(app.getHttpServer()).get(`/privacy/export/${profileId}`).set('Authorization', admin.auth).expect(200);
             const children = res.body.copii as { nume: string; acorduriPentruLucrari: { datPrin: string; retrasLa: string | null }[] }[];
             const matei = children.find((child) => child.nume === 'Matei Popescu');
             expect(matei?.acorduriPentruLucrari).toHaveLength(2);
@@ -292,7 +253,7 @@ describe('Publication consent (e2e)', () => {
         it('deleting the child takes its consents with it', async () => {
             await grant(younger).expect(200);
 
-            await request(app.getHttpServer()).delete(`/children/${younger}`).set('Authorization', parent.auth).expect(200);
+            await request(app.getHttpServer()).delete(`/children/${younger}`).set('Authorization', admin.auth).expect(200);
 
             const [{ n }] = await dataSource.query<{ n: number }[]>(`SELECT count(*)::int AS n FROM publication_consents`);
             expect(n).toBe(0);

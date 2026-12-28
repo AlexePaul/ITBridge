@@ -8,13 +8,12 @@ import { OutboxMessage } from 'src/entities/outbox-message.entity';
 import { ClassSessionStatus } from 'src/enum/class-session-status.enum';
 import { ageOf, EnrollmentService } from 'src/modules/enrollment/enrollment.service';
 import { toIsoDate } from 'src/modules/class-session/class-session.dates';
-import { absencesUrl } from 'src/modules/auth/portal-urls';
 import { MailTemplateService } from 'src/modules/mail/mail-template.service';
 import { OutboxService } from 'src/modules/mail/outbox.service';
 import { romanianDayAndDate } from 'src/modules/mail/romanian-date';
 import { canBackfill } from './absence-notice.rules';
 import { isInReplacementWeek, replacementPlaceText, replacementWeekFor } from './replacement.rules';
-import { familyAccount, familyLink } from 'src/modules/mail/portal-line';
+import { contactLine } from 'src/modules/mail/contact-line';
 
 export const REPLACEMENT_DEDUPE_PREFIX = 'absence-replacement:';
 
@@ -332,21 +331,18 @@ export class ReplacementService {
         const parent = notice.child.parent;
         if (!parent) return;
 
-        const account = await familyAccount(manager, parent.id);
         const contact = familyContact(parent);
         const mail = await this.mailTemplates.render('absence-replacement', {
             firstName: contact.firstName,
             childName: notice.child.firstName,
             missed: `${romanianDayAndDate(notice.classSession.date)}, ora ${notice.classSession.startTime.slice(0, 5)}`,
             replacement: replacementPlaceText(replacement),
-            // The account's absences for a family that can sign in; the contact page for one the
-            // office typed in, or a suspended one (QA of 27 September 2026).
-            ...familyLink(account.canSignIn, { note: 'Detaliile sunt și în contul tău:', url: absencesUrl() }),
+            ...contactLine(),
         });
         const prefix = `${REPLACEMENT_DEDUPE_PREFIX}${notice.id}:`;
         const earlier = await manager.getRepository(OutboxMessage).count({ where: { dedupeKey: Like(`${prefix}%`) } });
         await this.outbox.queueOrRecord(
-            { email: contact.email, confirmed: account.addressProven },
+            { email: contact.email },
             {
                 subject: mail.subject,
                 bodyText: mail.bodyText,

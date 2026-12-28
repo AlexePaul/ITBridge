@@ -3,14 +3,14 @@ import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import {
+    createAdmin,
     createClassSession,
+    createFamily,
     createRoom,
     createTestApp,
     groupBody,
     linkSmartBillClient,
-    ownProfileId,
-    promoteToAdmin,
-    registerUser,
+    TestFamily,
     TestUser,
     truncateAll,
 } from './helpers';
@@ -35,7 +35,7 @@ describe('Recording payments in SmartBill (e2e)', () => {
     let app: INestApplication<App>;
     let dataSource: DataSource;
     let admin: TestUser;
-    let parent: TestUser;
+    let parent: TestFamily;
     let issuing: FiscalIssuingService;
     let payments: PaymentFiscalService;
     let divergence: FiscalDivergenceService;
@@ -58,12 +58,12 @@ describe('Recording payments in SmartBill (e2e)', () => {
         const roomId = await createRoom(app, admin);
         const group = await request(app.getHttpServer()).post('/groups').set('Authorization', admin.auth).send(groupBody(roomId)).expect(201);
         const sessions = await Promise.all(MONDAYS.map((date) => createClassSession(dataSource, group.body.id as number, { date })));
-        parent = await registerUser(app, 'familia1');
-        await linkSmartBillClient(app, admin, await ownProfileId(app, parent));
+        parent = await createFamily(app, 'familia1');
+        await linkSmartBillClient(app, admin, parent.profileId);
         const child = await request(app.getHttpServer())
             .post('/children')
-            .set('Authorization', parent.auth)
-            .send({ parentId: await ownProfileId(app, parent), firstName: 'Copil', lastName: 'Test', birthDate: '2016-05-04' })
+            .set('Authorization', admin.auth)
+            .send({ parentId: parent.profileId, firstName: 'Copil', lastName: 'Test', birthDate: '2016-05-04' })
             .expect(201);
         await request(app.getHttpServer())
             .post('/enrollments')
@@ -124,7 +124,7 @@ describe('Recording payments in SmartBill (e2e)', () => {
         s3.downloadFile.mockReset().mockResolvedValue(Buffer.from('%PDF-'));
         (smartBill as unknown as { lockedUntil: number }).lockedUntil = 0;
         process.env.SMARTBILL_MODE = 'live';
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin'));
+        admin = await createAdmin(app, 'admin');
     });
 
     afterAll(async () => {
@@ -203,16 +203,14 @@ describe('Recording payments in SmartBill (e2e)', () => {
             expect(await reload(payment.id)).toMatchObject({ fiscalStatus: PaymentFiscalStatus.RECORDED, fiscalReceiptNumber: '0007' });
         });
 
-        it('shows the family its receipt number once SmartBill has numbered it', async () => {
+        it('shows the receipt number once SmartBill has numbered it', async () => {
             const invoice = await issuedOctober();
             await pay(invoice);
             await payments.drain();
 
-            const res = await request(app.getHttpServer()).get('/payments').set('Authorization', parent.auth).expect(200);
+            const res = await request(app.getHttpServer()).get('/payments').set('Authorization', admin.auth).expect(200);
 
-            // The receipt, not the queue that made it: the portal shows the number when there is one, and
-            // the queue's state is the office's (`paymentForParent`, security pass of 27 September 2026).
-            expect(res.body).toEqual([expect.objectContaining({ fiscalReceiptSeries: 'CH', fiscalReceiptNumber: '0007', fiscalStatus: null })]);
+            expect(res.body).toEqual([expect.objectContaining({ fiscalReceiptSeries: 'CH', fiscalReceiptNumber: '0007' })]);
         });
     });
 

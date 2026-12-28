@@ -27,8 +27,7 @@ export const SEEDED_TEMPLATE_EDITS: SeededTemplateEdit[] = [
             '',
             'Am primit {{amount}} pe {{paidOn}}, iar factura pe {{month}} e achitată. Mulțumim!',
             '',
-            // The sentence comes with its link, as in the class-cancelled edit below: a family the office
-            // typed in has no portal to be sent to (QA of 27 September 2026).
+            // The sentence and its link are one variable each, as in the class-cancelled edit below.
             '{{portalNote}} {{portalUrl}}',
             'Pentru orice nelămurire, ne găsești la {{officeEmail}}.',
             '',
@@ -48,8 +47,7 @@ export const SEEDED_TEMPLATE_EDITS: SeededTemplateEdit[] = [
             '',
             '{{makeUpNote}}',
             '',
-            // The sentence comes with its link: the portal for a family with an account, the contact
-            // page for a trial family without one (QA of 26 September 2026).
+            // The sentence comes with its link: the school's contact page.
             '{{portalNote}} {{portalUrl}}',
             '',
             'IT Bridge School',

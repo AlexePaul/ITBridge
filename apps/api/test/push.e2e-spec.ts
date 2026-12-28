@@ -3,7 +3,7 @@ import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { WebPushError } from 'web-push';
-import { createTestApp, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import { createAdmin, createTestApp, TestUser, truncateAll } from './helpers';
 import { PushService } from 'src/modules/push/push.service';
 
 /** The office's phones: who is remembered, who is told, and who is forgotten. Nothing leaves the machine. */
@@ -28,7 +28,7 @@ describe('Phone notifications (e2e)', () => {
     beforeEach(async () => {
         await truncateAll(dataSource);
         deliver.mockReset().mockResolvedValue(undefined);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin'));
+        admin = await createAdmin(app, 'admin');
     });
 
     afterAll(async () => {
@@ -73,11 +73,9 @@ describe('Phone notifications (e2e)', () => {
         expect(await remembered()).toBe(0);
     });
 
-    it('takes only the browsers’ own push services, and only from the office', async () => {
+    it('takes only the browsers’ own push services', async () => {
         await subscribe({ ...phone('a'), endpoint: 'https://example.com/anything' }).expect(400);
         await subscribe({ ...phone('a'), endpoint: 'https://169.254.169.254/latest' }).expect(400);
-        const parent = await registerUser(app, 'ana');
-        await subscribe(phone('a'), parent).expect(403);
         expect(await remembered()).toBe(0);
     });
 });

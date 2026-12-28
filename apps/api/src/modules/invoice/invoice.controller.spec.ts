@@ -44,14 +44,6 @@ describe('InvoiceController', () => {
     /** E16/S8's divergence check: the report and "check now", forwarded as they come. */
     const divergence = { report: jest.fn(), markAllDue: jest.fn() };
 
-    it('passes the role and user id from the token to findInvoices', async () => {
-        const { controller, service } = await build();
-
-        await controller.findInvoices({}, requestOf(Role.PARENT, 42));
-
-        expect(service.findInvoices).toHaveBeenCalledWith({}, Role.PARENT, 42);
-    });
-
     it('refuses a worksheet with no month, or a malformed one, instead of failing inside', async () => {
         // It reached `teachingMonthRange` and answered 500 (review of 26 September 2026).
         const { controller, service } = await build();
@@ -60,23 +52,6 @@ describe('InvoiceController', () => {
         await expect(controller.worksheet('2026-13')).rejects.toBeInstanceOf(BadRequestException);
         await expect(controller.worksheet('2026-09')).resolves.toEqual({});
         expect(service.getWorksheet).toHaveBeenCalledTimes(1);
-    });
-
-    it('passes the role and user id to findOne', async () => {
-        const { controller, service } = await build();
-
-        await controller.findOne(7, requestOf(Role.PARENT, 42));
-
-        expect(service.findOne).toHaveBeenCalledWith(7, Role.PARENT, 42);
-    });
-
-    it('takes identity only from the token, never from body or query', async () => {
-        // If a controller accepted a userId from the request, service authorization could be bypassed.
-        const { controller, service } = await build();
-
-        await controller.findInvoices({ parentId: 999 }, requestOf(Role.PARENT, 42));
-
-        expect(service.findInvoices).toHaveBeenCalledWith({ parentId: 999 }, Role.PARENT, 42);
     });
 
     it('deleteInvoice returns no content', async () => {

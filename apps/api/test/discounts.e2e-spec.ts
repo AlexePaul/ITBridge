@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createTestApp, enrolInNewGroup, holdSessions, ownProfileId, promoteToAdmin, registerUser, teachingMondays, TestUser, truncateAll } from './helpers';
+import { createAdmin, createFamily, createTestApp, enrolInNewGroup, holdSessions, teachingMondays, TestFamily, TestUser, truncateAll } from './helpers';
 
 /**
  * The percentage discount, against a real database — E15/S5, and the referral of E20/S5 that gave
@@ -17,7 +17,7 @@ describe('Discounts (e2e)', () => {
     let dataSource: DataSource;
 
     let admin: TestUser;
-    let parent: TestUser;
+    let parent: TestFamily;
     let profileId: number;
     let childId: number;
     let groupId: number;
@@ -32,13 +32,13 @@ describe('Discounts (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin.discounts'));
-        parent = await registerUser(app, 'parinte.discounts');
-        profileId = await ownProfileId(app, parent);
+        admin = await createAdmin(app, 'admin.discounts');
+        parent = await createFamily(app, 'parinte.discounts');
+        profileId = parent.profileId;
 
         const child = await request(app.getHttpServer())
             .post('/children')
-            .set('Authorization', parent.auth)
+            .set('Authorization', admin.auth)
             .send({ firstName: 'Ana', lastName: 'Pop', birthDate: '2016-01-01', parentId: profileId })
             .expect(201);
         childId = child.body.id as number;
@@ -130,16 +130,6 @@ describe('Discounts (e2e)', () => {
             await grant({ type: 'fixed', value: 5000 }).expect(201);
             const res = await issue(4);
             expect(res.body.waived).toHaveLength(1);
-        });
-    });
-
-    describe('who may grant one', () => {
-        it('refuses a parent', async () => {
-            await request(app.getHttpServer())
-                .post('/discounts')
-                .set('Authorization', parent.auth)
-                .send({ parentId: profileId, name: 'Recomandare', type: 'percent', value: 50, monthIssued: '2026-03' })
-                .expect(403);
         });
     });
 });

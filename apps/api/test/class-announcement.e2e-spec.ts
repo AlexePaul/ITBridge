@@ -3,7 +3,7 @@ import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import type { ClassAnnouncement } from 'src/modules/class-session/class-announcement.service';
-import { createClassSession, createRoom, createTestApp, groupBody, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import { createAdmin, createClassSession, createRoom, createTestApp, groupBody, TestUser, truncateAll } from './helpers';
 
 /** Who to write to on WhatsApp after a class changed, on real rows: the outbox's keys are the query. */
 describe('The families told about a class (e2e)', () => {
@@ -34,7 +34,7 @@ describe('The families told about a class (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin'));
+        admin = await createAdmin(app);
         const roomId = await createRoom(app, admin, { slug: 'anunt', name: 'Anunțuri' });
         const group = await request(app.getHttpServer()).post('/groups').set('Authorization', admin.auth).send(groupBody(roomId)).expect(201);
         groupId = group.body.id as number;
@@ -109,7 +109,6 @@ describe('The families told about a class (e2e)', () => {
     });
 
     it('is the office’s alone', async () => {
-        const other = await registerUser(app, 'parinte');
-        await request(app.getHttpServer()).get(`/class-sessions/${sessionId}/announcement`).set('Authorization', other.auth).expect(403);
+        await request(app.getHttpServer()).get(`/class-sessions/${sessionId}/announcement`).expect(401);
     });
 });

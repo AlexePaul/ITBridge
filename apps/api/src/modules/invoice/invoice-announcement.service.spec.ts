@@ -4,17 +4,15 @@ import type { OutboxService } from 'src/modules/mail/outbox.service';
 import type { DataSource } from 'typeorm';
 
 /**
- * Terms §11.2 and §13: „o vezi în portal și ești anunțat pe email când apare". The template renders
+ * Terms §11.2 and §13: the family is told by email when the invoice appears. The template renders
  * what it is given; what is asserted here is what it is given, and where the message goes.
  */
 describe('InvoiceAnnouncementService', () => {
     let render: jest.Mock;
     let queueOrRecord: jest.Mock;
-    /** The family's account: whether it can sign in, and whether its address is proven. */
-    let accountLookup: jest.Mock;
     /** What has been paid on the invoice when the message is written. */
     let paidQuery: jest.Mock;
-    let reader: { getRepository: () => { findOne: jest.Mock }; query: jest.Mock };
+    let reader: { getRepository: () => object; query: jest.Mock };
     let service: InvoiceAnnouncementService;
     let env: NodeJS.ProcessEnv;
 
@@ -39,9 +37,8 @@ describe('InvoiceAnnouncementService', () => {
             Promise.resolve({ subject: 'Factura', bodyText: JSON.stringify(data), bodyHtml: null }),
         );
         queueOrRecord = jest.fn().mockResolvedValue(null);
-        accountLookup = jest.fn().mockResolvedValue({ id: 4, user: { id: 9, emailConfirmedAt: new Date(2026, 0, 5), suspendedAt: null } });
         paidQuery = jest.fn().mockResolvedValue([{ paid: '0' }]);
-        reader = { getRepository: () => ({ findOne: accountLookup }), query: paidQuery };
+        reader = { getRepository: () => ({}), query: paidQuery };
         const dataSource = { manager: reader };
         service = new InvoiceAnnouncementService(
             { render } as unknown as MailTemplateService,
@@ -55,9 +52,8 @@ describe('InvoiceAnnouncementService', () => {
     });
 
     it('queues one message per invoice, to the family, in the caller transaction', async () => {
-        const findOne = jest.fn().mockResolvedValue({ id: 4, user: null });
         const query = jest.fn().mockResolvedValue([{ paid: '0' }]);
-        const manager = { getRepository: () => ({ findOne }), query } as never;
+        const manager = { getRepository: () => ({}), query } as never;
 
         await service.announce(invoice(), manager);
 
@@ -66,14 +62,13 @@ describe('InvoiceAnnouncementService', () => {
             expect.objectContaining({ firstName: 'Ana', month: 'octombrie', amount: '350 lei', dueOn: '9 noiembrie' }),
         );
         expect(queueOrRecord).toHaveBeenCalledWith(
-            { email: 'ana@example.com', confirmed: true },
+            { email: 'ana@example.com' },
             expect.objectContaining({ dedupeKey: `${INVOICE_ISSUED_DEDUPE_PREFIX}55` }),
             manager,
         );
-        // The account and the payments are read in the caller's transaction too, not beside it.
-        expect(findOne).toHaveBeenCalled();
+        // The payments are read in the caller's transaction too, not beside it.
         expect(query).toHaveBeenCalled();
-        expect(accountLookup).not.toHaveBeenCalled();
+        expect(paidQuery).not.toHaveBeenCalled();
     });
 
     /**
@@ -97,23 +92,7 @@ describe('InvoiceAnnouncementService', () => {
         expect(queueOrRecord).not.toHaveBeenCalled();
     });
 
-    /** E11/S2: an amount and an account number do not go to an address the family has not proven. */
-    it('holds the message for an address the account has not proven since it changed', async () => {
-        accountLookup.mockResolvedValue({ id: 4, user: { id: 9, emailConfirmedAt: null, suspendedAt: null } });
-
-        await service.announce(invoice());
-
-        expect(queueOrRecord).toHaveBeenCalledWith({ email: 'ana@example.com', confirmed: false }, expect.anything(), undefined);
-    });
-
-    /** The page opens without an account, so every family gets the same link, whatever its account. */
-    it.each([
-        ['no account', { id: 4, user: null }],
-        ['a suspended account', { id: 4, user: { id: 9, emailConfirmedAt: new Date(2026, 0, 5), suspendedAt: new Date(2026, 8, 1) } }],
-        ['a working account', { id: 4, user: { id: 9, emailConfirmedAt: new Date(2026, 0, 5), suspendedAt: null } }],
-    ])('links a family with %s to the invoice page', async (_which, family) => {
-        accountLookup.mockResolvedValue(family);
-
+    it('links the family to the invoice page', async () => {
         await service.announce(invoice());
 
         const data = render.mock.calls[0][1] as Record<string, string>;
@@ -151,6 +130,6 @@ describe('InvoiceAnnouncementService', () => {
     it('hands an absent address to the outbox rather than skipping', async () => {
         await service.announce(invoice({ parent: { firstName: 'Ana', email: null } as never }));
 
-        expect(queueOrRecord).toHaveBeenCalledWith({ email: null, confirmed: true }, expect.anything(), undefined);
+        expect(queueOrRecord).toHaveBeenCalledWith({ email: null }, expect.anything(), undefined);
     });
 });

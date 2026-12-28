@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createRoom, createTestApp, groupBody, ownProfileId, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import { createAdmin, createFamily, createRoom, createTestApp, groupBody, TestFamily, TestUser, truncateAll } from './helpers';
 import { schoolDay } from 'src/common/school-clock';
 import { Weekday } from 'src/enum/weekday.enum';
 import { addDays, isoWeekOf, isoWeekday, parseIsoDate, toIsoDate } from 'src/modules/class-session/class-session.dates';
@@ -19,7 +19,7 @@ describe('The timetable follows moves (e2e)', () => {
     let app: INestApplication<App>;
     let dataSource: DataSource;
     let admin: TestUser;
-    let parent: TestUser;
+    let parent: TestFamily;
     let groupId: number;
 
     /** Mondays in a far week, which is `groupBody`'s weekday — for the tests that pin their dates. */
@@ -36,8 +36,8 @@ describe('The timetable follows moves (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin.orar'));
-        parent = await registerUser(app, 'parinte.orar');
+        admin = await createAdmin(app, 'admin.orar');
+        parent = await createFamily(app, 'parinte.orar');
         const roomId = await createRoom(app, admin, { slug: 'orar-loc', name: 'Orar' });
         const group = await request(app.getHttpServer()).post('/groups').set('Authorization', admin.auth).send(groupBody(roomId)).expect(201);
         groupId = group.body.id as number;
@@ -88,10 +88,10 @@ describe('The timetable follows moves (e2e)', () => {
         const futureDays = async (): Promise<string[]> => (await days()).map((row) => row.date).filter((date) => date >= fromNextWeek);
 
         beforeEach(async () => {
-            const profileId = await ownProfileId(app, parent);
+            const profileId = parent.profileId;
             const child = await request(app.getHttpServer())
                 .post('/children')
-                .set('Authorization', parent.auth)
+                .set('Authorization', admin.auth)
                 .send({ firstName: 'Maria', lastName: 'Orar', birthDate: '2016-04-02', parentId: profileId })
                 .expect(201);
             await request(app.getHttpServer())
@@ -136,8 +136,8 @@ describe('The timetable follows moves (e2e)', () => {
         it('tells a family whose child was moved into a class that followed the group', async () => {
             const hosting = (await days()).find((row) => row.date >= fromNextWeek);
             if (!hosting) throw new Error('Expected a class from next week on');
-            const visitor = await registerUser(app, 'parinte.vizitator');
-            const visitorProfile = await ownProfileId(app, visitor);
+            const visitor = await createFamily(app, 'parinte.vizitator');
+            const visitorProfile = visitor.profileId;
             const [visitorChild] = await dataSource.query<{ id: number }[]>(
                 `INSERT INTO children ("firstName", "lastName", "birthDate", parent_id) VALUES ('Ion', 'Vizitator', '2016-05-01', $1) RETURNING id`,
                 [visitorProfile],

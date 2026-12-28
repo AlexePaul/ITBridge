@@ -36,7 +36,6 @@ export default defineEventHandler((event) => {
   const body = `User-agent: *
 Allow: /
 Disallow: /admin/
-Disallow: /user/
 
 # Retrieval crawlers — these decide whether the school can be cited in an
 # assistant's answer. Blocking any of them costs citations and protects nothing.
@@ -51,7 +50,6 @@ User-agent: Bingbot
 User-agent: meta-webindexer
 Allow: /
 Disallow: /admin/
-Disallow: /user/
 
 # Training crawlers — allowed deliberately.
 User-agent: GPTBot
@@ -62,7 +60,6 @@ User-agent: meta-externalagent
 User-agent: CCBot
 Allow: /
 Disallow: /admin/
-Disallow: /user/
 
 Sitemap: ${siteUrl}/sitemap.xml
 `;

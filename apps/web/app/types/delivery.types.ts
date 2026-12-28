@@ -26,18 +26,15 @@ export const DELIVERY_STATUS_COLORS: Record<
   undeliverable: "warning",
 };
 
-/**
- * The two reasons, and — the point of keeping them apart — what to do about each. They look
- * identical in a list; one needs a phone call, the other a resent link.
- */
+/** Why there was nowhere to send it. The second is only on rows from while families had accounts. */
 export const UNDELIVERABLE_REASON_LABELS: Record<DeliveryFailureReason, string> = {
   no_address: "Fără adresă",
   unconfirmed_address: "Adresă neconfirmată",
 };
 
 export const UNDELIVERABLE_REASON_ACTIONS: Record<DeliveryFailureReason, string> = {
-  no_address: "Sună familia și completează adresa în profil.",
-  unconfirmed_address: "Retrimite linkul de confirmare din contul părintelui.",
+  no_address: "Scrie-i pe WhatsApp și completează emailul în pagina familiei.",
+  unconfirmed_address: "Mesaj vechi. Scrie-i familiei pe WhatsApp.",
 };
 
 /**

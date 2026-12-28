@@ -2,18 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import {
-    createTestApp,
-    enrolInNewGroup,
-    ownProfileId,
-    promoteToAdmin,
-    registerUser,
-    registrationBody,
-    truncateAll,
-    TestUser,
-    createRoom,
-    groupBody,
-} from './helpers';
+import { createAdmin, createFamily, createRoom, createTestApp, enrolInNewGroup, groupBody, TestFamily, TestUser, truncateAll } from './helpers';
 
 /**
  * Regression cover for the defects a second review pass turned up on E05.
@@ -27,8 +16,8 @@ describe('E05 review fixes (e2e)', () => {
     let app: INestApplication<App>;
     let dataSource: DataSource;
     let admin: TestUser;
-    let ana: TestUser;
-    let bogdan: TestUser;
+    let ana: TestFamily;
+    let bogdan: TestFamily;
 
     beforeAll(async () => {
         ({ app, dataSource } = await createTestApp());
@@ -40,9 +29,9 @@ describe('E05 review fixes (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin.review'));
-        ana = await registerUser(app, 'ana.review');
-        bogdan = await registerUser(app, 'bogdan.review');
+        admin = await createAdmin(app, 'admin.review');
+        ana = await createFamily(app, 'ana.review');
+        bogdan = await createFamily(app, 'bogdan.review');
     });
 
     /** Two parents, each with a profile, a child, an invoice and a payment on it. */
@@ -50,13 +39,11 @@ describe('E05 review fixes (e2e)', () => {
         const ids: Record<string, number> = {};
 
         for (const [key, user] of Object.entries({ ana, bogdan })) {
-            // Registration already wrote the profile (E11/S2); a second one for the same account is
-            // a 409 by design.
-            const profileId = await ownProfileId(app, user);
+            const profileId = user.profileId;
 
             const child = await request(app.getHttpServer())
                 .post('/children')
-                .set('Authorization', user.auth)
+                .set('Authorization', admin.auth)
                 .send({ firstName: 'Copil', lastName: 'Test', birthDate: '2016-01-01', parentId: profileId })
                 .expect(201);
 
@@ -81,26 +68,7 @@ describe('E05 review fixes (e2e)', () => {
         return { anaPaymentId: ids.ana, bogdanPaymentId: ids.bogdan };
     }
 
-    describe('payment ownership', () => {
-        /**
-         * `findOne` built the query with `andWhere` for the ownership narrowing and then called
-         * `where` for the id — and `where` *replaces* the clause, so the narrowing was discarded.
-         * Every parent could read every other family's payment, with the invoice and the full
-         * parent profile joined in: email, phone, address.
-         */
-        it('a parent cannot read another family payment by id', async () => {
-            const { bogdanPaymentId } = await seedTwoFamilies();
-
-            await request(app.getHttpServer()).get(`/payments/${bogdanPaymentId}`).set('Authorization', ana.auth).expect(404);
-        });
-
-        it('a parent can still read their own payment', async () => {
-            const { anaPaymentId } = await seedTwoFamilies();
-
-            const res = await request(app.getHttpServer()).get(`/payments/${anaPaymentId}`).set('Authorization', ana.auth).expect(200);
-            expect(res.body.id).toBe(anaPaymentId);
-        });
-
+    describe('one payment', () => {
         it('an admin reads any payment', async () => {
             const { bogdanPaymentId } = await seedTwoFamilies();
 
@@ -117,7 +85,7 @@ describe('E05 review fixes (e2e)', () => {
          */
         it('a replay revokes the successor too, even when it races the legitimate refresh', async () => {
             const responses = await Promise.all(
-                Array.from({ length: 5 }, () => request(app.getHttpServer()).post('/auth/refresh').send({ refreshToken: ana.refreshToken })),
+                Array.from({ length: 5 }, () => request(app.getHttpServer()).post('/auth/refresh').send({ refreshToken: admin.refreshToken })),
             );
 
             const succeeded = responses.filter((r) => r.status === 200);
@@ -126,14 +94,14 @@ describe('E05 review fixes (e2e)', () => {
             const successor = succeeded[0].body.refreshToken as string;
             await request(app.getHttpServer()).post('/auth/refresh').send({ refreshToken: successor }).expect(401);
 
-            // Scoped to this user: the other two accounts registered in `beforeEach` have live
-            // sessions of their own, and they are none of this test's business.
-            const live = await dataSource.query<{ count: string }[]>('SELECT count(*) FROM sessions WHERE "revokedAt" IS NULL AND user_id = $1', [ana.userId]);
+            const live = await dataSource.query<{ count: string }[]>('SELECT count(*) FROM sessions WHERE "revokedAt" IS NULL AND user_id = $1', [
+                admin.userId,
+            ]);
             expect(Number(live[0].count)).toBe(0);
         });
 
         it('a sequential refresh still works and returns a usable successor', async () => {
-            const first = await request(app.getHttpServer()).post('/auth/refresh').send({ refreshToken: ana.refreshToken }).expect(200);
+            const first = await request(app.getHttpServer()).post('/auth/refresh').send({ refreshToken: admin.refreshToken }).expect(200);
 
             await request(app.getHttpServer())
                 .post('/auth/refresh')
@@ -149,10 +117,6 @@ describe('E05 review fixes (e2e)', () => {
          * sends. Together with the phone format this made the mandatory onboarding screen
          * impossible to complete.
          */
-        // These go through the admin token now. E11/S2 gave `register` the parent's contact
-        // details, so a parent already has a profile and a second one is a 409 — but the flow these
-        // tests are about, an admin entering a family with whatever details they happen to have, is
-        // deliberately unchanged, and that is the road where the fields are still optional.
         it('accepts a profile with an empty address', async () => {
             const res = await request(app.getHttpServer())
                 .post('/profiles')
@@ -191,19 +155,8 @@ describe('E05 review fixes (e2e)', () => {
     });
 
     describe('usernames', () => {
-        it('refuses a username that differs only by case', async () => {
-            const res = await request(app.getHttpServer())
-                .post('/auth/register')
-                .send({ ...registrationBody('ANA.REVIEW'), email: 'ana.review.upper@example.com' })
-                .expect(409);
-
-            // `USERNAME_TAKEN` since E11/S2: registration can now conflict on three different
-            // things, and one shared `CONFLICT` left the parent to guess which.
-            expect(res.body.code).toBe('USERNAME_TAKEN');
-        });
-
         it('signs in regardless of how the username is capitalised', async () => {
-            await request(app.getHttpServer()).post('/auth/login').send({ username: 'ANA.REVIEW', password: 'parola123' }).expect(200);
+            await request(app.getHttpServer()).post('/auth/login').send({ username: admin.username.toUpperCase(), password: 'parola123' }).expect(200);
         });
     });
 
@@ -237,11 +190,11 @@ describe('E05 review fixes (e2e)', () => {
          * invoice that parent had ever received permanently unreachable.
          */
         it('a stored PDF survives the parent being renamed', async () => {
-            const profileId = await ownProfileId(app, ana);
+            const profileId = ana.profileId;
 
             const child = await request(app.getHttpServer())
                 .post('/children')
-                .set('Authorization', ana.auth)
+                .set('Authorization', admin.auth)
                 .send({ firstName: 'Copil', lastName: 'Popescu', birthDate: '2016-01-01', parentId: profileId })
                 .expect(201);
             await enrolInNewGroup(app, admin, [child.body.id as number]);
@@ -283,7 +236,7 @@ describe('E05 review fixes (e2e)', () => {
         });
 
         it('returns a discount value as a number', async () => {
-            const profile = { body: { id: await ownProfileId(app, ana) } };
+            const profile = { body: { id: ana.profileId } };
 
             await request(app.getHttpServer())
                 .post('/discounts')

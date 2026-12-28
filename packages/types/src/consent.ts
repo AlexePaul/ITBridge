@@ -14,7 +14,7 @@ import type { ISODate, ISODateTime } from './common';
  */
 export type PublicationPurpose = 'promotion';
 
-/** Whose hands wrote it down: the parent in the portal, or the office from a paper form or a call. */
+/** Who wrote it down: the office, or — on rows from while families had accounts — the parent. */
 export type ConsentChannel = 'portal' | 'office';
 
 export interface PublicationConsentRecord {
@@ -46,7 +46,7 @@ export interface ChildConsents {
     purposes: PurposeConsent[];
 }
 
-/** A family's children, as the portal and the family page show them. */
+/** A family's children, as the family page shows them. */
 export interface FamilyConsents {
     profileId: number;
     children: ChildConsents[];

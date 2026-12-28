@@ -2,9 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { Readable } from 'stream';
-import { S3Service } from 'src/modules/storage/s3.service';
-import { createRoom, createTestApp, groupBody, ownProfileId, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import { createAdmin, createFamily, createRoom, createTestApp, groupBody, TestFamily, TestUser, truncateAll } from './helpers';
 
 /**
  * Whose work a parent can see, and what actually leaves the building. E14.
@@ -23,8 +21,8 @@ describe('Student projects (e2e)', () => {
     let dataSource: DataSource;
 
     let admin: TestUser;
-    let maria: TestUser;
-    let elena: TestUser;
+    let maria: TestFamily;
+    let elena: TestFamily;
 
     let groupId: number;
     let andreiId: number;
@@ -46,11 +44,11 @@ describe('Student projects (e2e)', () => {
             .expect(expected);
     }
 
-    async function enrol(parent: TestUser, firstName: string): Promise<number> {
-        const parentId = await ownProfileId(app, parent);
+    async function enrol(parent: TestFamily, firstName: string): Promise<number> {
+        const parentId = parent.profileId;
         const child = await request(app.getHttpServer())
             .post('/children')
-            .set('Authorization', parent.auth)
+            .set('Authorization', admin.auth)
             .send({ parentId, firstName, lastName: 'Pop', birthDate: '2015-05-05' })
             .expect(201);
         await request(app.getHttpServer())
@@ -71,13 +69,13 @@ describe('Student projects (e2e)', () => {
     beforeEach(async () => {
         await truncateAll(dataSource);
 
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'adminp'));
+        admin = await createAdmin(app, 'adminp');
         const roomId = await createRoom(app, admin);
         const group = await request(app.getHttpServer()).post('/groups').set('Authorization', admin.auth).send(groupBody(roomId)).expect(201);
         groupId = group.body.id as number;
 
-        maria = await registerUser(app, 'maria');
-        elena = await registerUser(app, 'elena');
+        maria = await createFamily(app, 'maria');
+        elena = await createFamily(app, 'elena');
         andreiId = await enrol(maria, 'Andrei');
         ioanaId = await enrol(elena, 'Ioana');
     });
@@ -119,121 +117,6 @@ describe('Student projects (e2e)', () => {
 
         it('refuses an extension the school does not accept', async () => {
             await ingest(andreiId, 'setup.exe', PNG, 415);
-        });
-
-        it('is closed to parents, however much they would like to add their own', async () => {
-            await request(app.getHttpServer())
-                .post('/projects/ingest')
-                .set('Authorization', maria.auth)
-                .field('childId', String(andreiId))
-                .field('capturedOn', '2026-09-14')
-                .attach('file', PNG, 'robot.png')
-                .expect(403);
-        });
-    });
-
-    describe('what a parent can see', () => {
-        it('shows nothing at all before an admin has sent it', async () => {
-            // The portal must not be the back door around the screen where somebody looks first.
-            await ingest(andreiId, 'robot.png', PNG);
-
-            const mine = await request(app.getHttpServer()).get('/projects').set('Authorization', maria.auth).expect(200);
-            expect(mine.body).toEqual([]);
-        });
-
-        it('shows each parent only their own child, once sent', async () => {
-            const andrei = await ingest(andreiId, 'robot.png', PNG);
-            const ioana = await ingest(ioanaId, 'labirint.png', Buffer.concat([PNG, Buffer.from('x')]));
-
-            await request(app.getHttpServer())
-                .post('/projects/send')
-                .set('Authorization', admin.auth)
-                .send({ projectIds: [andrei.body.id as number, ioana.body.id as number] })
-                .expect(201);
-
-            const mariaSees = await request(app.getHttpServer()).get('/projects').set('Authorization', maria.auth).expect(200);
-            const elenaSees = await request(app.getHttpServer()).get('/projects').set('Authorization', elena.auth).expect(200);
-
-            expect((mariaSees.body as { id: number }[]).map((project) => project.id)).toEqual([andrei.body.id]);
-            expect((elenaSees.body as { id: number }[]).map((project) => project.id)).toEqual([ioana.body.id]);
-        });
-
-        it('answers 403, not 404, when a link belongs to another family', async () => {
-            // The resource exists. A silent refusal is harder for a parent to report than an explicit
-            // one, and the identifier is random precisely so this cannot be probed by counting.
-            const andrei = await ingest(andreiId, 'robot.png', PNG);
-            await request(app.getHttpServer())
-                .post('/projects/send')
-                .set('Authorization', admin.auth)
-                .send({ projectIds: [andrei.body.id as number] })
-                .expect(201);
-
-            const publicId = andrei.body.publicId as string;
-
-            await request(app.getHttpServer()).get(`/projects/link/${publicId}`).set('Authorization', maria.auth).expect(200);
-            await request(app.getHttpServer()).get(`/projects/link/${publicId}`).set('Authorization', elena.auth).expect(403);
-        });
-
-        it('refuses to sign a download URL for another family, before anything is signed', async () => {
-            const andrei = await ingest(andreiId, 'robot.png', PNG);
-            await request(app.getHttpServer())
-                .post('/projects/send')
-                .set('Authorization', admin.auth)
-                .send({ projectIds: [andrei.body.id as number] })
-                .expect(201);
-
-            const detail = await request(app.getHttpServer())
-                .get(`/projects/link/${andrei.body.publicId as string}`)
-                .set('Authorization', maria.auth)
-                .expect(200);
-            const fileId = (detail.body as { versions: { files: { id: number }[] }[] }).versions[0].files[0].id;
-
-            await request(app.getHttpServer())
-                .get(`/projects/${andrei.body.id as number}/files/${fileId}`)
-                .set('Authorization', maria.auth)
-                .expect(200);
-            await request(app.getHttpServer())
-                .get(`/projects/${andrei.body.id as number}/files/${fileId}`)
-                .set('Authorization', elena.auth)
-                .expect(403);
-        });
-
-        it("gives a family all of a child's work in one download, whatever the child is called", async () => {
-            // "Descarcă tot" answered 500 for Ștefan, Mălina, Ionuț: the name went raw into a header
-            // Node refuses to write above U+00FF (review of 25 September 2026).
-            const stefanId = await enrol(maria, 'Ștefan');
-            const sent = await ingest(stefanId, 'robot.png', PNG);
-            await request(app.getHttpServer())
-                .post('/projects/send')
-                .set('Authorization', admin.auth)
-                .send({ projectIds: [sent.body.id as number] })
-                .expect(201);
-            const storage: unknown = app.get(S3Service);
-            (storage as { downloadStream: jest.Mock }).downloadStream.mockImplementation(() => Promise.resolve(Readable.from([PNG])));
-
-            const response = await request(app.getHttpServer())
-                .get(`/projects/child/${stefanId}/archive`)
-                .set('Authorization', maria.auth)
-                .buffer(true)
-                .parse((res, done) => {
-                    const chunks: Buffer[] = [];
-                    res.on('data', (chunk: Buffer) => chunks.push(chunk));
-                    res.on('end', () => done(null, Buffer.concat(chunks)));
-                })
-                .expect(200);
-
-            expect(response.headers['content-type']).toBe('application/zip');
-            expect(response.headers['content-disposition']).toBe(`attachment; filename="proiecte-stefan.zip"; filename*=UTF-8''proiecte-%C8%99tefan.zip`);
-            expect((response.body as Buffer).subarray(0, 2).toString()).toBe('PK');
-            await request(app.getHttpServer()).get(`/projects/child/${stefanId}/archive`).set('Authorization', elena.auth).expect(404);
-        });
-
-        it('requires an account: no token, no document', async () => {
-            const andrei = await ingest(andreiId, 'robot.png', PNG);
-
-            await request(app.getHttpServer())
-                .get(`/projects/link/${andrei.body.publicId as string}`)
-                .expect(401);
         });
     });
 
@@ -283,16 +166,6 @@ describe('Student projects (e2e)', () => {
             expect(toMaria.bodyText).not.toContain('Ioana');
             expect(toMaria.bodyText).not.toContain('labirint');
         });
-
-        it('is closed to parents', async () => {
-            const andrei = await ingest(andreiId, 'robot.png', PNG);
-
-            await request(app.getHttpServer())
-                .post('/projects/send')
-                .set('Authorization', maria.auth)
-                .send({ projectIds: [andrei.body.id as number] })
-                .expect(403);
-        });
     });
 
     describe('corrections', () => {
@@ -306,69 +179,12 @@ describe('Student projects (e2e)', () => {
                 .expect(200);
 
             expect(moved.body.child.id).toBe(ioanaId);
-
-            // And the consequence that matters: it is now Elena's to see, and not Maria's.
-            await request(app.getHttpServer())
-                .post('/projects/send')
-                .set('Authorization', admin.auth)
-                .send({ projectIds: [misfiled.body.id as number] })
-                .expect(201);
-
-            const mariaSees = await request(app.getHttpServer()).get('/projects').set('Authorization', maria.auth).expect(200);
-            const elenaSees = await request(app.getHttpServer()).get('/projects').set('Authorization', elena.auth).expect(200);
-            expect(mariaSees.body).toEqual([]);
-            expect(elenaSees.body).toHaveLength(1);
-        });
-
-        /**
-         * The review of 25 September 2026, E14 S7's own case: Ioana's drawing, saved in Andrei's folder,
-         * went to Maria. Moved to Ioana it stayed `sent` — so "Trimite" skipped it and Elena was never
-         * told — and Elena's portal carried Maria's address and Andrei's id on it.
-         */
-        it('sends a document moved after it went out to the right family, without the other one’s details', async () => {
-            const misfiled = await ingest(andreiId, 'desen.png', PNG);
-            const id = misfiled.body.id as number;
-            await request(app.getHttpServer())
-                .post('/projects/send')
-                .set('Authorization', admin.auth)
-                .send({ projectIds: [id] })
-                .expect(201);
-
-            const moved = await request(app.getHttpServer())
-                .put(`/projects/${id}/reassign`)
-                .set('Authorization', admin.auth)
-                .send({ childId: ioanaId })
-                .expect(200);
-            expect(moved.body).toMatchObject({ status: 'new', sentAt: null, sentToEmail: null });
-
-            await request(app.getHttpServer())
-                .post('/projects/send')
-                .set('Authorization', admin.auth)
-                .send({ projectIds: [id] })
-                .expect(201);
-            const toElena = await dataSource.query<{ count: number }[]>(
-                `SELECT COUNT(*)::int AS count FROM "outbox" WHERE "to" = (SELECT email FROM profiles p JOIN users u ON u.id = p.user_id WHERE u.username = $1)`,
-                [elena.username],
-            );
-            expect(toElena[0].count).toBeGreaterThan(0);
-
-            const elenaSees = await request(app.getHttpServer()).get('/projects').set('Authorization', elena.auth).expect(200);
-            expect(elenaSees.body).toHaveLength(1);
-            for (const field of ['sentToEmail', 'reassignedFromChildId', 'reassignedAt', 'sentOutboxMessageId', 'source']) {
-                expect(elenaSees.body[0]).not.toHaveProperty(field);
-            }
-            const byLink = await request(app.getHttpServer())
-                .get(`/projects/link/${misfiled.body.publicId as string}`)
-                .set('Authorization', elena.auth)
-                .expect(200);
-            expect(byLink.body).not.toHaveProperty('sentToEmail');
-            expect(byLink.body).not.toHaveProperty('reassignedFromChildId');
         });
 
         /**
          * The family's copy of its data listed every project, reviewed or not — and a document still
          * `new` may be another child's work under this child's name, with the other child's name as
-         * its title. Every other read a parent has stops at `sent`.
+         * its title.
          */
         it('gives a family its sent work in its data export, and only a count of the rest', async () => {
             const sent = await ingest(ioanaId, 'robot.png', PNG);
@@ -379,43 +195,12 @@ describe('Student projects (e2e)', () => {
                 .send({ projectIds: [sent.body.id as number] })
                 .expect(201);
 
-            const exported = await request(app.getHttpServer()).get('/privacy/export').set('Authorization', elena.auth).expect(200);
+            const exported = await request(app.getHttpServer()).get(`/privacy/export/${elena.profileId}`).set('Authorization', admin.auth).expect(200);
 
             const ioana = (exported.body.copii as { proiecte: { titlu: string }[]; proiecteInVerificare: number }[])[0];
             expect(ioana.proiecte).toHaveLength(1);
             expect(ioana.proiecteInVerificare).toBe(1);
             expect(JSON.stringify(exported.body)).not.toContain('Andrei_labirint');
-        });
-
-        it('lets a parent report a document, and nothing more', async () => {
-            const andrei = await ingest(andreiId, 'robot.png', PNG);
-            await request(app.getHttpServer())
-                .post('/projects/send')
-                .set('Authorization', admin.auth)
-                .send({ projectIds: [andrei.body.id as number] })
-                .expect(201);
-            const publicId = andrei.body.publicId as string;
-
-            await request(app.getHttpServer())
-                .post(`/projects/link/${publicId}/report`)
-                .set('Authorization', maria.auth)
-                .send({ note: 'Nu pare al lui Andrei' })
-                .expect(201);
-
-            // The report reaches the office. The document itself is untouched — a parent deleting one
-            // would need a new entry in `PARENT_WRITABLE`, which is what that list is for.
-            const internal = await dataSource.query<{ subject: string }[]>(`SELECT "subject" FROM "outbox" WHERE "subject" LIKE 'Sesizare%'`);
-            expect(internal).toHaveLength(1);
-
-            await request(app.getHttpServer())
-                .delete(`/projects/${andrei.body.id as number}`)
-                .set('Authorization', maria.auth)
-                .expect(403);
-            await request(app.getHttpServer())
-                .put(`/projects/${andrei.body.id as number}/reassign`)
-                .set('Authorization', maria.auth)
-                .send({ childId: ioanaId })
-                .expect(403);
         });
     });
 
@@ -516,11 +301,6 @@ describe('Student projects (e2e)', () => {
             const statuses = await request(app.getHttpServer()).get('/agent/status').set('Authorization', admin.auth).expect(200);
             expect(statuses.body).toHaveLength(1);
             expect(statuses.body[0].agentName).toBe('birou');
-        });
-
-        it('keeps a parent away from all of it', async () => {
-            await request(app.getHttpServer()).get('/agent/mirror').set('Authorization', maria.auth).expect(403);
-            await request(app.getHttpServer()).get('/agent/status').set('Authorization', maria.auth).expect(403);
         });
     });
 });

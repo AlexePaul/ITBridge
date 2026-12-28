@@ -3,9 +3,6 @@ import { DataSource } from 'typeorm';
 import AppDataSource from '../data-source';
 import { checkSeedTarget, LOCAL_PASSWORD } from './seed-target';
 import { User } from '../entities/user.entity';
-import { DocumentAcceptance } from '../entities/document-acceptance.entity';
-import { LegalDocument } from '../enum/legal-document.enum';
-import { ACCEPTED_AT_REGISTRATION, LEGAL_DOCUMENT_VERSIONS } from '../modules/auth/legal-documents';
 import { PublicationConsent } from '../entities/publication-consent.entity';
 import { PublicationPurpose } from '../enum/publication-purpose.enum';
 import { ConsentChannel } from '../enum/consent-channel.enum';
@@ -22,7 +19,6 @@ import { Invoice, InvoiceStatus } from '../entities/invoice.entity';
 import { Payment } from '../entities/payment.entity';
 import { Discount } from '../entities/discount.entity';
 import { Role } from '../enum/role.enum';
-import { ApprovalStatus } from '../enum/approval-status.enum';
 import { Enrollment } from '../entities/enrollment.entity';
 import { WaitlistEntry } from '../entities/waitlist-entry.entity';
 import { EnrollmentStatus } from '../enum/enrollment-status.enum';
@@ -196,29 +192,6 @@ async function truncateAll(dataSource: DataSource): Promise<void> {
     await dataSource.query(`TRUNCATE ${tables} RESTART IDENTITY CASCADE`);
 }
 
-/**
- * Which of the two E11/S2 gates are open for the i-th seeded parent.
- *
- * Two accounts are deliberately left waiting, and for different reasons, so that `/admin/approvals`
- * is not an empty screen on a fresh database and so that both rows an admin can meet are there: a
- * family who confirmed their address and needs a decision — this one, the last family, whose only
- * child is on the waiting list — and one who registered and never opened the mail, the
- * half-registered family below. Everybody else is grandfathered in, as the migration does for real
- * accounts.
- *
- * **Both are families with no child in a group**, and that is the point of choosing them: an
- * account waiting on the school cannot have a child placed (`PARENT_ACCOUNT_NOT_ACTIVE`). Until the
- * end-to-end testing of 25 September 2026 the two waiting accounts were families with a child
- * enrolled for months and billed for it, so their portal said enrolment was unavailable beside a
- * child already enrolled — a state no screen can produce.
- */
-function accountGatesFor(index: number): { emailConfirmedAt: Date | null; approvalStatus: ApprovalStatus; approvalDecidedAt: Date | null } {
-    if (index === FIRST_NAMES.length - 1) {
-        return { emailConfirmedAt: daysAgo(2), approvalStatus: ApprovalStatus.PENDING, approvalDecidedAt: null };
-    }
-    return { emailConfirmedAt: daysAgo(30), approvalStatus: ApprovalStatus.APPROVED, approvalDecidedAt: daysAgo(30) };
-}
-
 /** Date `n` days before the fixed seed date, at midnight. */
 function daysAgo(n: number): Date {
     const d = new Date(SEED_TODAY);
@@ -236,22 +209,12 @@ export async function seed(dataSource: DataSource): Promise<void> {
     const passwordHash = await bcrypt.hash(password, 10);
 
     // --- Admin ------------------------------------------------------------------------------
-    // Both gates open, though `isAccountActive` exempts admins anyway. Written out so the row says
-    // what is true rather than leaving the column defaults to imply an admin is awaiting approval.
-    //
-    // **No profile**, as `pnpm admin:create` writes none: a profile is a family. The seed gave the
-    // admin one, so the office's own account was listed as family 14 — with "Suspendă", "Adaugă
-    // copil" and a referral control on its page —, its errors on /admin/erori read as a family's,
-    // and "Ți-ai uitat parola?" with its address sent a reset link for the admin account, which the
-    // runbook (3.11) says cannot happen (QA of 27 September 2026).
+    // **No profile**, as `pnpm admin:create` writes none: a profile is a family.
     const admin = await dataSource.getRepository(User).save(
         dataSource.getRepository(User).create({
             username: 'admin',
             passwordHash,
             role: Role.ADMIN,
-            emailConfirmedAt: daysAgo(90),
-            approvalStatus: ApprovalStatus.APPROVED,
-            approvalDecidedAt: daysAgo(90),
         }),
     );
 
@@ -280,36 +243,15 @@ export async function seed(dataSource: DataSource): Promise<void> {
         }),
     );
 
-    // --- Parents, with and without accounts -------------------------------------------------
+    // --- Families ----------------------------------------------------------------------------
     const profiles: Profile[] = [];
     for (let i = 0; i < FIRST_NAMES.length; i++) {
         const firstName = FIRST_NAMES[i];
         const lastName = LAST_NAMES[i % LAST_NAMES.length];
 
-        // Every third parent has no account yet: that is the flow `GET /users/without-profile`
-        // and the later linking exist for, and it should be visible in the admin screens.
-        const hasAccount = i % 3 !== 2;
-
-        // The E11/S2 gates: one family waiting with the address confirmed, everybody else active —
-        // the other waiting row is the half-registered family below. `accountGatesFor` says why
-        // those two.
-        const gates = accountGatesFor(i);
-
-        const user = hasAccount
-            ? await dataSource.getRepository(User).save(
-                  dataSource.getRepository(User).create({
-                      username: `${firstName.toLowerCase()}.${lastName.toLowerCase()}`,
-                      passwordHash,
-                      role: Role.PARENT,
-                      ...gates,
-                  }),
-              )
-            : null;
-
         profiles.push(
             await dataSource.getRepository(Profile).save(
                 dataSource.getRepository(Profile).create({
-                    user,
                     firstName,
                     lastName,
                     email: `${firstName.toLowerCase()}.${lastName.toLowerCase()}@example.com`,
@@ -323,33 +265,6 @@ export async function seed(dataSource: DataSource): Promise<void> {
         );
     }
 
-    // One family stopped between the two steps of registration — E11/S2, revised. `register` wrote
-    // the shell, they never finished, so `isProfileComplete` says no and a child of theirs cannot be
-    // placed in a group (`PARENT_PROFILE_INCOMPLETE`). Seeded because the state is invisible
-    // otherwise: every other profile here is complete, and a developer would only meet this one by
-    // registering by hand. Deliberately childless — they never got as far as bringing one. And the
-    // confirmation mail was never opened, so this is also the approvals screen's second row: an
-    // account that registered and went quiet, which is what an abandoned registration looks like.
-    const halfRegistered = await dataSource.getRepository(User).save(
-        dataSource.getRepository(User).create({
-            username: 'diana.moldovan',
-            passwordHash,
-            role: Role.PARENT,
-            emailConfirmedAt: null,
-            approvalStatus: ApprovalStatus.PENDING,
-            approvalDecidedAt: null,
-        }),
-    );
-    await dataSource.getRepository(Profile).save(
-        dataSource.getRepository(Profile).create({
-            user: halfRegistered,
-            firstName: 'Diana',
-            lastName: 'Moldovan',
-            email: 'diana.moldovan@example.com',
-            // No phone, no address, no emergency contact: exactly what `register` leaves behind.
-        }),
-    );
-
     // A family the office typed in from a phone call, with no email — the most common way a family
     // arrives (E11), and the one every class change and every invoice then fails to reach. Seeded so
     // the delivery record's address-less row has a family to name, as it would in production.
@@ -360,52 +275,6 @@ export async function seed(dataSource: DataSource): Promise<void> {
             phone: '+40745100200',
             address: 'Strada Exemplu 40, București',
         }),
-    );
-
-    // A couple of accounts with no profile at all, so the linking screen has something to show.
-    // Active, deliberately: they are a fixture for `GET /users/without-profile`, not registrations
-    // waiting on a decision, and leaving them pending would put two rows in the approvals queue
-    // that no admin can act on usefully — the queue is meant to be a real to-do list.
-    await dataSource.getRepository(User).save(
-        ['parinte.nou', 'parinte.nelegat'].map((username) =>
-            dataSource.getRepository(User).create({
-                username,
-                passwordHash,
-                role: Role.PARENT,
-                emailConfirmedAt: daysAgo(60),
-                approvalStatus: ApprovalStatus.APPROVED,
-                approvalDecidedAt: daysAgo(60),
-            }),
-        ),
-    );
-
-    // --- What each family accepted ------------------------------------------------------------
-    // E22 S4. Written for every parent account, in the version in force, because the seed is the
-    // only other door that creates accounts and it does not go through `register`. Without these
-    // rows every seeded family has all three documents outstanding, and `03.legal-acceptance` sends
-    // them from every portal page to the acceptance screen — the whole parent portal collapses to
-    // one page, on stage and in the accessibility run alike.
-    //
-    // One family is deliberately left on an older version of the terms, so a fresh seed has the
-    // state a developer would otherwise only meet by editing rows by hand: the screen §18 promises
-    // exists, and this is who sees it. Not the admin — the accessibility run signs in as them, and
-    // admins are exempt anyway. And not the half-registered family either, which it was until the
-    // end-to-end testing of 27 September 2026: three gates stacked on one account meant the test of
-    // an unconfirmed address had to get through step two and the new terms before it saw what it
-    // was testing. An active family with nothing else outstanding, so this screen is all it meets.
-    const parentAccounts = await dataSource.getRepository(User).find({ where: { role: Role.PARENT } });
-    const staleFamily = parentAccounts.find((account) => account.username === 'david.georgescu');
-
-    await dataSource.getRepository(DocumentAcceptance).save(
-        parentAccounts.flatMap((account) =>
-            ACCEPTED_AT_REGISTRATION.map((document) =>
-                dataSource.getRepository(DocumentAcceptance).create({
-                    user: account,
-                    document,
-                    version: account.id === staleFamily?.id && document === LegalDocument.TERMS ? '0.0' : LEGAL_DOCUMENT_VERSIONS[document],
-                }),
-            ),
-        ),
     );
 
     // --- Children ---------------------------------------------------------------------------
@@ -465,9 +334,8 @@ export async function seed(dataSource: DataSource): Promise<void> {
     }
 
     // --- Consent to use a child's work (E07 S2) -------------------------------------------------
-    // The three-child family carries all three states, so the portal and the family page show each
-    // on a fresh seed: the eldest agreed from the portal, Ștefan's paper form was recorded by the
-    // office and later withdrawn from the portal, and Irina was never asked about. The office list,
+    // The three-child family carries all three states, so the family page shows each on a
+    // fresh seed: the eldest agreed, Ștefan's paper form was recorded and later withdrawn, and Irina was never asked about. The office list,
     // `/admin/acorduri`, has exactly one row — which is the acceptance criterion, readable by eye.
     const [firstOfBigFamily, stefan] = children.filter((child) => child.parent.id === bigFamily.id);
     const consents = dataSource.getRepository(PublicationConsent);
@@ -478,7 +346,7 @@ export async function seed(dataSource: DataSource): Promise<void> {
             purpose: PublicationPurpose.PROMOTION,
             textVersion: PUBLICATION_CONSENT_VERSIONS[PublicationPurpose.PROMOTION],
             grantedAt: daysBeforeSeed(40),
-            grantedVia: ConsentChannel.PORTAL,
+            grantedVia: ConsentChannel.OFFICE,
         }),
         consents.create({
             child: stefan,
@@ -487,7 +355,7 @@ export async function seed(dataSource: DataSource): Promise<void> {
             grantedAt: daysBeforeSeed(30),
             grantedVia: ConsentChannel.OFFICE,
             revokedAt: daysBeforeSeed(3),
-            revokedVia: ConsentChannel.PORTAL,
+            revokedVia: ConsentChannel.OFFICE,
         }),
     ]);
 
@@ -1062,9 +930,9 @@ async function seedCommunication(dataSource: DataSource, ctx: CommunicationConte
         outboxRepo.create({
             to: withEmail[0]?.email ?? 'parinte@example.com',
             subject: 'Factura pe luna trecută',
-            // Nothing is attached to an invoice email — the PDF is downloaded from the portal — and
+            // Nothing is attached to an invoice email — the family asks for the PDF — and
             // a sample that said otherwise was read as a promise (end-to-end testing, 27 September).
-            bodyText: 'Factura pe luna trecută e gata: 350 lei. O descarci din portal, la Plăți.',
+            bodyText: 'Factura pe luna trecută e gata: 350 lei. O primești la birou sau pe WhatsApp.',
             status: OutboxStatus.SENT,
             attempts: 1,
             sentAt: daysAgo(2),
@@ -1148,7 +1016,7 @@ async function seedCommunication(dataSource: DataSource, ctx: CommunicationConte
                     reason: 'Este răcit, îl ținem acasă.',
                     inTime: true,
                     replacementSession: host ?? null,
-                    announcedBy: firstChild.parent?.user ?? null,
+                    announcedBy: ctx.admin,
                 }),
                 noticeRepo.create({
                     child: firstChild,
@@ -1157,7 +1025,7 @@ async function seedCommunication(dataSource: DataSource, ctx: CommunicationConte
                     reason: 'Are o programare la medic.',
                     inTime: true,
                     replacementSession: null,
-                    announcedBy: firstChild.parent?.user ?? null,
+                    announcedBy: ctx.admin,
                 }),
                 noticeRepo.create({
                     child: secondChild,
@@ -1167,7 +1035,7 @@ async function seedCommunication(dataSource: DataSource, ctx: CommunicationConte
                     reason: 'Am uitat să anunț, ne pare rău.',
                     inTime: false,
                     replacementSession: null,
-                    announcedBy: secondChild.parent?.user ?? null,
+                    announcedBy: ctx.admin,
                 }),
             ]);
         }

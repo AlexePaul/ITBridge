@@ -1,13 +1,10 @@
-import { Controller, Delete, Get, NotFoundException, Param, ParseEnumPipe, ParseIntPipe, Put, Query, Request, UseGuards } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Controller, Delete, Get, Param, ParseEnumPipe, ParseIntPipe, Put, Query, Request, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse } from '@nestjs/swagger';
 import { AuthGuard } from 'src/guards/auth.guard';
 import { RolesGuard } from 'src/guards/role.guard';
 import { Roles } from 'src/decorators/role.decorator';
 import { Role } from 'src/enum/role.enum';
 import { PublicationPurpose } from 'src/enum/publication-purpose.enum';
-import { Profile } from 'src/entities/profile.entity';
 import type { AuthenticatedRequest } from 'src/types/authenticated-request';
 import { actorFrom } from 'src/modules/audit/actor';
 import { PublicationConsentService } from './publication-consent.service';
@@ -17,29 +14,12 @@ import { PublicationConsentService } from './publication-consent.service';
  *
  * Next to `PrivacyController` and in its module, because it is the same kind of thing: a right a
  * family exercises over its own data, here the one GDPR art. 7 alin. 3 describes — withdrawing must
- * be as easy as giving. A controller of its own because the audience is split the other way round:
- * the family reads and writes here as much as the office does.
+ * be as easy as giving. The office records both, on the family's word or its signed
+ * form.
  */
 @Controller('privacy/consents')
 export class ConsentController {
-    constructor(
-        private readonly consents: PublicationConsentService,
-        @InjectRepository(Profile) private readonly profiles: Repository<Profile>,
-    ) {}
-
-    /** The caller's own children. No id in the path: the family comes from the token. */
-    @Get()
-    @UseGuards(AuthGuard)
-    @ApiBearerAuth()
-    @ApiOperation({ summary: 'Acordurile familiei care cere, copil cu copil' })
-    @ApiResponse({ status: 200, description: 'Every child of the requesting family, every purpose, with the history' })
-    @ApiResponse({ status: 404, description: 'The account has no profile attached yet' })
-    async ownConsents(@Request() req: AuthenticatedRequest) {
-        const profile = await this.profiles.findOne({ where: { user: { id: req.user.sub } } });
-        if (!profile) throw new NotFoundException('Profile not found');
-
-        return this.consents.forProfile(profile.id);
-    }
+    constructor(private readonly consents: PublicationConsentService) {}
 
     /**
      * The children whose work may be used today. What the office reads before a work goes on the
@@ -68,24 +48,23 @@ export class ConsentController {
     }
 
     /**
-     * Records a consent. A parent for their own child, from the portal; the office for any child,
-     * from a signed paper form. Idempotent: a second grant while one is in force changes nothing.
+     * Records a consent. The office writes it down from the signed paper form. Idempotent: a second grant while one is in force changes nothing.
      */
     @Put(':childId/:purpose')
-    @UseGuards(AuthGuard)
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
     @ApiBearerAuth()
     @ApiOperation({
         summary: 'Consemnează acordul pentru lucrările unui copil',
-        description: 'Părintele pentru copilul lui, din portal; biroul pentru oricare, după formularul semnat. Familia primește confirmarea pe email.',
+        description: 'Biroul îl trece după formularul semnat. Familia primește confirmarea pe email.',
     })
     @ApiResponse({ status: 200, description: 'The child, every purpose, as it now stands' })
-    @ApiResponse({ status: 403, description: 'Not the requesting family’s child' })
     async grant(
         @Param('childId', ParseIntPipe) childId: number,
         @Param('purpose', new ParseEnumPipe(PublicationPurpose)) purpose: PublicationPurpose,
         @Request() req: AuthenticatedRequest,
     ) {
-        return this.consents.grant(childId, purpose, { userId: req.user.sub, role: req.user.role }, actorFrom(req));
+        return this.consents.grant(childId, purpose, actorFrom(req));
     }
 
     /**
@@ -94,19 +73,19 @@ export class ConsentController {
      * a person.
      */
     @Delete(':childId/:purpose')
-    @UseGuards(AuthGuard)
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
     @ApiBearerAuth()
     @ApiOperation({
         summary: 'Retrage acordul pentru lucrările unui copil',
         description: 'Din clipa asta lucrările nu mai intră în niciun material nou; biroul e anunțat să scoată ce era publicat.',
     })
     @ApiResponse({ status: 200, description: 'The child, every purpose, as it now stands' })
-    @ApiResponse({ status: 403, description: 'Not the requesting family’s child' })
     async revoke(
         @Param('childId', ParseIntPipe) childId: number,
         @Param('purpose', new ParseEnumPipe(PublicationPurpose)) purpose: PublicationPurpose,
         @Request() req: AuthenticatedRequest,
     ) {
-        return this.consents.revoke(childId, purpose, { userId: req.user.sub, role: req.user.role }, actorFrom(req));
+        return this.consents.revoke(childId, purpose, actorFrom(req));
     }
 }

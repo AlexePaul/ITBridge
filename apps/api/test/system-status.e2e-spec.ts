@@ -3,7 +3,7 @@ import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { runningVersion } from 'src/common/running-version';
-import { createTestApp, promoteToAdmin, registerUser, truncateAll, TestUser } from './helpers';
+import { createAdmin, createTestApp, TestUser, truncateAll } from './helpers';
 
 /**
  * `/admin/sistem` — the configuration as the office reads it. What matters is that it is read from
@@ -14,7 +14,6 @@ describe('System status (e2e)', () => {
     let app: INestApplication<App>;
     let dataSource: DataSource;
     let admin: TestUser;
-    let parent: TestUser;
     let env: NodeJS.ProcessEnv;
 
     beforeAll(async () => {
@@ -28,8 +27,7 @@ describe('System status (e2e)', () => {
     beforeEach(async () => {
         env = { ...process.env };
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin'));
-        parent = await registerUser(app, 'parinte');
+        admin = await createAdmin(app, 'admin');
     });
 
     afterEach(() => {
@@ -90,8 +88,7 @@ describe('System status (e2e)', () => {
         expect(await status()).toMatchObject({ siteUrl: 'https://itbridgeschool.com', siteUrlConfigured: false });
     });
 
-    it('is the office’s: a parent is refused and a visitor is asked to sign in', async () => {
-        await request(app.getHttpServer()).get('/system/status').set('Authorization', parent.auth).expect(403);
+    it('is the office’s: a visitor is asked to sign in', async () => {
         await request(app.getHttpServer()).get('/system/status').expect(401);
     });
 });

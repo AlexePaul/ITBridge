@@ -9,9 +9,6 @@ export const useUserStore = defineStore("user", () => {
   const api = useApi();
   const tokenStore = useTokenStore();
 
-  // `CurrentUser`, not `User`: `/auth/me` also carries the state of the two account gates from
-  // E11/S2, and every screen in the portal has to know — a pending account is shown a waiting
-  // notice instead of an empty dashboard that reads as a bug.
   const user = ref<CurrentUser | null>(null);
   const loading = ref(false);
   const error = ref<string | null>(null);

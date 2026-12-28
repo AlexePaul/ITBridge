@@ -337,9 +337,7 @@ definePageMeta({
  * last letter had not arrived yet — and nothing about the screen suggested the name was the
  * problem.
  *
- * A `computed` cannot be out of step with what it reads. Same reason `isProfileComplete` and
- * `isAccountActive` are derived on the backend: a second copy of a value is free to disagree with
- * the first.
+ * A `computed` cannot be out of step with what it reads.
  */
 const filteredChildren = computed(() =>
   searchQuery.value.trim()

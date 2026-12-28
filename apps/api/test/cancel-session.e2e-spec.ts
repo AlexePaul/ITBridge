@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createClassSession, createRoom, createTestApp, groupBody, ownProfileId, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import { createAdmin, createClassSession, createFamily, createRoom, createTestApp, groupBody, TestFamily, TestUser, truncateAll } from './helpers';
 
 /**
  * Calling a class off, against a real database — E12/S5.
@@ -19,7 +19,7 @@ describe('Cancelling a class session (e2e)', () => {
     let dataSource: DataSource;
 
     let admin: TestUser;
-    let parent: TestUser;
+    let parent: TestFamily;
     let groupId: number;
     let sessionId: number;
     let childIds: number[];
@@ -37,15 +37,15 @@ describe('Cancelling a class session (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin.anulari'));
-        parent = await registerUser(app, 'parinte.anulari');
+        admin = await createAdmin(app, 'admin.anulari');
+        parent = await createFamily(app, 'parinte.anulari');
 
-        const profileId = await ownProfileId(app, parent);
+        const profileId = parent.profileId;
         childIds = [];
         for (const firstName of ['Ana', 'Bogdan']) {
             const child = await request(app.getHttpServer())
                 .post('/children')
-                .set('Authorization', parent.auth)
+                .set('Authorization', admin.auth)
                 .send({ firstName, lastName: 'Pop', birthDate: '2016-01-01', parentId: profileId })
                 .expect(201);
             childIds.push(child.body.id as number);
@@ -85,35 +85,11 @@ describe('Cancelling a class session (e2e)', () => {
 
         const messages = await queued();
         expect(messages).toHaveLength(1);
-        expect(messages[0].to).toBe(`${parent.username}@example.com`);
+        expect(messages[0].to).toBe(`${parent.name}@example.com`);
         expect(messages[0].subject).toContain('anulată');
         expect(messages[0].bodyText).toContain('Profesorul este bolnav');
-    });
-
-    // QA of 27 September 2026: a family the office typed in from a phone call has an address and no
-    // account, and the messages about its classes sent it to a login it has nothing to type into.
-    // Only a family found through its booking address was sent to the contact page.
-    it('sends a family with no account to the contact page, and one with an account to the portal', async () => {
-        const office = await request(app.getHttpServer())
-            .post('/profiles')
-            .set('Authorization', admin.auth)
-            .send({ firstName: 'Cristina', lastName: 'Dumitrescu', email: 'cristina.dumitrescu@example.com' })
-            .expect(201);
-        const child = await request(app.getHttpServer())
-            .post('/children')
-            .set('Authorization', admin.auth)
-            .send({ firstName: 'Daria', lastName: 'Dumitrescu', birthDate: '2016-02-02', parentId: office.body.id })
-            .expect(201);
-        await request(app.getHttpServer()).post(`/children/${child.body.id}/groups/${groupId}`).set('Authorization', admin.auth).expect(201);
-
-        await cancel().expect(200);
-
-        const messages = await queued();
-        const toOffice = messages.find((message) => message.to === 'cristina.dumitrescu@example.com');
-        const toAccount = messages.find((message) => message.to === `${parent.username}@example.com`);
-        expect(toOffice?.bodyText).toContain('/contact');
-        expect(toOffice?.bodyText).not.toContain('/auth/login');
-        expect(toAccount?.bodyText).toContain('/auth/login');
+        expect(messages[0].bodyText).toContain('/contact');
+        expect(messages[0].bodyText).not.toContain('/auth/login');
     });
 
     /**
@@ -180,11 +156,11 @@ describe('Cancelling a class session (e2e)', () => {
      * own words, and the placement is cleared while the absence stays a fact.
      */
     it('releases a child moved into the class and tells that family too', async () => {
-        const visitor = await registerUser(app, 'parinte.vizita');
+        const visitor = await createFamily(app, 'parinte.vizita');
         const visitorChild = await request(app.getHttpServer())
             .post('/children')
-            .set('Authorization', visitor.auth)
-            .send({ firstName: 'Carmen', lastName: 'Ion', birthDate: '2016-06-06', parentId: await ownProfileId(app, visitor) })
+            .set('Authorization', admin.auth)
+            .send({ firstName: 'Carmen', lastName: 'Ion', birthDate: '2016-06-06', parentId: visitor.profileId })
             .expect(201);
         const other = await request(app.getHttpServer())
             .post('/groups')
@@ -209,7 +185,7 @@ describe('Cancelling a class session (e2e)', () => {
 
         const messages = await queued();
         expect(messages).toHaveLength(2);
-        const visitorMail = messages.find((message) => message.to === `${visitor.username}@example.com`)!;
+        const visitorMail = messages.find((message) => message.to === `${visitor.name}@example.com`)!;
         expect(visitorMail.bodyText).toContain('mutasem');
         // The move is let go of; the absence itself is untouched, and the child goes back on the
         // office's list of those still to place.

@@ -49,8 +49,8 @@ export class AnnouncementController {
     @Roles(Role.ADMIN)
     @ApiBearerAuth()
     @ApiOperation({ summary: 'O copie de probă către adresa ta', description: 'Cere-o înainte de orice difuzare în masă. Răspunsul spune unde a plecat.' })
-    async sendTest(@Body() dto: SendAnnouncementDto, @Request() req: AuthenticatedRequest) {
-        return this.announcementService.sendTest(dto, req.user.sub);
+    async sendTest(@Body() dto: SendAnnouncementDto) {
+        return this.announcementService.sendTest(dto);
     }
 
     @Post()

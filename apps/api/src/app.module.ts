@@ -4,7 +4,6 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from './modules/auth/auth.module';
-import { UserModule } from './modules/user/user.module';
 import { EntitiesModule } from './entities/entities.module';
 import { ProfileModule } from './modules/profile/profile.module';
 import { ChildModule } from './modules/child/child.module';
@@ -50,7 +49,6 @@ import { PushModule } from './modules/push/push.module';
         ScheduleModule.forRoot(),
         TypeOrmModule.forRoot(dataSourceOptions),
         AuthModule,
-        UserModule,
         EntitiesModule,
         ProfileModule,
         ChildModule,

@@ -141,13 +141,9 @@ export class OutboxService {
      * which is the same argument as the opt-in check on the line above.
      */
     async queueMarketing(
-        // `confirmed` is passed straight through to `queueOrRecord` below, and belongs in the type
-        // for the same reason it belongs there: an unconfirmed address is one nobody has proved is
-        // theirs, and marketing is not the message to start writing to it with.
-        //
         // `unsubscribeToken` is required, not optional: a caller that cannot produce one cannot
         // send lawfully, and the compiler is a better place to learn that than a regulator.
-        recipient: { email: string | null | undefined; marketingOptIn: boolean; confirmed?: boolean; unsubscribeToken: string },
+        recipient: { email: string | null | undefined; marketingOptIn: boolean; unsubscribeToken: string },
         message: Omit<QueuedMessage, 'to'>,
         manager?: EntityManager,
     ) {
@@ -177,23 +173,15 @@ export class OutboxService {
      * The whole point: a family with no address **is not skipped in silence.** Callers used to
      * branch on `if (profile.email)` and log a warning down the other side, which put the fact in a
      * log nobody reads and left the delivery record saying nothing happened. Here the absence of a
-     * recipient produces a row like any other, in `UNDELIVERABLE`, carrying which of the two cases
-     * it is — and the message body is kept, so an admin can see what the family did not get.
-     *
-     * `to` doubles as the reason detector when the caller passes a profile rather than an address:
-     * empty means `NO_ADDRESS`, and the caller says `unconfirmed` when there is an address nobody
-     * has clicked through.
+     * recipient produces a row like any other, in `UNDELIVERABLE` — and the message body is kept, so an admin can see what the family did not get.
      */
     async queueOrRecord(
-        recipient: { email: string | null | undefined; confirmed?: boolean },
+        recipient: { email: string | null | undefined },
         message: Omit<QueuedMessage, 'to'>,
         manager?: EntityManager,
     ): Promise<OutboxMessage | null> {
         if (!recipient.email) {
-            return this.recordUndeliverable(message, DeliveryFailureReason.NO_ADDRESS, manager);
-        }
-        if (recipient.confirmed === false) {
-            return this.recordUndeliverable(message, DeliveryFailureReason.UNCONFIRMED_ADDRESS, manager, recipient.email);
+            return this.recordUndeliverable(message, manager);
         }
         return this.queue({ ...message, to: recipient.email }, manager);
     }
@@ -204,12 +192,7 @@ export class OutboxService {
      * `nextAttemptAt` is left where it falls and the status is terminal, so the dispatcher's claim
      * query — which asks for `pending` — never sees it. No backoff makes an address appear.
      */
-    private async recordUndeliverable(
-        message: Omit<QueuedMessage, 'to'>,
-        reason: DeliveryFailureReason,
-        manager?: EntityManager,
-        address?: string,
-    ): Promise<OutboxMessage | null> {
+    private async recordUndeliverable(message: Omit<QueuedMessage, 'to'>, manager?: EntityManager): Promise<OutboxMessage | null> {
         const repository = manager ? manager.getRepository(OutboxMessage) : this.outboxRepository;
 
         const result = await repository
@@ -219,7 +202,7 @@ export class OutboxService {
             .values({
                 // Empty rather than a placeholder: a fake address in this column would be
                 // indistinguishable from a real one that bounced.
-                to: address ?? '',
+                to: '',
                 subject: message.subject,
                 bodyText: message.bodyText,
                 bodyHtml: message.bodyHtml ?? null,
@@ -227,7 +210,7 @@ export class OutboxService {
                 attachments: message.attachments?.length ? message.attachments : null,
                 profile: message.profileId ? { id: message.profileId } : null,
                 status: OutboxStatus.UNDELIVERABLE,
-                undeliverableReason: reason,
+                undeliverableReason: DeliveryFailureReason.NO_ADDRESS,
             })
             .orIgnore()
             .returning('*')
@@ -237,7 +220,7 @@ export class OutboxService {
         if (row) {
             // The row and its key, never the subject: "Proiectele lui Andrei", "Ora Mariei de marți"
             // — a subject names the child as often as not, and a log is not where names belong.
-            this.logger.warn(`Message ${row.id}${message.dedupeKey ? ` (${message.dedupeKey})` : ''} is undeliverable: ${reason}.`);
+            this.logger.warn(`Message ${row.id}${message.dedupeKey ? ` (${message.dedupeKey})` : ''} has no address to go to.`);
         }
         return row;
     }
@@ -399,7 +382,7 @@ export class OutboxService {
      * Reads the attachments named on the row out of object storage.
      *
      * **A missing or oversized object does not stop the message.** The picture is the nicer half of
-     * E14's email, and the half that matters is the link into the portal: a parent who gets a
+     * E14's email, and the half that matters is what the child made: a parent who gets a
      * message with a broken thumbnail has still been told their child built something, whereas a
      * message held back over an image is a document nobody hears about. Whatever went wrong is
      * logged, not written to `lastError`, which is reserved for what the provider said.

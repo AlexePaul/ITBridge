@@ -1,13 +1,12 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { AbsenceNoticeService } from './absence-notice.service';
 import { AbsenceNotice } from 'src/entities/absence-notice.entity';
 import { Attendance } from 'src/entities/attendance.entity';
 import { Child } from 'src/entities/child.entity';
 import { ClassSession } from 'src/entities/class-session.entity';
 import { ClassSessionStatus } from 'src/enum/class-session-status.enum';
-import { Role } from 'src/enum/role.enum';
-import { createMockQueryBuilder, createMockRepository, isScopedToUser, MockRepository, provideMockRepository } from 'src/testing/repository.mock';
+import { createMockQueryBuilder, createMockRepository, MockRepository, provideMockRepository } from 'src/testing/repository.mock';
 
 describe('AbsenceNoticeService', () => {
     let service: AbsenceNoticeService;
@@ -52,22 +51,11 @@ describe('AbsenceNoticeService', () => {
         noticeRepo.save!.mockImplementation((row: unknown) => Promise.resolve(row));
     });
 
-    const announce = (now = MORNING, role = Role.PARENT, userId = 42) =>
-        service.announce({ childId: 5, classSessionId: 9, reason: 'Răcit' }, role, userId, now);
+    const announce = (now = MORNING) => service.announce({ childId: 5, classSessionId: 9, reason: 'Răcit' }, 1, now);
 
     const responseOf = (error: unknown) => (error as { getResponse(): { error?: string } }).getResponse();
 
     describe('announcing', () => {
-        it('sends back the notice without the account it was checked against', async () => {
-            // `User.passwordHash` has no `select: false`, and the child is loaded with the parent's
-            // account to see who may speak for whom. The office's screen must not receive it.
-            const notice = await announce(MORNING, Role.ADMIN, 1);
-            expect(notice.child).toEqual({ id: 5 });
-            expect(notice.child).not.toHaveProperty('parent');
-            expect(notice.classSession.group).not.toHaveProperty('children');
-            expect(notice.classSession.group.id).toBe(3);
-        });
-
         it('records the reason and freezes that it arrived in time', async () => {
             const notice = await announce();
 
@@ -84,7 +72,7 @@ describe('AbsenceNoticeService', () => {
 
         it('records who announced it', async () => {
             const notice = await announce();
-            expect(notice.announcedBy).toEqual({ id: 42 });
+            expect(notice.announcedBy).toEqual({ id: 1 });
         });
 
         it('amends the existing notice rather than adding a second absence', async () => {
@@ -97,25 +85,6 @@ describe('AbsenceNoticeService', () => {
             expect(notice.reason).toBe('Răcit');
             // Re-judged: the amendment is itself an act with a moment.
             expect(notice.inTime).toBe(true);
-        });
-
-        it("refuses another family's child by pretending it does not exist", async () => {
-            childRepo.findOne!.mockResolvedValue({ id: 5, parent: { user: { id: 999 } } });
-
-            // 404 rather than 403: a parent has no business learning that this id is somebody's.
-            await expect(announce()).rejects.toThrow(NotFoundException);
-            expect(noticeRepo.save).not.toHaveBeenCalled();
-        });
-
-        it('lets an admin announce for anyone — they took the phone call', async () => {
-            childRepo.findOne!.mockResolvedValue({ id: 5, parent: { user: { id: 999 } } });
-            await expect(announce(MORNING, Role.ADMIN, 1)).resolves.toBeDefined();
-        });
-
-        it('survives a child whose family has no account at all', async () => {
-            childRepo.findOne!.mockResolvedValue({ id: 5, parent: {} });
-            // `?.` on the user, or this is a TypeError instead of a refusal.
-            await expect(announce()).rejects.toThrow(NotFoundException);
         });
 
         it('refuses a class the child is not in the group for', async () => {
@@ -143,46 +112,21 @@ describe('AbsenceNoticeService', () => {
     });
 
     describe('withdrawing', () => {
-        it('deletes the notice for the family it belongs to', async () => {
+        it('deletes the notice', async () => {
             noticeRepo.findOne!.mockResolvedValue({ id: 7, child: { parent: { user: { id: 42 } } } });
 
-            await service.withdraw(7, Role.PARENT, 42);
+            await service.withdraw(7);
 
             expect(noticeRepo.delete).toHaveBeenCalledWith(7);
-        });
-
-        it("refuses another family's notice", async () => {
-            noticeRepo.findOne!.mockResolvedValue({ id: 7, child: { parent: { user: { id: 999 } } } });
-
-            await expect(service.withdraw(7, Role.PARENT, 42)).rejects.toThrow(NotFoundException);
-            expect(noticeRepo.delete).not.toHaveBeenCalled();
         });
     });
 
     describe('the upcoming list', () => {
-        it('narrows nothing for an ADMIN', async () => {
-            const qb = createMockQueryBuilder({ many: [] });
-            noticeRepo.createQueryBuilder!.mockReturnValue(qb);
-
-            await service.upcoming(Role.ADMIN, 42, '2026-09-21');
-
-            expect(isScopedToUser(qb, 42)).toBe(false);
-        });
-
-        it('narrows to the authenticated parent', async () => {
-            const qb = createMockQueryBuilder({ many: [] });
-            noticeRepo.createQueryBuilder!.mockReturnValue(qb);
-
-            await service.upcoming(Role.PARENT, 42, '2026-09-21');
-
-            expect(qb.andWhereCalls.some(([c, p]) => c.includes('user.id') && p?.userId === 42)).toBe(true);
-        });
-
         it('leaves the past out — this list answers "who is missing this week"', async () => {
             const qb = createMockQueryBuilder({ many: [] });
             noticeRepo.createQueryBuilder!.mockReturnValue(qb);
 
-            await service.upcoming(Role.ADMIN, 42, '2026-09-21');
+            await service.upcoming('2026-09-21');
 
             expect(qb.andWhereCalls.some(([c]) => c.includes('session.date >='))).toBe(true);
         });
@@ -196,7 +140,7 @@ describe('AbsenceNoticeService', () => {
             const qb = createMockQueryBuilder({ many: [] });
             noticeRepo.createQueryBuilder!.mockReturnValue(qb);
 
-            await service.upcoming(Role.PARENT, 42, '2026-09-22');
+            await service.upcoming('2026-09-22');
 
             expect(qb.andWhereCalls).toContainEqual(['(session.date >= :from OR replacement.date >= :from)', { from: '2026-09-22' }]);
         });

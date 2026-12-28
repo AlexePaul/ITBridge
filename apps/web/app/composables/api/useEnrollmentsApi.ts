@@ -12,8 +12,8 @@ import type {
 /**
  * Enrolments and the waiting list — E11/S1 and S3.
  *
- * Every call here is admin-only on the server (D2), so nothing in the parent portal uses this
- * composable; a parent sees their children through `/children`, scoped to their own family.
+ * Every call here is admin-only on the server (D2), so no public page
+ * uses this composable.
  */
 export const useEnrollmentsApi = () => {
   const api = useApi();

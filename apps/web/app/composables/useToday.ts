@@ -160,14 +160,6 @@ export function todoRows(
           to: "/admin/contracte",
         }
       : null,
-    overview.pendingApprovals > 0
-      ? {
-          key: "approvals",
-          icon: "i-lucide-user-check",
-          title: countOf(overview.pendingApprovals, "cont de aprobat", "conturi de aprobat"),
-          to: "/admin/approvals",
-        }
-      : null,
     notDeliveredTotal(overview.messagesNotDelivered) > 0
       ? {
           key: "messages",

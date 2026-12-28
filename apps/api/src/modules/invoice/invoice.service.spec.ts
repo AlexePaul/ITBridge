@@ -14,8 +14,7 @@ import { Profile } from 'src/entities/profile.entity';
 import { Discount } from 'src/entities/discount.entity';
 import { Enrollment } from 'src/entities/enrollment.entity';
 import { EnrollmentStatus } from 'src/enum/enrollment-status.enum';
-import { Role } from 'src/enum/role.enum';
-import { createMockQueryBuilder, createMockRepository, isScopedToUser, MockRepository, provideMockRepository } from 'src/testing/repository.mock';
+import { createMockQueryBuilder, createMockRepository, MockRepository, provideMockRepository } from 'src/testing/repository.mock';
 import { BillableSessionsService, MonthCount } from './billable-sessions.service';
 import { FiscalIssuingService } from './fiscal-issuing.service';
 import { InvoiceFiscalStatus } from 'src/entities/invoice.entity';
@@ -231,58 +230,23 @@ describe('InvoiceService', () => {
         });
     });
 
-    describe('row-level authorization', () => {
-        it('findInvoices narrows nothing for an ADMIN', async () => {
-            const qb = createMockQueryBuilder({ many: [] });
-            invoiceRepo.createQueryBuilder!.mockReturnValue(qb);
-
-            await service.findInvoices({}, Role.ADMIN, 42);
-
-            expect(isScopedToUser(qb, 42)).toBe(false);
-        });
-
+    describe('findInvoices and findOne', () => {
         it('findInvoices can ask for one billing month', async () => {
             // The month's page downloaded every invoice ever issued to keep thirty of them — 6.9 MB
             // at three years (review of 26 September 2026).
             const qb = createMockQueryBuilder({ many: [] });
             invoiceRepo.createQueryBuilder!.mockReturnValue(qb);
 
-            await service.findInvoices({ monthIssued: '2026-09' }, Role.ADMIN, 42);
+            await service.findInvoices({ monthIssued: '2026-09' });
 
             expect(qb.andWhere).toHaveBeenCalledWith('invoice.monthIssued = :monthIssued', { monthIssued: '2026-09' });
         });
 
-        it('findInvoices narrows to the authenticated user for a PARENT', async () => {
-            const qb = createMockQueryBuilder({ many: [] });
-            invoiceRepo.createQueryBuilder!.mockReturnValue(qb);
-
-            await service.findInvoices({}, Role.PARENT, 42);
-
-            expect(isScopedToUser(qb, 42)).toBe(true);
-        });
-
-        it('findOne narrows to the authenticated user for a PARENT', async () => {
-            const qb = createMockQueryBuilder({ one: { id: 1 } });
-            invoiceRepo.createQueryBuilder!.mockReturnValue(qb);
-
-            await service.findOne(1, Role.PARENT, 42);
-
-            expect(isScopedToUser(qb, 42)).toBe(true);
-        });
-
-        it('findOne throws NotFound when the invoice belongs to another parent', async () => {
-            // The narrowed query finds nothing — the parent never learns the invoice exists.
+        it('findOne throws NotFound for an invoice that does not exist', async () => {
             const qb = createMockQueryBuilder({ one: null });
             invoiceRepo.createQueryBuilder!.mockReturnValue(qb);
 
-            await expect(service.findOne(1, Role.PARENT, 42)).rejects.toThrow(NotFoundException);
-        });
-
-        it('getInvoicePdf goes through findOne, so it inherits the narrowing', async () => {
-            const qb = createMockQueryBuilder({ one: null });
-            invoiceRepo.createQueryBuilder!.mockReturnValue(qb);
-
-            await expect(service.getInvoicePdf(1, Role.PARENT, 42)).rejects.toThrow(NotFoundException);
+            await expect(service.findOne(1)).rejects.toThrow(NotFoundException);
         });
     });
 
@@ -1146,7 +1110,7 @@ describe('InvoiceService', () => {
             s3.downloadFile.mockRejectedValue(new ObjectNotFoundError(PDF_KEY));
             fiscal.storeFiscalPdf.mockResolvedValue(Buffer.from('%PDF fiscal'));
 
-            await expect(service.getInvoicePdf(1, Role.ADMIN, 42)).resolves.toEqual(Buffer.from('%PDF fiscal'));
+            await expect(service.getInvoicePdf(1)).resolves.toEqual(Buffer.from('%PDF fiscal'));
             expect(fiscal.storeFiscalPdf).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), 'ITB', '0041');
         });
 
@@ -1156,7 +1120,7 @@ describe('InvoiceService', () => {
             invoiceRepo.createQueryBuilder!.mockReturnValue(qb);
             s3.downloadFile.mockRejectedValue(new ObjectNotFoundError(PDF_KEY));
 
-            await expect(service.getInvoicePdf(1, Role.ADMIN, 42)).rejects.toMatchObject({
+            await expect(service.getInvoicePdf(1)).rejects.toMatchObject({
                 response: expect.objectContaining({ error: 'FISCAL_INVOICE_NOT_ISSUED_YET' }),
             });
             expect(pdf.generateInvoicePdf).not.toHaveBeenCalled();
@@ -1194,7 +1158,7 @@ describe('InvoiceService', () => {
             process.env.SMARTBILL_MODE = 'draft';
             invoiceRepo.createQueryBuilder!.mockReturnValue(createMockQueryBuilder({ one: { ...invoice, fiscalStatus } }));
 
-            await expect(service.getInvoicePdf(1, Role.ADMIN, 42)).resolves.toEqual(Buffer.from('%PDF drawn'));
+            await expect(service.getInvoicePdf(1)).resolves.toEqual(Buffer.from('%PDF drawn'));
             expect(s3.downloadFile).not.toHaveBeenCalled();
             expect(s3.putObject).not.toHaveBeenCalled();
         });
@@ -1203,7 +1167,7 @@ describe('InvoiceService', () => {
             process.env.SMARTBILL_MODE = 'live';
             invoiceRepo.createQueryBuilder!.mockReturnValue(createMockQueryBuilder({ one: { ...invoice, fiscalStatus: InvoiceFiscalStatus.PENDING } }));
 
-            await expect(service.getInvoicePdf(1, Role.ADMIN, 42)).rejects.toMatchObject({
+            await expect(service.getInvoicePdf(1)).rejects.toMatchObject({
                 response: expect.objectContaining({ error: 'FISCAL_INVOICE_NOT_ISSUED_YET' }),
             });
             expect(pdf.generateInvoicePdf).not.toHaveBeenCalled();

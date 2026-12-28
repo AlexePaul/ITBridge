@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, Repository } from 'typeorm';
 import { runningVersion } from 'src/common/running-version';
 import { ErrorOccurrence, ErrorReport } from 'src/entities/error-report.entity';
-import { User, isAccountActive } from 'src/entities/user.entity';
+import { User } from 'src/entities/user.entity';
 import { ErrorSource } from 'src/enum/error-source.enum';
 import {
     MESSAGE_MAX_LENGTH,
@@ -34,12 +34,10 @@ export interface ErrorInput {
     at?: Date;
 }
 
-/** An occurrence as the screen reads it: the account, and the family behind it, looked up now. */
+/** An occurrence as the screen reads it: the account looked up now. */
 export interface ErrorOccurrenceView extends ErrorOccurrence {
     commit: string | null;
     username: string | null;
-    profileId: number | null;
-    familyName: string | null;
 }
 
 export interface ErrorReportView {
@@ -102,10 +100,8 @@ export class ErrorReportService implements OnModuleDestroy {
     /**
      * Whether a report from this account's browser is taken — review of 27 September 2026.
      *
-     * Every field of one is the caller's, so grouping cannot fold them together: a registration
-     * anybody can make, and a loop, could file a row per request, each kept thirty days, and bury the
-     * faults that matter under them. Taken from an active, unsuspended account only — a stranger's
-     * fresh registration has none of the school's screens to break — and at most
+     * Every field of one is the caller's, so grouping cannot fold them together: a loop in a screen could file a row per request, each kept thirty days, and bury the
+     * faults that matter under them. Taken from an account still on file, and at most
      * `BROWSER_REPORTS_PER_ACCOUNT_PER_HOUR` an hour each. The rest are dropped without a word: the
      * answer never said anything about the row. In memory, like the throttle; one process (CLAUDE.md).
      */
@@ -120,11 +116,7 @@ export class ErrorReportService implements OnModuleDestroy {
             }
             this.browserBudget.set(userId, { since: now, count: 1 });
         }
-        const account = await this.users.findOne({
-            where: { id: userId },
-            select: { id: true, role: true, emailConfirmedAt: true, approvalStatus: true, suspendedAt: true },
-        });
-        return account !== null && account.suspendedAt === null && isAccountActive(account);
+        return this.users.exists({ where: { id: userId } });
     }
 
     record(input: ErrorInput): void {
@@ -266,12 +258,12 @@ export class ErrorReportService implements OnModuleDestroy {
         return result.affected ?? 0;
     }
 
-    /** Puts a name to each account: the family's, when it has one, which is how the office knows people. */
+    /** Puts a name to each account. */
     private async toViews(reports: ErrorReport[]): Promise<ErrorReportView[]> {
         const userIds = [
             ...new Set(reports.flatMap((report) => report.recent.map((occurrence) => occurrence.userId)).filter((id): id is number => id !== null)),
         ];
-        const accounts = userIds.length ? await this.users.find({ where: { id: In(userIds) }, relations: { profile: true } }) : [];
+        const accounts = userIds.length ? await this.users.find({ where: { id: In(userIds) } }) : [];
         const byId = new Map(accounts.map((account) => [account.id, account]));
 
         return reports.map((report) => ({
@@ -289,13 +281,10 @@ export class ErrorReportService implements OnModuleDestroy {
             resolvedAt: report.resolvedAt,
             recent: report.recent.map((occurrence) => {
                 const account = occurrence.userId !== null ? byId.get(occurrence.userId) : undefined;
-                const profile = account?.profile ?? null;
                 return {
                     ...occurrence,
                     commit: occurrence.commit ?? null,
                     username: account?.username ?? null,
-                    profileId: profile?.id ?? null,
-                    familyName: profile ? `${profile.firstName} ${profile.lastName}`.trim() : null,
                 };
             }),
         }));

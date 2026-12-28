@@ -440,42 +440,23 @@ describe('AttendanceService', () => {
     });
 
     describe('getAttendanceByChild', () => {
-        /** QA of 27 September 2026: a 403 here and a 404 for a missing id told a parent which ids exist. */
-        it("answers another family's child exactly as a child that does not exist", async () => {
-            childRepo.findOne!.mockResolvedValue({ id: 1, parent: { user: { id: 999 } } });
-            const theirs = await service.getAttendanceByChild(1, 'PARENT', 5).catch((e: unknown) => e);
-
-            childRepo.findOne!.mockResolvedValue(null);
-            const nobody = await service.getAttendanceByChild(1, 'PARENT', 5).catch((e: unknown) => e);
-
-            expect(theirs).toBeInstanceOf(NotFoundException);
-            expect((theirs as NotFoundException).getResponse()).toEqual((nobody as NotFoundException).getResponse());
-        });
-
-        it("lets a parent see their own child's attendance", async () => {
-            childRepo.findOne!.mockResolvedValue({ id: 1, parent: { user: { id: 5 } } });
+        it("lists a child's marks", async () => {
+            childRepo.exists!.mockResolvedValue(true);
             attendanceRepo.find!.mockResolvedValue([]);
 
-            await expect(service.getAttendanceByChild(1, 'PARENT', 5)).resolves.toEqual([]);
-        });
-
-        it("lets an admin see anyone's attendance", async () => {
-            childRepo.findOne!.mockResolvedValue({ id: 1, parent: { user: { id: 999 } } });
-            attendanceRepo.find!.mockResolvedValue([]);
-
-            await expect(service.getAttendanceByChild(1, 'ADMIN', 5)).resolves.toEqual([]);
+            await expect(service.getAttendanceByChild(1)).resolves.toEqual([]);
         });
 
         it('rejects a child that does not exist', async () => {
-            childRepo.findOne!.mockResolvedValue(null);
-            await expect(service.getAttendanceByChild(99, 'ADMIN', 5)).rejects.toThrow(NotFoundException);
+            childRepo.exists!.mockResolvedValue(false);
+            await expect(service.getAttendanceByChild(99)).rejects.toThrow(NotFoundException);
         });
 
         it('loads the session with the record, since the date and the hours are only there now', async () => {
-            childRepo.findOne!.mockResolvedValue({ id: 1, parent: { user: { id: 5 } } });
+            childRepo.exists!.mockResolvedValue(true);
             attendanceRepo.find!.mockResolvedValue([]);
 
-            await service.getAttendanceByChild(1, 'PARENT', 5);
+            await service.getAttendanceByChild(1);
 
             const options = attendanceRepo.find!.mock.calls[0][0] as Record<string, Record<string, unknown>>;
             expect(options.relations.classSession).toBeTruthy();

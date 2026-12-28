@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { useChildrenStore } from "~/stores/childrenStore";
-import { useAttendanceStore } from "~/stores/attendanceStore";
 import { useTokenStore } from "~/stores/tokenStore";
 import type { Child } from "~/types/child.types";
 
@@ -80,54 +79,6 @@ describe("childrenStore", () => {
     const store = seeded();
     store.clearChildren();
     expect(store.children).toHaveLength(0);
-  });
-});
-
-describe("attendanceStore", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
-  });
-
-  // The day lives on the class the mark belongs to. The record's own `date` and `startTime` are
-  // gone from the contract, and the store now reads through `classSession`.
-  const record = (date: string) => ({
-    id: 1,
-    classSession: { id: 1, date, startTime: "09:00:00" } as never,
-    type: "regular" as const,
-    present: true,
-    group: { id: 10 } as never,
-  });
-
-  it("looks attendance up by numeric or string id", () => {
-    const store = useAttendanceStore();
-    store.setAttendance(7, [record("2026-03-10")]);
-
-    expect(store.attendancesByChildId(7)).toHaveLength(1);
-    expect(store.attendancesByChildId("7")).toHaveLength(1);
-  });
-
-  it("returns an empty list for an unknown child", () => {
-    expect(useAttendanceStore().attendancesByChildId(99)).toEqual([]);
-  });
-
-  /**
-   * Prezența a stat într-un cookie și nu a încăput niciodată: o înregistrare cară ședința întreagă,
-   * cu grupa, sala și locația, deci șapte ședințe înseamnă 18,6 KB URI-encoded, față de limita de
-   * ~4 KB. Browserul arunca pur și simplu cookie-ul, fără nicio eroare, iar calendarul părintelui
-   * se randa gol — ca și cum copilul n-ar fi fost la nicio oră.
-   *
-   * Testul se uită la mecanism, nu la mărime, fiindcă `useCookie` e dublat aici și nu impune nicio
-   * limită: un test pe dimensiune ar trece și cu bug-ul la loc.
-   */
-  it("nu ține prezența într-un cookie — nu încape, iar eșecul e tăcut", () => {
-    const useCookieSpy = vi.fn(() => ({ value: {} }));
-    vi.stubGlobal("useCookie", useCookieSpy);
-
-    const store = useAttendanceStore();
-    store.setAttendance(7, [record("2026-03-10")]);
-
-    expect(store.attendancesByChildId(7)).toHaveLength(1);
-    expect(useCookieSpy).not.toHaveBeenCalled();
   });
 });
 
@@ -284,16 +235,6 @@ describe("tokenStore", () => {
       store.clearTokens();
       expect(jar("refreshToken")).toBeNull();
       expect(store.refreshToken).toBeNull();
-    });
-
-    it("is read off the login form and handed to the store", () => {
-      const page = readFileSync(new URL("../app/pages/auth/login.vue", import.meta.url), "utf8");
-      const api = readFileSync(
-        new URL("../app/composables/api/useAuthApi.ts", import.meta.url),
-        "utf8"
-      );
-      expect(page).toMatch(/login\(payload\.username, payload\.password, payload\.remember\)/);
-      expect(api).toMatch(/setRefreshToken\(response\.refreshToken \|\| "", remember\)/);
     });
   });
 });

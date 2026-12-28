@@ -334,15 +334,8 @@ export class AttendanceService {
         await this.leadProgress.revertTrialHeld(childId, classSessionId);
     }
 
-    async getAttendanceByChild(childId: number, userRole: string, userId: number) {
-        const child = await this.childRepository.findOne({
-            where: { id: childId },
-            relations: ['parent', 'parent.user'],
-        });
-
-        // The same answer for another family's child as for no child at all: a 403 here and a 404
-        // there told any signed-in parent which ids exist (QA of 27 September 2026, security pass).
-        if (!child || (userRole !== 'ADMIN' && child.parent.user?.id !== userId)) {
+    async getAttendanceByChild(childId: number) {
+        if (!(await this.childRepository.exists({ where: { id: childId } }))) {
             throw new NotFoundException(`Child with ID ${childId} does not exist`);
         }
 

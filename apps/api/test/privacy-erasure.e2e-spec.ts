@@ -2,9 +2,8 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createClassSession, createTestApp, enrolInNewGroup, ownProfileId, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import { createAdmin, createClassSession, createFamily, createTestApp, enrolInNewGroup, TestFamily, TestUser, truncateAll } from './helpers';
 import { S3Service } from 'src/modules/storage/s3.service';
-import { officeAddress } from 'src/modules/mail/office-address';
 
 /**
  * Erasure on request, against a real database — E07 S4.
@@ -19,8 +18,8 @@ describe('Privacy erasure (e2e)', () => {
     let dataSource: DataSource;
 
     let admin: TestUser;
-    let ana: TestUser;
-    let bogdan: TestUser;
+    let ana: TestFamily;
+    let bogdan: TestFamily;
     let anaProfileId: number;
     let bogdanProfileId: number;
     let anaChildId: number;
@@ -39,16 +38,16 @@ describe('Privacy erasure (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin.stergere'));
-        ana = await registerUser(app, 'ana.stergere');
-        bogdan = await registerUser(app, 'bogdan.stergere');
+        admin = await createAdmin(app, 'admin.stergere');
+        ana = await createFamily(app, 'ana.stergere');
+        bogdan = await createFamily(app, 'bogdan.stergere');
 
-        anaProfileId = await ownProfileId(app, ana);
-        bogdanProfileId = await ownProfileId(app, bogdan);
+        anaProfileId = ana.profileId;
+        bogdanProfileId = bogdan.profileId;
 
         const anaChild = await request(app.getHttpServer())
             .post('/children')
-            .set('Authorization', ana.auth)
+            .set('Authorization', admin.auth)
             .send({ firstName: 'Maria', lastName: 'Pop', birthDate: '2016-04-02', parentId: anaProfileId })
             .expect(201);
         anaChildId = anaChild.body.id as number;
@@ -56,7 +55,7 @@ describe('Privacy erasure (e2e)', () => {
 
         const bogdanChild = await request(app.getHttpServer())
             .post('/children')
-            .set('Authorization', bogdan.auth)
+            .set('Authorization', admin.auth)
             .send({ firstName: 'Andrei', lastName: 'Ionescu', birthDate: '2015-09-09', parentId: bogdanProfileId })
             .expect(201);
         await request(app.getHttpServer())
@@ -100,9 +99,15 @@ describe('Privacy erasure (e2e)', () => {
 
     const erase = (profileId: number) => request(app.getHttpServer()).post(`/privacy/erasure/${profileId}`).set('Authorization', admin.auth);
 
+    /** The office writes a request down with the way it came in. */
+    const ask = (profileId: number) =>
+        request(app.getHttpServer()).post(`/privacy/erasure/${profileId}/request`).set('Authorization', admin.auth).send({ via: 'phone' });
+
+    const takeBack = (profileId: number) => request(app.getHttpServer()).delete(`/privacy/erasure/${profileId}/request`).set('Authorization', admin.auth);
+
     describe('the request', () => {
         it('records the day without deleting anything', async () => {
-            const res = await request(app.getHttpServer()).post('/privacy/erasure').set('Authorization', ana.auth).expect(201);
+            const res = await ask(anaProfileId).expect(201);
 
             expect(Date.parse(res.body.requestedAt as string)).not.toBeNaN();
             expect(await countRows('SELECT COUNT(*) FROM children WHERE parent_id = $1', [anaProfileId])).toBe(1);
@@ -111,32 +116,27 @@ describe('Privacy erasure (e2e)', () => {
         // A second press is the same request made twice, and the first day is the one the term runs
         // from — moving it would hand the school another month for free.
         it('keeps the first day when the family asks twice', async () => {
-            const first = await request(app.getHttpServer()).post('/privacy/erasure').set('Authorization', ana.auth).expect(201);
-            const second = await request(app.getHttpServer()).post('/privacy/erasure').set('Authorization', ana.auth).expect(201);
+            const first = await ask(anaProfileId).expect(201);
+            const second = await ask(anaProfileId).expect(201);
 
             expect(second.body.requestedAt).toBe(first.body.requestedAt);
         });
 
         it('can be withdrawn, and then the family is not in the queue', async () => {
-            await request(app.getHttpServer()).post('/privacy/erasure').set('Authorization', ana.auth).expect(201);
-            await request(app.getHttpServer()).delete('/privacy/erasure').set('Authorization', ana.auth).expect(204);
+            await ask(anaProfileId).expect(201);
+            await takeBack(anaProfileId);
 
             const pending = await request(app.getHttpServer()).get('/privacy/erasure/pending').set('Authorization', admin.auth).expect(200);
             expect(pending.body).toEqual([]);
         });
 
         it('puts the family in the office queue, oldest first', async () => {
-            await request(app.getHttpServer()).post('/privacy/erasure').set('Authorization', bogdan.auth).expect(201);
-            await request(app.getHttpServer()).post('/privacy/erasure').set('Authorization', ana.auth).expect(201);
+            await ask(bogdanProfileId).expect(201);
+            await ask(anaProfileId).expect(201);
 
             const pending = await request(app.getHttpServer()).get('/privacy/erasure/pending').set('Authorization', admin.auth).expect(200);
 
             expect(pending.body.map((row: { id: number }) => row.id)).toEqual([bogdanProfileId, anaProfileId]);
-        });
-
-        it('is not something a parent can carry out', async () => {
-            await request(app.getHttpServer()).post(`/privacy/erasure/${anaProfileId}`).set('Authorization', ana.auth).expect(403);
-            await request(app.getHttpServer()).get('/privacy/erasure/pending').set('Authorization', ana.auth).expect(403);
         });
     });
 
@@ -152,16 +152,15 @@ describe('Privacy erasure (e2e)', () => {
         // The QA of 26 September 2026: the parent withdrew while the office's queue was open, and
         // the office's next press erased the family anyway — three seconds after "withdrawn".
         it('stops the erasure when the family withdrew after the queue was read', async () => {
-            await request(app.getHttpServer()).post('/privacy/erasure').set('Authorization', ana.auth).expect(201);
+            await ask(anaProfileId).expect(201);
             const queue = await request(app.getHttpServer()).get('/privacy/erasure/pending').set('Authorization', admin.auth).expect(200);
             expect(queue.body.map((row: { id: number }) => row.id)).toEqual([anaProfileId]);
 
-            await request(app.getHttpServer()).delete('/privacy/erasure').set('Authorization', ana.auth).expect(204);
+            await takeBack(anaProfileId);
             const refused = await erase(anaProfileId).expect(409);
 
             expect(refused.body.code).toBe('NO_ERASURE_REQUEST');
             expect(await countRows('SELECT COUNT(*) FROM children WHERE parent_id = $1', [anaProfileId])).toBe(1);
-            expect(await countRows('SELECT COUNT(*) FROM users WHERE id = $1', [ana.userId])).toBe(1);
             expect(await auditNotes(anaProfileId)).not.toContain('ștergere la cererea familiei');
         });
 
@@ -173,7 +172,7 @@ describe('Privacy erasure (e2e)', () => {
         });
 
         // Terms §17 and the privacy notice §8 send families to the school by phone or email; a
-        // family with no account has no other door.
+        // family has no other door.
         it('lets the office record a request made by phone, which then goes like any other', async () => {
             const recorded = await request(app.getHttpServer())
                 .post(`/privacy/erasure/${bogdanProfileId}/request`)
@@ -191,7 +190,7 @@ describe('Privacy erasure (e2e)', () => {
         });
 
         it('lets the office withdraw a request the family took back by phone', async () => {
-            await request(app.getHttpServer()).post('/privacy/erasure').set('Authorization', ana.auth).expect(201);
+            await ask(anaProfileId).expect(201);
             await request(app.getHttpServer()).delete(`/privacy/erasure/${anaProfileId}/request`).set('Authorization', admin.auth).expect(204);
 
             const queue = await request(app.getHttpServer()).get('/privacy/erasure/pending').set('Authorization', admin.auth).expect(200);
@@ -206,12 +205,6 @@ describe('Privacy erasure (e2e)', () => {
                 .set('Authorization', admin.auth)
                 .send({ via: 'pigeon' })
                 .expect(400);
-            await request(app.getHttpServer())
-                .post(`/privacy/erasure/${bogdanProfileId}/request`)
-                .set('Authorization', ana.auth)
-                .send({ via: 'phone' })
-                .expect(403);
-            await request(app.getHttpServer()).delete(`/privacy/erasure/${anaProfileId}/request`).set('Authorization', ana.auth).expect(403);
         });
     });
 
@@ -234,7 +227,6 @@ describe('Privacy erasure (e2e)', () => {
 
             expect(res.body.childrenRemoved).toBe(1);
             expect(res.body.invoicesKept).toBe(1);
-            expect(res.body.accountRemoved).toBe(true);
 
             expect(await countRows('SELECT COUNT(*) FROM children WHERE parent_id = $1', [anaProfileId])).toBe(0);
             // The cascades, checked rather than assumed: enrolments and attendance hang off the
@@ -266,14 +258,6 @@ describe('Privacy erasure (e2e)', () => {
             expect(profile.emergencyContactPhone).toBeNull();
             expect(profile.marketingOptIn).toBe(false);
             expect(profile.erasedAt).not.toBeNull();
-            expect(profile.user_id).toBeNull();
-        });
-
-        it('takes the account with it, so nobody can log in afterwards', async () => {
-            await erase(anaProfileId).expect(201);
-
-            await request(app.getHttpServer()).post('/auth/login').send({ username: 'ana.stergere', password: 'parola123' }).expect(401);
-            expect(await countRows('SELECT COUNT(*) FROM users WHERE username = $1', ['ana.stergere'])).toBe(0);
         });
 
         /** The one that would be a catastrophe. */
@@ -288,7 +272,7 @@ describe('Privacy erasure (e2e)', () => {
             expect(await countRows('SELECT COUNT(*) FROM children WHERE parent_id = $1', [bogdanProfileId])).toBe(before.children);
             expect(await countRows('SELECT COUNT(*) FROM invoices WHERE parent_id = $1', [bogdanProfileId])).toBe(before.invoices);
 
-            const stillThere = await request(app.getHttpServer()).get('/privacy/export').set('Authorization', bogdan.auth).expect(200);
+            const stillThere = await request(app.getHttpServer()).get(`/privacy/export/${bogdanProfileId}`).set('Authorization', admin.auth).expect(200);
             expect(stillThere.body.copii[0].nume).toBe('Andrei Ionescu');
             expect(stillThere.body.parinte.email).toBe('bogdan.stergere@example.com');
         });
@@ -322,7 +306,7 @@ describe('Privacy erasure (e2e)', () => {
         });
 
         it('finds the enquiry and the mail whatever capitals the address was typed in', async () => {
-            // One mailbox, as registration and `forgot-password` read one: the office typed the
+            // One mailbox, as the rest of the platform reads one: the office typed the
             // address from a phone call with capitals, and an old message went out the same way.
             await request(app.getHttpServer())
                 .post('/leads')
@@ -336,14 +320,12 @@ describe('Privacy erasure (e2e)', () => {
                     source: 'phone',
                 })
                 .expect(201);
-            await dataSource.query(`UPDATE outbox SET "to" = upper("to") WHERE "to" = 'ana.stergere@example.com'`);
-            const shouted = await countRows(`SELECT COUNT(*) FROM outbox WHERE "to" = 'ANA.STERGERE@EXAMPLE.COM'`);
-            expect(shouted).toBeGreaterThan(0);
+            await dataSource.query(`INSERT INTO outbox ("to", subject, "bodyText") VALUES ('ANA.STERGERE@EXAMPLE.COM', 'Factura lunii', 'Text')`);
 
             const report = await erase(anaProfileId).expect(201);
 
             expect(report.body.leadsRemoved).toBe(1);
-            expect(report.body.messagesRemoved).toBeGreaterThanOrEqual(shouted);
+            expect(report.body.messagesRemoved).toBe(1);
             expect(await countRows('SELECT COUNT(*) FROM leads')).toBe(0);
             expect(await countRows(`SELECT COUNT(*) FROM outbox WHERE lower("to") = 'ana.stergere@example.com'`)).toBe(0);
         });
@@ -370,10 +352,6 @@ describe('Privacy erasure (e2e)', () => {
         });
 
         /**
-         * A number a family typed into its own profile names nobody — nothing in the platform ever
-         * checks one. Matched by it, this erasure would delete another family's enquiry.
-         */
-        /**
          * An erased child's seat is a freed seat. The cascade that takes the enrolment asks nobody,
          * so the family waiting for this group was never told — and the group's own occupancy
          * showed the seat free beside them.
@@ -382,7 +360,7 @@ describe('Privacy erasure (e2e)', () => {
             await request(app.getHttpServer()).put(`/groups/${groupId}`).set('Authorization', admin.auth).send({ capacity: 2 }).expect(200);
             const waiting = await request(app.getHttpServer())
                 .post('/children')
-                .set('Authorization', bogdan.auth)
+                .set('Authorization', admin.auth)
                 .send({ firstName: 'Ilinca', lastName: 'Ionescu', birthDate: '2016-02-02', parentId: bogdanProfileId })
                 .expect(201);
             await request(app.getHttpServer())
@@ -397,49 +375,6 @@ describe('Privacy erasure (e2e)', () => {
                 waiting.body.id as number,
             ]);
             expect(status).toBe('OFFERED');
-        });
-
-        it('leaves an enquiry alone when all that matches it is a phone number the family typed', async () => {
-            await request(app.getHttpServer())
-                .post('/leads')
-                .set('Authorization', admin.auth)
-                .send({
-                    parentName: 'Elena Vasile',
-                    parentPhone: '0722000111',
-                    childFirstName: 'Ioana',
-                    childLastName: 'Vasile',
-                    childBirthDate: '2017-05-06',
-                    source: 'phone',
-                })
-                .expect(201);
-            await request(app.getHttpServer()).put(`/profiles/${anaProfileId}`).set('Authorization', ana.auth).send({ phone: '0722000111' }).expect(200);
-
-            const report = await erase(anaProfileId).expect(201);
-
-            expect(report.body.leadsRemoved).toBe(0);
-            expect(await countRows('SELECT COUNT(*) FROM leads')).toBe(1);
-        });
-
-        /**
-         * The office's address, typed into a profile, would otherwise take the office's copy of
-         * every registration notice and digest down with the family: the queue is searched by
-         * address for the rows with no link, and that one is not theirs until they have opened a
-         * link sent to it. What was written to the family goes — by the link — and that includes the
-         * confirmation its own edit sent to the office's address: that message was the family's.
-         */
-        it("leaves the office's mail alone when the family typed the office's address", async () => {
-            const office = officeAddress();
-            await request(app.getHttpServer()).put(`/profiles/${anaProfileId}`).set('Authorization', ana.auth).send({ email: office }).expect(200);
-            const officeNotices = await countRows('SELECT COUNT(*) FROM outbox WHERE "to" = $1 AND profile_id IS NULL', [office]);
-            expect(officeNotices).toBeGreaterThan(0);
-            const writtenToAna = await countRows('SELECT COUNT(*) FROM outbox WHERE profile_id = $1', [anaProfileId]);
-            expect(await countRows('SELECT COUNT(*) FROM outbox WHERE profile_id = $1 AND "to" = $2', [anaProfileId, office])).toBe(1);
-
-            const report = await erase(anaProfileId).expect(201);
-
-            expect(report.body.messagesRemoved).toBe(writtenToAna);
-            expect(await countRows('SELECT COUNT(*) FROM outbox WHERE profile_id = $1', [anaProfileId])).toBe(0);
-            expect(await countRows('SELECT COUNT(*) FROM outbox WHERE "to" = $1 AND profile_id IS NULL', [office])).toBe(officeNotices);
         });
 
         /** The row the link exists for: no address, so no address-based search could ever find it. */
@@ -532,7 +467,7 @@ describe('Privacy erasure (e2e)', () => {
          * publish and cannot take down. A withdrawal tells the office; the erasure has to as well.
          */
         it('tells the office when it takes a consent still in force, so published work can come down', async () => {
-            await request(app.getHttpServer()).put(`/privacy/consents/${anaChildId}/promotion`).set('Authorization', ana.auth).expect(200);
+            await request(app.getHttpServer()).put(`/privacy/consents/${anaChildId}/promotion`).set('Authorization', admin.auth).expect(200);
 
             await erase(anaProfileId).expect(201);
 

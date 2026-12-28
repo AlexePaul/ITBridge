@@ -6,16 +6,11 @@ import { createHash } from 'crypto';
 import { Project } from 'src/entities/project.entity';
 import { OutboxAttachment } from 'src/entities/outbox-message.entity';
 import { ProjectStatus } from 'src/enum/project-status.enum';
-import { Role } from 'src/enum/role.enum';
 import { OutboxService } from 'src/modules/mail/outbox.service';
-import { officeAddress } from 'src/modules/mail/office-address';
-import { adminGroupProjectsUrl, projectGalleryUrl, projectUrl } from 'src/modules/auth/portal-urls';
-import { projectThumbnailKey } from './project.keys';
-import { composeProjectDelivery, composeProjectReport, DeliveredProject } from './project-mail';
+import { projectFileKey, projectThumbnailKey } from './project.keys';
+import { MAX_ATTACHMENT_BYTES } from 'src/modules/mail/mail.service';
+import { composeProjectDelivery, DeliveredProject } from './project-mail';
 import { SendProjectsDto } from './dto/sendProjects.dto';
-import { ReportProjectDto } from './dto/reportProject.dto';
-import { ProjectService } from './project.service';
-import { schoolDay } from 'src/common/school-clock';
 
 /** Mirrors `SendProjectsResult` from the contract; the shapes are checked against it in `contract.ts`. */
 export interface SendReportRecipient {
@@ -23,7 +18,7 @@ export interface SendReportRecipient {
     parentName: string;
     email: string | null;
     projectIds: number[];
-    reason?: 'no_email' | 'email_unconfirmed';
+    reason?: 'no_email';
 }
 
 export interface SendReport {
@@ -37,12 +32,18 @@ export interface SendReport {
  *
  * Not a technical ceiling — it is the size of the email a parent opens on a phone. Past three
  * pictures the message is a slideshow rather than a note, and the remaining documents are still
- * listed by name with their links; nothing is hidden, only unpictured.
+ * listed by name; nothing is hidden, only unpictured.
  */
 const MAX_INLINE_THUMBNAILS = 3;
 
+/** Kept free for the thumbnails, which are read first and capped at about 100 KB each. */
+const THUMBNAIL_BUDGET_BYTES = 400 * 1024;
+
+/** What travels as an attachment. Code and archives stay out: mail providers refuse some of them, and with them the message. */
+const ATTACHABLE = /^(image\/|application\/pdf$|application\/x\.scratch\.)/;
+
 /**
- * The send an admin presses, and the report a parent can send back. E14/S4 and S7.
+ * The send an admin presses. E14/S4.
  *
  * Separate from `ProjectService` because it is a different job: that one is about what a document
  * *is*, this one about what leaves the building. The mechanism itself belongs to E17/S8 — this is
@@ -54,7 +55,6 @@ export class ProjectDeliveryService {
 
     constructor(
         @InjectRepository(Project) private readonly projectRepository: Repository<Project>,
-        private readonly projectService: ProjectService,
         private readonly outbox: OutboxService,
         private readonly dataSource: DataSource,
     ) {}
@@ -80,7 +80,7 @@ export class ProjectDeliveryService {
     async send(dto: SendProjectsDto, _userId: number): Promise<SendReport> {
         const projects = await this.projectRepository.find({
             where: { id: In(dto.projectIds) },
-            relations: ['child', 'child.parent', 'child.parent.user', 'child.group', 'versions', 'versions.files'],
+            relations: ['child', 'child.parent', 'child.group', 'versions', 'versions.files', 'links'],
         });
 
         const missing = dto.projectIds.filter((id) => !projects.some((project) => project.id === id));
@@ -115,15 +115,14 @@ export class ProjectDeliveryService {
                 projectIds: group.map((project) => project.id),
             };
 
-            const refusal = undeliverableReason(group[0]);
-            if (refusal) {
+            if (!recipient.email) {
                 // Not skipped silently: a parent who does not get their child's documents is not
                 // getting their invoices either. The report answers the admin standing in front of
                 // the screen; the outbox row answers the question asked three weeks later — E17/S5,
                 // which now exists, so this writes to both.
-                report.undeliverable.push({ ...recipient, reason: refusal });
+                report.undeliverable.push({ ...recipient, reason: 'no_email' });
                 await this.outbox.queueOrRecord(
-                    { email: recipient.email, confirmed: refusal !== 'email_unconfirmed' },
+                    { email: recipient.email },
                     {
                         subject: `Proiectele lui ${group[0].child.firstName}`,
                         bodyText: `Nu am putut trimite ${group.length} document(e) către ${recipient.parentName}.`,
@@ -133,7 +132,7 @@ export class ProjectDeliveryService {
                 continue;
             }
 
-            await this.queueFor(recipient.email as string, group);
+            await this.queueFor(recipient.email, group);
             report.queued.push(recipient);
         }
 
@@ -147,8 +146,8 @@ export class ProjectDeliveryService {
         const items: DeliveredProject[] = projects.map((project) => ({
             childFirstName: project.child.firstName,
             title: project.title,
-            url: projectUrl(project.publicId),
             ...(project.hasThumbnail ? { contentId: contentIdFor(project.id) } : {}),
+            links: (project.links ?? []).map((link) => link.url),
         }));
 
         const attachments: OutboxAttachment[] = projects
@@ -168,8 +167,22 @@ export class ProjectDeliveryService {
             if (item.contentId && !attachedIds.has(item.contentId)) delete item.contentId;
         }
 
+        // The work itself, so nobody has to ask for it: every file that fits, the rest by request.
+        let room = MAX_ATTACHMENT_BYTES - THUMBNAIL_BUDGET_BYTES;
+        for (const [index, project] of projects.entries()) {
+            const latest = [...project.versions].sort((a, b) => b.versionNumber - a.versionNumber)[0];
+            for (const file of latest?.files ?? []) {
+                if (!ATTACHABLE.test(file.contentType) || file.sizeBytes > room) {
+                    items[index].fileLeftOut = true;
+                    continue;
+                }
+                room -= file.sizeBytes;
+                attachments.push({ filename: file.originalName, storageKey: projectFileKey(project.id, latest.id, file.id) });
+            }
+        }
+
         const parent = projects[0].child.parent;
-        const mail = composeProjectDelivery(parent.firstName, items, projectGalleryUrl());
+        const mail = composeProjectDelivery(familyContact(parent).firstName, items);
 
         await this.dataSource.transaction(async (manager) => {
             const queued = await this.outbox.queue(
@@ -207,59 +220,6 @@ export class ProjectDeliveryService {
             }
         });
     }
-
-    /**
-     * A parent saying "this does not look like my child's work". E14/S7.
-     *
-     * It goes to the office, never back to the family, and it deliberately gives the parent no way
-     * to delete anything. That is not politeness: `PARENT_WRITABLE` in `authorization.spec.ts`
-     * enumerates every write a parent may perform, and a parent deleting a `Project` would need a
-     * new entry in exactly the list that keeps such decisions deliberate.
-     */
-    async report(publicId: string, dto: ReportProjectDto, role: Role, userId: number): Promise<{ reported: true }> {
-        const project = await this.projectService.findByPublicId(publicId, role, userId);
-        const parent = project.child.parent;
-        const mail = composeProjectReport(
-            { id: project.id, title: project.title, childName: `${project.child.firstName} ${project.child.lastName}` },
-            `${parent.firstName} ${parent.lastName}`.trim(),
-            dto.note ?? null,
-            adminGroupProjectsUrl(project.child.group?.id ?? 0),
-        );
-
-        // One report per project per person per day. A parent who taps twice because nothing
-        // visibly happened should not produce two identical messages to the office; a genuinely
-        // different complaint tomorrow still gets through.
-        //
-        // The day is the **school's**, through `schoolDay`, not `toISOString()`. The UTC day rolls
-        // over at 02:00 or 03:00 in Bucharest, so a report at 23:30 and another after midnight —
-        // a different day to the person sending them, and the "tomorrow" this key promises to let
-        // through — shared a key and the second one was swallowed. The office simply never heard
-        // it. Every other dated key in the codebase already uses `schoolDay`; the file next door
-        // even documents why (`project-archive.service.ts`, `isoDay`).
-        await this.outbox.queue({
-            to: officeAddress(),
-            subject: mail.subject,
-            bodyText: mail.bodyText,
-            dedupeKey: `project-report:${project.id}:${userId}:${schoolDay(new Date())}`,
-        });
-
-        return { reported: true };
-    }
-}
-
-/**
- * Why this parent cannot be written to, or `undefined` when they can.
- *
- * `Profile.email` is nullable and `User` has no email column at all, so a profile an admin typed in
- * from a phone call may genuinely have no address — a deliberate flow, not a broken record. An
- * unconfirmed address is the other case: writing to it would be writing to an address nobody has
- * proved is theirs.
- */
-function undeliverableReason(project: Project): 'no_email' | 'email_unconfirmed' | undefined {
-    const parent = project.child.parent;
-    if (!familyContact(parent).email) return 'no_email';
-    if (parent.user && !parent.user.emailConfirmedAt) return 'email_unconfirmed';
-    return undefined;
 }
 
 function groupByParent(projects: Project[]): Map<number, Project[]> {

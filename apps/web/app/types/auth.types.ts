@@ -1,7 +1,1 @@
-export type {
-  AccountClaimSent,
-  ActiveSession,
-  ConfirmEmailResponse,
-  LoginResponse,
-  RegisterResponse,
-} from "@itbridge/types";
+export type { ActiveSession, LoginResponse } from "@itbridge/types";
