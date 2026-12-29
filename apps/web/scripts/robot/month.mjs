@@ -359,6 +359,9 @@ export async function liveTheMonth(browser, { device, stack, out }) {
     await button(`Emite ${BILLED.length} facturi`).click();
     await page.getByRole("dialog").getByRole("button", { name: "Emite", exact: true }).click();
     await page.getByText(`0 facturi · ${BILLED.length} deja facturate`).waitFor();
+    // The screen is drawn anew and asks again for the parents without a client. Left before the
+    // answer, WebKit calls the request refused, and the screen says so in red on its way out.
+    await settled(page);
   };
   const invoiceCard = (family) =>
     page
