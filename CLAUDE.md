@@ -984,6 +984,12 @@ către ecrane de admin se construiesc cu `appBase()`, nu cu `siteBase()`: gazda 
 Telefonul sună o dată când începe ora (`LateRegisterJob.remindAtStart`) și o dată a doua zi la 10:00,
 pentru tot ce a rămas; alerta de la minutul 15 e doar email. Apăsarea deschide prezența orei aceleia.
 
+**Și în ajunul unei zile închise, la 10:00, pentru orele care nu se țin din cauza ei** (Paul, 29
+decembrie 2026; `ClosedDayJob`), o singură notificare pe zi, cu email lângă. Orele le spune
+`NonTeachingPeriodService.classesClosedOn`, fiindcă o zi închisă lasă două urme: un rând anulat, dacă
+perioada a venit după orar, sau niciun rând. Tac ora deja pusă în altă zi, cea anulată de birou și grupa
+fără copii. Apăsarea deschide mutarea în aceeași săptămână (`/admin/orar?zi=…&grupa=…`).
+
 **Zona de admin se instalează ca aplicație de telefon, iar site-ul public nu** (14 decembrie 2026).
 Layout-ul `dashboard` înlocuiește manifestul site-ului cu `admin.webmanifest` (aceeași `key`), care
 pornește pe tabloul de bord, și înregistrează `public/sw.js` cu scopul `/admin/` — deci nicio pagină

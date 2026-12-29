@@ -8,6 +8,7 @@ import { ClassSessionController } from './class-session.controller';
 import { ClassSessionService } from './class-session.service';
 import { NonTeachingPeriodService } from './non-teaching-period.service';
 import { UnmarkedAttendanceJob } from './unmarked-attendance.job';
+import { ClosedDayJob } from './closed-day.job';
 import { LateRegisterJob } from './late-register.job';
 import { TimetableHorizonJob } from './timetable-horizon.job';
 import { ClassSessionNotifier } from './class-session-notifier';
@@ -38,6 +39,7 @@ import { PushModule } from 'src/modules/push/push.module';
         ClassAnnouncementService,
         UnmarkedAttendanceJob,
         LateRegisterJob,
+        ClosedDayJob,
         TimetableHorizonJob,
         AuthGuard,
         RolesGuard,
