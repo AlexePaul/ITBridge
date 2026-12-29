@@ -92,6 +92,12 @@ DUMPED_AT=$(date -d "$DAY $TIME" +%s)
 AGE=$((($(date +%s) - DUMPED_AT) / 3600))
 echo "Newest dump: $KEY, $SIZE bytes" >> "$LOG"
 echo "The newest dump is $AGE hours old"
+# Said, not judged: what is left past the 30 days the bucket's lifecycle rule keeps, and whether an
+# expired dump is really gone. With versioning on, expiry only hides it.
+KEPT_SINCE=$(date -d '-32 days' '+%F %T')
+echo "Dumps kept past 30 days: $(awk -v since="$KEPT_SINCE" '$4 ~ /^backups\// && $1 " " $2 < since' "$WORK/listing" | wc -l)"
+VERSIONING=$(aws s3api get-bucket-versioning --bucket "$BUCKET" --query Status --output text 2>> "$LOG") || VERSIONING=unknown
+echo "Bucket versioning: $VERSIONING"
 [ "$SIZE" -gt 0 ] || fail "the newest dump is empty"
 [ "$AGE" -le "$MAX_AGE_HOURS" ] || fail "the newest dump is $AGE hours old: the nightly backup is not running"
 
