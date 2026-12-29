@@ -434,11 +434,10 @@ check" → **Run workflow**. Rularea spune și cât a durat restaurarea.
 
 Motivul e pe linia „BACKUP CHECK FAILED":
 
-- „the nightly backup is not running" sau „there is no database dump": `backup.sh` n-a rulat sau a sărit
+- „the nightly backup is not running" sau „there is no nightly dump": `backup.sh` n-a rulat sau a sărit
   peste un dump gol. `sudo grep -rn backup /etc/cron.d /var/spool/cron` arată dacă e programat, iar
-  `sudo /srv/itbridge/backup.sh`, rulat de mână, ce spune;
-- „no dump in the bucket is named after this database": backup-ul bazei ăsteia lipsește, sau `backup.sh`
-  numește altfel fișierele decât le caută `scripts/check-backup.sh`;
+  `sudo /srv/itbridge/backup.sh`, rulat de mână, ce spune. Verificarea caută `backups/<data>.dump`, numele
+  pe care îl dă `backup.sh`: dacă îl schimbi acolo, schimbă-l și în `scripts/check-backup.sh`;
 - „cannot list the bucket" sau „cannot download the dump": rolul instanței nu mai poate citi bucket-ul;
 - linia lipsește: verificarea n-a ajuns la server sau n-a răspuns la timp. Se pornește din nou de mână,
   iar dacă pică la fel, problema e la rolul AWS sau la SSM, ca la un deploy care nu pornește;
@@ -448,8 +447,8 @@ Motivul e pe linia „BACKUP CHECK FAILED":
 Pentru o restaurare de mână, întâi pe o bază de probă, nu peste cea bună:
 
 ```sh
-aws s3 ls s3://<bucket>/<prefix>/ | tail -5                 # cel mai nou dump
-aws s3 cp s3://<bucket>/<prefix>/<fișier> /tmp/restore.dump
+aws s3 ls s3://<bucket>/backups/ | tail -5                 # cel mai nou dump
+aws s3 cp s3://<bucket>/backups/<fișier> /tmp/restore.dump
 # <rolul> e DB_USER din /etc/itbridge/prod.env: fără el, tabelele ar fi ale lui postgres, nu ale aplicației
 sudo -u postgres createdb -O <rolul> restore_proba
 sudo -u postgres pg_restore --no-owner --role=<rolul> -d restore_proba /tmp/restore.dump   # format custom (-Fc)
