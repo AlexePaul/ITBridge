@@ -50,7 +50,7 @@ describe("cookies are written only when somebody chooses", () => {
 
   it("keeps the admin sidebar out of the cookie jar", () => {
     const layout = readFileSync(join(APP, "layouts/dashboard.vue"), "utf8");
-    expect(layout).toContain('<UDashboardGroup storage="local">');
+    expect(layout).toMatch(/<UDashboardGroup\s+storage="local"/);
     expect(layout).toContain('<UDashboardSidebar id="admin"');
   });
 });

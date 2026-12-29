@@ -4,7 +4,13 @@
     `dashboard-sidebar-admin`, not in a cookie: Nuxt UI's default wrote a sixth cookie the cookie
     policy does not list (§2), and one that would travel with every request for nothing.
   -->
-  <UDashboardGroup storage="local">
+  <!-- The app reaches the edges of the screen, so it keeps clear of the notch and the rounded corners
+       itself; the menu below does the same for the white line. `min-h-0` lets the panel give up that
+       room instead of pushing the menu off the bottom. -->
+  <UDashboardGroup
+    storage="local"
+    class="pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]"
+  >
     <UDashboardSidebar id="admin" collapsible class="border-r">
       <template #header="{ collapsed }">
         <NuxtLink to="/admin/dashboard" class="font-bold text-lg text-highlighted">
@@ -24,7 +30,7 @@
         <AdminInstallApp v-if="staff && !collapsed" />
       </template>
     </UDashboardSidebar>
-    <UDashboardPanel>
+    <UDashboardPanel :ui="{ root: 'min-h-0' }">
       <template #header>
         <!-- The section's screens, where a title used to repeat the heading right under it. -->
         <header
@@ -115,6 +121,8 @@ import { isStaff } from "~/composables/useTeachers";
 import { useLocationStore } from "~/stores/locationStore";
 import { computed } from "vue";
 import { useRoute, useSeoMeta } from "#imports";
+
+useAppViewport();
 
 const { handleLogout } = useLogout();
 
