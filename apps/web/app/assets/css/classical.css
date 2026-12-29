@@ -666,9 +666,14 @@ a[href^="tel:"] {
   }
 }
 
-/* The office's app: scrolls, never pinches (`shared/app-viewport.ts`). */
-html.app-screen {
-  touch-action: pan-x pan-y;
+/* The office's app: scrolls, never pinches (`shared/app-viewport.ts`). On every element, because
+   Safari starts afresh inside each one that scrolls, and every screen's content is in one. In the
+   base layer, so a control that needs its own gesture still sets it. */
+@layer base {
+  html.app-screen,
+  html.app-screen * {
+    touch-action: pan-x pan-y;
+  }
 }
 
 html.app-screen body {
