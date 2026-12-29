@@ -6,7 +6,7 @@ import { SCHOOL } from "./stack.mjs";
 
 /**
  * January 2027, lived through the screens: groups, families, registers, invoices as drafts, the
- * same month for real, WhatsApp, the bank statement.
+ * same month for real, WhatsApp, the bank statement; then February's invoices and a second one.
  *
  * **Every amount in here was worked out by hand from the school's contract**, never read from the
  * application's code or copied from what it answered. The rules they come from:
@@ -960,6 +960,17 @@ export async function liveTheMonth(browser, { device, stack, out }) {
       await issue();
       await exactly("facturile pe februarie în SmartBill", 10, () => stack.smartBill.issued);
       check("Facturi în SmartBill, pe două luni", 10, stack.smartBill.issued.length);
+      const sent = stack.smartBill.issued.slice(5).map(({ payload }) => {
+        const total = payload.products.reduce((sum, line) => sum + line.price * line.quantity, 0);
+        return `${payload.client.name} ${total}`;
+      });
+      check(
+        "Fiecare factură din SmartBill are clientul și suma ei",
+        BILLED.map(({ name, main }) => `${name} ${main.first} ${FEBRUARY[name]}`)
+          .sort()
+          .join(", "),
+        sent.sort().join(", ")
+      );
     });
 
     await nextDay("2027-03-05T10:00");

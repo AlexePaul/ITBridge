@@ -97,7 +97,7 @@ export function reportPage(runs, { out, on }) {
   figcaption ul { margin: .4rem 0 0; padding-left: 1.1rem; font-size: .9rem; }
 </style></head><body>
 <h1 class="${failures.length === 0 ? "ok" : "bad"}">${failures.length === 0 ? "Totul a mers" : `Nu a mers: ${failures.length}`}</h1>
-<p>Robotul a trăit luna ianuarie 2027 în aplicație, cu familii inventate, pe o copie locală: ${checks} verificări și ${opened} de ecrane deschise. Rulat pe ${escape(on)}.</p>
+<p>Robotul a trăit lunile ianuarie și februarie 2027 în aplicație, cu familii inventate, pe o copie locală: ${checks} verificări și ${opened} de ecrane deschise. Rulat pe ${escape(on)}.</p>
 ${failures.length > 0 ? `<ul>${failures.map(({ device, what }) => `<li class="bad">${escape(DEVICE[device])}: ${escape(what)}</li>`).join("")}</ul>` : ""}
 ${sums(shown)}
 <h2>Ce rămâne la tine</h2>
