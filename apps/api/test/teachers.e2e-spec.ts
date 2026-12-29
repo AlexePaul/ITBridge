@@ -249,6 +249,11 @@ describe('Teachers (e2e)', () => {
             expect(rang().map(([who]) => who)).toEqual(['ana', 'paul']);
         });
 
+        it("leave what is only the admin's to the admin", async () => {
+            await app.get(PushService).notifyAdmins({ title: 'Mâine nu se ține ora', body: '', url: '/admin/orar', tag: 'x' });
+            expect(rang()).toEqual([['paul', 'Mâine nu se ține ora']]);
+        });
+
         it('split what is left from yesterday, each phone its own classes', async () => {
             await groupWithAChild('Python', '18:00', '19:30', admin.userId);
             await app.get(UnmarkedAttendanceJob).reportFor(DAY);

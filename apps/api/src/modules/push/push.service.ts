@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { FindOptionsWhere, Repository } from 'typeorm';
 import { sendNotification, WebPushError } from 'web-push';
 import { PushSubscription } from 'src/entities/push-subscription.entity';
+import { Role } from 'src/enum/role.enum';
 import { User } from 'src/entities/user.entity';
 import { officeAddress } from 'src/modules/mail/office-address';
 import { SubscribePushDto } from './dto/pushSubscription.dto';
@@ -68,6 +69,11 @@ export class PushService {
     /** Tells every browser of every account. Returns how many took the message. */
     async notifyOffice(message: PushMessage): Promise<number> {
         return this.notify({}, message);
+    }
+
+    /** Tells the admins alone: what only they act on, like telling families a holiday takes the class. */
+    async notifyAdmins(message: PushMessage): Promise<number> {
+        return this.notify({ user: { role: Role.ADMIN } }, message);
     }
 
     /**

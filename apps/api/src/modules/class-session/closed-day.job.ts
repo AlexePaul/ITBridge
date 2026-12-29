@@ -50,7 +50,7 @@ export class ClosedDayJob {
         const message = await this.outbox.queue({ to: this.recipient, subject: title, bodyText, dedupeKey: `${DEDUPE_PREFIX}${day}` });
         if (message === null) return 0;
 
-        await this.push.notifyOffice({
+        await this.push.notifyAdmins({
             title,
             body,
             url: `/admin/orar?zi=${day}&grupa=${classes[0].groupId}`,
