@@ -19,6 +19,8 @@ useSeo({
   noindex: true,
 });
 
+useAppViewport();
+
 const { login } = useAuthApi();
 const { success } = useNotifications();
 const route = useRoute();

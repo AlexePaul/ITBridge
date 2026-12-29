@@ -1071,6 +1071,13 @@ rămăseseră 10 apăsabili, iar o atingere în centrul hamburgerului deschidea 
 ținta minimă e 44px pe drumul profesorului; `size="sm"` pe un buton pe care cineva îl apasă stând
 în picioare e prea mic, deci se scrie `class="min-h-11"`. Poarta automată rulează la lățime de desktop, deci verificarea asta e manuală, iar cifrele de referință sunt în E18 S7.
 
+**Aplicația nu se mărește pe telefon, iar site-ul public da** (Paul, 29 decembrie 2026;
+`shared/app-viewport.ts`). iOS mărește pagina când atingi un câmp cu text sub 16px și n-o mai
+micșorează: după autentificare, tot ce urma era cu puțin prea mare. `useAppViewport()` din layout-ul
+`dashboard` și din `login.vue` oprește zoom-ul și cere `viewport-fit=cover`, fără de care
+`env(safe-area-inset-bottom)` e zero și meniul de jos stă sub linia albă a iPhone-ului. Un câmp nou pe
+paginile publice are 16px pe ecran tactil (`.input`).
+
 **Partea publică nu atinge backend-ul, cu trei excepții declarate.** Cele șapte pagini publice
 vechi, cele șase de sub `/cursuri/`, formularul de contact, `robots.txt`, `sitemap.xml`, `llms.txt`
 și datele structurate funcționează fără `API_BASE` — deci un API căzut nu ia site-ul cu el. Prima excepție e `/proba`, formularul de programare la lecția de probă
