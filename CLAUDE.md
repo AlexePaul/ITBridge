@@ -961,7 +961,7 @@ când ajungea mouse-ul pe ea — tocmai când cineva voia să copieze codul eror
 se oprește cât e ținut mouse-ul pe el și are buton de închidere; o eroare stă 15 secunde.
 
 **Meniul de admin are cinci intrări și rămâne la cinci** (28 decembrie 2026; `useAdminNav.ts`,
-ținut de `adminNav.spec.ts`): Azi, Grupe, Părinți, Facturi, Mai multe. Avusese treizeci, iar biroul se
+ținut de `adminNav.spec.ts`): Azi, Grupe, Clienți (părinții și copiii), Facturi, Mai multe. Avusese treizeci, iar biroul se
 pierdea în el. Un ecran nou intră ca filă a unei secțiuni sau pe „Mai multe", iar ce se deschide de
 câteva ori pe an stă sub „Avansat" (`AdminAdvanced`), pe fiecare ecran la fel. Școala are o locație
 principală și una mică: principala e cea cu mai multe grupe active (`useMainLocation.ts`), merge prima

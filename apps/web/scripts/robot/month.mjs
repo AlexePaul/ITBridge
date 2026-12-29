@@ -291,7 +291,7 @@ export async function liveTheMonth(browser, { device, stack, out }) {
   };
 
   const addFamily = async (family) => {
-    await menu("Părinți");
+    await menu("Clienți");
     await page
       .getByRole("link", { name: /Familie nouă|Adaugă/ })
       .first()
@@ -402,7 +402,7 @@ export async function liveTheMonth(browser, { device, stack, out }) {
 
     await step("Părinții și copiii", async () => {
       for (const family of FAMILIES) await addFamily(family);
-      await menu("Părinți");
+      await menu("Clienți");
       for (const family of FAMILIES) {
         check(
           `Familia ${family.name} apare în listă`,
@@ -910,7 +910,7 @@ export async function liveTheMonth(browser, { device, stack, out }) {
       await menu("Grupe");
       await page.getByText(GROUPS.joi.name, { exact: true }).click();
       await settled(page);
-      await menu("Părinți");
+      await menu("Clienți");
       await page
         .getByRole("link", { name: /Ionescu/ })
         .first()

@@ -1,5 +1,5 @@
 <template>
-  <AdminPage title="Părinți">
+  <AdminPage title="Clienți">
     <template #actions>
       <UButton icon="i-lucide-plus" class="min-h-11" to="/admin/profiles/new">Familie nouă</UButton>
     </template>
@@ -65,7 +65,7 @@ import type { Profile } from "~/types/profile.types";
 definePageMeta({
   layout: "dashboard" as any,
   middleware: "admin-check" as any,
-  title: "Părinți",
+  title: "Clienți",
 });
 
 const profileApi = useProfileApi();
