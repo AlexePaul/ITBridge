@@ -30,7 +30,7 @@ Platforma e în producție din 28 decembrie 2026, din `release/prod`: site-ul pu
 stage a fost oprit, iar `release/stage` e branch-ul unde se adună munca. Unde epicurile spun „rulează pe
 stage", vorbesc despre toamna lui 2026.
 
-Ce mai rămâne nu e infrastructură: backupul restaurat o dată din [E04](E04-migrari-date.md) S4, pachetul
+Ce mai rămâne e mărunt: retenția de 30 de zile a backup-urilor din [E04](E04-migrari-date.md) S4, pachetul
 ffmpeg pe instanță pentru miniaturile video din [E14](E14-proiecte-elevi.md) S3b, și deschiderea către
 familii — `/proba`, înregistrarea și textele juridice sunt parcate. Agentul din E14 are unde să se
 conecteze.
@@ -374,7 +374,7 @@ părinte**.
 [E01](E01-infrastructura-medii.md) și [E04](E04-migrari-date.md) sunt `în lucru`. La E01, S4 e
 în producție și rămâne de probat o repornire a instanței. S6, curățarea de branch-uri, e făcută. La E04,
 S2 s-a închis odată cu deploy-ul, care rulează migrările între build și `pm2 reload`; S4 are
-dump-urile zilnice, dar îi lipsește proba de restaurare, care e chiar acceptanța lui; S5 (retenția)
+dump-urile zilnice și proba de restaurare, trecută pe 29 decembrie 2026, dar nu și retenția de 30 de zile; S5 (retenția)
 așteaptă răspunsul contabilului despre cât se păstrează facturile.
 
 [E18](E18-frontend-portal.md) și [E19](E19-seo-geo.md) sunt `în lucru` cu puțin rămas în fiecare, iar
@@ -395,8 +395,8 @@ ce a rămas nu seamănă: la E18 e cod, la E19 nu e:
 Ordinea firească era [E01](E01-infrastructura-medii.md) S4 înaintea verificării lui E18 S4 — un
 portal fără API nu se poate termina. Condiția s-a îndeplinit odată cu primul deploy, iar S4 s-a
 închis după aceea. Din story-urile rămase, **singurul care e muncă de scris azi e E18 S5** — restul
-uniformizării de admin. Restul așteaptă un om sau o hotărâre, nu un commit: proba de restaurare din
-[E04](E04-migrari-date.md) S4, retenția facturilor din S5, profilurile Google Business din
+uniformizării de admin. Restul așteaptă un om sau o hotărâre, nu un commit: retenția backup-urilor din
+[E04](E04-migrari-date.md) S4, cea a facturilor din S5, profilurile Google Business din
 [E19](E19-seo-geo.md), cheia de trimitere fără de care [E17](E17-comunicare-notificari.md) nu poate
 scrie niciunui părinte, și **E17 S6, care nu e nefăcut ci retras** — vezi mai sus.
 
