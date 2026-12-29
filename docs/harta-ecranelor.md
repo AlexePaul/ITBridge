@@ -23,8 +23,11 @@ ecran; dacă un număr din meniu e greșit, aici e cererea lui.
 | `GET /errors/summary` | `ErrorReportController.summary` în `apps/api/src/modules/error-report/error-report.controller.ts` | `ErrorReportService.summary` în `apps/api/src/modules/error-report/error-report.service.ts` |
 | `GET /locations` | `LocationController.getLocations` în `apps/api/src/modules/location/location.controller.ts` | `LocationService.findLocations` în `apps/api/src/modules/location/location.service.ts` |
 | `GET /projects/pending` | `ProjectController.pending` în `apps/api/src/modules/project/project.controller.ts` | `ProjectService.pendingSummary` în `apps/api/src/modules/project/project.service.ts` |
+| `GET /push/key` | `PushController.key` în `apps/api/src/modules/push/push.controller.ts` | `PushService.publicKey` în `apps/api/src/modules/push/push.service.ts` |
 | `GET /rooms` | `RoomController.getRooms` în `apps/api/src/modules/room/room.controller.ts` | `RoomService.findRooms` în `apps/api/src/modules/room/room.service.ts` |
 | `POST /auth/logout` | `AuthController.logout` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.logout` în `apps/api/src/modules/auth/auth.service.ts` |
+| `POST /push/subscribe` | `PushController.subscribe` în `apps/api/src/modules/push/push.controller.ts` | `PushService.subscribe` în `apps/api/src/modules/push/push.service.ts` |
+| `POST /push/unsubscribe` | `PushController.unsubscribe` în `apps/api/src/modules/push/push.controller.ts` | `PushService.unsubscribe` în `apps/api/src/modules/push/push.service.ts` |
 
 ### `apps/web/app/plugins/01.auth.client.ts` — la încărcarea oricărei pagini, cu o sesiune salvată
 
@@ -190,10 +193,13 @@ Pagina: `apps/web/app/pages/admin/cont/index.vue`
 | Cerere | Răspunde | Serviciile |
 | --- | --- | --- |
 | `DELETE /auth/sessions/:id` | `AuthController.closeSession` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.closeSession` în `apps/api/src/modules/auth/auth.service.ts` |
+| `GET /push/key` | `PushController.key` în `apps/api/src/modules/push/push.controller.ts` | `PushService.publicKey` în `apps/api/src/modules/push/push.service.ts` |
 | `POST /auth/change-password` | `AuthController.changePassword` în `apps/api/src/modules/auth/auth.controller.ts` | `PasswordService.change` în `apps/api/src/modules/auth/password.service.ts` |
 | `POST /auth/logout` | `AuthController.logout` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.logout` în `apps/api/src/modules/auth/auth.service.ts` |
 | `POST /auth/logout-all` | `AuthController.logoutEverywhere` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.logoutEverywhere` în `apps/api/src/modules/auth/auth.service.ts` |
 | `POST /auth/sessions` | `AuthController.sessionsWithCurrent` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.listSessions` în `apps/api/src/modules/auth/auth.service.ts` |
+| `POST /push/subscribe` | `PushController.subscribe` în `apps/api/src/modules/push/push.controller.ts` | `PushService.subscribe` în `apps/api/src/modules/push/push.service.ts` |
+| `POST /push/unsubscribe` | `PushController.unsubscribe` în `apps/api/src/modules/push/push.controller.ts` | `PushService.unsubscribe` în `apps/api/src/modules/push/push.service.ts` |
 
 ### `/admin/contracte` — Contracte nesemnate
 

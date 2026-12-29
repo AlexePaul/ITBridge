@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { schoolLocalStamp } from 'src/common/school-clock';
 import { Group } from 'src/entities/group.entity';
 import { Room } from 'src/entities/room.entity';
 import { User } from 'src/entities/user.entity';
@@ -128,6 +129,7 @@ export class GroupService {
             if (slotMoved) {
                 await this.assertNoMovedClassInTheWay(manager, room.id, weekday, startTime, endTime, id);
             }
+            if (teacherId !== undefined) await this.handOver(id, teacherId, manager);
             await manager.save(Group, group);
             // The coming classes follow the group to its new day, hour or room, and the families
             // hear once — see `followGroup`. Without it the edit left the old day's classes standing
@@ -179,6 +181,30 @@ export class GroupService {
                 throw new NotFoundException('Group not found');
             }
         });
+    }
+
+    /**
+     * The group changes hands, its past does not: a class that has started stays with whoever had the
+     * group then, so a register missing since yesterday still rings for them. Ahead, somebody who was
+     * to stand in for a class of what is now their own group stands in for nobody.
+     */
+    private async handOver(groupId: number, teacherId: number | null, manager: EntityManager): Promise<void> {
+        const now = schoolLocalStamp(new Date());
+        const before = await manager.findOneOrFail(Group, { where: { id: groupId }, relations: { teacher: true } });
+        if (before.teacher && before.teacher.id !== teacherId) {
+            await manager.query(
+                `UPDATE class_sessions SET substitute_id = $1
+                 WHERE group_id = $2 AND substitute_id IS NULL AND to_char(date + "startTime", 'YYYY-MM-DD"T"HH24:MI') <= $3`,
+                [before.teacher.id, groupId, now],
+            );
+        }
+        if (teacherId !== null) {
+            await manager.query(
+                `UPDATE class_sessions SET substitute_id = NULL
+                 WHERE group_id = $1 AND substitute_id = $2 AND to_char(date + "startTime", 'YYYY-MM-DD"T"HH24:MI') > $3`,
+                [groupId, teacherId, now],
+            );
+        }
     }
 
     private async findTeacher(id: number | null): Promise<User | null> {

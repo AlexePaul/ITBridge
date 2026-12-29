@@ -128,6 +128,12 @@
                 :disabled="teacherSaving"
                 @update:model-value="setTeacher"
               />
+              <template #help>
+                Doar ora asta.
+                <ULink :to="`/admin/groups/${target.group.id}/edit`" class="text-primary underline"
+                  >Schimbă profesorul grupei</ULink
+                >
+              </template>
             </UFormField>
             <template v-if="!target.hasAttendance">
               <UButton

@@ -1,5 +1,5 @@
 import * as bcrypt from 'bcrypt';
-import { DataSource, IsNull } from 'typeorm';
+import { DataSource, IsNull, Raw } from 'typeorm';
 import { User } from 'src/entities/user.entity';
 import { Session } from 'src/entities/session.entity';
 import { AuditLog } from 'src/entities/audit-log.entity';
@@ -52,7 +52,10 @@ export async function createOrResetAdmin(dataSource: DataSource, input: AdminAcc
     const passwordHash = await bcrypt.hash(input.password, 10);
 
     return dataSource.transaction(async (manager) => {
-        const existing = await manager.findOne(User, { where: { username }, lock: { mode: 'pessimistic_write' } });
+        const existing = await manager.findOne(User, {
+            where: { username: Raw((column) => `lower(${column}) = lower(:username)`, { username }) },
+            lock: { mode: 'pessimistic_write' },
+        });
 
         if (!input.reset) {
             if (existing) throw new Error(`An account named "${username}" already exists. Use --reset-password to set a new password on an admin account.`);

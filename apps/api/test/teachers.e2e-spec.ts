@@ -152,6 +152,23 @@ describe('Teachers (e2e)', () => {
             await edit({ teacherId: 999 }).expect(404);
         });
 
+        it('leaves the classes already held with whoever held them when the group changes hands', async () => {
+            const group = await newGroup({ teacherId: admin.userId });
+            const past = await createClassSession(dataSource, group.id, { date: '2026-03-09' });
+            const ahead = await createClassSession(dataSource, group.id, { date: '2126-03-11' });
+            const other = await createClassSession(dataSource, group.id, { date: '2126-03-18' });
+            await http().put(`/class-sessions/${ahead}/teacher`).set('Authorization', admin.auth).send({ teacherId: teacher.id }).expect(200);
+
+            await http().put(`/groups/${group.id}`).set('Authorization', teacher.auth).send({ teacherId: teacher.id }).expect(200);
+
+            const rows = await dataSource.query<{ id: number; substitute_id: number | null }[]>('SELECT id, substitute_id FROM class_sessions ORDER BY id');
+            expect(rows.map((row) => [row.id, row.substitute_id])).toEqual([
+                [past, admin.userId],
+                [ahead, null],
+                [other, null],
+            ]);
+        });
+
         it('can be somebody else for one class, and only that one', async () => {
             const group = await newGroup({ teacherId: teacher.id });
             const first = await createClassSession(dataSource, group.id, { date: '2026-03-09' });

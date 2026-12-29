@@ -1,14 +1,16 @@
+import { todayKey } from "~/composables/useAttendanceCalendar";
 import { MIN_PASSWORD_LENGTH } from "~/composables/useAuthForms";
-import { Role, type User } from "~/types/user.types";
+import type { User } from "~/types/user.types";
 
 /**
  * Who teaches: the names on groups and classes, and the lists that pick somebody. An account of any
  * role can teach — the admin does too.
  */
 
+export const isAdmin = (role: string | undefined): boolean => role === "ADMIN";
+
 /** Both roles work in every screen; only the accounts are the admin's. */
-export const isStaff = (role: string | undefined): boolean =>
-  role === Role.ADMIN || role === Role.TEACHER;
+export const isStaff = (role: string | undefined): boolean => isAdmin(role) || role === "TEACHER";
 
 type Named = Pick<User, "name" | "username">;
 
@@ -20,15 +22,18 @@ export const teacherOf = <T extends Named>(session: {
   group: { teacher?: T | null };
 }): T | null => session.substitute ?? session.group.teacher ?? null;
 
-/** „Ana”, or „Ana, în loc de Paul” when somebody else takes it that day; empty with nobody assigned. */
-export const teacherLine = (session: {
-  substitute?: Named | null;
-  group: { teacher?: Named | null };
-}): string => {
+/**
+ * „Ana”, or „Ana, în loc de Paul” when somebody else is about to take it; empty with nobody assigned.
+ * A class already past is only its teacher: the group may have changed hands since.
+ */
+export const teacherLine = (
+  session: { date: string; substitute?: Named | null; group: { teacher?: Named | null } },
+  today = todayKey()
+): string => {
   const teacher = teacherOf(session);
   if (!teacher) return "";
   const usual = session.group.teacher;
-  return session.substitute && usual
+  return session.substitute && usual && session.date >= today
     ? `${accountName(teacher)}, în loc de ${accountName(usual)}`
     : accountName(teacher);
 };

@@ -66,7 +66,8 @@ export class Group {
 
     /**
      * Who teaches it: any account, an admin's included. Read through the group rather than copied on
-     * its classes, so changing it changes every class still ahead. SET NULL: a teacher who leaves
+     * its classes, so changing it changes every class still ahead; the ones already held keep who held
+     * them, see `handOver`. SET NULL: a teacher who leaves
      * takes the account along, never the group.
      */
     @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })

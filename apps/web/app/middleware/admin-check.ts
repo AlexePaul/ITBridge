@@ -1,7 +1,6 @@
 import { authInitialized } from "~/plugins/01.auth.client";
 import { useUserStore } from "~/stores/userStore";
-import { isStaff } from "~/composables/useTeachers";
-import { Role } from "~/types/user.types";
+import { isAdmin, isStaff } from "~/composables/useTeachers";
 
 export default defineNuxtRouteMiddleware(async (to) => {
   // Server-side: skip, plugin is client-only; client nav will enforce
@@ -32,7 +31,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
   }
 
   // The accounts are the admin's; everything else is a teacher's too.
-  if (to.meta.adminOnly && userStore.user.role !== Role.ADMIN) {
+  if (to.meta.adminOnly && !isAdmin(userStore.user.role)) {
     return navigateTo("/admin/dashboard");
   }
 });

@@ -12,7 +12,7 @@
         {{ group.name }}
       </NuxtLink>
       <UButton
-        v-if="!to"
+        v-if="!to && (group.teacher || group.isActive)"
         :to="`/admin/groups/${group.id}/edit`"
         icon="i-lucide-pencil"
         color="neutral"

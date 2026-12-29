@@ -1,5 +1,5 @@
 <template>
-  <USelect v-model="choice" :items="teacherItems(people, nobody)" class="w-full" />
+  <USelect v-model="choice" :items="teacherItems(people, nobody)" class="min-h-11 w-full" />
 </template>
 
 <script setup lang="ts">

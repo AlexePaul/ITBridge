@@ -59,8 +59,8 @@
 import { ADVANCED_LINKS, MORE_LINKS } from "~/composables/useAdminNav";
 import { useErrorReportsStore } from "~/stores/errorReportsStore";
 import { usePendingProjectsStore } from "~/stores/pendingProjectsStore";
+import { isAdmin } from "~/composables/useTeachers";
 import { useUserStore } from "~/stores/userStore";
-import { Role } from "~/types/user.types";
 
 /** Everything that is not one of the week's five screens — `useAdminNav` holds the lists. */
 definePageMeta({
@@ -74,7 +74,7 @@ const advancedOpen = useState("more-advanced-open", () => false);
 
 const userStore = useUserStore();
 const moreLinks = computed(() =>
-  MORE_LINKS.filter((link) => !link.adminOnly || userStore.user?.role === Role.ADMIN)
+  MORE_LINKS.filter((link) => !link.adminOnly || isAdmin(userStore.user?.role))
 );
 
 const pendingProjects = usePendingProjectsStore();

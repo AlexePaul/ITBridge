@@ -21,8 +21,8 @@
                 >Intră în cont cu „{{ person.username }}”</span
               >
             </span>
-            <UBadge :color="isAdmin(person) ? 'primary' : 'neutral'" variant="subtle">{{
-              isAdmin(person) ? "Admin" : "Profesor"
+            <UBadge :color="isAdmin(person.role) ? 'primary' : 'neutral'" variant="subtle">{{
+              isAdmin(person.role) ? "Admin" : "Profesor"
             }}</UBadge>
             <UIcon name="i-lucide-pencil" class="size-5 shrink-0 text-muted" />
           </button>
@@ -30,7 +30,7 @@
       </ul>
       <p class="text-sm text-muted">
         Un profesor poate face tot ce faci tu, în afară de conturi. Notificările despre prezență
-        ajung la cine ține ora.
+        ajung la cine ține ora, după ce le pornește pe telefonul propriu, din „Azi”.
       </p>
 
       <section v-if="activeGroups.length > 0" class="space-y-3" aria-labelledby="groups-heading">
@@ -51,7 +51,7 @@
               :model-value="group.teacher?.id ?? null"
               :people="people"
               nobody="Fără profesor"
-              class="min-h-11 sm:w-56"
+              class="sm:w-56"
               :aria-label="`Profesorul grupei ${group.name}, ${getWeekdayName(group.weekday)} ${formatTime(group.startTime)}`"
               :disabled="savingGroupId === group.id"
               @update:model-value="(teacherId) => assign(group, teacherId)"
@@ -92,11 +92,11 @@
           </UFormField>
           <!-- Shown as it is typed: the admin has to pass it on. -->
           <UFormField
-            v-if="!editing || !isAdmin(editing)"
+            v-if="!editing || !isAdmin(editing.role)"
             :label="editing ? 'Parolă nouă' : 'Parola'"
             :help="
               editing
-                ? 'Las-o goală ca să rămână cea de acum. Una nouă îl deconectează de peste tot.'
+                ? 'Las-o goală ca să rămână cea de acum. Una nouă închide contul pe toate dispozitivele.'
                 : `Cel puțin ${MIN_PASSWORD_LENGTH} caractere. Și-o poate schimba din „Parola și dispozitivele”.`
             "
             :error="problems.password"
@@ -114,7 +114,7 @@
           <button type="submit" class="hidden" />
         </form>
         <UButton
-          v-if="editing && !isAdmin(editing)"
+          v-if="editing && !isAdmin(editing.role)"
           color="error"
           variant="ghost"
           icon="i-lucide-trash-2"
@@ -136,7 +136,7 @@
     >
       <template #body>
         <p v-if="editing">
-          {{ accountName(editing) }} nu mai poate intra în aplicație, iar grupele lui rămân fără
+          {{ accountName(editing) }} nu mai poate intra în aplicație, iar grupele rămân fără
           profesor. Prezențele făcute se păstrează.
         </p>
       </template>
@@ -151,10 +151,15 @@ import { apiErrorCode, apiErrorMessage } from "~/composables/useApiError";
 import { MIN_PASSWORD_LENGTH } from "~/composables/useAuthForms";
 import { byMainLocation } from "~/composables/useMainLocation";
 import { useNotifications } from "~/composables/useNotifications";
-import { accountName, accountProblems, type AccountField } from "~/composables/useTeachers";
+import {
+  accountName,
+  accountProblems,
+  isAdmin,
+  type AccountField,
+} from "~/composables/useTeachers";
 import { formatTime, getWeekdayName } from "~/composables/useUtils";
 import type { Group } from "~/types/group.types";
-import { Role, type User } from "~/types/user.types";
+import type { User } from "~/types/user.types";
 
 /** Who signs in, and who teaches what. The admin's alone: a teacher does everything but this. */
 definePageMeta({
@@ -173,16 +178,19 @@ const loadError = ref<string | null>(null);
 const people = ref<User[]>([]);
 const groups = ref<Group[]>([]);
 const activeGroups = computed(() => byMainLocation(groups.value.filter((group) => group.isActive)));
-const isAdmin = (person: User) => person.role === Role.ADMIN;
+
+const fetchAll = async () => {
+  [people.value, groups.value] = await Promise.all([
+    usersApi.fetchUsers(),
+    groupsApi.fetchGroups(),
+  ]);
+};
 
 const load = async () => {
   loading.value = true;
   loadError.value = null;
   try {
-    [people.value, groups.value] = await Promise.all([
-      usersApi.fetchUsers(),
-      groupsApi.fetchGroups(),
-    ]);
+    await fetchAll();
   } catch (err: unknown) {
     loadError.value = apiErrorMessage(err, "Nu am putut încărca conturile.");
   } finally {
@@ -257,10 +265,7 @@ const remove = async () => {
 /** After a change, without the page flashing empty; a failed read leaves what is on screen. */
 const reload = async () => {
   try {
-    [people.value, groups.value] = await Promise.all([
-      usersApi.fetchUsers(),
-      groupsApi.fetchGroups(),
-    ]);
+    await fetchAll();
   } catch (err: unknown) {
     error("Nu am putut reîncărca lista", apiErrorMessage(err));
   }

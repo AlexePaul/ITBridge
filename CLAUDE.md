@@ -766,8 +766,10 @@ dispozitivele" (`/admin/cont`); parola uitată a adminului se pune la loc cu
 grupei; `ClassSession.substitute` e doar pentru ora aceea și `null` când o ține cine o ține mereu — alegerea
 profesorului grupei golește coloana. „Cine ține ora" are un singur răspuns, `teacherOf`
 (`class-session/teacher-of.ts`, cu geamănul din `useTeachers.ts`): nu citi `group.teacher` direct când vorbești
-despre o oră. Orice cont poate ține o grupă, și cel de admin. Amândouă coloanele sunt `SET NULL`: un cont
-închis lasă grupa fără profesor, nu o șterge.
+despre o oră. Orice cont poate ține o grupă, și cel de admin,
+și orice cont poate schimba amândouă, oricine dă sau ia ora: pe o oră din Orar, de tot din editarea grupei. Amândouă coloanele sunt `SET NULL`: un cont
+închis lasă grupa fără profesor, nu o șterge. Când grupa trece la altcineva, orele deja începute rămân ale cui
+le-a ținut (`GroupService.handOver` îl scrie pe ele), iar înlocuirile de mai încolo ale noului profesor se golesc.
 
 **O cutie poștală e a unei singure familii, oricum ar fi scrisă.** Editările compară fără majuscule
 (`emailTakenByAnother` din `ProfileService`, cu rândul propriu scos, ca o familie să-și poată schimba

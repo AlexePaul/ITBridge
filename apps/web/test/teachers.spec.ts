@@ -20,10 +20,14 @@ describe("who teaches", () => {
   });
 
   it("names whoever takes the class, and whom they stand in for", () => {
-    expect(teacherLine({ group: { teacher: paul } })).toBe("Paul");
-    expect(teacherLine({ substitute: ana, group: { teacher: paul } })).toBe("ana, în loc de Paul");
-    expect(teacherLine({ substitute: ana, group: { teacher: null } })).toBe("ana");
-    expect(teacherLine({ substitute: null, group: {} })).toBe("");
+    const line = (session: Omit<Parameters<typeof teacherLine>[0], "date">, date = "2026-03-10") =>
+      teacherLine({ date, ...session }, "2026-03-10");
+    expect(line({ group: { teacher: paul } })).toBe("Paul");
+    expect(line({ substitute: ana, group: { teacher: paul } })).toBe("ana, în loc de Paul");
+    // Held: the group may have changed hands since, so only who held it.
+    expect(line({ substitute: ana, group: { teacher: paul } }, "2026-03-09")).toBe("ana");
+    expect(line({ substitute: ana, group: { teacher: null } })).toBe("ana");
+    expect(line({ substitute: null, group: {} })).toBe("");
   });
 
   it("offers nobody only where the screen has a word for it, never as an empty value", () => {
