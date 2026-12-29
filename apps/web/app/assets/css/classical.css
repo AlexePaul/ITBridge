@@ -659,6 +659,27 @@ a[href^="tel:"] {
   border-radius: var(--radius-md);
 }
 
+/* iOS zooms into a field with smaller text, and stays zoomed. */
+@media (pointer: coarse) {
+  .input {
+    font-size: 16px;
+  }
+}
+
+/* The office's app: scrolls, never pinches (`shared/app-viewport.ts`). On every element, because
+   Safari starts afresh inside each one that scrolls, and every screen's content is in one. In the
+   base layer, so a control that needs its own gesture still sets it. */
+@layer base {
+  html.app-screen,
+  html.app-screen * {
+    touch-action: pan-x pan-y;
+  }
+}
+
+html.app-screen body {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+
 .input:hover {
   /* Must beat the 50% resting border, not fall under it — 45% here predates
      --color-control-border and dropped hover to 2.74:1 in the light theme. */

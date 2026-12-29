@@ -401,7 +401,12 @@ async function violationsOn(context, base, path, { keyboard = false } = {}) {
 
     await page.addScriptTag({ content: AXE_SOURCE });
     const violations = await page.evaluate(async (tags) => {
-      const result = await window.axe.run(document, { runOnly: { type: "tag", values: tags } });
+      const result = await window.axe.run(document, {
+        runOnly: { type: "tag", values: tags },
+        // The office's app does not zoom, by the school's decision (`shared/app-viewport.ts`). The
+        // public pages are measured by `check-a11y.mjs`, where the rule stays on.
+        rules: { "meta-viewport": { enabled: false } },
+      });
       return result.violations.map((violation) => ({
         id: violation.id,
         impact: violation.impact,
