@@ -23,7 +23,11 @@
       </UCard>
       <AdminReceivers v-model="state.receivers" :main="state.main" :second="state.second" />
       <UCard>
-        <UFormField name="address" label="Adresa" hint="apare pe factură">
+        <UFormField
+          name="address"
+          label="Adresa"
+          hint="opțional; pe factură merge cea din SmartBill"
+        >
           <UInput v-model="state.address" autocomplete="off" class="w-full" />
         </UFormField>
       </UCard>

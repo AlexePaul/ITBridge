@@ -50,6 +50,11 @@ export interface SmartBillConfig {
     /** The e-mail the API token belongs to; the user half of Basic auth. */
     username: string | undefined;
     token: string | undefined;
+    /**
+     * The V3 token, a second one from the same page. Only for reading the client list; everything
+     * about invoices goes through V1. Without it the office links families to clients by hand.
+     */
+    v3Token: string | undefined;
     /** `companyVatCode`: the school's CIF, exactly as SmartBill Cloud has it. */
     cif: string | undefined;
     /**
@@ -114,6 +119,7 @@ export function smartBillConfig(env: NodeJS.ProcessEnv = process.env): SmartBill
         baseUrl: (trimmed(env.SMARTBILL_BASE_URL) ?? SMARTBILL_DEFAULT_BASE_URL).replace(/\/+$/, ''),
         username: trimmed(env.SMARTBILL_USERNAME),
         token: trimmed(env.SMARTBILL_TOKEN),
+        v3Token: trimmed(env.SMARTBILL_V3_TOKEN),
         cif: trimmed(env.SMARTBILL_CIF),
         invoiceSeries: trimmed(env.SMARTBILL_INVOICE_SERIES),
         receiptSeries: trimmed(env.SMARTBILL_RECEIPT_SERIES),
@@ -124,6 +130,12 @@ export function smartBillConfig(env: NodeJS.ProcessEnv = process.env): SmartBill
         // document with the wrong tax regime, so it is not treated as anything.
         tax: taxName && taxPercentage !== undefined ? { name: taxName, percentage: Number(taxPercentage) } : null,
     };
+}
+
+/** Whether the client list can be read from SmartBill. */
+export function canListClients(env: NodeJS.ProcessEnv = process.env): boolean {
+    const { v3Token, cif } = smartBillConfig(env);
+    return Boolean(v3Token && cif);
 }
 
 /** What a mode other than `off` cannot work without. Empty means the credentials are all there. */

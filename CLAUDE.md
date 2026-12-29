@@ -1930,6 +1930,10 @@ regulile pure) și `apps/api/src/modules/invoice/fiscal-issuing.*` (coada):
   emiterii. În București localitatea e `Sector 1`…`Sector 6`, altfel e-Factura refuză. Altă persoană pe
   factură înseamnă alt client, deci schimbarea numelui părintelui golește legătura. Cât așteaptă,
   familia nu primește mementouri, iar când e legată factura ia data zilei, ca termenul să curgă de atunci.
+  **Cu `SMARTBILL_V3_TOKEN`, legarea se face singură** (30 decembrie 2026; `SmartBillClientService.refresh`):
+  lista de clienți se citește din SmartBill la zece minute și la deschiderea lui „Facturi", se leagă numai
+  numele fără dubiu al părintelui de pe factură, iar o adresă corectată acolo ajunge și aici. V3 e alt API, cu token și limite proprii;
+  platforma îl folosește numai la citit. Lista se ia întreagă sau deloc: un nume e unic doar față de toți.
 - **Extrasul din George se potrivește singur după cont; restul e o apăsare** (E16 S8, 28 decembrie
   2026; `apps/api/src/modules/reconciliation/`, ecranul e fila „Extras" din Facturi). Coloanele se
   găsesc după numele lor, deci merge și CSV-ul altei bănci; plătitorul și contul lui stau la George doar

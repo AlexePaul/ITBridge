@@ -659,18 +659,22 @@ export async function liveTheMonth(browser, { device, stack, out }) {
       check("Facturi în SmartBill (Stanciu așteaptă clientul)", 4, stack.smartBill.issued.length);
     });
 
-    await step("Stanciu e adăugat în SmartBill, iar factura lui pleacă", async () => {
-      const late = BILLED.find((family) => family.clientLater);
-      await menu("Facturi");
-      await button(`Pune clientul pentru ${late.name} ${late.main.first}`).click();
-      const form = page.getByRole("dialog");
-      await write(form.getByLabel("Nume"), `${late.name} ${late.main.first}`);
-      await write(form.getByLabel("Adresă"), street(late));
-      await write(form.getByLabel("Localitate"), sector(late));
-      await write(form.getByLabel("Județ"), "Bucuresti");
-      await form.getByRole("button", { name: "Salvează" }).click();
-      await exactly("factura lui Stanciu", 5, () => stack.smartBill.issued);
-    });
+    await step(
+      "Stanciu e adăugat în SmartBill, se leagă singur, iar factura lui pleacă",
+      async () => {
+        const late = BILLED.find((family) => family.clientLater);
+        stack.smartBill.clients.push({
+          id: "cus_stanciu",
+          name: `${late.name} ${late.main.first}`,
+          address: street(late),
+          city: sector(late),
+          county: "Bucuresti",
+        });
+        await menu("Facturi");
+        await page.getByText("1 părinte legat de clientul din SmartBill.").first().waitFor();
+        await exactly("factura lui Stanciu", 5, () => stack.smartBill.issued);
+      }
+    );
 
     await step("Ce a primit SmartBill", async () => {
       await open("/admin/invoices/2027-01");

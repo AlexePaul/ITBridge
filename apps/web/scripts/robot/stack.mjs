@@ -219,7 +219,12 @@ export async function startStack({ out, at, name = "month", apiDir = join(REPO, 
     const log = join(out, "api.log");
     apiServer = start([...clock, ...outside, "dist/main.js"], {
       cwd: apiDir,
-      env: { ...apiEnv, SMARTBILL_MODE: mode },
+      // The V3 token only from `live` on: before it the clients are linked from a pasted list.
+      env: {
+        ...apiEnv,
+        SMARTBILL_MODE: mode,
+        ...(mode === "live" ? { SMARTBILL_V3_TOKEN: FAKE_CREDENTIALS.v3Token } : {}),
+      },
       log,
     });
     await untilAnswers(`${api}/health`, apiServer, log);

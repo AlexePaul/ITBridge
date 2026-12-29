@@ -1,5 +1,6 @@
 import { useApi } from "./useApi";
 import type {
+  ClientRefreshResult,
   FamilyWithoutClient,
   PastedClientsResult,
   SmartBillClient,
@@ -17,5 +18,9 @@ export const useSmartBillClientsApi = () => {
   const pasteClients = async (text: string) =>
     api<PastedClientsResult>("/smartbill-clients/paste", { method: "POST", body: { text } });
 
-  return { fetchMissing, linkClient, pasteClients };
+  /** Has the platform read SmartBill's client list and link the families the names settle. */
+  const refreshClients = async () =>
+    api<ClientRefreshResult>("/smartbill-clients/refresh", { method: "POST" });
+
+  return { fetchMissing, linkClient, pasteClients, refreshClients };
 };

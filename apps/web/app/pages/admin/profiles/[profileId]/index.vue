@@ -350,14 +350,18 @@
                 {{ profile.smartBillClient.county }}
               </span>
             </p>
-            <p v-else class="text-muted">Niciunul încă. Facturile familiei așteaptă până îl pui.</p>
-            <UButton variant="subtle" class="min-h-11" @click="openClient">
+            <p v-else class="text-muted">
+              Niciunul încă. Facturile familiei așteaptă până e legat.
+            </p>
+            <UButton variant="subtle" class="min-h-11" :loading="clientBusy" @click="openClient">
               {{ profile.smartBillClient ? "Schimbă" : "Pune clientul" }}
             </UButton>
             <AdminSmartBillClientModal
               v-model:open="clientOpen"
               :parent-id="profile.id"
               :initial="clientStart"
+              :choices="clientChoices"
+              :note="clientNote"
               @saved="(client) => (profile = { ...profile!, smartBillClient: client })"
             />
           </section>
@@ -448,13 +452,43 @@ const groupMoment = (group: Group) =>
 const invoiceApi = useInvoiceApi();
 const owed = ref<ArrearsRow[]>([]);
 const paymentOpen = ref(false);
-const { fetchMissing } = useSmartBillClientsApi();
+const { fetchMissing, refreshClients } = useSmartBillClientsApi();
+const clientBusy = ref(false);
+const clientNote = ref("");
+const clientChoices = ref<SmartBillClient[]>([]);
 const clientOpen = ref(false);
 const clientStart = ref<SmartBillClient>({ name: "", address: "", city: "", county: "" });
+/** Reads SmartBill's clients for the form. True when a family without one was found there, and is linked now. */
+const foundInSmartBill = async (family: Profile): Promise<boolean> => {
+  clientBusy.value = true;
+  clientNote.value = "";
+  try {
+    const result = await refreshClients();
+    clientChoices.value = result.left;
+    if (result.problem) {
+      clientNote.value = "N-am putut citi clienții din SmartBill, deci completează de mână.";
+    } else if (result.incomplete.includes(family.id)) {
+      clientNote.value =
+        "E în SmartBill, dar îi lipsește adresa sau sectorul. Completează acolo și se leagă singur.";
+    }
+    if (!result.automatic || result.problem || family.smartBillClient) return false;
+    const client = (await profileApi.fetchProfile(String(family.id)))[0]?.smartBillClient;
+    if (!client || !profile.value) return false;
+    profile.value = { ...profile.value, smartBillClient: client };
+    success(`Găsit în SmartBill: factura pleacă pe ${client.name}.`);
+    return true;
+  } catch {
+    // The form is there either way.
+    return false;
+  } finally {
+    clientBusy.value = false;
+  }
+};
 /** The current client, or what the server reads off the family's address. */
 const openClient = async () => {
   const family = profile.value;
   if (!family) return;
+  if (await foundInSmartBill(family)) return;
   const missing = family.smartBillClient ? [] : await fetchMissing().catch(() => []);
   clientStart.value = family.smartBillClient ??
     missing.find((row) => row.parentId === family.id)?.suggested ?? {
