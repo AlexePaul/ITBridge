@@ -4,6 +4,8 @@ import { Between, DataSource, EntityManager, In, MoreThanOrEqual, Not, Repositor
 import { AbsenceNotice } from 'src/entities/absence-notice.entity';
 import { ClassSession } from 'src/entities/class-session.entity';
 import { Group } from 'src/entities/group.entity';
+import { User } from 'src/entities/user.entity';
+import { SetSubstituteDto } from './dto/setSubstitute.dto';
 import { Room } from 'src/entities/room.entity';
 import { ClassSessionStatus } from 'src/enum/class-session-status.enum';
 import { CancelClassSessionDto } from './dto/cancelClassSession.dto';
@@ -62,6 +64,7 @@ export class ClassSessionService {
         @InjectRepository(ClassSession) private readonly classSessionRepository: Repository<ClassSession>,
         @InjectRepository(Group) private readonly groupRepository: Repository<Group>,
         @InjectRepository(Room) private readonly roomRepository: Repository<Room>,
+        @InjectRepository(User) private readonly userRepository: Repository<User>,
         // Only to ask "is this session's month already invoiced" — the one thing that freezes the
         // vacation tick (E12/S8). Issuing itself never runs from here.
         private readonly nonTeachingPeriodService: NonTeachingPeriodService,
@@ -136,6 +139,8 @@ export class ClassSessionService {
         const qb = this.classSessionRepository
             .createQueryBuilder('session')
             .leftJoinAndSelect('session.group', 'group')
+            .leftJoinAndSelect('group.teacher', 'teacher')
+            .leftJoinAndSelect('session.substitute', 'substitute')
             .leftJoinAndSelect('session.room', 'room')
             .leftJoinAndSelect('room.location', 'location')
             // A separate count query rather than joining the marks in: a join would multiply the
@@ -186,6 +191,8 @@ export class ClassSessionService {
             this.classSessionRepository
                 .createQueryBuilder('session')
                 .leftJoinAndSelect('session.group', 'group')
+                .leftJoinAndSelect('group.teacher', 'teacher')
+                .leftJoinAndSelect('session.substitute', 'substitute')
                 .leftJoinAndSelect('session.room', 'room')
                 .leftJoinAndSelect('room.location', 'location')
                 .leftJoin('session.attendances', 'attendance')
@@ -448,6 +455,29 @@ export class ClassSessionService {
             const saved = await manager.getRepository(ClassSession).save(session);
             await this.notifier.notifyMoved(id, from, dto.reason, manager);
             return saved;
+        });
+    }
+
+    /**
+     * Somebody else takes this one class; `null` gives it back to the group's teacher. Any class, past
+     * ones too: who took it is a fact about the hour. One column and nothing else, for the reason
+     * `setVacation` gives. No message leaves: a family is told when and where, not who.
+     */
+    async setSubstitute(id: number, dto: SetSubstituteDto): Promise<ClassSession> {
+        const session = await this.classSessionRepository.findOne({ where: { id }, relations: { group: { teacher: true } } });
+        if (!session) {
+            throw new NotFoundException('Class session not found');
+        }
+        // The group's own teacher is not a substitute: stored as one, the class would stay with them
+        // after the group changed hands.
+        const teacherId = dto.teacherId === session.group.teacher?.id ? null : dto.teacherId;
+        if (teacherId !== null && !(await this.userRepository.existsBy({ id: teacherId }))) {
+            throw new NotFoundException({ message: 'No such account', error: 'TEACHER_NOT_FOUND' });
+        }
+        await this.classSessionRepository.update({ id }, { substitute: teacherId === null ? null : { id: teacherId } });
+        return this.classSessionRepository.findOneOrFail({
+            where: { id },
+            relations: { group: { teacher: true }, room: { location: true }, substitute: true },
         });
     }
 

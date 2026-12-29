@@ -7,6 +7,7 @@ import { ClassSessionService } from './class-session.service';
 import { romanianWeekdayName } from 'src/modules/mail/romanian-date';
 import { addDays, isoWeekday, parseIsoDate, toIsoDate } from './class-session.dates';
 import { describeSession, registerPath } from './class-session.text';
+import { teacherOf } from './teacher-of';
 import { PushService } from 'src/modules/push/push.service';
 import { countOf } from 'src/common/romanian-count';
 
@@ -139,13 +140,22 @@ export class UnmarkedAttendanceJob {
             return { date, unmarked: sessions.length, queued: false };
         }
 
-        const [first] = sessions;
-        await this.push.notifyOffice({
-            title: sessions.length === 1 ? `${first.group?.name ?? 'O grupă'}: prezența de ieri lipsește` : 'Prezențe lipsă de ieri',
-            body: sessions.length === 1 ? 'Apasă și fă prezența.' : sessions.map((session) => session.group?.name ?? 'grupă').join(', '),
-            url: sessions.length === 1 ? registerPath(first) : '/admin/dashboard',
-            tag: `unmarked:${date}`,
-        });
+        // The mail above is the whole list, for the office; each phone rings for its owner's classes.
+        const byTeacher = new Map<number | null, ClassSession[]>();
+        for (const session of sessions) {
+            const id = teacherOf(session)?.id ?? null;
+            byTeacher.set(id, [...(byTeacher.get(id) ?? []), session]);
+        }
+        for (const [teacherId, own] of byTeacher) {
+            const [first] = own;
+            await this.push.notifyTeacher(teacherId === null ? null : { id: teacherId }, {
+                title: own.length === 1 ? `${first.group?.name ?? 'O grupă'}: prezența de ieri lipsește` : 'Prezențe lipsă de ieri',
+                body: own.length === 1 ? 'Apasă și fă prezența.' : own.map((session) => session.group?.name ?? 'grupă').join(', '),
+                url: own.length === 1 ? registerPath(first) : '/admin/dashboard',
+                // Per teacher: two lists that both fall back to the office's phones must not cover each other.
+                tag: `unmarked:${date}:${teacherId ?? 'office'}`,
+            });
+        }
 
         // The recipient stays out of the log, as everywhere else in the mail path; the outbox row
         // has it and is access-controlled.

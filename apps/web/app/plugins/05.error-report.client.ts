@@ -5,6 +5,7 @@ import {
   createErrorReporter,
   serverReference,
 } from "~/composables/useErrorReporter";
+import { isStaff } from "~/composables/useTeachers";
 import { useTokenStore } from "~/stores/tokenStore";
 import { useUserStore } from "~/stores/userStore";
 
@@ -41,7 +42,7 @@ export default defineNuxtPlugin((nuxtApp) => {
       if (!tokenStore.accessToken && !tokenStore.refreshToken) return;
 
       const route = router.currentRoute.value;
-      const isAdmin = userStore.user?.role === "ADMIN";
+      const staff = isStaff(userStore.user?.role);
       // The toast waits for the server: "am notat, cu codul X" is only true once the row exists.
       const sent: string | null = reporter.report(
         error,
@@ -66,12 +67,12 @@ export default defineNuxtPlugin((nuxtApp) => {
           }
           toast.add({
             title: "Ceva n-a mers pe ecranul acesta",
-            description: isAdmin
+            description: staff
               ? `Eroarea e notată în Erori, cu codul ${sent}. Reîncarcă pagina.`
               : `Am notat eroarea, cu codul ${sent}. Reîncarcă pagina; dacă se repetă, spune-ne codul.`,
             color: "error",
             icon: "i-lucide-triangle-alert",
-            ...(isAdmin
+            ...(staff
               ? { actions: [{ label: "Vezi eroarea", to: `/admin/erori?cod=${sent}` }] }
               : {}),
           });

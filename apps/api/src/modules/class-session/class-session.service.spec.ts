@@ -9,6 +9,7 @@ import { EnrollmentService } from 'src/modules/enrollment/enrollment.service';
 import { toIsoDate } from './class-session.dates';
 import { ClassSession } from 'src/entities/class-session.entity';
 import { Group } from 'src/entities/group.entity';
+import { User } from 'src/entities/user.entity';
 import { Room } from 'src/entities/room.entity';
 import { Invoice } from 'src/entities/invoice.entity';
 import { ClassSessionStatus } from 'src/enum/class-session-status.enum';
@@ -89,6 +90,7 @@ describe('ClassSessionService', () => {
                 provideMockRepository(ClassSession, sessionRepo),
                 provideMockRepository(Group, groupRepo),
                 provideMockRepository(Room, roomRepo),
+                provideMockRepository(User, createMockRepository()),
                 provideMockRepository(Invoice, invoiceRepo),
                 { provide: NonTeachingPeriodService, useValue: { datesIn: closedDates, optionalDatesIn: optionalDates, vacationTickOn } },
                 // The three effects of a cancellation, mute. What each one does is its own suite's

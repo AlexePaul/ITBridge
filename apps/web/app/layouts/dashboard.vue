@@ -21,7 +21,7 @@
         />
       </template>
       <template #footer="{ collapsed }">
-        <AdminInstallApp v-if="isAdmin && !collapsed" />
+        <AdminInstallApp v-if="staff && !collapsed" />
       </template>
     </UDashboardSidebar>
     <UDashboardPanel>
@@ -74,7 +74,7 @@
       <template #footer>
         <!-- The whole menu of a phone, under the thumb: no drawer to open first. -->
         <nav
-          v-if="isAdmin"
+          v-if="staff"
           aria-label="Meniu"
           class="grid shrink-0 grid-cols-5 border-t border-default bg-default pb-[env(safe-area-inset-bottom)] lg:hidden"
         >
@@ -111,6 +111,7 @@ import { useErrorReportsStore } from "~/stores/errorReportsStore";
 import { useErrorsApi } from "~/composables/api/useErrorsApi";
 import { useAttendanceApi } from "~/composables/api/useAttendanceApi";
 import { ADMIN_SECTIONS, activeTabOf, sectionOf } from "~/composables/useAdminNav";
+import { isStaff } from "~/composables/useTeachers";
 import { useLocationStore } from "~/stores/locationStore";
 import { computed } from "vue";
 import { useRoute, useSeoMeta } from "#imports";
@@ -118,7 +119,7 @@ import { useRoute, useSeoMeta } from "#imports";
 const { handleLogout } = useLogout();
 
 const userStore = useUserStore();
-const isAdmin = userStore.user?.role === "ADMIN";
+const staff = isStaff(userStore.user?.role);
 const route = useRoute();
 const locationStore = useLocationStore();
 
@@ -132,7 +133,7 @@ const locationScoped = computed(
   () => (route.meta as { locationScoped?: boolean }).locationScoped === true
 );
 const showLocations = computed(
-  () => isAdmin && locationScoped.value && locationStore.locations.length > 1
+  () => staff && locationScoped.value && locationStore.locations.length > 1
 );
 
 /** Every button of the office is a thumb's size on a phone, without each screen having to say so. */
@@ -182,7 +183,7 @@ const errorReports = useErrorReportsStore();
 
 // Loaded once, here, rather than in each admin page: the switcher lives in this layout and the
 // pages that filter on the selection need the list before their first render.
-if (isAdmin) {
+if (staff) {
   const locationsApi = useLocationsApi();
   const roomsApi = useRoomsApi();
   const projectsApi = useProjectsApi();
@@ -236,7 +237,7 @@ if (isAdmin) {
  * badge at zero — one that is always there is furniture.
  */
 const menuItems = computed(() => {
-  if (!isAdmin) return [];
+  if (!staff) return [];
   const counts: Partial<Record<string, { total: number; urgent: boolean }>> = {
     grupe: { total: unplacedAbsences.total, urgent: unplacedAbsences.slipping > 0 },
     "mai-multe": {

@@ -9,6 +9,10 @@ export class User {
     @Column({ unique: true, length: 30 })
     username: string;
 
+    /** What the school calls them, for the screens that say who teaches. The admin writes it. */
+    @Column({ type: 'varchar', length: 60, nullable: true })
+    name: string | null;
+
     /**
      * `select: false`: the hash does not leave the database unless a query asks for it by name.
      *

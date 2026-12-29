@@ -1,5 +1,6 @@
 import { usePushApi, type PushSubscriptionBody } from "~/composables/api/usePushApi";
 import { isIos } from "~/composables/useInstallPrompt";
+import { useUserStore } from "~/stores/userStore";
 
 /**
  * Phone notifications for the office: a register not taken, the month's invoices.
@@ -49,10 +50,12 @@ const sameKey = (held: ArrayBuffer | null | undefined, key: Uint8Array): boolean
 
 /** Shared, so turning them on from „Azi" is seen by „Mai multe". */
 const state = ref<PushState>("checking");
-let confirmed = false;
+/** Whose phone the server was told this is. A reminder goes to one person, so it has to be who is signed in now. */
+let confirmedFor: number | null = null;
 
 export const useOfficePush = () => {
   const pushApi = usePushApi();
+  const userStore = useUserStore();
   const busy = ref(false);
 
   const registration = () => navigator.serviceWorker.getRegistration("/admin/");
@@ -73,11 +76,12 @@ export const useOfficePush = () => {
       permission: "Notification" in window ? Notification.permission : "default",
       subscribed: Boolean(subscription),
     });
-    if (state.value === "on" && subscription && !confirmed) await confirm(subscription);
+    if (state.value === "on" && subscription && confirmedFor !== userStore.user?.id)
+      await confirm(subscription);
   };
 
   /**
-   * Once per opening, says again to the server what the browser holds. The browser keeps a
+   * Once per opening and per person, says again to the server what the browser holds. The browser keeps a
    * subscription the server may have lost, or made for a key the server no longer has, and the
    * screen said „pornite" over a phone that would never ring.
    */
@@ -89,7 +93,7 @@ export const useOfficePush = () => {
         return;
       }
       await pushApi.subscribe(bodyOf(subscription));
-      confirmed = true;
+      confirmedFor = userStore.user?.id ?? null;
     } catch (err: unknown) {
       // No network, or the server is down: asked again the next time the screen is opened. An
       // answer that refuses it is different: this phone will not ring, so the screen says „oprite".
@@ -126,7 +130,7 @@ export const useOfficePush = () => {
         await subscription.unsubscribe();
         throw err;
       }
-      confirmed = true;
+      confirmedFor = userStore.user?.id ?? null;
     } finally {
       busy.value = false;
       await refresh();
@@ -142,14 +146,30 @@ export const useOfficePush = () => {
         await pushApi.unsubscribe(subscription.endpoint);
         await subscription.unsubscribe();
       }
-      confirmed = false;
+      confirmedFor = null;
     } finally {
       busy.value = false;
       await refresh();
     }
   };
 
-  return { state: readonly(state), busy: readonly(busy), refresh, enable, disable };
+  /**
+   * Signing out: this phone is nobody's until somebody signs in, and `refresh` then gives it to
+   * them. The browser keeps its subscription, so nothing is asked twice.
+   */
+  const release = async (): Promise<void> => {
+    try {
+      const subscription = supported()
+        ? await (await registration())?.pushManager.getSubscription()
+        : null;
+      if (subscription) await pushApi.unsubscribe(subscription.endpoint);
+    } catch {
+      // Signing out must not wait on this; whoever signs in next takes the phone over anyway.
+    }
+    confirmedFor = null;
+  };
+
+  return { state: readonly(state), busy: readonly(busy), refresh, enable, disable, release };
 };
 
 const activated = (worker: ServiceWorkerRegistration): Promise<ServiceWorkerRegistration> =>

@@ -34,10 +34,12 @@ const TEXT_VALIDATORS = ['@IsString', '@IsEmail', '@Matches', '@IsPhoneNumber', 
 /**
  * Classes where `''` is a state rather than an absence, with the reason.
  *
- * One, today. The template editor previews exactly what is in its boxes, so a cleared subject has
- * to preview as a cleared subject and not as the one still saved on the server.
+ * Two. The template editor previews exactly what is in its boxes, so a cleared subject has
+ * to preview as a cleared subject and not as the one still saved on the server. And a password is
+ * taken as it was typed: the transform trims, and signing in does not, so a space at the end would be
+ * a password nobody can type again. An empty one is refused, never written.
  */
-const EMPTY_MEANS_SOMETHING = new Set(['PreviewMailTemplateDto']);
+const EMPTY_MEANS_SOMETHING = new Set(['PreviewMailTemplateDto', 'UpdateAccountDto']);
 
 /**
  * The block as code only.

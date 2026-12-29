@@ -23,8 +23,11 @@ ecran; dacă un număr din meniu e greșit, aici e cererea lui.
 | `GET /errors/summary` | `ErrorReportController.summary` în `apps/api/src/modules/error-report/error-report.controller.ts` | `ErrorReportService.summary` în `apps/api/src/modules/error-report/error-report.service.ts` |
 | `GET /locations` | `LocationController.getLocations` în `apps/api/src/modules/location/location.controller.ts` | `LocationService.findLocations` în `apps/api/src/modules/location/location.service.ts` |
 | `GET /projects/pending` | `ProjectController.pending` în `apps/api/src/modules/project/project.controller.ts` | `ProjectService.pendingSummary` în `apps/api/src/modules/project/project.service.ts` |
+| `GET /push/key` | `PushController.key` în `apps/api/src/modules/push/push.controller.ts` | `PushService.publicKey` în `apps/api/src/modules/push/push.service.ts` |
 | `GET /rooms` | `RoomController.getRooms` în `apps/api/src/modules/room/room.controller.ts` | `RoomService.findRooms` în `apps/api/src/modules/room/room.service.ts` |
 | `POST /auth/logout` | `AuthController.logout` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.logout` în `apps/api/src/modules/auth/auth.service.ts` |
+| `POST /push/subscribe` | `PushController.subscribe` în `apps/api/src/modules/push/push.controller.ts` | `PushService.subscribe` în `apps/api/src/modules/push/push.service.ts` |
+| `POST /push/unsubscribe` | `PushController.unsubscribe` în `apps/api/src/modules/push/push.controller.ts` | `PushService.unsubscribe` în `apps/api/src/modules/push/push.service.ts` |
 
 ### `apps/web/app/plugins/01.auth.client.ts` — la încărcarea oricărei pagini, cu o sesiune salvată
 
@@ -190,10 +193,13 @@ Pagina: `apps/web/app/pages/admin/cont/index.vue`
 | Cerere | Răspunde | Serviciile |
 | --- | --- | --- |
 | `DELETE /auth/sessions/:id` | `AuthController.closeSession` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.closeSession` în `apps/api/src/modules/auth/auth.service.ts` |
+| `GET /push/key` | `PushController.key` în `apps/api/src/modules/push/push.controller.ts` | `PushService.publicKey` în `apps/api/src/modules/push/push.service.ts` |
 | `POST /auth/change-password` | `AuthController.changePassword` în `apps/api/src/modules/auth/auth.controller.ts` | `PasswordService.change` în `apps/api/src/modules/auth/password.service.ts` |
 | `POST /auth/logout` | `AuthController.logout` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.logout` în `apps/api/src/modules/auth/auth.service.ts` |
 | `POST /auth/logout-all` | `AuthController.logoutEverywhere` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.logoutEverywhere` în `apps/api/src/modules/auth/auth.service.ts` |
 | `POST /auth/sessions` | `AuthController.sessionsWithCurrent` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.listSessions` în `apps/api/src/modules/auth/auth.service.ts` |
+| `POST /push/subscribe` | `PushController.subscribe` în `apps/api/src/modules/push/push.controller.ts` | `PushService.subscribe` în `apps/api/src/modules/push/push.service.ts` |
+| `POST /push/unsubscribe` | `PushController.unsubscribe` în `apps/api/src/modules/push/push.controller.ts` | `PushService.unsubscribe` în `apps/api/src/modules/push/push.service.ts` |
 
 ### `/admin/contracte` — Contracte nesemnate
 
@@ -203,6 +209,19 @@ Pagina: `apps/web/app/pages/admin/contracte/index.vue`
 | --- | --- | --- |
 | `GET /enrollments/without-contract` | `EnrollmentController.withoutContract` în `apps/api/src/modules/enrollment/enrollment.controller.ts` | `EnrollmentService.withoutContract` în `apps/api/src/modules/enrollment/enrollment.service.ts` |
 | `PUT /enrollments/:id/contract` | `EnrollmentController.recordContract` în `apps/api/src/modules/enrollment/enrollment.controller.ts` | `EnrollmentService.recordContract` în `apps/api/src/modules/enrollment/enrollment.service.ts` |
+
+### `/admin/conturi` — Conturi și profesori
+
+Pagina: `apps/web/app/pages/admin/conturi/index.vue`
+
+| Cerere | Răspunde | Serviciile |
+| --- | --- | --- |
+| `DELETE /users/:id` | `UserController.remove` în `apps/api/src/modules/user/user.controller.ts` | `UserService.remove` în `apps/api/src/modules/user/user.service.ts` |
+| `GET /groups` | `GroupController.getGroups` în `apps/api/src/modules/group/group.controller.ts` | `GroupService.getGroups` în `apps/api/src/modules/group/group.service.ts` |
+| `GET /users` | `UserController.list` în `apps/api/src/modules/user/user.controller.ts` | `UserService.list` în `apps/api/src/modules/user/user.service.ts` |
+| `POST /users` | `UserController.create` în `apps/api/src/modules/user/user.controller.ts` | `UserService.createTeacher` în `apps/api/src/modules/user/user.service.ts` |
+| `PUT /groups/:id` | `GroupController.updateGroup` în `apps/api/src/modules/group/group.controller.ts` | `GroupService.updateGroup` în `apps/api/src/modules/group/group.service.ts` |
+| `PUT /users/:id` | `UserController.update` în `apps/api/src/modules/user/user.controller.ts` | `UserService.update` în `apps/api/src/modules/user/user.service.ts` |
 
 ### `/admin/dashboard` — Azi
 
@@ -285,6 +304,7 @@ Pagina: `apps/web/app/pages/admin/groups/[groupId]/edit.vue`
 | `GET /groups` | `GroupController.getGroups` în `apps/api/src/modules/group/group.controller.ts` | `GroupService.getGroups` în `apps/api/src/modules/group/group.service.ts` |
 | `GET /locations` | `LocationController.getLocations` în `apps/api/src/modules/location/location.controller.ts` | `LocationService.findLocations` în `apps/api/src/modules/location/location.service.ts` |
 | `GET /rooms` | `RoomController.getRooms` în `apps/api/src/modules/room/room.controller.ts` | `RoomService.findRooms` în `apps/api/src/modules/room/room.service.ts` |
+| `GET /users` | `UserController.list` în `apps/api/src/modules/user/user.controller.ts` | `UserService.list` în `apps/api/src/modules/user/user.service.ts` |
 | `PUT /groups/:id` | `GroupController.updateGroup` în `apps/api/src/modules/group/group.controller.ts` | `GroupService.updateGroup` în `apps/api/src/modules/group/group.service.ts` |
 
 ### `/admin/groups/new` — Grupă nouă
@@ -296,6 +316,7 @@ Pagina: `apps/web/app/pages/admin/groups/new.vue`
 | `GET /groups` | `GroupController.getGroups` în `apps/api/src/modules/group/group.controller.ts` | `GroupService.getGroups` în `apps/api/src/modules/group/group.service.ts` |
 | `GET /locations` | `LocationController.getLocations` în `apps/api/src/modules/location/location.controller.ts` | `LocationService.findLocations` în `apps/api/src/modules/location/location.service.ts` |
 | `GET /rooms` | `RoomController.getRooms` în `apps/api/src/modules/room/room.controller.ts` | `RoomService.findRooms` în `apps/api/src/modules/room/room.service.ts` |
+| `GET /users` | `UserController.list` în `apps/api/src/modules/user/user.controller.ts` | `UserService.list` în `apps/api/src/modules/user/user.service.ts` |
 | `POST /class-sessions/generate` | `ClassSessionController.generateSessions` în `apps/api/src/modules/class-session/class-session.controller.ts` | `ClassSessionService.generateSessions` în `apps/api/src/modules/class-session/class-session.service.ts` |
 | `POST /groups` | `GroupController.createGroup` în `apps/api/src/modules/group/group.controller.ts` | `GroupService.createGroup` în `apps/api/src/modules/group/group.service.ts` |
 
@@ -414,10 +435,12 @@ Pagina: `apps/web/app/pages/admin/orar/index.vue`
 | `GET /class-sessions/reschedule-windows` | `ClassSessionController.rescheduleWindows` în `apps/api/src/modules/class-session/class-session.controller.ts` | `RescheduleService.windowsFor` în `apps/api/src/modules/class-session/reschedule.service.ts` |
 | `GET /groups` | `GroupController.getGroups` în `apps/api/src/modules/group/group.controller.ts` | `GroupService.getGroups` în `apps/api/src/modules/group/group.service.ts` |
 | `GET /rooms` | `RoomController.getRooms` în `apps/api/src/modules/room/room.controller.ts` | `RoomService.findRooms` în `apps/api/src/modules/room/room.service.ts` |
+| `GET /users` | `UserController.list` în `apps/api/src/modules/user/user.controller.ts` | `UserService.list` în `apps/api/src/modules/user/user.service.ts` |
 | `POST /class-sessions/reschedule` | `ClassSessionController.rescheduleSession` în `apps/api/src/modules/class-session/class-session.controller.ts` | `RescheduleService.reschedule` în `apps/api/src/modules/class-session/reschedule.service.ts` |
 | `PUT /class-sessions/:id/cancel` | `ClassSessionController.cancelSession` în `apps/api/src/modules/class-session/class-session.controller.ts` | `ClassSessionService.cancelSession` în `apps/api/src/modules/class-session/class-session.service.ts` |
 | `PUT /class-sessions/:id/move` | `ClassSessionController.moveSession` în `apps/api/src/modules/class-session/class-session.controller.ts` | `ClassSessionService.moveSession` în `apps/api/src/modules/class-session/class-session.service.ts` |
 | `PUT /class-sessions/:id/reinstate` | `ClassSessionController.reinstateSession` în `apps/api/src/modules/class-session/class-session.controller.ts` | `ClassSessionService.reinstateSession` în `apps/api/src/modules/class-session/class-session.service.ts` |
+| `PUT /class-sessions/:id/teacher` | `ClassSessionController.setSubstitute` în `apps/api/src/modules/class-session/class-session.controller.ts` | `ClassSessionService.setSubstitute` în `apps/api/src/modules/class-session/class-session.service.ts` |
 | `PUT /class-sessions/:id/vacation` | `ClassSessionController.setVacation` în `apps/api/src/modules/class-session/class-session.controller.ts` | `ClassSessionService.setVacation` în `apps/api/src/modules/class-session/class-session.service.ts` |
 
 ### `/admin/orar/anunta/:id` — Anunță pe WhatsApp

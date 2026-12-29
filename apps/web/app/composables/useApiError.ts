@@ -41,6 +41,10 @@ const UPDATING =
 
 /** Romanian wording for the codes a parent or an admin can actually hit. */
 const MESSAGES: Record<string, string> = {
+  USERNAME_TAKEN: "Numele de utilizator e deja folosit. Alege altul.",
+  ACCOUNT_IS_ADMIN:
+    "Contul de admin nu se închide de aici. Parola lui se schimbă din „Parola și dispozitivele”.",
+  TEACHER_NOT_FOUND: "Contul acesta nu mai există. Reîncarcă pagina și alege pe altcineva.",
   VALIDATION_FAILED: "Datele trimise nu sunt valide.",
   ALREADY_EXISTS: "Există deja o înregistrare cu aceste date.",
   CONFLICT: "Există deja o înregistrare cu aceste date.",

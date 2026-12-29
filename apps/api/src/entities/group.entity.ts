@@ -1,6 +1,7 @@
-import { Check, Column, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import { Check, Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, Unique } from 'typeorm';
 import { Child } from './child.entity';
 import { Room } from './room.entity';
+import { User } from './user.entity';
 import { Weekday } from '../enum/weekday.enum';
 
 @Entity('groups')
@@ -13,6 +14,7 @@ import { Weekday } from '../enum/weekday.enum';
 // The TypeScript enum stops a bad literal at a call site; this stops one arriving any other way.
 @Check('CHK_groups_weekday_iso', '"weekday" BETWEEN 1 AND 7')
 @Check('CHK_groups_capacity_positive', '"capacity" > 0')
+@Index('IDX_groups_teacher_id', ['teacher'])
 export class Group {
     @PrimaryGeneratedColumn('increment')
     id: number;
@@ -61,4 +63,14 @@ export class Group {
 
     @Column({ type: 'boolean', default: true })
     isActive: boolean;
+
+    /**
+     * Who teaches it: any account, an admin's included. Read through the group rather than copied on
+     * its classes, so changing it changes every class still ahead; the ones already held keep who held
+     * them, see `handOver`. SET NULL: a teacher who leaves
+     * takes the account along, never the group.
+     */
+    @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+    @JoinColumn({ name: 'teacher_id' })
+    teacher?: User | null;
 }

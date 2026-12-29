@@ -12,6 +12,8 @@ export interface AdminNavLink {
   icon?: string;
   /** What the screen is for, in a few words; printed on „Mai multe". */
   hint?: string;
+  /** Not shown to a teacher: the page would send them back. */
+  adminOnly?: boolean;
 }
 
 export interface AdminSection {
@@ -106,6 +108,13 @@ export const MORE_LINKS: AdminNavLink[] = [
     to: "/admin/locations",
     icon: "i-lucide-map-pin",
     hint: "Adresele școlii și câte locuri are fiecare sală",
+  },
+  {
+    label: "Conturi și profesori",
+    to: "/admin/conturi",
+    icon: "i-lucide-user-cog",
+    hint: "Cine intră în aplicație și ce grupă ține",
+    adminOnly: true,
   },
 ];
 

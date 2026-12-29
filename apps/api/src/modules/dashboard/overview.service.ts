@@ -1,3 +1,4 @@
+import { accountName, teacherOf } from 'src/modules/class-session/teacher-of';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -21,6 +22,7 @@ export interface OverviewSession {
     startTime: string;
     endTime: string;
     locationName: string | null;
+    teacherName: string | null;
     /** Whether anybody has taken the register. The whole point of the row. */
     marked: boolean;
     /** Every child of the group is on the register, not only the first ones tapped. */
@@ -168,6 +170,7 @@ export class OverviewService {
             startTime: session.startTime,
             endTime: session.endTime,
             locationName: session.room?.location?.name ?? null,
+            teacherName: accountName(teacherOf(session)),
             marked: session.hasAttendance,
             finished: session.hasAttendance && !unfinishedIds.has(session.id),
         }));

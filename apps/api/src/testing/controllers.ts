@@ -30,6 +30,7 @@ import { PrivacyController } from 'src/modules/privacy/privacy.controller';
 import { ConsentController } from 'src/modules/privacy/consent.controller';
 import { ErrorReportController } from 'src/modules/error-report/error-report.controller';
 import { PushController } from 'src/modules/push/push.controller';
+import { UserController } from 'src/modules/user/user.controller';
 
 /**
  * Every HTTP surface the application exposes, in one place.
@@ -77,4 +78,5 @@ export const CONTROLLERS = [
     ReconciliationController,
     ErrorReportController,
     PushController,
+    UserController,
 ];

@@ -9,6 +9,11 @@
           <UInput v-model="state.name" placeholder="Scratch Începători" icon="i-lucide-tag" />
         </UFormField>
 
+        <UFormField name="teacherId">
+          <template #label>Profesorul</template>
+          <AdminTeacherSelect v-model="state.teacherId" :people="people" nobody="Fără profesor" />
+        </UFormField>
+
         <!-- Room -->
         <UFormField name="roomId" help="Locația rezultă din sală.">
           <template #label>Sala<span class="text-error">*</span></template>
@@ -77,6 +82,8 @@ import type { Group } from "~/types/group.types";
 import { useGroupsApi } from "~/composables/api/useGroupsApi";
 import { useLocationsApi } from "~/composables/api/useLocationsApi";
 import { useRoomsApi } from "~/composables/api/useRoomsApi";
+import { useUsersApi } from "~/composables/api/useUsersApi";
+import type { User } from "~/types/user.types";
 import { useLocationStore } from "~/stores/locationStore";
 import { formatTime } from "~/composables/useUtils";
 
@@ -91,6 +98,8 @@ const { success, error } = useNotifications();
 const groupsStore = useGroupsStore();
 const groupsApi = useGroupsApi();
 const saving = ref(false);
+const usersApi = useUsersApi();
+const people = ref<User[]>([]);
 
 // Built from the shared enum, so the list cannot drift from what the API accepts. The two
 // hand-written copies this replaces both stopped at Saturday, so a Sunday group could not be
@@ -119,6 +128,7 @@ const roomsApi = useRoomsApi();
 const schema = z.object({
   name: z.string().min(1, "Numele grupei este obligatoriu").max(120),
   roomId: z.number({ error: "Sala este obligatorie" }).min(1, "Sala este obligatorie"),
+  teacherId: z.number().nullable().optional(),
   weekday: z.number().min(1, "Ziua săptămânii este obligatorie"),
   startTime: z.string().min(1, "Ora de început este obligatorie"),
   endTime: z.string().min(1, "Ora de sfârșit este obligatorie"),
@@ -133,6 +143,7 @@ type Schema = z.output<typeof schema>;
 const state = reactive<Partial<Schema>>({
   name: "",
   roomId: undefined,
+  teacherId: undefined,
   weekday: 1,
   startTime: "",
   endTime: "",
@@ -174,9 +185,14 @@ onMounted(async () => {
     return;
   }
   try {
-    await Promise.all([locationsApi.fetchLocations(), roomsApi.fetchRooms()]);
+    const [accounts] = await Promise.all([
+      usersApi.fetchUsers(),
+      locationsApi.fetchLocations(),
+      roomsApi.fetchRooms(),
+    ]);
+    people.value = accounts;
   } catch (err: unknown) {
-    error(apiErrorMessage(err, "Eroare la încărcarea sălilor"));
+    error(apiErrorMessage(err, "Nu am putut încărca sălile și profesorii."));
   }
 
   group.value = groupsStore.getGroupById(groupId) || null;
@@ -184,6 +200,7 @@ onMounted(async () => {
   if (group.value) {
     state.name = group.value.name;
     state.roomId = group.value.room?.id;
+    state.teacherId = group.value.teacher?.id ?? null;
     state.weekday = group.value.weekday;
     state.startTime = formatTime(group.value.startTime);
     state.endTime = formatTime(group.value.endTime);
@@ -205,6 +222,7 @@ async function handleSubmit(event: FormSubmitEvent<Schema>) {
     const payload = {
       name: event.data.name,
       roomId: Number(event.data.roomId),
+      teacherId: event.data.teacherId,
       weekday: Number(event.data.weekday),
       startTime: event.data.startTime,
       endTime: event.data.endTime,

@@ -1,5 +1,6 @@
 import type { TimeOfDay } from './common';
 import type { Room } from './room';
+import type { User } from './user';
 import type { Weekday } from './weekday';
 
 export interface Group {
@@ -20,4 +21,6 @@ export interface Group {
     minAge: number;
     maxAge: number;
     isActive: boolean;
+    /** Who teaches it. `null` when nobody was assigned; absent where a list does not load it. */
+    teacher?: User | null;
 }

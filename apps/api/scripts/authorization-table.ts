@@ -3,7 +3,7 @@ import { GUARDS_METADATA, METHOD_METADATA, PATH_METADATA } from '@nestjs/common/
 import { RequestMethod } from '@nestjs/common';
 import { AuthGuard } from '../src/guards/auth.guard';
 import { RolesGuard } from '../src/guards/role.guard';
-import { ROLE_KEY } from '../src/decorators/role.decorator';
+import { ADMIN_ONLY_KEY, ROLE_KEY } from '../src/decorators/role.decorator';
 import { Role } from '../src/enum/role.enum';
 
 import { CONTROLLERS } from '../src/testing/controllers';
@@ -56,7 +56,9 @@ function rowsFor(controller: new (...args: never[]) => object): Row[] {
                 route: `/${basePath}/${(Reflect.getMetadata(PATH_METADATA, fn) as string) || ''}`.replace(/\/+/g, '/').replace(/\/$/, '') || '/',
                 handler: key,
                 auth: guards.includes(AuthGuard) ? 'yes' : '**public**',
-                roles: roles?.join(', ') ?? (guards.includes(RolesGuard) ? '⚠ guard, no role' : 'any'),
+                roles:
+                    roles?.map((role) => (role === Role.ADMIN && !Reflect.getMetadata(ADMIN_ONLY_KEY, fn) ? 'ADMIN, TEACHER' : role)).join(', ') ??
+                    (guards.includes(RolesGuard) ? '⚠ guard, no role' : 'any'),
                 scoped: ROW_SCOPED.has(key) ? 'yes' : '—',
             };
         });

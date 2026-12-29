@@ -20,9 +20,13 @@
               }}</span>
               <span class="min-w-0 flex-1">
                 <span class="block truncate font-medium">{{ session.groupName }}</span>
-                <span v-if="session.locationName" class="block truncate text-sm text-muted">{{
-                  session.locationName
-                }}</span>
+                <span
+                  v-if="session.locationName || session.teacherName"
+                  class="block truncate text-sm text-muted"
+                  >{{
+                    [session.teacherName, session.locationName].filter(Boolean).join(" · ")
+                  }}</span
+                >
               </span>
               <UBadge v-if="session.finished" color="success" variant="subtle">Făcută</UBadge>
               <UBadge v-else-if="session.marked" color="warning" variant="subtle"
