@@ -19,7 +19,7 @@ const DEVICE = { iphone: "Telefon (motorul Safari)", desktop: "Calculator (Chrom
 const YOURS = [
   "O factură de probă în contul tău SmartBill, ca ciornă: aici SmartBill e o imitație.",
   "Un iPhone adevărat: robotul folosește motorul Safari, dar pe Linux. Că se deschide chiar WhatsApp se vede numai pe telefon.",
-  "Fișierul adevărat din George, prima dată: aici extrasul e scris de robot, în același format.",
+  "Un extras din George de anul viitor: cel de aici e inventat, pe forma fișierelor tale din 2026.",
   "Facturile care pleacă singure și reminderele: robotul emite cu butonul, ca tine.",
   "Sumele primei luni reale, înainte de emitere: robotul știe regulile din contract, nu și înțelegerile tale cu părinții.",
 ];
