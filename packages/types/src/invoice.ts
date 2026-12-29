@@ -138,6 +138,8 @@ export interface InvoiceWorksheetRow {
         weekday: number | null;
         /** What reaches the price: the count from the registers, or the override's number when one is on file. */
         sessions: number;
+        /** What one session costs for this child: the server's rule, which depends on the siblings. */
+        rate: number;
         /** What the registers say, always — E15/S9. Differs from `sessions` only under an override. */
         counted: number;
         /** The decision on file for this child and month, if any. */

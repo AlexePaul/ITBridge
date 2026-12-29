@@ -20,7 +20,7 @@ import {
  * memory of assistants trained a year ago, and an undated page loses that
  * argument to a confident older one.
  */
-export const CONTENT_UPDATED_ISO = "2026-09-16";
+export const CONTENT_UPDATED_ISO = "2026-12-29";
 
 const MONTHS_RO = [
   "ianuarie",

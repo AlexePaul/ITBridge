@@ -10,7 +10,7 @@ import { SCHOOL } from "./stack.mjs";
  * **Every amount in here was worked out by hand from the school's contract**, never read from the
  * application's code or copied from what it answered. The rules they come from:
  *
- *  - 87,50 lei a class for the child with most classes, 62,50 for each brother or sister;
+ *  - 87,50 lei a class for an only child, 75 for each of two siblings, 62,50 from the third on;
  *  - a billing month is whole weeks, by their Monday: January 2027 is 4 to 31 January;
  *  - an ordinary class is paid whether the child came or not; one in a school holiday only if they
  *    came; a cancelled one, or one on a closed day, is not paid;
@@ -46,10 +46,10 @@ const FAMILIES = [
     address: "Str. Salcâmului 1, București, Sector 1",
   },
   {
-    // Ana: 11, 18, 25 (the 4th was a holiday and she did not come) = 3 × 87,50 = 262,50.
-    // Luca: 13, 27 (the 6th was closed, the 20th cancelled) = 2 × 62,50 = 125.
+    // Ana: 11, 18, 25 (the 4th was a holiday and she did not come) = 3 × 75 = 225.
+    // Luca: 13, 27 (the 6th was closed, the 20th cancelled) = 2 × 75 = 150.
     name: "Georgescu",
-    amount: 387.5,
+    amount: 375,
     main: { relation: "Tata", first: "Mihai", phone: "0711000002", email: "mihai@exemplu.test" },
     children: [
       { first: "Ana", born: "05052017", group: "luni" },
@@ -96,8 +96,8 @@ const FAMILIES = [
   },
 ];
 const BILLED = FAMILIES.filter((family) => family.amount !== null);
-/** 350 + 387,50 + 300 + 175 + 175. */
-const TOTAL = 1387.5;
+/** 350 + 375 + 300 + 175 + 175. */
+const TOTAL = 1375;
 
 /** The registers, day by day. `absent` lists who did not come; everybody else did. */
 const DAYS = [
@@ -805,7 +805,7 @@ export async function liveTheMonth(browser, { device, stack, out }) {
             day: "04",
             payer: "GEORGESCU MIHAI",
             iban: "RO49AAAA1B31007593840002",
-            amount: "387.50",
+            amount: "375.00",
             details: "cursuri copii",
           },
           {
@@ -891,7 +891,7 @@ export async function liveTheMonth(browser, { device, stack, out }) {
           "Ordin plata 175",
           "Ordin plata 200",
           "Ordin plata 350",
-          "Ordin plata 387.5",
+          "Ordin plata 375",
         ].join(", "),
         collected.join(", ")
       );

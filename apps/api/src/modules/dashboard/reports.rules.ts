@@ -1,4 +1,4 @@
-import { FIRST_CHILD_MONTHLY, roundToBani } from 'src/modules/invoice/pricing';
+import { ONLY_CHILD_MONTHLY, roundToBani } from 'src/modules/invoice/pricing';
 
 /**
  * The few numbers and calendar rules the reports rest on — E21/S2 and S4.
@@ -26,12 +26,12 @@ export const OCCUPANCY_THRESHOLD = 0.6;
 /**
  * What an empty seat is worth, per month, at list price.
  *
- * `FIRST_CHILD_MONTHLY` — the four-session month a family already knows as 350 lei. An estimate,
+ * `ONLY_CHILD_MONTHLY` — the four-session month a family already knows as 350 lei. An estimate,
  * stated as one: it ignores the sibling rate and discounts, so the real figure is lower, and a
  * seat that stays empty because the age band is wrong was never revenue at all. The report shows
  * the rate next to the sum so nobody mistakes the estimate for a forecast.
  */
-export const LOST_REVENUE_PER_SEAT_MONTHLY = FIRST_CHILD_MONTHLY;
+export const LOST_REVENUE_PER_SEAT_MONTHLY = ONLY_CHILD_MONTHLY;
 
 /** How many months the finance report covers when the caller does not say. */
 export const DEFAULT_FINANCE_MONTHS = 12;

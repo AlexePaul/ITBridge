@@ -323,11 +323,11 @@ nu cod. Ce a mai rămas de făcut pentru MVP e în [Ce urmează](#ce-urmează).
 
 ### E15 · Pricing și facturare v2 — `în lucru; S1–S3 scoase`
 
-- [x] S0 · Prețul pe ședință și ecranul de emitere — 87,50/62,50 per ședință, arbore familie→copii, zero se consemnează ca `waived`. Oricum s-ar calcula suma, **reducerile lunii se scad la final** — vezi E20 S5 pentru −50% și pentru ce trebuie verificat. **Facturarea pe modul a fost analizată și abandonată**, vezi caseta din epic
+- [x] S0 · Prețul pe ședință și ecranul de emitere — 87,50 un copil, 75 fiecare frate per ședință, arbore familie→copii, zero se consemnează ca `waived`. Oricum s-ar calcula suma, **reducerile lunii se scad la final** — vezi E20 S5 pentru −50% și pentru ce trebuie verificat. **Facturarea pe modul a fost analizată și abandonată**, vezi caseta din epic
 - ~~S1 · Catalogul de prețuri~~ — **scos:** cheia lui e modulul din E10, iar textul interzice explicit coloana de preț pe ședință, care e azi tot modelul. Dacă tarifele trebuie vreodată scoase din cod, e un story nou, pe ședință
 - ~~S2 · Factura pe modul, cu linii~~ — **scos:** `Billing` există doar fiindcă S3 rupea o notă de plată în două facturi. Liniile de factură rămân o idee bună și n-au legătură cu modulele — story nou, când se face
 - ~~S3 · Planuri de plată~~ — **scos:** factura lunară e deja plata în tranșe; nu mai există suma de 700 pe modul care să se rupă în două
-- [x] S4 · Regula pentru mai mulți copii — 350 + 250 pe frate, într-un singur loc; ambele bug-uri reparate. Din E11/S4, suma numără doar copiii înscriși activ
+- [x] S4 · Regula pentru mai mulți copii — 350 un copil, 600 doi, 850 trei, într-un singur loc; ambele bug-uri reparate. Din E11/S4, suma numără doar copiii înscriși activ
 - [~] S5 · Reduceri cu tip — **tipul livrat** (`fixed`/`percent`, plafon 100%, ecranul `/admin/reduceri`); scopul, condițiile și valabilitatea nu s-au construit, fiindcă n-au niciun client
 - [x] S6 · Previzualizare și emitere în masă — previzualizarea e fișa din S0/S9, limita și raportarea pe factură sunt coada din E16 S3; ce lipsea era desenul: în `off` și `draft` fiecare familie era un PDF desenat și urcat cu tranzacția deschisă — **100 de familii în 8,2 s, acum în 0,38 s**. PDF-ul se desenează din rând la prima descărcare și se păstrează; poartă data emiterii (nu pe cea a desenării), scadența de 7 zile și reducerile în cuvinte, ca documentul SmartBill. O reducere pe o lună deja facturată e înghețată (`DISCOUNT_MONTH_INVOICED`): nu mai ajungea nicăieri, tăcut
 - [~] S7 · PDF-ul nu se mai generează local — **în `live`, nu se mai generează** (livrat cu E16 S2): după emitere, PDF-ul fiscal se ia de la SmartBill și se pune la aceeași cheie din bucket, deci portalul, exportul și ștergerea îl citesc fără să știe cine l-a făcut. În `off` și `draft` rămâne PDF-ul local. Rămâne potrivirea la leu cu documentul SmartBill pe date reale, adică prima factură emisă live
@@ -335,10 +335,11 @@ nu cod. Ce a mai rămas de făcut pentru MVP e în [Ce urmează](#ce-urmează).
 - [x] S9 · Ședințele facturabile se numără din catalog — `billable-sessions.rules.ts` (regula pură) + `BillableSessionsService` (singura interogare, pe luna de predare din `teachingMonthRange`): ședință fără catalog = neținută, nefacturată; ținută = facturată întregii grupe, pe perioada înscrierii; de vacanță = doar celor marcați prezenți; proba și marcajele `make-up` niciodată. `POST /invoices/issue` nu mai primește numere de la client; `/admin/invoices/emitere` arată numărul citit, desfacerea lui și ședințele lunii fără catalog deasupra. **Corectura pe copil** (`SessionCountOverride`, `PUT|DELETE /invoices/overrides`): o decizie consemnată — cât, de ce, cine, când —, un rând per copil și lună, arătată pe fișă lângă numărul citit, zero = `WAIVED`, refuzată cu 409 după ce familia are factura lunii
 
 > **Cele două bug-uri de preț sunt reparate**, iar testele care le documentau sunt acum teste de
-> regresie. Regula, și sursa de adevăr pentru orice discuție despre prețuri: **350 de lei pentru
-> primul copil și 250 pentru fiecare frate** — deci 600 la doi copii, 850 la trei —, iar unitatea
-> reală e ședința, 87,50 și 62,50, așa că o lună scurtă costă mai puțin. Totul într-un singur loc,
-> `apps/api/src/modules/invoice/pricing.ts`, verificat de `pricing.spec.ts`.
+> regresie. Regula, și sursa de adevăr pentru orice discuție despre prețuri: **350 de lei pe
+> luna plină pentru un copil, 600 pentru doi, 850 pentru trei**, iar unitatea
+> reală e ședința — 87,50 un copil, 75 fiecare din doi frați, 62,50 de la al treilea —, așa că o lună
+> scurtă costă mai puțin. Totul într-un singur loc, `apps/api/src/modules/invoice/pricing.ts`,
+> verificat de `pricing.spec.ts`.
 
 ### E16 · Încasări și facturare prin SmartBill — `construit, așteaptă contul real`
 
