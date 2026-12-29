@@ -22,6 +22,7 @@
     "test:privacy": "dotenv -e .env -- turbo run test:privacy",
     "test:links": "dotenv -e .env -- turbo run test:links",
     "test:a11y:auth": "dotenv -e .env -- turbo run test:a11y:auth",
+    "test:month": "dotenv -e .env -- turbo run test:month",
     "seed": "dotenv -e .env -- pnpm --filter api seed",
     "seed:scale": "dotenv -e .env -- pnpm --filter api seed:scale",
     "smartbill:check": "dotenv -e .env -- pnpm --filter api smartbill:check",

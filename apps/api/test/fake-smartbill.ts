@@ -69,6 +69,9 @@ export class FakeSmartBill {
         { name: 'SFDD', percentage: 0 },
     ];
 
+    /** The file of a fiscal document. Enough of one to be recognised; whoever has to draw it puts a real one here. */
+    pdf: (document: FakeDocument) => Buffer | Promise<Buffer> = ({ series, number }) => Buffer.from(`%PDF-1.4 fiscal ${series} ${number}`);
+
     private failures: FakeFailure[] = [];
     private paymentFailures: FakeFailure[] = [];
     private pdfFailures: FakeFailure[] = [];
@@ -223,7 +226,7 @@ export class FakeSmartBill {
                 return;
             }
             res.writeHead(200, { 'content-type': 'application/octet-stream' });
-            res.end(Buffer.from(`%PDF-1.4 fiscal ${found.series} ${found.number}`));
+            res.end(await this.pdf(found));
             return;
         }
         return json(res, 404, { errorText: 'Not found' });
