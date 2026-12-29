@@ -961,7 +961,7 @@ când ajungea mouse-ul pe ea — tocmai când cineva voia să copieze codul eror
 se oprește cât e ținut mouse-ul pe el și are buton de închidere; o eroare stă 15 secunde.
 
 **Meniul de admin are cinci intrări și rămâne la cinci** (28 decembrie 2026; `useAdminNav.ts`,
-ținut de `adminNav.spec.ts`): Azi, Grupe, Părinți, Facturi, Mai multe. Avusese treizeci, iar biroul se
+ținut de `adminNav.spec.ts`): Azi, Grupe, Clienți (părinții și copiii), Facturi, Mai multe. Avusese treizeci, iar biroul se
 pierdea în el. Un ecran nou intră ca filă a unei secțiuni sau pe „Mai multe", iar ce se deschide de
 câteva ori pe an stă sub „Avansat" (`AdminAdvanced`), pe fiecare ecran la fel. Școala are o locație
 principală și una mică: principala e cea cu mai multe grupe active (`useMainLocation.ts`), merge prima
@@ -983,6 +983,12 @@ către ecrane de admin se construiesc cu `appBase()`, nu cu `siteBase()`: gazda 
 
 Telefonul sună o dată când începe ora (`LateRegisterJob.remindAtStart`) și o dată a doua zi la 10:00,
 pentru tot ce a rămas; alerta de la minutul 15 e doar email. Apăsarea deschide prezența orei aceleia.
+
+**Și în ajunul unei zile închise, la 10:00, pentru orele care nu se țin din cauza ei** (Paul, 29
+decembrie 2026; `ClosedDayJob`), o singură notificare pe zi, cu email lângă. Orele le spune
+`NonTeachingPeriodService.classesClosedOn`, fiindcă o zi închisă lasă două urme: un rând anulat, dacă
+perioada a venit după orar, sau niciun rând. Tac ora deja pusă în altă zi, cea anulată de birou și grupa
+fără copii. Apăsarea deschide mutarea în aceeași săptămână (`/admin/orar?zi=…&grupa=…`).
 
 **Zona de admin se instalează ca aplicație de telefon, iar site-ul public nu** (14 decembrie 2026).
 Layout-ul `dashboard` înlocuiește manifestul site-ului cu `admin.webmanifest` (aceeași `key`), care
@@ -2358,10 +2364,8 @@ numerele pe care le știe toată lumea — dar o lună cu vacanță costă mai p
 dintotdeauna cu calculatorul; codul factura 350 fix și supra-factura fiecare lună scurtă.
 
 **Doi frați fac 150 de lei pe ședință, iar o ședință pe care o plătește doar unul face 75** (Paul, 29
-decembrie 2026) — și când celălalt n-a avut nicio ședință în toată luna, dar e înscris. De la al treilea
-copil e 62,50, cât să rămână 850 pe luna plină; îl primesc cei cu cele mai puține ședințe, fiindcă altfel
-suma ar depinde de ordinea rândurilor dintr-o interogare. Regula e `ratesPerSession`, iar ecranul de emitere
-primește tariful fiecărui copil de la server (`rate`), nu-l recalculează.
+decembrie 2026) — și când celălalt n-a avut nicio ședință în toată luna, dar e înscris. Trei
+sau mai mulți plătesc tot 75 fiecare. Regula e `ratePerSession`, iar ecranul de emitere primește tariful fiecărui copil de la server (`rate`), nu-l recalculează.
 
 **Facturile pleacă singure, dacă biroul a pornit asta din „Facturi"** (`AutoInvoicingService`, 28
 decembrie 2026). Ruta e aceeași ca a butonului, `issueFromSessions`; automatizarea hotărăște doar
@@ -2789,9 +2793,9 @@ deci intră și cele construite la rulare. Trei lucruri:
 **A patra gardă trăiește o lună întreagă** (28 decembrie 2026): `pnpm test:month`
 (`apps/web/scripts/robot/`), un job CI pe fiecare PR, în WebKit la mărime de iPhone și în Chromium.
 Robotul apasă prin ecrane ianuarie 2027 — grupe, familii, vacanță, prezențe, o oră anulată, ciorne,
-aceeași lună de-adevăratelea, WhatsApp, extrasul din George —, apoi deschide fiecare ecran de admin cu
+aceeași lună de-adevăratelea, WhatsApp, extrasul din George —, facturile și extrasul lui februarie, apoi deschide fiecare ecran de admin cu
 datele alea în el. Pică pe o sumă greșită, un card roșu, un răspuns 4xx sau 5xx, o eroare în consolă, o
-foaie de PDF albă. Raportul cu poze e `robot-report/raport.html`, în CI atașat rulării. Cinci lucruri:
+foaie de PDF albă. Raportul cu poze e `robot-report/raport.html`, în CI atașat rulării. Șase lucruri:
 
 - **Sumele așteptate sunt calculate de mână din contract**, cu socoteala lângă fiecare familie din
   `month.mjs`. Dacă pică o sumă, nu copia ce a ieșit: refă întâi socoteala.
@@ -2800,12 +2804,15 @@ foaie de PDF albă. Raportul cu poze e `robot-report/raport.html`, în CI atașa
 - **Nu poate ajunge la nimic real.** Baza e `itbridge_robot_*`, doar pe mașina asta, SmartBill e
   `FakeSmartBill`, iar `outside.cjs` refuză orice conexiune din API în afara ei și scrie notificările
   într-un fișier. De aceea poate rula cu `SMARTBILL_MODE=live` și `NODE_ENV=production`.
+- **Extrasul e inventat pe forma celor adevărate** (`george.mjs`, 29 decembrie 2026): aceleași 22 de
+  coloane, un singur cont exportat de două ori, cu zile comune. Februarie există pentru el: un cont se
+  recunoaște abia de la a doua plată. Repo-ul e public, deci niciun nume, cont sau sumă dintr-un extras real.
 - **Un ecran nou e deschis singur** (rutele vin din `app/pages/admin`); un text de buton schimbat pe
   drumul lunii se schimbă și în `month.mjs`.
 - **`ROBOT_API_DIR` e API-ul altei versiuni**, construit: site-ul nou cu serverul vechi, adică minutele
   de după un release. `ROBOT_DEVICE` alege un singur dispozitiv.
 
-Ce nu dovedește: contul SmartBill adevărat, un iPhone adevărat, fișierul real al băncii și job-urile cu
+Ce nu dovedește: contul SmartBill adevărat, un iPhone adevărat, un export pe care George l-ar schimba între timp și job-urile cu
 oră fixă (`@Cron`: facturile automate, reminderele, orizontul de orar), fiindcă ceasul sare peste ele.
 
 `apps/agent` folosește `node --test`, fără jest și fără nicio unealtă proprie — n-are motiv să
