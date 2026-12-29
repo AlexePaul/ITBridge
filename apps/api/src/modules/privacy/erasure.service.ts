@@ -11,15 +11,13 @@ import { BankStatementLine } from 'src/entities/bank-statement-line.entity';
 import { Lead } from 'src/entities/lead.entity';
 import { Project } from 'src/entities/project.entity';
 import { OutboxMessage } from 'src/entities/outbox-message.entity';
-import { User } from 'src/entities/user.entity';
-import { AccountClaim } from 'src/entities/account-claim.entity';
 import { AuditAction } from 'src/enum/audit-action.enum';
 import { AuditService, type Actor } from 'src/modules/audit/audit.service';
 import { S3Service } from 'src/modules/storage/s3.service';
 import { EnrollmentService } from 'src/modules/enrollment/enrollment.service';
 import { projectFileKey, projectThumbnailKey } from 'src/modules/project/project.keys';
 import { ERASED_STATEMENT_TEXT, erasedProfileFields, isErased } from './erasure.rules';
-import { accountsOnlyOfFamily, leadsOfFamily, messagesOfFamily, vouchedAddresses } from './family-rows';
+import { accountsOnlyOfFamily, leadsOfFamily, messagesOfFamily } from './family-rows';
 import { PublicationConsentService } from './publication-consent.service';
 
 /**
@@ -36,9 +34,8 @@ const ERASURE_NOTES: Record<ErasureReason, string> = {
 };
 
 /**
- * How a request the office writes down reached it. Terms §17 and the privacy notice §8 send families
- * to the school by phone or email as well as to the portal, and a family with no account has no
- * other door — so the office records the request on its behalf and the queue takes it from there.
+ * How a request the office writes down reached it. Families ask the school by phone, by email or in
+ * person; the office records the request on their behalf and the queue takes it from there.
  */
 export type ErasureRequestChannel = 'phone' | 'email' | 'in_person';
 
@@ -57,7 +54,6 @@ export interface ErasureReport {
     discountsRemoved: number;
     messagesRemoved: number;
     invoicesKept: number;
-    accountRemoved: boolean;
     /** Objects removed from the bucket: the children's own files and their thumbnails. */
     filesRemoved: number;
 }
@@ -78,8 +74,7 @@ export interface ErasureReport {
  * **The cascades do most of the work, and that is the point.** Deleting a `Child` takes its
  * enrolments, attendance, announced absences, waitlist entries, session-count overrides, projects
  * and publication consents with it, because every one of those declares `onDelete: 'CASCADE'` on
- * the child. Deleting the
- * `User` takes the sessions, the e-mail confirmations and the document acceptances. What is left
+ * the child. What is left
  * over is exactly what this service has to say out loud, and there are five such things:
  *
  * - **Leads keep their own copies of the names.** `Lead.child` is `SET NULL`, and the row carries
@@ -90,9 +85,6 @@ export interface ErasureReport {
  *   about which rows are a family's.
  * - **The outbox has no relation to a profile.** It is shared and it also writes to the office, so
  *   its rows are found by address — which is what the data inventory says E07 S4 would have to do.
- *   In both cases **only an address the family vouched for** (`vouchedAddresses`): a number or a
- *   mailbox typed into a profile is somebody else's as often as it is theirs, and here a wrong
- *   match deletes it.
  * - **A payment's `notes` is free text an admin wrote about a family**, on a row that is kept. The
  *   figures stay because they are the accounting record; the sentence does not.
  * - **A bank statement line keeps the payer's name and the transfer's text** (E16/S8), on a row
@@ -132,13 +124,12 @@ export class ErasureService {
     ) {}
 
     /**
-     * The family asks — from the portal, or through the office, which writes down a request made by
-     * phone, email or at the desk (`via`). Nothing is deleted here: the office has to look first.
+     * The office writes down a request the family made by phone, email or at the desk (`via`). Nothing is deleted here: the office has to look first.
      */
     async request(profileId: number, actor: Actor, via?: ErasureRequestChannel): Promise<{ requestedAt: Date }> {
         const profile = await this.profiles.findOne({ where: { id: profileId } });
         if (!profile) throw new NotFoundException('Profile not found');
-        if (isErased(profile)) throw new ConflictException({ message: 'Contul e deja șters.', error: 'ALREADY_ERASED' });
+        if (isErased(profile)) throw new ConflictException({ message: 'Datele familiei sunt deja șterse.', error: 'ALREADY_ERASED' });
 
         // A second request before the first is served is the same request made twice, so the first
         // day stands: it is the one the thirty-day term runs from.
@@ -147,7 +138,7 @@ export class ErasureService {
         // accounts for is the same gap one step earlier.
         await this.dataSource.transaction(async (manager) => {
             const written = await manager.update(Profile, { id: profileId, erasedAt: IsNull() }, { erasureRequestedAt: requestedAt });
-            if (!written.affected) throw new ConflictException({ message: 'Contul e deja șters.', error: 'ALREADY_ERASED' });
+            if (!written.affected) throw new ConflictException({ message: 'Datele familiei sunt deja șterse.', error: 'ALREADY_ERASED' });
             await this.audit.record(
                 {
                     actor,
@@ -165,13 +156,12 @@ export class ErasureService {
     }
 
     /**
-     * The family changes its mind — from the portal, or by telling the office (`byOffice`). The
-     * request goes; nothing else moves.
+     * The family changes its mind. The request goes; nothing else moves.
      */
-    async withdrawRequest(profileId: number, actor: Actor, byOffice = false): Promise<void> {
+    async withdrawRequest(profileId: number, actor: Actor): Promise<void> {
         const profile = await this.profiles.findOne({ where: { id: profileId } });
         if (!profile) throw new NotFoundException('Profile not found');
-        if (isErased(profile)) throw new ConflictException({ message: 'Contul e deja șters.', error: 'ALREADY_ERASED' });
+        if (isErased(profile)) throw new ConflictException({ message: 'Datele familiei sunt deja șterse.', error: 'ALREADY_ERASED' });
         if (!profile.erasureRequestedAt) return;
 
         // Read out here: inside the closure TypeScript can no longer see that the guard above ruled
@@ -182,7 +172,7 @@ export class ErasureService {
             // withdrawal that waited for it finds the family already gone and must not write a
             // "request withdrawn" line after the "erased" one.
             const written = await manager.update(Profile, { id: profileId, erasedAt: IsNull() }, { erasureRequestedAt: null });
-            if (!written.affected) throw new ConflictException({ message: 'Contul e deja șters.', error: 'ALREADY_ERASED' });
+            if (!written.affected) throw new ConflictException({ message: 'Datele familiei sunt deja șterse.', error: 'ALREADY_ERASED' });
             await this.audit.record(
                 {
                     actor,
@@ -190,7 +180,7 @@ export class ErasureService {
                     entityType: 'Profile',
                     entityId: profileId,
                     changes: { erasureRequestedAt: { from: requestedAt.toISOString(), to: null } },
-                    note: byOffice ? 'cerere de ștergere retrasă, prin birou' : 'cerere de ștergere retrasă',
+                    note: 'cerere de ștergere retrasă, prin birou',
                 },
                 manager,
             );
@@ -214,9 +204,9 @@ export class ErasureService {
      * everything else is gone.
      */
     async erase(profileId: number, actor: Actor, reason: ErasureReason = 'request'): Promise<ErasureReport> {
-        const profile = await this.profiles.findOne({ where: { id: profileId }, relations: { user: true } });
+        const profile = await this.profiles.findOne({ where: { id: profileId } });
         if (!profile) throw new NotFoundException('Profile not found');
-        if (isErased(profile)) throw new ConflictException({ message: 'Contul e deja șters.', error: 'ALREADY_ERASED' });
+        if (isErased(profile)) throw new ConflictException({ message: 'Datele familiei sunt deja șterse.', error: 'ALREADY_ERASED' });
 
         // Not while an invoice of theirs is still on its way to SmartBill: its fiscal document is
         // written from the name this erasure is about to empty. See `FISCAL_WORK_OUTSTANDING`.
@@ -270,13 +260,8 @@ export class ErasureService {
             // cannot interleave; and the lock comes after the groups', the order `enrol` takes them
             // in, since `enrol` is also what cancels a withdrawal.
             const current = await manager.findOne(Profile, { where: { id: profileId }, lock: { mode: 'pessimistic_write' } });
-            if (!current || isErased(current)) throw new ConflictException({ message: 'Contul e deja șters.', error: 'ALREADY_ERASED' });
+            if (!current || isErased(current)) throw new ConflictException({ message: 'Datele familiei sunt deja șterse.', error: 'ALREADY_ERASED' });
             assertStillDue(current, reason);
-            // The account as it is now, under the lock: read before it, an approval that attached a
-            // claimant meanwhile left that account standing on the emptied row, with its sessions
-            // and its acceptances (review of 27 September 2026).
-            const [attached] = await manager.query<{ user_id: number | null }[]>('SELECT user_id FROM profiles WHERE id = $1', [profileId]);
-            const accountId = attached?.user_id ?? null;
 
             if (childIds.length) await manager.delete(Child, childIds);
             await this.enrollments.offerFreeSeatsIn(seatsHeldIn, manager);
@@ -286,21 +271,19 @@ export class ErasureService {
 
             // A document sent to this family and then moved to another family's child (E14 S7) is no
             // longer theirs, so the cascade above does not reach it — but its `sentToEmail` is still
-            // this family's address. The inventory says the erasure has to find it; by the vouched
-            // address, like the queue below (review of 25 September 2026).
-            const { email: vouchedEmail } = vouchedAddresses(profile);
-            if (vouchedEmail) {
+            // this family's address. The inventory says the erasure has to find it; by the
+            // address on file, like the queue below (review of 25 September 2026).
+            if (profile.email) {
                 await manager
                     .createQueryBuilder()
                     .update(Project)
                     .set({ sentToEmail: null })
-                    .where('lower("sentToEmail") = lower(:email)', { email: vouchedEmail })
+                    .where('lower("sentToEmail") = lower(:email)', { email: profile.email })
                     .execute();
             }
 
             // The messages written to the family: by the link, and by address for the rows without
-            // one — only a vouched address (`vouchedAddresses`), or the office's address typed into a
-            // profile would take the office's copy of every notice down with the family. The link
+            // one. The link
             // never names the office's own notices about the family, so those stay.
             const messages = await manager.delete(OutboxMessage, messagesOfFamily(profile));
 
@@ -320,33 +303,6 @@ export class ErasureService {
                     description: ERASED_STATEMENT_TEXT,
                 });
             }
-
-            // An account created from one of those links and still waiting for the office to attach
-            // it is the family's account too, only not attached yet: it goes with the family, like
-            // the attached one below (review of 26 September 2026). Read before the links it hangs
-            // off are deleted.
-            const waiting = await manager
-                .getRepository(AccountClaim)
-                .createQueryBuilder('claim')
-                .innerJoin('claim.user', 'claimant')
-                .select('claimant.id', 'userId')
-                .andWhere('claim.profile_id = :profileId', { profileId })
-                .andWhere('NOT EXISTS (SELECT 1 FROM profiles attached WHERE attached.user_id = claimant.id)')
-                .getRawMany<{ userId: number }>();
-            if (waiting.length)
-                await manager.delete(
-                    User,
-                    waiting.map((row) => row.userId),
-                );
-
-            // The links to create an account on this family hang off the profile, not the account,
-            // and the profile stays — emptied — so nothing cascades to them: each one kept the
-            // family's address until 30 days after it expired (review of 26 September 2026).
-            await manager.delete(AccountClaim, { profile: { id: profileId } });
-
-            // Cascades to sessions, e-mail confirmations and document acceptances, and sets
-            // `Profile.user` to null on the way out.
-            if (accountId) await manager.delete(User, accountId);
 
             const now = new Date();
             await manager.update(Profile, profileId, erasedProfileFields(now));
@@ -374,7 +330,6 @@ export class ErasureService {
                 discountsRemoved: discounts.affected ?? 0,
                 messagesRemoved: messages.affected ?? 0,
                 invoicesKept: invoiceIds.length,
-                accountRemoved: Boolean(accountId),
                 filesRemoved: 0,
             };
         });

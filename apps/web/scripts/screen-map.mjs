@@ -282,7 +282,7 @@ function readWebFiles(apiFunctions) {
   for (const file of walk(join(WEB_APP, "components"), (p) => p.endsWith(".vue"))) {
     for (const name of componentNames(file)) components.set(name, file);
   }
-  // Top-level composables that wrap API calls (`useAuthForms`, `useProfileInitialization`…).
+  // Top-level composables that wrap API calls (`useLogout`…).
   const helpers = new Map();
   for (const file of walk(join(WEB_APP, "composables"), (p) => /\/composables\/\w+\.ts$/.test(p))) {
     const text = readFileSync(file, "utf8");
@@ -338,8 +338,7 @@ function titleOfPage(text) {
 
 const AREAS = [
   ["/admin", "Zona de admin"],
-  ["/user", "Portalul părintelui"],
-  ["/auth", "Autentificare și cont"],
+  ["/auth", "Autentificare"],
   ["", "Site-ul public și paginile fără cont"],
 ];
 
@@ -350,13 +349,9 @@ const AREAS = [
  */
 const SURROUNDINGS = [
   ["layouts/dashboard.vue", "în jurul fiecărei pagini de admin: cifrele din meniu și locațiile"],
-  ["layouts/portal.vue", "în jurul fiecărei pagini a portalului"],
   ["plugins/01.auth.client.ts", "la încărcarea oricărei pagini, cu o sesiune salvată"],
-  ["plugins/03.profile.client.ts", "la încărcarea oricărei pagini, pentru un părinte"],
   ["plugins/05.error-report.client.ts", "când un ecran se strică în browser"],
   ["middleware/01.auth.global.ts", "la fiecare navigare"],
-  ["middleware/02.profile-setup.global.ts", "la fiecare navigare"],
-  ["middleware/03.legal-acceptance.global.ts", "la fiecare navigare"],
 ];
 
 export function renderScreenMap() {

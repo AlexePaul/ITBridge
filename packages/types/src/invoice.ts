@@ -115,6 +115,8 @@ export interface InvoiceWorksheetRow {
      * was issued — the screen shows both, since only one of them is on the invoice.
      */
     invoicedAmount: number | null;
+    /** That invoice is a draft from before SmartBill issued for real: not issued, and in the way until deleted. */
+    draft: boolean;
     /** What the family will be billed, after this month's discounts — the same number the server writes. */
     amount: number;
     /** The sum set by hand for this family and month, in place of `calculatedAmount`; `null` when nobody did. */
@@ -136,6 +138,8 @@ export interface InvoiceWorksheetRow {
         weekday: number | null;
         /** What reaches the price: the count from the registers, or the override's number when one is on file. */
         sessions: number;
+        /** What one session costs for this child: the server's rule, which depends on the siblings. */
+        rate: number;
         /** What the registers say, always — E15/S9. Differs from `sessions` only under an override. */
         counted: number;
         /** The decision on file for this child and month, if any. */
@@ -177,6 +181,8 @@ export interface InvoiceWorksheetLine {
     present: boolean | null;
     /** False only for a vacation session the child was not marked present at. */
     counted: boolean;
+    /** On the timetable, with no register yet: only on an `estimated` worksheet. */
+    planned: boolean;
 }
 
 /** A session of the month with no register — the money not being asked for. */
@@ -207,6 +213,11 @@ export interface InvoiceWorksheet {
     issuable: boolean;
     /** From before the platform billed: that month's invoices were issued by hand in SmartBill. */
     issuedElsewhere: boolean;
+    /**
+     * The hours and sums also count the classes still on the timetable: a month not taught yet, shown
+     * so the office can check it early. What is issued is always read from the registers.
+     */
+    estimated: boolean;
     /** Sessions that have started and have no register. One still ahead is counted in `notYetHeld`. */
     unmarked: InvoiceWorksheetUnmarked[];
     /**
@@ -309,20 +320,6 @@ export interface FiscalDivergenceReport {
 }
 
 /**
- * Where a bank transfer goes — terms §11.3. From the school's settings (`SCHOOL_LEGAL_NAME`,
- * `SCHOOL_IBAN`, `SCHOOL_BANK`); `transfer` is `null` until both the beneficiary and the IBAN are
- * set, and the portal then sends the family to the office instead of printing a placeholder.
- */
-export interface PaymentDetails {
-    transfer: {
-        beneficiary: string;
-        /** Grouped by four, as a bank prints it. */
-        iban: string;
-        bank: string | null;
-    } | null;
-}
-
-/**
  * Whether the month's invoices leave by themselves, and where the next month stands.
  *
  * `teaching`: nothing to issue yet. `held`: a class has no register, listed in `unmarked`.
@@ -338,6 +335,8 @@ export interface AutoInvoicingStatus {
     families: number;
     total: number;
     unmarked: { sessionId: number; groupName: string; date: ISODate; startTime: TimeOfDay }[];
+    /** Families whose month is only a leftover draft; `held` until those are deleted. */
+    drafts: number;
 }
 
 /** `GET /public-invoices/:publicId` — one invoice, for whoever holds its link. */
@@ -354,7 +353,12 @@ export interface PublicInvoice {
     /** What to write in the transfer's details. `null` until the fiscal document exists, and with it the PDF. */
     paymentReference: string | null;
     /** `null` until the school's account is configured. */
-    transfer: PaymentDetails['transfer'];
+    transfer: {
+        beneficiary: string;
+        /** Grouped by four, as a bank prints it. */
+        iban: string;
+        bank: string | null;
+    } | null;
     /** Sent to SmartBill as a draft: the page and its PDF are a test, not an invoice. */
     isTest: boolean;
 }

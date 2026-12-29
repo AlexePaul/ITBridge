@@ -1,15 +1,12 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, IsNull, LessThan, Not, Repository, Raw } from 'typeorm';
+import { DataSource, IsNull, Not, Repository, Raw } from 'typeorm';
 import { Profile } from 'src/entities/profile.entity';
 import { Enrollment } from 'src/entities/enrollment.entity';
 import { WaitlistEntry } from 'src/entities/waitlist-entry.entity';
 import { Lead } from 'src/entities/lead.entity';
 import { FISCAL_WORK_OUTSTANDING, Invoice } from 'src/entities/invoice.entity';
 import { OutboxMessage } from 'src/entities/outbox-message.entity';
-import { EmailConfirmation } from 'src/entities/email-confirmation.entity';
-import { PasswordReset } from 'src/entities/password-reset.entity';
-import { AccountClaim } from 'src/entities/account-claim.entity';
 import { IN_FORCE_STATUSES } from 'src/enum/enrollment-status.enum';
 import { WaitlistStatus } from 'src/enum/waitlist-status.enum';
 import { LeadStatus } from 'src/enum/lead-status.enum';
@@ -25,7 +22,6 @@ import { claimsLead } from './family-rows';
 import { ErrorReportService } from 'src/modules/error-report/error-report.service';
 import {
     ERROR_REPORT_RETENTION_DAYS,
-    EXPIRED_LINK_RETENTION_DAYS,
     FAMILY_RETENTION_MONTHS,
     LEAD_RETENTION_MONTHS,
     MESSAGE_RETENTION_MONTHS,
@@ -52,7 +48,6 @@ export interface RetentionTerms {
     familyMonths: number;
     enquiryMonths: number;
     messageMonths: number;
-    expiredLinkDays: number;
     errorReportDays: number;
 }
 
@@ -60,7 +55,6 @@ export const RETENTION_TERMS: RetentionTerms = {
     familyMonths: FAMILY_RETENTION_MONTHS,
     enquiryMonths: LEAD_RETENTION_MONTHS,
     messageMonths: MESSAGE_RETENTION_MONTHS,
-    expiredLinkDays: EXPIRED_LINK_RETENTION_DAYS,
     errorReportDays: ERROR_REPORT_RETENTION_DAYS,
 };
 
@@ -83,7 +77,6 @@ export interface RetentionReport {
     /** Enquiries that never became an enrolment, deleted with the shell profile a booking made. */
     enquiriesRemoved: number;
     messagesRemoved: number;
-    expiredLinksRemoved: number;
     errorReportsRemoved: number;
 }
 
@@ -100,9 +93,9 @@ export interface RetentionReport {
  * erasure, whoever asks for it: the family, or the calendar. A second implementation of "what goes
  * and what stays" is exactly how the two would drift — one of them keeping the invoices, say.
  *
- * **Three more promises from the privacy note's §7 run in the same pass**, because they are the same
+ * **Two more promises from the privacy note's §7 run in the same pass**, because they are the same
  * kind of promise and a second nightly job would be a second place to forget one: an enquiry that
- * never became an enrolment, a copy of a message sent, and an expired link. Each is a delete with a
+ * never became an enrolment and a copy of a message sent. Each is a delete with a
  * cut-off, counted in the school's days.
  */
 @Injectable()
@@ -116,9 +109,6 @@ export class RetentionService {
         @InjectRepository(Lead) private readonly leads: Repository<Lead>,
         @InjectRepository(Invoice) private readonly invoices: Repository<Invoice>,
         @InjectRepository(OutboxMessage) private readonly outbox: Repository<OutboxMessage>,
-        @InjectRepository(EmailConfirmation) private readonly confirmations: Repository<EmailConfirmation>,
-        @InjectRepository(PasswordReset) private readonly passwordResets: Repository<PasswordReset>,
-        @InjectRepository(AccountClaim) private readonly accountClaims: Repository<AccountClaim>,
         @InjectDataSource() private readonly dataSource: DataSource,
         private readonly audit: AuditService,
         private readonly erasure: ErasureService,
@@ -275,7 +265,6 @@ export class RetentionService {
             familiesHeld: 0,
             enquiriesRemoved: 0,
             messagesRemoved: 0,
-            expiredLinksRemoved: 0,
             errorReportsRemoved: 0,
         };
 
@@ -295,7 +284,6 @@ export class RetentionService {
 
         report.enquiriesRemoved = await this.removeStaleEnquiries(today);
         report.messagesRemoved = await this.removeOldMessages(today);
-        report.expiredLinksRemoved = await this.removeExpiredLinks(now);
         report.errorReportsRemoved = await this.errorReports.removeSeenBefore(new Date(now.getTime() - ERROR_REPORT_RETENTION_DAYS * 24 * 60 * 60 * 1000));
 
         // Counts, never names: this line is in a log, and a log is not where an erased family's
@@ -303,7 +291,7 @@ export class RetentionService {
         if (Object.values(report).some((count) => count > 0)) {
             this.logger.log(
                 `Retention ${today}: ${report.familiesErased} family(ies) erased, ${report.familiesHeld} held, ` +
-                    `${report.enquiriesRemoved} enquiry(ies), ${report.messagesRemoved} message(s), ${report.expiredLinksRemoved} expired link(s), ` +
+                    `${report.enquiriesRemoved} enquiry(ies), ${report.messagesRemoved} message(s), ` +
                     `${report.errorReportsRemoved} error report(s) removed.`,
             );
         }
@@ -316,7 +304,7 @@ export class RetentionService {
      *
      * **The shell a booking made goes with it**, through the same erasure: the trial form writes a
      * profile, a child and a trial enrolment (E20/S2), and deleting only the lead would leave the
-     * child's name and birthday behind. A profile is a shell while it has no account, no invoice and
+     * child's name and birthday behind. A profile is a shell while it has no invoice and
      * nothing in force; anything more is a family, whose own term governs it — and so does a lead with
      * no link whose address a family on file answers to, which is how `leadsOfFamily` would find it.
      */
@@ -324,7 +312,6 @@ export class RetentionService {
         const stale = await this.leads
             .createQueryBuilder('lead')
             .leftJoinAndSelect('lead.profile', 'profile')
-            .leftJoinAndSelect('profile.user', 'user')
             .andWhere('lead.status <> :enrolled', { enrolled: LeadStatus.ENROLLED })
             .andWhere(`("lead"."lastActivityAt" AT TIME ZONE '${SCHOOL_TIME_ZONE}')::date < :cutoff`, { cutoff: keptSince(today, LEAD_RETENTION_MONTHS) })
             .getMany();
@@ -333,7 +320,7 @@ export class RetentionService {
         for (const lead of stale) {
             try {
                 if (lead.profile) {
-                    if (isErased(lead.profile) || lead.profile.user || !(await this.isShell(lead.profile.id))) continue;
+                    if (isErased(lead.profile) || !(await this.isShell(lead.profile.id))) continue;
                     await this.erasure.erase(lead.profile.id, SYSTEM_ACTOR, 'enquiry_term');
                     removed++;
                     continue;
@@ -365,31 +352,6 @@ export class RetentionService {
         return result.affected ?? 0;
     }
 
-    /**
-     * E-mail confirmations, password resets and account-claim links whose link stopped working a
-     * month ago. A claim link replaced by a newer one had its expiry brought forward to the moment it
-     * was replaced, so it leaves on the same clock as one that simply ran out.
-     *
-     * Not a claim link whose account still waits for the office to attach it to the family: the
-     * link is the only tie between the two until then, and deleting it would leave an account
-     * approved into no family at all (review of 26 September 2026).
-     */
-    private async removeExpiredLinks(now: Date): Promise<number> {
-        const cutoff = new Date(now.getTime() - EXPIRED_LINK_RETENTION_DAYS * 24 * 60 * 60 * 1000);
-        const [confirmations, resets, claims] = await Promise.all([
-            this.confirmations.delete({ expiresAt: LessThan(cutoff) }),
-            this.passwordResets.delete({ expiresAt: LessThan(cutoff) }),
-            this.accountClaims
-                .createQueryBuilder()
-                .delete()
-                .from(AccountClaim)
-                .where('"expiresAt" < :cutoff', { cutoff })
-                .andWhere('(user_id IS NULL OR EXISTS (SELECT 1 FROM profiles attached WHERE attached.user_id = account_claims.user_id))')
-                .execute(),
-        ]);
-        return (confirmations.affected ?? 0) + (resets.affected ?? 0) + (claims.affected ?? 0);
-    }
-
     /** No invoice, and nothing in force or waiting — what a trial booking leaves when it goes nowhere. */
     private async isShell(profileId: number): Promise<boolean> {
         const [invoiced, inForce, waiting] = await Promise.all([
@@ -417,7 +379,7 @@ export class RetentionService {
             ...(lead.parentPhone ? [{ phone: lead.parentPhone, erasedAt: IsNull() }] : []),
         ];
         if (clauses.length === 0) return false;
-        const candidates = await this.profiles.find({ where: clauses, relations: { user: true } });
+        const candidates = await this.profiles.find({ where: clauses });
         return candidates.some((family) => claimsLead(family, lead));
     }
 

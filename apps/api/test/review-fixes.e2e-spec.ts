@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createTestApp, enrolInNewGroup, promoteToAdmin, registerUser, truncateAll, TestUser, createRoom, groupBody } from './helpers';
+import { createAdmin, createRoom, createTestApp, enrolInNewGroup, groupBody, TestUser, truncateAll } from './helpers';
 
 /** Regression cover for the defects the code review turned up. */
 describe('Review findings (e2e)', () => {
@@ -20,7 +20,7 @@ describe('Review findings (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin'));
+        admin = await createAdmin(app, 'admin');
     });
 
     describe('a partial update leaves the fields it did not mention alone', () => {
@@ -178,7 +178,7 @@ describe('Review findings (e2e)', () => {
 
     describe('refresh token rotation is claimed atomically', () => {
         it('only one of several concurrent refreshes succeeds', async () => {
-            const user = await registerUser(app, 'concurent');
+            const user = await createAdmin(app, 'concurent');
 
             const results = await Promise.all(
                 Array.from({ length: 5 }, () => request(app.getHttpServer()).post('/auth/refresh').send({ refreshToken: user.refreshToken })),

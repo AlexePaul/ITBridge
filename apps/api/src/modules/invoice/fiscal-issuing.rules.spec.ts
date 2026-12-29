@@ -38,8 +38,12 @@ describe('fiscal issuing rules', () => {
         it('draws the document for an invoice nothing fiscal exists for, in any mode', () => {
             for (const mode of ['off', 'draft', 'live'] as const) {
                 expect(servesLocalPdf(null, mode)).toBe(true);
-                expect(servesLocalPdf(InvoiceFiscalStatus.DRAFT, mode)).toBe(true);
             }
+        });
+
+        it('draws a draft while the school is trying things out, and never once the invoices are real', () => {
+            expect(servesLocalPdf(InvoiceFiscalStatus.DRAFT, 'draft')).toBe(true);
+            expect(servesLocalPdf(InvoiceFiscalStatus.DRAFT, 'live')).toBe(false);
         });
 
         // E15/S7: the PDF is SmartBill's, and a second one with no series is not an invoice.

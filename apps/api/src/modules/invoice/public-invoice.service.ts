@@ -2,12 +2,11 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Not, Repository } from 'typeorm';
 import { Invoice, InvoiceStatus } from 'src/entities/invoice.entity';
-import { Role } from 'src/enum/role.enum';
 import { toIsoDate } from 'src/modules/class-session/class-session.dates';
 import { smartBillMode } from 'src/modules/smartbill/smartbill.config';
 import { dueDateFor } from './arrears.rules';
 import { ArrearsService } from './arrears.service';
-import { isTestDocument } from './fiscal-issuing.rules';
+import { isLeftoverDraft, isTestDocument } from './fiscal-issuing.rules';
 import { InvoiceService } from './invoice.service';
 import { paymentReference } from './payment-reference';
 import { transferDetails, type TransferDetails } from './school-identity';
@@ -60,8 +59,7 @@ export class PublicInvoiceService {
 
     async pdf(publicId: string): Promise<{ body: Buffer; filename: string }> {
         const invoice = await this.find(publicId);
-        // The office's reading of the row: the link has already said which one.
-        const body = await this.invoiceService.getInvoicePdf(invoice.id, Role.ADMIN, 0);
+        const body = await this.invoiceService.getInvoicePdf(invoice.id);
         return { body, filename: `Factura IT Bridge School ${invoice.monthIssued}.pdf` };
     }
 
@@ -70,7 +68,8 @@ export class PublicInvoiceService {
             where: { publicId, status: Not(InvoiceStatus.WAIVED), parent: { erasedAt: IsNull() } },
             relations: { parent: true },
         });
-        if (!invoice) throw new NotFoundException({ message: 'No invoice at this address', error: 'PUBLIC_INVOICE_NOT_FOUND' });
+        if (!invoice || isLeftoverDraft(invoice.fiscalStatus, smartBillMode()))
+            throw new NotFoundException({ message: 'No invoice at this address', error: 'PUBLIC_INVOICE_NOT_FOUND' });
         return invoice;
     }
 }

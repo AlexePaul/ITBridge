@@ -1,8 +1,6 @@
 # ITBridge School
 
-Platformă de management pentru o școală de IT pentru copii: părinții își fac cont, înregistrează
-copiii, copiii intră în grupe, se marchează prezența, iar lunar se emit facturi și se înregistrează
-plățile. Interfața e în română.
+Platformă de management pentru o școală de IT pentru copii: biroul ține familiile și copiii, copiii intră în grupe, se marchează prezența, iar lunar se emit facturi și se înregistrează plățile. Părinții n-au cont: primesc mesaje și un link spre factură. Interfața e în română.
 
 Pentru context de arhitectură și capcane, vezi [CLAUDE.md](CLAUDE.md). Pentru planul de lucru,
 [docs/epics/](docs/epics/).
@@ -150,8 +148,7 @@ Consecința pentru site: **partea publică funcționează întreagă și fără 
 publice vechi, cele șase de sub `/cursuri/`, formularul de contact (care merge prin Resend, dintr-o
 rută Nitro de pe Vercel), `robots.txt`,
 `sitemap.xml`, `llms.txt` și datele structurate nu ating `API_BASE`, deci un API căzut nu ia site-ul cu
-el. Zona de admin stă pe `app.itbridgeschool.com` (`APP_HOST`); portalul părintelui așteaptă deschiderea
-către familii. Ce depinde de backend se verifică înainte de merge local, pe date de seed. Vezi „Stare cunoscută” mai jos.
+el. Zona de admin stă pe `app.itbridgeschool.com` (`APP_HOST`). Ce depinde de backend se verifică înainte de merge local, pe date de seed. Vezi „Stare cunoscută” mai jos.
 
 ## Schema bazei de date
 
@@ -223,23 +220,17 @@ declarate în `PUBLIC_PAGES`, fotografiile, SEO și datele structurate — e fă
 producție așa cum e ([E18](docs/epics/E18-frontend-portal.md) S1 și S3,
 [E19](docs/epics/E19-seo-geo.md) S1, S2, S3 și S7). Ce **nu** e făcut, și e explicit muncă viitoare:
 
-- **Deschiderea către familii.** Platforma a intrat în producție pe 28 decembrie 2026 ca unealtă a
-  biroului: înregistrarea, paginile de cont ale unui părinte, `/proba` și textele juridice sunt scrise,
-  dar parcate (`apps/web/shared/parked-pages.ts`) și răspund 404.
-- **Zona de admin.** Ecranele n-au fost rescrise pe noul sistem de design; jumătatea de componente
-  a lui E18 S5 e făcută, iar din migrarea propriu-zisă (S5b) e făcută prima felie — meniul grupat și
-  trei ecrane. Restul rămâne.
-- **Verificarea de accesibilitate a zonei autentificate** — E18 S6. CI-ul rulează axe-core pe
-  paginile publice, în ambele teme; ce e după login a fost verificat doar manual.
+- **Paginile pentru familii.** `/proba` și textele juridice sunt scrise, dar parcate
+  (`apps/web/shared/parked-pages.ts`) și răspund 404.
 
-**Portalul părintelui a fost rescris** pe sistemul de design (E18 S4): cinci ecrane plus cele trei de
-intrare în cont, pe un layout propriu, cu comutatorul de copil care se păstrează între pagini. Se poate
-umbla pe el local, pe date de seed; în producție, familiile n-au încă pe unde să-și facă cont.
+**Conturile de părinte și portalul lor nu mai există**, din 28 decembrie 2026: platforma e unealta
+biroului.
 
 Niciun `it.failing` nu mai e viu în repo: bug-urile de preț pe care le documentau sunt reparate și
 testele au devenit teste de regresie. Regula, și sursa de adevăr pentru orice discuție despre
-prețuri: **350 de lei pentru primul copil și 250 pentru fiecare frate** — deci 600 la doi copii,
-cât scrie și pe site. Unitatea reală e **ședința**, 87,50 și 62,50, deci o lună de patru ședințe
+prețuri: **350 de lei pe luna plină pentru un copil, 600 pentru doi frați, 850 pentru trei**,
+cât scrie și pe site. Unitatea reală e **ședința** — 87,50 un copil, 75 fiecare din doi frați, 62,50 de
+la al treilea —, deci o lună de patru ședințe
 dă exact cifrele pe care le știe toată lumea, iar una cu vacanță costă mai puțin. Într-un singur
 loc: `apps/api/src/modules/invoice/pricing.ts`.
 

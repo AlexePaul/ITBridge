@@ -26,7 +26,6 @@ export interface RetentionTerms {
     familyMonths: number;
     enquiryMonths: number;
     messageMonths: number;
-    expiredLinkDays: number;
     /** An entry on the error screen, counted from the last time it was seen. */
     errorReportDays: number;
 }

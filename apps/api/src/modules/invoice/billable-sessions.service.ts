@@ -7,7 +7,15 @@ import { Enrollment } from 'src/entities/enrollment.entity';
 import { EnrollmentStatus } from 'src/enum/enrollment-status.enum';
 import { toIsoDate } from 'src/modules/class-session/class-session.dates';
 import { teachingMonthRange } from './billing-period.rules';
-import { BillableCount, BillableEnrollment, BillableMark, BillableSession, billableSessionsFor, unmarkedSessions } from './billable-sessions.rules';
+import {
+    BillableCount,
+    BillableEnrollment,
+    BillableMark,
+    BillableSession,
+    billableSessionsFor,
+    unmarkedSessions,
+    withPlannedSessions,
+} from './billable-sessions.rules';
 
 /** One session of the month with nobody marked — the list above the issuing screen. */
 export interface UnmarkedSession {
@@ -59,7 +67,8 @@ export class BillableSessionsService {
         @InjectRepository(Enrollment) private readonly enrollmentRepository: Repository<Enrollment>,
     ) {}
 
-    async countForMonth(month: string): Promise<MonthCount> {
+    /** `planned` adds the classes with no register yet — the screen's estimate; issuing never asks for it. */
+    async countForMonth(month: string, { planned = false } = {}): Promise<MonthCount> {
         const { from, to } = teachingMonthRange(month);
 
         const sessions = await this.sessionRepository
@@ -126,7 +135,8 @@ export class BillableSessionsService {
             type: mark.type,
         }));
 
-        const counts = billableSessionsFor(billableSessions, billableMarks, billableEnrollments);
+        const held = billableSessionsFor(billableSessions, billableMarks, billableEnrollments);
+        const counts = planned ? withPlannedSessions(held, billableSessions, billableMarks, billableEnrollments) : held;
 
         const children = new Map<number, BillableChild>();
         for (const enrollment of enrollments) {

@@ -9,7 +9,6 @@ import { PaymentStatus } from 'src/enum/payment-status.enum';
 import { CreatePaymentDto } from './dto/createPayment.dto';
 import { UpdatePaymentDto } from './dto/updatePayment.dto';
 import { FilterPaymentDto } from './dto/filterPayment.dto';
-import { Role } from 'src/enum/role.enum';
 import { AuditService, type Actor } from 'src/modules/audit/audit.service';
 import { AuditAction } from 'src/enum/audit-action.enum';
 import { snapshotFields } from 'src/modules/audit/audit.rules';
@@ -18,16 +17,15 @@ import { MailTemplateService } from 'src/modules/mail/mail-template.service';
 import { officeAddress } from 'src/modules/mail/office-address';
 import { formatLeiRo, romanianDay, romanianMonth } from 'src/modules/invoice/money-words';
 import { parseIsoDate, toIsoDate } from 'src/modules/class-session/class-session.dates';
+import { isRehearsal } from 'src/modules/invoice/fiscal-issuing.rules';
 import { smartBillMode } from 'src/modules/smartbill/smartbill.config';
-import { paymentsUrl } from 'src/modules/auth/portal-urls';
 import { owesReceipt, receiptDedupeKey, receiptTemplate } from './payment-receipt.rules';
 import { editTouchesSmartBillRecord, nextPaymentFiscalState, owesSmartBillRecord } from './payment-fiscal.rules';
 import { schoolDay } from 'src/common/school-clock';
 import { daysOverdue, outstandingOf } from 'src/modules/invoice/arrears.rules';
-import { paymentForParent } from './payment-for-parent';
 import { issuingNow } from 'src/modules/invoice/issuing-clock';
 import { familyContact } from 'src/modules/mail/family-contact';
-import { familyAccount, familyLink } from 'src/modules/mail/portal-line';
+import { invoiceLine } from 'src/modules/mail/contact-line';
 
 /**
  * A payment is money that moved, so its day has happened — the QA of 26 September 2026: the form
@@ -76,16 +74,8 @@ function auditableFields(payment: Payment): Record<string, unknown> {
     };
 }
 
-/**
- * Who recorded the payment — for the office, and for nobody else.
- *
- * Only the id and the name, never the whole row: `User` carries `passwordHash`, and this entity
- * serializes straight onto the wire. And only for an admin: the name is the admin's *login*, the
- * login route is throttled per address rather than per account, and no parent screen shows who
- * took the money — so on a parent's payment it was half of a credential, handed to every family.
- */
-function withRecorder(qb: SelectQueryBuilder<Payment>, role: Role): void {
-    if (role !== Role.ADMIN) return;
+/** Who recorded the payment: the id and the name, never the whole row, since this entity goes out as it is. */
+function withRecorder(qb: SelectQueryBuilder<Payment>): void {
     qb.leftJoin('payment.recordedBy', 'recordedBy').addSelect(['recordedBy.id', 'recordedBy.username']);
 }
 
@@ -241,11 +231,12 @@ export class PaymentService {
      * a contract, and no preference switch may withhold it.
      */
     private async sendReceipt(invoice: Invoice, payment: Payment, balance: InvoiceBalance, manager: EntityManager): Promise<void> {
+        // A month tried out on drafts writes to nobody, about its payments either.
+        if (isRehearsal(invoice, smartBillMode())) return;
         const parent = invoice.parent;
         const contact = parent ? familyContact(parent) : null;
         const firstName = contact?.firstName ?? '';
 
-        const account = await familyAccount(manager, parent?.id);
         const mail = await this.mailTemplates.render(receiptTemplate(balance.status), {
             firstName,
             month: romanianMonth(invoice.monthIssued),
@@ -254,30 +245,12 @@ export class PaymentService {
             paidOn: romanianDay(toIsoDate(payment.date)),
             outstanding: formatLeiRo(balance.outstanding),
             officeEmail: this.office,
-            // The confirmation goes the minute the money is entered; the fiscal documents follow in
-            // SmartBill's own time. The portal is where both are, whenever they arrive — E16/S6 —
-            // for a family that can sign in; one without an account, or suspended, is told to ask
-            // (QA of 27 September 2026). Only `live` makes fiscal documents at all: in `off` and
-            // `draft` the invoice is the platform's PDF and no receipt exists, and a family told to
-            // find "chitanța" in the portal went looking for a document that was never made (QA of
-            // 27 September 2026).
-            ...(smartBillMode() === 'live'
-                ? familyLink(
-                      account.canSignIn,
-                      { note: 'Factura fiscală și, pentru numerar, chitanța le găsești în portal:', url: paymentsUrl() },
-                      'Dacă vrei factura sau chitanța, scrie-ne și ți le trimitem:',
-                  )
-                : familyLink(
-                      account.canSignIn,
-                      { note: 'Factura o găsești în portal, la Plăți:', url: paymentsUrl() },
-                      'Dacă vrei factura, scrie-ne și ți-o trimitem:',
-                  )),
+            // The receipt SmartBill numbers for cash is not on the page, so in `live` it is asked for.
+            ...invoiceLine(invoice.publicId, smartBillMode() === 'live' ? 'Factura în PDF (dacă vrei și chitanța, scrie-ne):' : 'Factura în PDF:'),
         });
 
-        // Behind the address gate (E11/S2): the sum a family paid does not go to an address it has
-        // not proven since it last changed it.
         await this.outbox.queueOrRecord(
-            { email: contact?.email, confirmed: account.addressProven },
+            { email: contact?.email },
             {
                 subject: mail.subject,
                 bodyText: mail.bodyText,
@@ -289,12 +262,9 @@ export class PaymentService {
         );
     }
 
-    async findPayments(filter: FilterPaymentDto, role: Role, userId: number) {
+    async findPayments(filter: FilterPaymentDto) {
         const qb = this.paymentRepo.createQueryBuilder('payment').leftJoinAndSelect('payment.invoice', 'invoice').leftJoinAndSelect('invoice.parent', 'parent');
-        withRecorder(qb, role);
-        if (role !== Role.ADMIN) {
-            qb.leftJoin('parent.user', 'user').andWhere('user.id = :userId', { userId });
-        }
+        withRecorder(qb);
         if (filter.invoiceId) qb.andWhere('invoice.id = :invoiceId', { invoiceId: filter.invoiceId });
         if (filter.dateFrom) qb.andWhere('payment.date >= :from', { from: filter.dateFrom });
         if (filter.dateTo) qb.andWhere('payment.date <= :to', { to: filter.dateTo });
@@ -306,26 +276,23 @@ export class PaymentService {
         }
 
         const payments = await qb.getMany();
-        return role === Role.ADMIN ? payments : payments.map(paymentForParent);
+        return payments;
     }
 
-    async findOne(id: number, role: Role, userId: number) {
+    async findOne(id: number) {
         const qb = this.paymentRepo.createQueryBuilder('payment').leftJoinAndSelect('payment.invoice', 'invoice').leftJoinAndSelect('invoice.parent', 'parent');
-        withRecorder(qb, role);
+        withRecorder(qb);
 
         // `andWhere` throughout, never `where`. A `where()` call *replaces* the whole clause, so the
         // narrowing below used to be wiped out by the id filter that followed it — and every parent
         // could read every other family's payment, joined profile included. Add the id first so no
         // later condition can be the one that resets the builder.
         qb.andWhere('payment.id = :id', { id });
-        if (role !== Role.ADMIN) {
-            qb.leftJoin('parent.user', 'user').andWhere('user.id = :userId', { userId });
-        }
 
         const payment = await qb.getOne();
         if (!payment) throw new NotFoundException('Payment not found');
 
-        return role === Role.ADMIN ? payment : paymentForParent(payment);
+        return payment;
     }
 
     /**

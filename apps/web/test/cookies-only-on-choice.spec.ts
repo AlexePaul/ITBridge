@@ -55,15 +55,15 @@ describe("cookies are written only when somebody chooses", () => {
   });
 });
 
-describe("Profil: one session closed at a time", () => {
-  const PROFILE = readFileSync(join(APP, "pages/user/profile.vue"), "utf8");
+describe("The account page: one session closed at a time", () => {
+  const PAGE = readFileSync(join(APP, "pages/admin/cont/index.vue"), "utf8");
 
   it("offers to close every session but this browser's own", () => {
-    expect(PROFILE).toMatch(/v-if="!session\.current"[\s\S]{0,400}onCloseSession\(session\.id\)/);
+    expect(PAGE).toMatch(/v-if="!session\.current"[\s\S]{0,600}onClose\(session\.id\)/);
   });
 
   /** The same browser signed in twice is two rows of the same device (E18/S6's duplicate names). */
   it("names each button by its row, so two of the same browser are not two identical buttons", () => {
-    expect(PROFILE).toContain("`Închide sesiunea ${index + 1}: ${deviceLabel(session.userAgent)}");
+    expect(PAGE).toContain("`Deconectează ${index + 1}: ${deviceLabel(session.userAgent)}");
   });
 });

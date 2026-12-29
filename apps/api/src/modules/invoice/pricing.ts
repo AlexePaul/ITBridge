@@ -1,28 +1,15 @@
 import { DiscountType } from 'src/enum/discount-type.enum';
 
 /**
- * The monthly price of a family, in one place.
+ * The price of a family, in one place, so the invoice, the screens and the seed cannot disagree.
  *
- * The rule agreed with the school: **350 lei for the first child, 250 for every sibling after.**
- * So 350 / 600 / 850 / 1100, and so on. The public site says the same — `PRICE_ONE_CHILD` and
- * `PRICE_TWO_CHILDREN` in `apps/web/shared/courses.ts` are 350 and 600 — which is how the
- * discrepancy below was worth catching: the site advertised 600 for two children while the
- * platform invoiced 500.
- *
- * This lived inline in `InvoiceService.calculateAmount` and, separately, in the seed. Both had the
- * same two defects, because a rule written twice is a rule that disagrees with itself:
- *
- *  - **two children were charged 500**, as `250 × 2`, which drops the first child's higher rate and
- *    undercharges every two-child family by 100 lei a month;
- *  - **three or more children had no branch at all**, so the total stayed 0 and any discount then
- *    took it negative. Two `it.failing` tests documented that; they are regression tests now.
- *
- * Module pricing — 700 per module, −25% from the second child — is a different model and belongs to
- * E15. This file is the monthly model, which is the one actually in force.
+ * The unit is a session: 87.50 lei for an only child, 75 for each of two siblings, 62.50 from the
+ * third on. A four-session month therefore comes to 350, 600 and 850, the monthly figures families
+ * know; the public site quotes the first two (`apps/web/shared/courses.ts`).
  */
 
 /**
- * What one session costs, for the first child in a family.
+ * What one session costs for an only child.
  *
  * The unit is the **session**, not the month. That is how the school has always actually charged —
  * hours held in the month, times the rate — and the flat monthly figure was a description of a
@@ -33,16 +20,20 @@ import { DiscountType } from 'src/enum/discount-type.enum';
  * 350 / 4 = 87.50, so the number families already know is unchanged: a normal month still comes to
  * 350 lei. Only the short months are now right.
  */
-export const FIRST_CHILD_PER_SESSION = 87.5;
+export const ONLY_CHILD_PER_SESSION = 87.5;
 
-/** What one session costs for every child after the first. 250 / 4, the same discount as before. */
-export const SIBLING_PER_SESSION = 62.5;
+/**
+ * What one session costs for each of two siblings: 150 for the pair, 75 when only one of them is
+ * billed for it (the school, 29 December 2026). Until then the two were 87.50 and 62.50, the same
+ * 150 together, and a session billed to one alone cost more or less depending on which child it was.
+ */
+export const SIBLING_PER_SESSION = 75;
+
+/** From the third child on. Keeps three siblings at the 212.50 a session they already pay. */
+export const FURTHER_SIBLING_PER_SESSION = 62.5;
 
 /** What a full four-session month comes to. Kept for the public site, which quotes a monthly figure. */
-export const FIRST_CHILD_MONTHLY = FIRST_CHILD_PER_SESSION * 4;
-
-/** The same, for a sibling. */
-export const SIBLING_MONTHLY = SIBLING_PER_SESSION * 4;
+export const ONLY_CHILD_MONTHLY = ONLY_CHILD_PER_SESSION * 4;
 
 /**
  * The list price for a family of `childCount` children, before discounts.
@@ -51,31 +42,35 @@ export const SIBLING_MONTHLY = SIBLING_PER_SESSION * 4;
  * caller's question, and `InvoiceService` already answers it with a 404 before getting here.
  */
 export function monthlyAmountFor(childCount: number): number {
-    if (childCount <= 0) return 0;
-    return FIRST_CHILD_MONTHLY + SIBLING_MONTHLY * (childCount - 1);
+    return amountForSessions(Array.from({ length: Math.max(0, childCount) }, () => 4));
 }
 
 /**
- * What a family owes for one month, from the sessions each of their children attended.
+ * What one session costs for each child, in the order given.
  *
- * One entry per child, in whatever order. **The full rate goes to the child with the most
- * sessions**, the sibling rate to the rest — so a family with children in groups of different
- * lengths is charged the same way whichever order the screen happens to list them in. Sorting is
- * the whole of the rule; without it, the amount would depend on the order of rows in a query.
+ * One entry per child with classes in the month, **a child billed for none included**: a sibling who
+ * stayed home all month is still a sibling, so the other pays 75 and not the only child's price.
  *
- * A child with zero sessions costs nothing and does not consume the full rate — a family whose only
- * attending child is the second one still pays the first-child rate for them, which is what anybody
- * would expect and what the alternative gets wrong.
+ * The lower rate from the third child on goes to those with the fewest sessions. Sorting is what
+ * keeps the amount from depending on the order of rows in a query.
+ */
+export function ratesPerSession(sessionsPerChild: number[]): number[] {
+    if (sessionsPerChild.length === 1) return [ONLY_CHILD_PER_SESSION];
+
+    const ranked = sessionsPerChild.map((_, index) => index).sort((a, b) => sessionsPerChild[b] - sessionsPerChild[a] || a - b);
+    const rates = new Array<number>(sessionsPerChild.length);
+    ranked.forEach((child, rank) => (rates[child] = rank < 2 ? SIBLING_PER_SESSION : FURTHER_SIBLING_PER_SESSION));
+    return rates;
+}
+
+/**
+ * What a family owes for one month, from the sessions each of their children is billed for.
  *
- * Fractions are real here: three sessions at 62.50 is 187.50, and the total is rounded to the bani
- * rather than left to float arithmetic, so 4 × 87.5 is 350 and not 350.00000000000006.
+ * Fractions are real here, so the total is rounded to the bani rather than left to float arithmetic.
  */
 export function amountForSessions(sessionsPerChild: number[]): number {
-    const attending = sessionsPerChild.filter((sessions) => sessions > 0).sort((a, b) => b - a);
-
-    const total = attending.reduce((sum, sessions, index) => sum + sessions * (index === 0 ? FIRST_CHILD_PER_SESSION : SIBLING_PER_SESSION), 0);
-
-    return roundToBani(total);
+    const rates = ratesPerSession(sessionsPerChild);
+    return roundToBani(sessionsPerChild.reduce((sum, sessions, child) => sum + sessions * rates[child], 0));
 }
 
 /** Two decimals, without the floating-point tail. Money on an invoice has to add up on paper. */

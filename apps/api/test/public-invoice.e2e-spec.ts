@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createTestApp, enrolInNewGroup, promoteToAdmin, registerUser, truncateAll, TestUser } from './helpers';
+import { createAdmin, createTestApp, enrolInNewGroup, truncateAll, TestUser } from './helpers';
 
 /**
  * The invoice behind the link the office sends on WhatsApp. The one read of a family's data with no
@@ -31,7 +31,7 @@ describe('Public invoice link (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin'));
+        admin = await createAdmin(app);
         const profile = await request(app.getHttpServer())
             .post('/profiles')
             .set('Authorization', admin.auth)
@@ -118,9 +118,7 @@ describe('Public invoice link (e2e)', () => {
     });
 
     it('ticks the invoice the office opened in WhatsApp, for the office only', async () => {
-        const parent = await registerUser(app, 'parinte');
         await request(app.getHttpServer()).post(`/invoices/${invoice.id}/whatsapp`).expect(401);
-        await request(app.getHttpServer()).post(`/invoices/${invoice.id}/whatsapp`).set('Authorization', parent.auth).expect(403);
         await request(app.getHttpServer()).post(`/invoices/${invoice.id}/whatsapp`).set('Authorization', admin.auth).expect(204);
 
         const list = await request(app.getHttpServer()).get('/invoices?monthIssued=2026-03').set('Authorization', admin.auth).expect(200);

@@ -18,34 +18,37 @@ export class ChildController {
     constructor(private readonly childService: ChildService) {}
 
     @Post()
-    @UseGuards(AuthGuard)
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
     @ApiBearerAuth()
     @ApiResponse({ status: 201, description: 'Child created successfully' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden' })
     @ApiResponse({ status: 404, description: 'Children not found' })
     async createChild(@Body() createChildDto: CreateChildDto, @Request() req: AuthenticatedRequest) {
-        return this.childService.createChild(createChildDto, req.user.role, req.user.sub, actorFrom(req));
+        return this.childService.createChild(createChildDto, actorFrom(req));
     }
 
     @Get()
-    @UseGuards(AuthGuard)
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
     @ApiBearerAuth()
     @ApiResponse({ status: 200, description: 'List of all children' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
-    async findChildren(@Query() filterChildDto: FilterChildDto, @Request() req: AuthenticatedRequest) {
-        return this.childService.findChildren(filterChildDto, req.user.role, req.user.sub);
+    async findChildren(@Query() filterChildDto: FilterChildDto) {
+        return this.childService.findChildren(filterChildDto);
     }
 
     @Put('/:childId')
-    @UseGuards(AuthGuard)
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
     @ApiBearerAuth()
     @ApiResponse({ status: 200, description: 'Child updated successfully' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden' })
     @ApiResponse({ status: 404, description: 'Child not found' })
     async updateChild(@Param('childId', ParseIntPipe) childId: number, @Body() updateChildDto: UpdateChildDto, @Request() req: AuthenticatedRequest) {
-        return this.childService.updateChild(childId, updateChildDto, req.user.role, req.user.sub, actorFrom(req));
+        return this.childService.updateChild(childId, updateChildDto, actorFrom(req));
     }
 
     /** The office joins a child to the family it belongs with — see `ChildService.moveToFamily`. */
@@ -60,14 +63,15 @@ export class ChildController {
     }
 
     @Delete('/:childId')
-    @UseGuards(AuthGuard)
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
     @ApiBearerAuth()
     @ApiResponse({ status: 200, description: 'Child deleted successfully' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     @ApiResponse({ status: 403, description: 'Forbidden' })
     @ApiResponse({ status: 404, description: 'Child not found' })
     async deleteChild(@Param('childId', ParseIntPipe) childId: number, @Request() req: AuthenticatedRequest) {
-        return this.childService.deleteChild(childId, req.user.role, req.user.sub, actorFrom(req));
+        return this.childService.deleteChild(childId, actorFrom(req));
     }
 
     @Post('/:childId/groups/:groupId')

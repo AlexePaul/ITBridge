@@ -56,18 +56,20 @@ export function earliestIssueDay(month: string): string {
  * What the automation does with a month this morning.
  *
  * - `hold`: a class has no register, so its hour would silently be missing from every invoice of
- *   the group. An invoice cannot be corrected after it left, so the month waits for a person.
+ *   the group. An invoice cannot be corrected after it left, so the month waits for a person. Or
+ *   the month still holds the rehearsal's drafts, whose families would silently get nothing.
  * - `announce`: nothing is missing and the office has not been told yet. It gets a day to look.
  * - `issue`: the office was told on an earlier day.
  */
 export function stepFor(input: {
     month: string;
     unmarked: number;
+    drafts: number;
     previewMonth: string | null;
     previewDay: string | null;
     today: string;
 }): 'hold' | 'announce' | 'issue' {
-    if (input.unmarked > 0) return 'hold';
+    if (input.unmarked > 0 || input.drafts > 0) return 'hold';
     const announced = input.previewMonth === input.month && input.previewDay !== null && input.previewDay < input.today;
     return announced ? 'issue' : 'announce';
 }

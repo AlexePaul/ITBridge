@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createClassSession, createRoom, createTestApp, groupBody, ownProfileId, promoteToAdmin, registerUser, TestUser, truncateAll } from './helpers';
+import { createAdmin, createClassSession, createFamily, createRoom, createTestApp, groupBody, TestFamily, TestUser, truncateAll } from './helpers';
 
 /**
  * Enrolment as a period, and the capacity rule — E11/S1 and S3, over HTTP and against Postgres.
@@ -15,7 +15,7 @@ describe('Enrolments and capacity (e2e)', () => {
     let app: INestApplication<App>;
     let dataSource: DataSource;
     let admin: TestUser;
-    let parent: TestUser;
+    let parent: TestFamily;
     let roomId: number;
 
     const childNumber = { n: 0 };
@@ -25,8 +25,8 @@ describe('Enrolments and capacity (e2e)', () => {
         childNumber.n += 1;
         const res = await request(app.getHttpServer())
             .post('/children')
-            .set('Authorization', parent.auth)
-            .send({ parentId: await ownProfileId(app, parent), firstName: `Copil${childNumber.n}`, lastName: 'Test', birthDate: '2016-05-04' })
+            .set('Authorization', admin.auth)
+            .send({ parentId: parent.profileId, firstName: `Copil${childNumber.n}`, lastName: 'Test', birthDate: '2016-05-04' })
             .expect(201);
         return res.body.id as number;
     };
@@ -59,8 +59,8 @@ describe('Enrolments and capacity (e2e)', () => {
     beforeEach(async () => {
         await truncateAll(dataSource);
         childNumber.n = 0;
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin'));
-        parent = await registerUser(app, 'ana');
+        admin = await createAdmin(app, 'admin');
+        parent = await createFamily(app, 'ana');
         roomId = await createRoom(app, admin);
     });
 
@@ -1043,7 +1043,7 @@ describe('Enrolments and capacity (e2e)', () => {
                 .send({ childId: await makeChild(), groupId, status: 'TRIAL' })
                 .expect(201);
 
-            const parentId = await ownProfileId(app, parent);
+            const parentId = parent.profileId;
             const preview = await request(app.getHttpServer())
                 .post('/invoices/preview')
                 .set('Authorization', admin.auth)
@@ -1068,7 +1068,7 @@ describe('Enrolments and capacity (e2e)', () => {
                 .send({ accepted: true })
                 .expect(200);
 
-            const parentId = await ownProfileId(app, parent);
+            const parentId = parent.profileId;
             const preview = await request(app.getHttpServer())
                 .post('/invoices/preview')
                 .set('Authorization', admin.auth)
@@ -1079,7 +1079,7 @@ describe('Enrolments and capacity (e2e)', () => {
 
         it('does not invoice a family whose child is in no group at all', async () => {
             await makeChild();
-            const parentId = await ownProfileId(app, parent);
+            const parentId = parent.profileId;
 
             // This was wrong before trials existed: the price is per child attending, and a family
             // whose child had not started was being charged for them.
@@ -1093,25 +1093,6 @@ describe('Enrolments and capacity (e2e)', () => {
     });
 
     describe('authorization', () => {
-        it('refuses a parent everywhere, including the reads', async () => {
-            const groupId = await makeGroup();
-            const childId = await makeChild();
-
-            // D2: the school decides who is in which group, and a parent has nothing to decide
-            // here and nothing to see that `GET /children` does not already give them.
-            await request(app.getHttpServer()).get(`/enrollments/child/${childId}`).set('Authorization', parent.auth).expect(403);
-            await request(app.getHttpServer()).get(`/enrollments/group/${groupId}/occupancy`).set('Authorization', parent.auth).expect(403);
-            await request(app.getHttpServer()).post('/enrollments').set('Authorization', parent.auth).send({ childId, groupId }).expect(403);
-            await request(app.getHttpServer()).post('/enrollments/waitlist').set('Authorization', parent.auth).send({ childId, groupId }).expect(403);
-            await request(app.getHttpServer())
-                .post('/enrollments/transfer')
-                .set('Authorization', parent.auth)
-                .send({ childId, toGroupId: groupId })
-                .expect(403);
-            await request(app.getHttpServer()).get('/enrollments/demand').set('Authorization', parent.auth).expect(403);
-            await request(app.getHttpServer()).get('/enrollments/trials/unresolved').set('Authorization', parent.auth).expect(403);
-        });
-
         it('refuses an unauthenticated caller', async () => {
             await request(app.getHttpServer()).get('/enrollments/child/1').expect(401);
         });

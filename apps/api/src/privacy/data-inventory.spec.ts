@@ -163,6 +163,10 @@ describe('data inventory (E07 S1)', () => {
             // occurrence is an id, and the row goes thirty days after it was last seen, like the
             // server's own logs — so an export has nothing to walk, and an erasure nothing to wait on.
             'ErrorReport',
+            // The office's own accounts, sign-ins and browsers. A family has no account.
+            'User',
+            'Session',
+            'PushSubscription',
         ]);
 
         const unreachable = Object.entries(DATA_INVENTORY)

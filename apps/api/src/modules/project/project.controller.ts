@@ -23,23 +23,19 @@ import { Roles } from 'src/decorators/role.decorator';
 import { Role } from 'src/enum/role.enum';
 import { ProjectService } from './project.service';
 import { ProjectDeliveryService } from './project-delivery.service';
-import { ProjectArchiveService } from './project-archive.service';
 import { MAX_FILE_BYTES } from './file-types';
 import { CreateProjectDto } from './dto/createProject.dto';
 import { FilterProjectDto } from './dto/filterProject.dto';
 import { IngestProjectDto } from './dto/ingestProject.dto';
 import { ReassignProjectDto } from './dto/reassignProject.dto';
 import { RegisterLargeFileDto } from './dto/registerLargeFile.dto';
-import { ReportProjectDto } from './dto/reportProject.dto';
 import { SendProjectsDto } from './dto/sendProjects.dto';
-import { attachmentDisposition } from 'src/modules/storage/s3.service';
 import type { AuthenticatedRequest } from 'src/types/authenticated-request';
 
 /**
  * The HTTP surface of E14.
  *
- * **Route order matters here and nowhere else in this codebase.** `link/:publicId`,
- * `child/:childId/archive` and `group/:groupId/missing` are declared before `:id/…`, because Nest
+ * **Route order matters here.** `pending`, `send` and `group/:groupId/missing` are declared before `:id/…`, because Nest
  * matches in declaration order and `:id` carries a `ParseIntPipe` that would answer 400 to a UUID.
  */
 @Controller('projects')
@@ -47,7 +43,6 @@ export class ProjectController {
     constructor(
         private readonly projectService: ProjectService,
         private readonly deliveryService: ProjectDeliveryService,
-        private readonly archiveService: ProjectArchiveService,
     ) {}
 
     /**
@@ -138,64 +133,12 @@ export class ProjectController {
      */
     @Get()
     @ApiBearerAuth()
-    @UseGuards(AuthGuard)
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
     @ApiOperation({ summary: 'Projects, filtered by group, child, status or date' })
     @ApiResponse({ status: 200, description: 'Projects retrieved' })
-    async findProjects(@Query() filters: FilterProjectDto, @Request() req: AuthenticatedRequest) {
-        return this.projectService.findProjects(filters, req.user.role, req.user.sub);
-    }
-
-    /**
-     * What the link in a parent's email opens. E14/S5.
-     *
-     * **403, not 404, for another family's document** — the resource exists, and a silent refusal is
-     * harder to report than an explicit one. The identifier is random precisely so that this
-     * endpoint is not probed one integer at a time.
-     */
-    @Get('link/:publicId')
-    @ApiBearerAuth()
-    @UseGuards(AuthGuard)
-    @ApiOperation({ summary: 'One project, by the identifier in the mailed link' })
-    @ApiResponse({ status: 200, description: 'Project retrieved' })
-    @ApiResponse({ status: 403, description: "Somebody else's child" })
-    @ApiResponse({ status: 404, description: 'No such project' })
-    async findByPublicId(@Param('publicId') publicId: string, @Request() req: AuthenticatedRequest) {
-        return this.projectService.findByPublicId(publicId, req.user.role, req.user.sub);
-    }
-
-    /**
-     * A parent saying a document does not look like their child's work. E14/S7.
-     *
-     * The only write on this controller a parent may perform, and it writes nothing of theirs: it
-     * queues a message to the office. A parent deleting a project outright would need a new entry in
-     * `PARENT_WRITABLE`, which is the intention that list protects.
-     */
-    @Post('link/:publicId/report')
-    @ApiBearerAuth()
-    @UseGuards(AuthGuard)
-    @ApiOperation({ summary: 'Report a wrongly assigned or unreadable document to the school' })
-    @ApiResponse({ status: 201, description: 'Reported; the office has been written to' })
-    @ApiResponse({ status: 403, description: "Somebody else's child" })
-    async reportProject(@Param('publicId') publicId: string, @Body() dto: ReportProjectDto, @Request() req: AuthenticatedRequest) {
-        return this.deliveryService.report(publicId, dto, req.user.role, req.user.sub);
-    }
-
-    /** Everything one child has built, as a single download. E14/S5. */
-    @Get('child/:childId/archive')
-    @ApiBearerAuth()
-    @UseGuards(AuthGuard)
-    @ApiOperation({ summary: "One child's whole gallery as a zip" })
-    @ApiResponse({ status: 200, description: 'Archive streamed' })
-    @ApiResponse({ status: 404, description: 'Child not found, or not yours' })
-    async archive(@Param('childId', ParseIntPipe) childId: number, @Request() req: AuthenticatedRequest) {
-        const { archive, filename } = await this.archiveService.forChild(childId, req.user.role, req.user.sub);
-        // A download abandoned half-way leaves the archive paused, holding the object it was
-        // copying; the response closing before it finished is the one signal that nobody will read
-        // the rest.
-        req.res?.once('close', () => {
-            if (!req.res?.writableFinished) archive.destroy();
-        });
-        return new StreamableFile(archive, { type: 'application/zip', disposition: attachmentDisposition(filename) });
+    async findProjects(@Query() filters: FilterProjectDto) {
+        return this.projectService.findProjects(filters);
     }
 
     /**
@@ -257,20 +200,20 @@ export class ProjectController {
     }
 
     /**
-     * A signed URL for one file, issued after the child has been shown to be the caller's. E14/S5.
+     * A signed URL for one file, E14/S5.
      *
      * The URL is not the resource: it is minted per request, expires in minutes, and carries
      * `Content-Disposition: attachment`. A storage URL never travels in an email, a message or a log.
      */
     @Get(':id/files/:fileId')
     @ApiBearerAuth()
-    @UseGuards(AuthGuard)
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
     @ApiOperation({ summary: 'A short-lived download URL for one file' })
     @ApiResponse({ status: 200, description: 'URL issued' })
-    @ApiResponse({ status: 403, description: "Somebody else's child" })
     @ApiResponse({ status: 409, description: 'The file has not finished uploading' })
-    async fileDownload(@Param('id', ParseIntPipe) id: number, @Param('fileId', ParseIntPipe) fileId: number, @Request() req: AuthenticatedRequest) {
-        return this.projectService.fileDownloadUrl(id, fileId, req.user.role, req.user.sub);
+    async fileDownload(@Param('id', ParseIntPipe) id: number, @Param('fileId', ParseIntPipe) fileId: number) {
+        return this.projectService.fileDownloadUrl(id, fileId);
     }
 
     /**
@@ -282,14 +225,15 @@ export class ProjectController {
      */
     @Get(':id/thumbnail')
     @ApiBearerAuth()
-    @UseGuards(AuthGuard)
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
     @Header('X-Content-Type-Options', 'nosniff')
     @Header('Cache-Control', 'private, max-age=3600')
     @ApiOperation({ summary: 'The generated thumbnail of a project' })
     @ApiResponse({ status: 200, description: 'JPEG' })
     @ApiResponse({ status: 404, description: 'No thumbnail for this project' })
-    async thumbnail(@Param('id', ParseIntPipe) id: number, @Request() req: AuthenticatedRequest) {
-        const bytes = await this.projectService.thumbnail(id, req.user.role, req.user.sub);
+    async thumbnail(@Param('id', ParseIntPipe) id: number) {
+        const bytes = await this.projectService.thumbnail(id);
         return new StreamableFile(bytes, { type: 'image/jpeg', disposition: 'inline' });
     }
 

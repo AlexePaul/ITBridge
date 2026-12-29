@@ -3,17 +3,18 @@ import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import {
+    createAdmin,
     createClassSession,
+    createFamily,
     createTestApp,
     enrolInNewGroup,
     holdSessions,
-    ownProfileId,
-    promoteToAdmin,
-    registerUser,
     teachingMondays,
+    TestFamily,
     TestUser,
     truncateAll,
 } from './helpers';
+import { OutboxService } from 'src/modules/mail/outbox.service';
 
 /**
  * The overview — E21/S1, against a real database.
@@ -28,7 +29,7 @@ describe('Overview (e2e)', () => {
     let dataSource: DataSource;
 
     let admin: TestUser;
-    let parent: TestUser;
+    let parent: TestFamily;
     let profileId: number;
     let groupId: number;
     let childId: number;
@@ -46,20 +47,20 @@ describe('Overview (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin.ansamblu'));
-        parent = await registerUser(app, 'parinte.ansamblu');
-        profileId = await ownProfileId(app, parent);
+        admin = await createAdmin(app, 'admin.ansamblu');
+        parent = await createFamily(app, 'parinte.ansamblu');
+        profileId = parent.profileId;
 
         const child = await request(app.getHttpServer())
             .post('/children')
-            .set('Authorization', parent.auth)
+            .set('Authorization', admin.auth)
             .send({ firstName: 'Maria', lastName: 'Pop', birthDate: '2016-01-01', parentId: profileId })
             .expect(201);
         childId = child.body.id as number;
         groupId = await enrolInNewGroup(app, admin, [childId], {}, { startDate: '2026-01-01' });
     });
 
-    const overview = (user: TestUser = admin) => request(app.getHttpServer()).get('/overview').set('Authorization', user.auth);
+    const overview = () => request(app.getHttpServer()).get('/overview').set('Authorization', admin.auth);
 
     describe('today', () => {
         it('lists the classes of the day and says how many are marked', async () => {
@@ -125,15 +126,6 @@ describe('Overview (e2e)', () => {
             expect(summary.families).toBe(new Set(list.body.map((row: { parentId: number }) => row.parentId)).size);
         });
 
-        it('the pending-approvals count matches the approvals screen', async () => {
-            await registerUser(app, 'nou.ansamblu', 'parola123', { active: false });
-
-            const queue = await request(app.getHttpServer()).get('/users/pending').set('Authorization', admin.auth).expect(200);
-            const summary = await overview().expect(200);
-
-            expect(summary.body.pendingApprovals).toBe(queue.body.length);
-        });
-
         it('counts a group as nearly full only when the seats say so, trials included', async () => {
             const empty = await overview().expect(200);
             expect(empty.body.groupsNearlyFull).toEqual([]);
@@ -141,11 +133,11 @@ describe('Overview (e2e)', () => {
             // Fill the group to its capacity of ten. Occupancy counts trials as seats (D7), so the
             // overview must see the same number the group screen does.
             for (let i = 0; i < 9; i++) {
-                const extra = await registerUser(app, `familie${i}.ansamblu`);
-                const extraProfile = await ownProfileId(app, extra);
+                const extra = await createFamily(app, `familie${i}.ansamblu`);
+                const extraProfile = extra.profileId;
                 const kid = await request(app.getHttpServer())
                     .post('/children')
-                    .set('Authorization', extra.auth)
+                    .set('Authorization', admin.auth)
                     .send({ firstName: `Copil${i}`, lastName: 'Test', birthDate: '2016-01-01', parentId: extraProfile })
                     .expect(201);
                 await request(app.getHttpServer())
@@ -162,18 +154,11 @@ describe('Overview (e2e)', () => {
 
     describe('the queues that go stale', () => {
         it('counts messages that had nowhere to go', async () => {
-            // A family with no address: approving them records an undeliverable message (E17/S5).
-            const silent = await registerUser(app, 'fara.adresa.ansamblu', 'parola123', { active: false });
-            await dataSource.query('UPDATE "profiles" SET "email" = NULL WHERE "user_id" = $1', [silent.userId]);
-            await request(app.getHttpServer()).post(`/users/${silent.userId}/approve`).set('Authorization', admin.auth).expect(200);
+            // A family with no address: the message is written down with nowhere to go (E17/S5).
+            const silent = await createFamily(app, 'fara.adresa.ansamblu', { email: undefined });
+            await app.get(OutboxService).queueOrRecord({ email: null }, { subject: 'Factura lunii', bodyText: 'Text', profileId: silent.profileId });
 
             expect((await overview().expect(200)).body.messagesNotDelivered).toMatchObject({ undeliverable: 1 });
-        });
-    });
-
-    describe('who may look', () => {
-        it('refuses a parent — it is the whole school on one screen, money included', async () => {
-            await overview(parent).expect(403);
         });
     });
 });

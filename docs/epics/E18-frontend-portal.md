@@ -1,5 +1,7 @@
 # E18 · Frontend: design system și portal părinte
 
+> **Conturile de părinte și portalul lor au fost șterse pe 28 decembrie 2026, din cod și din bază**: ce scrie mai jos despre înregistrare, aprobare, portal sau `/user/…` e istorie.
+
 **Status:** în lucru · **Pistă:** Public · **Depinde de:** E03 · **Blochează:** E19, E20
 
 **Livrate:** S1 (fundația de design), S2 (pipeline de imagini), S3 (paginile publice), S4 (portalul

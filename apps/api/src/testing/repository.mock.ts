@@ -118,16 +118,6 @@ export function createMockQueryBuilder<T extends ObjectLiteral = ObjectLiteral>(
     return qb as unknown as MockQueryBuilder<T>;
 }
 
-/** Only the part `isScopedToUser` needs, so the inferred entity type does not matter. */
-type RecordedCalls = Pick<MockQueryBuilder, 'andWhereCalls' | 'leftJoinCalls'>;
-
-/** True when the query was narrowed to the given user — the pattern described in CLAUDE.md. */
-export function isScopedToUser(qb: RecordedCalls, userId: number): boolean {
-    return (
-        qb.leftJoinCalls.includes('parent.user') && qb.andWhereCalls.some(([condition, params]) => condition.includes('user.id') && params?.userId === userId)
-    );
-}
-
 /**
  * A fake insert builder, for the `.insert().values().orIgnore().returning('*')` chain.
  *

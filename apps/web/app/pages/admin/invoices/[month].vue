@@ -30,6 +30,30 @@
         </p>
       </div>
 
+      <!-- The way from the rehearsal to the real invoices, there only while there are drafts. -->
+      <UCard v-if="draftCount > 0" class="mb-4 border border-warning" variant="subtle">
+        <p class="font-semibold">{{ countOf(draftCount, "ciornă", "ciorne") }} pe luna asta</p>
+        <p v-if="month < FIRST_PLATFORM_MONTH" class="mt-1 text-sm text-muted">
+          E factura de probă. O ștergi când ai terminat cu ea.
+        </p>
+        <p v-else class="mt-1 text-sm text-muted">
+          {{
+            live
+              ? "Nu sunt facturi: n-au fost emise și nu ajung la familii. Șterge-le, apoi emite luna."
+              : "Sunt de probă: familiile nu primesc niciun email. Când sumele sunt bune, le ștergi, trecem SmartBill pe facturi adevărate și emiți luna."
+          }}
+        </p>
+        <UButton
+          class="mt-3 min-h-11"
+          color="error"
+          variant="soft"
+          icon="i-lucide-trash"
+          @click="draftsOpen = true"
+        >
+          Șterge ciornele lunii
+        </UButton>
+      </UCard>
+
       <p v-if="actionError" class="mb-4 text-sm text-error" role="alert">{{ actionError }}</p>
 
       <p v-if="whatsappProgress" class="mb-4 text-sm font-medium" role="status">
@@ -67,6 +91,9 @@
               <p v-else-if="onItsWay(invoice)" class="mt-0.5 text-sm text-muted">
                 Se pregătește în SmartBill. Butonul de WhatsApp apare singur.
               </p>
+              <p v-else-if="unsent(invoice)" class="mt-0.5 text-sm text-muted">
+                Ciornă, nu e factură.
+              </p>
               <p v-else-if="missingNumber(invoice)" class="mt-0.5 text-sm text-warning">
                 Fără număr de telefon.
                 <NuxtLink :to="`/admin/profiles/${invoice.parent?.id}`" class="underline">
@@ -93,7 +120,7 @@
               <!-- A free month is a 0-lei row with nothing to print (E15/S6): no button that can
                    only lead to "there is no invoice". -->
               <UButton
-                v-if="invoice.status !== 'waived'"
+                v-if="invoice.status !== 'waived' && !leftoverDraft(invoice)"
                 variant="soft"
                 icon="i-lucide-file-text"
                 class="min-h-11"
@@ -218,12 +245,32 @@
         </p>
       </template>
     </AdminConfirmModal>
+    <AdminConfirmModal
+      v-model:open="draftsOpen"
+      :title="`Ștergi ciornele pe ${formatMonth(month)}?`"
+      confirm-label="Șterge ciornele"
+      danger
+      :loading="deleting"
+      @confirm="confirmDeleteDrafts"
+    >
+      <template #body>
+        <p>
+          {{ countOf(draftCount, "ciornă dispare", "ciorne dispar") }} din platformă, iar luna se
+          poate emite din nou. Prezențele, „Altă sumă” și corecturile rămân.
+        </p>
+        <p class="mt-2">
+          În SmartBill le ștergi de acolo, din Facturi emise: el nu ne lasă să ștergem ciorne.
+        </p>
+      </template>
+    </AdminConfirmModal>
   </AdminPage>
 </template>
 
 <script setup lang="ts">
 import { formatLei, formatMonth } from "~/composables/useAdminFormat";
+import { countOf } from "~/composables/useRomanianCount";
 import { useInvoiceApi } from "~/composables/api/useInvoiceApi";
+import { FIRST_PLATFORM_MONTH } from "~/composables/useAutoInvoicing";
 import { invoiceWhatsappLink } from "~/composables/useInvoiceMessage";
 import { useNotifications } from "~/composables/useNotifications";
 import { whatsappLink } from "~/composables/useWhatsappLink";
@@ -252,6 +299,21 @@ const filteredInvoices = computed(() =>
   invoices.value.filter((inv) => inv.monthIssued === month.value)
 );
 
+const live = computed(() => fiscalQueue.value?.mode === "live");
+const draftCount = computed(
+  () =>
+    filteredInvoices.value.filter((invoice) => clearable.value.includes(invoice.fiscalStatus!))
+      .length
+);
+/** What „Șterge ciornele lunii” takes: while SmartBill is on drafts, also those still on their way. */
+const clearable = computed((): string[] =>
+  fiscalQueue.value?.mode === "draft" ? ["draft", "pending", "failed"] : ["draft"]
+);
+/** A draft the family is not told of: no WhatsApp. The test invoice keeps its button. */
+const unsent = (invoice: Invoice) => invoice.fiscalStatus === "draft" && !invoice.paymentReference;
+/** A draft from before SmartBill issued for real: no document and no message. */
+const leftoverDraft = (invoice: Invoice) => live.value && invoice.fiscalStatus === "draft";
+
 const siteUrl = useRuntimeConfig().public.siteUrl as string;
 const whatsappFor = (invoice: Invoice) => invoiceWhatsappLink(invoice, siteUrl);
 
@@ -274,7 +336,9 @@ const otherReceiver = (invoice: Invoice) => {
 
 /** "Opened", never "sent": the platform cannot see what happens inside WhatsApp. */
 const whatsappProgress = computed(() => {
-  const billed = filteredInvoices.value.filter((invoice) => invoice.status !== "waived");
+  const billed = filteredInvoices.value.filter(
+    (invoice) => invoice.status !== "waived" && !unsent(invoice)
+  );
   if (billed.length === 0) return "";
   const opened = billed.filter((invoice) => invoice.whatsappOpenedAt).length;
   const unreachable = billed.filter(missingNumber).length;
@@ -284,7 +348,7 @@ const whatsappProgress = computed(() => {
   );
 });
 
-const { error: notifyError } = useNotifications();
+const { success, error: notifyError } = useNotifications();
 const markOpened = async (invoice: Invoice) => {
   const before = invoice.whatsappOpenedAt;
   const tick = (openedAt: string | null) => {
@@ -346,10 +410,13 @@ const confirmNumbers = ref<Record<number, string>>({});
 /** "12 emise, 3 în coadă, 1 refuzată" — only the states that have something in them. */
 const fiscalSummary = computed(() => {
   if (!fiscalQueue.value) return "";
-  return (Object.entries(fiscalQueue.value.counts) as [keyof typeof FISCAL_STATUS_LABELS, number][])
-    .filter(([, count]) => count > 0)
-    .map(([state, count]) => `${count} ${FISCAL_STATUS_LABELS[state].toLowerCase()}`)
-    .join(", ");
+  return (
+    (Object.entries(fiscalQueue.value.counts) as [keyof typeof FISCAL_STATUS_LABELS, number][])
+      // Drafts have their own card.
+      .filter(([state, count]) => count > 0 && state !== "draft")
+      .map(([state, count]) => `${count} ${FISCAL_STATUS_LABELS[state].toLowerCase()}`)
+      .join(", ")
+  );
 });
 
 const familyName = (invoice: Invoice) =>
@@ -422,6 +489,29 @@ const confirmDelete = async () => {
     deleteOpen.value = false;
     actionError.value = apiErrorMessage(err, "Nu am putut șterge factura.");
   } finally {
+    deleting.value = false;
+  }
+};
+
+const draftsOpen = ref(false);
+const confirmDeleteDrafts = async () => {
+  deleting.value = true;
+  actionError.value = null;
+  try {
+    const { kept } = await invoiceApi.deleteDrafts(month.value);
+    if (kept === 0 && live.value && month.value >= FIRST_PLATFORM_MONTH) {
+      await navigateTo(`/admin/invoices/emitere?luna=${month.value}`);
+      return;
+    }
+    await load();
+    if (kept === 0) success("Ciornele sunt șterse.");
+    else {
+      actionError.value = `${countOf(kept, "ciornă are plăți și a rămas", "ciorne au plăți și au rămas")}. Șterge întâi plățile.`;
+    }
+  } catch (err: unknown) {
+    actionError.value = apiErrorMessage(err, "Nu am putut șterge ciornele.");
+  } finally {
+    draftsOpen.value = false;
     deleting.value = false;
   }
 };

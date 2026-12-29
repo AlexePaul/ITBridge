@@ -6,7 +6,8 @@
 >
 > **Unitatea de facturare rămâne luna. Prețul e pe ședință.**
 >
-> `87,50 lei/ședință` pentru primul copil, `62,50` pentru fiecare frate — adică exact numerele pe
+> `87,50 lei/ședință` pentru un copil, `75` pentru fiecare din doi frați (din 29 decembrie 2026; până
+> atunci 87,50 și 62,50, tot 150 împreună), `62,50` de la al treilea — adică exact numerele pe
 > care le știe toată lumea (350 și 600 pe o lună de patru ședințe), dar corecte și în lunile scurte.
 > Asta e ce a făcut școala dintotdeauna, cu calculatorul, în fiecare lună; codul factura 350 fix și
 > ar fi supra-facturat fiecare lună cu vacanță.
@@ -22,7 +23,7 @@
 >
 > **Livrat:** ecranul `/admin/invoices/emitere` — arbore familie → copii, o valoare per copil,
 > validare că fiecare câmp are un răspuns, sumele calculate în timp real, total jos, un buton.
-> Emiterea creează o factură pe familie, cu tariful întreg pe copilul cu cele mai multe ședințe.
+> Emiterea creează o factură pe familie; tariful fiecărui copil vine din `ratesPerSession`.
 >
 > **Oricum s-ar calcula suma, reducerile se scad la final, din tabelul `discounts`.** Regula nu ține
 > de unitatea de preț și supraviețuiește oricărei schimbări de model: rândurile familiei pe luna
@@ -72,7 +73,7 @@ else if (profile.children.length === 2)
 aplicate imediat după îl duc pe negativ. O familie cu trei copii primește o factură de zero lei sau
 mai puțin.
 
-Nici suma pentru doi copii nu e cea convenită. Regula e **350 pentru primul copil și 250 pentru
+Nici suma pentru doi copii nu e cea convenită. Regula era atunci **350 pentru primul copil și 250 pentru
 fiecare frate**, adică 600 de lei pe lună pentru doi. Codul îi trece pe amândoi la 250, scoate 500
 și ieftinește retroactiv și primul copil.
 
@@ -134,7 +135,7 @@ ce se compune. Planurile de plată în tranșe sunt de primă clasă.~~
 
 **Story-ul își contrazice acum propria interdicție.** Textul de mai jos spune, în litere, că
 „catalogul nu capătă niciodată o coloană de preț pe ședință — dacă apare una, e semn că s-a
-strecurat presupunerea greșită". Prețul pe ședință e, din S0, întregul model: 87,50 și 62,50, în
+strecurat presupunerea greșită". Prețul pe ședință e, din S0, întregul model, în
 `apps/api/src/modules/invoice/pricing.ts`. Iar cheia catalogului e modulul din
 [E10](E10-curriculum-module.md), care e scos din MVP — deci nici măcar rândurile n-ar avea de ce să
 se agațe.
@@ -259,7 +260,7 @@ construcție.
 | 4     | 700 + 525 × 3   | **2275**      |
 
 Procentul e configurabil, ca și pragul de la care se aplică. Forma regulii o are deja modelul lunar
-de azi — 350 pentru primul copil, 250 pentru fiecare frate — și tot ce se schimbă odată cu trecerea
+de azi — un tarif mai mic pentru frați — și tot ce se schimbă odată cu trecerea
 la modul e unitatea, nu principiul. Ce dispare e ieftinirea retroactivă a primului copil, de la 350
 la 250, pe care o face codul actual.
 
@@ -530,7 +531,7 @@ face cu el.
 
 **Septembrie, grupa de luni la 17:00.** Patru zile de luni în lună, dar în prima nu s-a ținut nimic
 și nu există catalog. Trei ședințe ținute, deci **fiecare copil din grupă are trei** — inclusiv cel
-care a fost doar la două. 3 × 87,50 pentru primul copil al familiei, 3 × 62,50 pentru fratele lui.
+care a fost doar la două. 3 × 87,50 pentru un copil singur, 3 × 75 pentru fiecare din doi frați.
 
 **Decembrie, aceeași grupă, cinci copii înscriși.** Patru ședințe: două obișnuite, două bifate
 vacanță. La prima vin doi copii, la a doua patru, iar la cele două din vacanță vin Andrei și Maria.
@@ -539,7 +540,8 @@ Andrei și Maria sunt facturați **patru**: cele două ale grupei, plus cele dou
 copil care ar fi prins o singură oră din vacanță ar avea trei — bifa se numără **pe ședință**, nu
 pe vacanță.
 
-**Luna facturată începe luni, nu pe 1.** O săptămână aparține lunii în care cade **lunea ei**,
+**Luna facturată începe luni, nu pe 1.** Hotărât de școală pe 28 decembrie 2026, deși contractul spune
+„lună calendaristică". O săptămână aparține lunii în care cade **lunea ei**,
 întreagă: săptămâna care se deschide luni, 31 august, e o săptămână de august, iar vinerea ei — 4
 septembrie — se facturează tot la august. Regula e în `billing-period.rules.ts`, cu inversa ei:
 `teachingMonthOf` spune cărei luni îi aparține o ședință, `teachingMonthRange` dă zilele pe care le
@@ -553,6 +555,11 @@ copil din S4 și fereastra de reprogramare a unei ore din S9 sunt scrise toate �
 aceeași unitate ajungând la bani. Ultima are regula asta drept motiv: o oră de sărbătoare mutată în
 propria săptămână rămâne în aceeași lună facturată, orice ar spune calendarul; mutată peste
 săptămână, ar schimba luna în care se plătește.
+
+**Până se termină luna, fișa e o estimare din orar** (28 decembrie 2026): `getWorksheet` cu `estimate`
+adaugă orele fără prezență, fără cele de vacanță, ca prețul, frații și reducerile să se poată verifica
+din timp. Merge cât e scris orarul, opt săptămâni. Emiterea nu o cere niciodată și refuză oricum o lună
+neterminată.
 
 Ce iese din regulă, și e proprietatea pe care se sprijină: **lunile consecutive nu se suprapun și nu
 lasă goluri**, fiindcă fiecare săptămână e revendicată de exact o luni. Primele zile ale unei luni

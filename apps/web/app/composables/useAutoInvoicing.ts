@@ -2,6 +2,9 @@ import { countOf } from "~/composables/useRomanianCount";
 import { formatDateKey, formatLei, formatMonth } from "~/composables/useAdminFormat";
 import type { AutoInvoicingStatus } from "~/types/invoice.types";
 
+/** The first month the platform bills; a test invoice sits on the one before it. */
+export const FIRST_PLATFORM_MONTH = "2027-01";
+
 /** The next month to bill, in one sentence, and whether it waits for somebody to press. */
 export function automationWords(status: AutoInvoicingStatus): {
   title: string;
@@ -23,6 +26,13 @@ export function automationWords(status: AutoInvoicingStatus): {
         issue: false,
       };
     case "held":
+      if (status.drafts > 0) {
+        return {
+          title: `${month} are ${countOf(status.drafts, "ciornă", "ciorne")} de la probă`,
+          note: "Facturile adevărate pleacă după ce le ștergi.",
+          issue: false,
+        };
+      }
       return {
         title: `${month} așteaptă ${countOf(status.unmarked.length, "prezență", "prezențe")}`,
         note: `O oră fără prezență nu intră pe factură. Până acum: ${sum}.`,

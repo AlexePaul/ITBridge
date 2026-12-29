@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createTestApp, enrolInNewGroup, holdSessions, ownProfileId, promoteToAdmin, registerUser, teachingMondays, TestUser, truncateAll } from './helpers';
+import { createAdmin, createFamily, createTestApp, enrolInNewGroup, holdSessions, teachingMondays, TestFamily, TestUser, truncateAll } from './helpers';
 
 /**
  * The per-child override on the issuing screen — E15/S9, revised, against a real database.
@@ -16,17 +16,17 @@ describe('Session count overrides (e2e)', () => {
     let app: INestApplication<App>;
     let dataSource: DataSource;
     let admin: TestUser;
-    let parent: TestUser;
+    let parent: TestFamily;
     let profileId: number;
     let childId: number;
 
-    const override = (body: Record<string, unknown>, user: TestUser = admin) =>
+    const override = (body: Record<string, unknown>) =>
         request(app.getHttpServer())
             .put('/invoices/overrides')
-            .set('Authorization', user.auth)
+            .set('Authorization', admin.auth)
             .send({ monthIssued: '2026-10', childId, sessions: 3, ...body });
 
-    const clear = (user: TestUser = admin) => request(app.getHttpServer()).delete(`/invoices/overrides/2026-10/${childId}`).set('Authorization', user.auth);
+    const clear = () => request(app.getHttpServer()).delete(`/invoices/overrides/2026-10/${childId}`).set('Authorization', admin.auth);
 
     const worksheetChild = async () => {
         const res = await request(app.getHttpServer()).get('/invoices/worksheet?monthIssued=2026-10').set('Authorization', admin.auth).expect(200);
@@ -46,13 +46,13 @@ describe('Session count overrides (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin.corecturi'));
-        parent = await registerUser(app, 'parinte.corecturi');
-        profileId = await ownProfileId(app, parent);
+        admin = await createAdmin(app, 'admin.corecturi');
+        parent = await createFamily(app, 'parinte.corecturi');
+        profileId = parent.profileId;
 
         const child = await request(app.getHttpServer())
             .post('/children')
-            .set('Authorization', parent.auth)
+            .set('Authorization', admin.auth)
             .send({ firstName: 'Ana', lastName: 'Pop', birthDate: '2016-01-01', parentId: profileId })
             .expect(201);
         childId = child.body.id as number;
@@ -123,7 +123,5 @@ describe('Session count overrides (e2e)', () => {
     it('refuses a negative number, a missing child and a parent', async () => {
         await override({ sessions: -1 }).expect(400);
         await override({ childId: 9999 }).expect(404);
-        await override({ sessions: 3 }, parent).expect(403);
-        await clear(parent).expect(403);
     });
 });

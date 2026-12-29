@@ -109,16 +109,7 @@
                 <span v-if="occurrence.ref" class="font-mono">
                   cod {{ occurrence.ref.slice(0, 8) }}
                 </span>
-                <template v-if="occurrence.profileId">
-                  ·
-                  <NuxtLink
-                    :to="`/admin/profiles/${occurrence.profileId}`"
-                    class="text-primary underline"
-                  >
-                    {{ occurrence.familyName || occurrence.username }}
-                  </NuxtLink>
-                </template>
-                <span v-else-if="occurrence.username">· {{ occurrence.username }}</span>
+                <span v-if="occurrence.username">· {{ occurrence.username }}</span>
                 <span v-else-if="occurrence.userId">· contul #{{ occurrence.userId }}</span>
                 <span v-if="occurrence.path" class="text-muted font-mono break-all">
                   · {{ occurrence.path }}

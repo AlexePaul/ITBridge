@@ -5,7 +5,7 @@ adunate într-un loc.
 
 **Ultima actualizare:** 28 decembrie 2026. **Platforma e în producție**, ca unealtă a biroului, iar mediul
 de stage a fost oprit ([E01](E01-infrastructura-medii.md) S4); unde rândurile de mai jos spun „pe stage",
-vorbesc despre mediul de atunci. Înainte, pe 27 septembrie: **pregătirea testării integrale de
+vorbesc despre mediul de atunci. **Conturile de părinte și portalul lor au fost șterse pe 28 decembrie 2026, din cod și din bază**: ce scrie mai jos despre înregistrare, aprobare, portal sau `/user/…` e istorie. Înainte, pe 27 septembrie: **pregătirea testării integrale de
 săptămâna viitoare.** Seara, o revizuire a tot ce se construise în ultimele două zile a găsit și a
 reparat, printre altele, anunțul facturii cu totalul în loc de rest, mesaje care plecau la adrese pe
 care nu le dovedise nimeni, o familie retrasă care primea un copil și rămânea retrasă, și un cod de
@@ -184,7 +184,7 @@ nu cod. Ce a mai rămas de făcut pentru MVP e în [Ce urmează](#ce-urmează).
 - [x] S1 · Migrarea de bază
 - [x] S2 · Migrările în deploy — comenzile, `migrationsRun: false` ca ele să fie rulate explicit, garda de drift din CI, și **cablarea, care s-a făcut la E01 S4**: `deploy.sh` rulează `migration:run` între `build` și `pm2 reload`, deci o migrare care pică oprește deploy-ul. Linia de aici spunea încă „nu există deploy", deși tabelul din capul epicului îl marca livrat de atunci — al doilea loc care răspundea, și cel care rămăsese în urmă
 - [x] S3 · Seed pentru dezvoltare **și pentru staging** — **ancorat la ziua de azi**, nu la o constantă din martie: grupele acoperă luni–sâmbătă, deci „azi" are oră în șase zile din șapte. Lead-uri pe toate cele șase stări, outbox pe toate cele patru, anunțuri, absențe anunțate, credite de recuperare și șabloane — șase tabele care se deschideau goale. `pnpm seed:stage` populează staging-ul din `.env.stage`, dar numai dacă `SEED_ALLOW_NON_LOCAL` **numește baza** (nu `1`, care ar autoriza orice ar scrie `DB_NAME` luna viitoare) și `SEED_PASSWORD` e setată — `parola123` e în repo, iar staging-ul e la îndemâna oricui știe hostname-ul
-- [~] S4 · Backup și restaurare — `pg_dump` zilnic la 03:15 din cron pe instanță, în S3, cu ținte separate per mediu și retenție pe o regulă de lifecycle; un dump gol nu se urcă. Proba de restaurare o face în fiecare dimineață workflow-ul „Backup check” (`scripts/check-backup.sh`) și deschide un issue când nu iese. **Prima rulare reușită, cu durata notată, rămâne condiția de închidere**
+- [~] S4 · Backup și restaurare — `pg_dump` zilnic la 03:15 din cron pe instanță, în S3, cu ținte separate per mediu și retenție pe o regulă de lifecycle; un dump gol nu se urcă. Proba de restaurare o face în fiecare dimineață workflow-ul „Backup check” (`scripts/check-backup.sh`) și deschide un issue când nu iese. **A trecut prima dată pe 29 decembrie 2026, într-o secundă.** Rămâne retenția de 30 de zile: un dump din septembrie era încă în bucket
 - [x] S5 · Retenție — **retragerea e o zi pe familie** (`Profile.withdrawnAt`), consemnată de admin din pagina familiei și anulabilă până la termen; refuzată cât timp un copil e înscris sau pe o listă de așteptare, anulată singură de o înscriere nouă. Termenul și ștergerea sunt ale E22 S3; facturile n-au nevoie de politică, stau în SmartBill
 
 ### E05 · Robustețe backend — `livrat`
@@ -205,7 +205,7 @@ nu cod. Ce a mai rămas de făcut pentru MVP e în [Ce urmează](#ce-urmează).
 - [ ] S2 · Loguri agregate
 - [ ] S3 · Uptime și alertare
 - [ ] S4 · Metrici
-- [~] S5 · Runbook — **scris**: [`docs/runbook.md`](../runbook.md), cu intrarea pe instanță, repararea unui bug de la codul de pe ecran, treisprezece incidente și corectarea datelor (ecranele întâi, SQL-ul la urmă), plus `/admin/sistem`, configurația citită de pe server, cu problemele numite și locul în care se repară. Rămâne acceptanța: urmat o dată de cineva care nu l-a scris, și restaurarea probată (E04 S4)
+- [~] S5 · Runbook — **scris**: [`docs/runbook.md`](../runbook.md), cu intrarea pe instanță, repararea unui bug de la codul de pe ecran, treisprezece incidente și corectarea datelor (ecranele întâi, SQL-ul la urmă), plus `/admin/sistem`, configurația citită de pe server, cu problemele numite și locul în care se repară. Rămâne acceptanța: urmat o dată de cineva care nu l-a scris
 - [ ] S6 · Bugete de performanță
 
 > Scos din MVP prin decizie: observabilitatea de zi cu zi e **PM2** — `pm2 logs` și `pm2 monit` pe
@@ -323,11 +323,11 @@ nu cod. Ce a mai rămas de făcut pentru MVP e în [Ce urmează](#ce-urmează).
 
 ### E15 · Pricing și facturare v2 — `în lucru; S1–S3 scoase`
 
-- [x] S0 · Prețul pe ședință și ecranul de emitere — 87,50/62,50 per ședință, arbore familie→copii, zero se consemnează ca `waived`. Oricum s-ar calcula suma, **reducerile lunii se scad la final** — vezi E20 S5 pentru −50% și pentru ce trebuie verificat. **Facturarea pe modul a fost analizată și abandonată**, vezi caseta din epic
+- [x] S0 · Prețul pe ședință și ecranul de emitere — 87,50 un copil, 75 fiecare frate per ședință, arbore familie→copii, zero se consemnează ca `waived`. Oricum s-ar calcula suma, **reducerile lunii se scad la final** — vezi E20 S5 pentru −50% și pentru ce trebuie verificat. **Facturarea pe modul a fost analizată și abandonată**, vezi caseta din epic
 - ~~S1 · Catalogul de prețuri~~ — **scos:** cheia lui e modulul din E10, iar textul interzice explicit coloana de preț pe ședință, care e azi tot modelul. Dacă tarifele trebuie vreodată scoase din cod, e un story nou, pe ședință
 - ~~S2 · Factura pe modul, cu linii~~ — **scos:** `Billing` există doar fiindcă S3 rupea o notă de plată în două facturi. Liniile de factură rămân o idee bună și n-au legătură cu modulele — story nou, când se face
 - ~~S3 · Planuri de plată~~ — **scos:** factura lunară e deja plata în tranșe; nu mai există suma de 700 pe modul care să se rupă în două
-- [x] S4 · Regula pentru mai mulți copii — 350 + 250 pe frate, într-un singur loc; ambele bug-uri reparate. Din E11/S4, suma numără doar copiii înscriși activ
+- [x] S4 · Regula pentru mai mulți copii — 350 un copil, 600 doi, 850 trei, într-un singur loc; ambele bug-uri reparate. Din E11/S4, suma numără doar copiii înscriși activ
 - [~] S5 · Reduceri cu tip — **tipul livrat** (`fixed`/`percent`, plafon 100%, ecranul `/admin/reduceri`); scopul, condițiile și valabilitatea nu s-au construit, fiindcă n-au niciun client
 - [x] S6 · Previzualizare și emitere în masă — previzualizarea e fișa din S0/S9, limita și raportarea pe factură sunt coada din E16 S3; ce lipsea era desenul: în `off` și `draft` fiecare familie era un PDF desenat și urcat cu tranzacția deschisă — **100 de familii în 8,2 s, acum în 0,38 s**. PDF-ul se desenează din rând la prima descărcare și se păstrează; poartă data emiterii (nu pe cea a desenării), scadența de 7 zile și reducerile în cuvinte, ca documentul SmartBill. O reducere pe o lună deja facturată e înghețată (`DISCOUNT_MONTH_INVOICED`): nu mai ajungea nicăieri, tăcut
 - [~] S7 · PDF-ul nu se mai generează local — **în `live`, nu se mai generează** (livrat cu E16 S2): după emitere, PDF-ul fiscal se ia de la SmartBill și se pune la aceeași cheie din bucket, deci portalul, exportul și ștergerea îl citesc fără să știe cine l-a făcut. În `off` și `draft` rămâne PDF-ul local. Rămâne potrivirea la leu cu documentul SmartBill pe date reale, adică prima factură emisă live
@@ -335,10 +335,11 @@ nu cod. Ce a mai rămas de făcut pentru MVP e în [Ce urmează](#ce-urmează).
 - [x] S9 · Ședințele facturabile se numără din catalog — `billable-sessions.rules.ts` (regula pură) + `BillableSessionsService` (singura interogare, pe luna de predare din `teachingMonthRange`): ședință fără catalog = neținută, nefacturată; ținută = facturată întregii grupe, pe perioada înscrierii; de vacanță = doar celor marcați prezenți; proba și marcajele `make-up` niciodată. `POST /invoices/issue` nu mai primește numere de la client; `/admin/invoices/emitere` arată numărul citit, desfacerea lui și ședințele lunii fără catalog deasupra. **Corectura pe copil** (`SessionCountOverride`, `PUT|DELETE /invoices/overrides`): o decizie consemnată — cât, de ce, cine, când —, un rând per copil și lună, arătată pe fișă lângă numărul citit, zero = `WAIVED`, refuzată cu 409 după ce familia are factura lunii
 
 > **Cele două bug-uri de preț sunt reparate**, iar testele care le documentau sunt acum teste de
-> regresie. Regula, și sursa de adevăr pentru orice discuție despre prețuri: **350 de lei pentru
-> primul copil și 250 pentru fiecare frate** — deci 600 la doi copii, 850 la trei —, iar unitatea
-> reală e ședința, 87,50 și 62,50, așa că o lună scurtă costă mai puțin. Totul într-un singur loc,
-> `apps/api/src/modules/invoice/pricing.ts`, verificat de `pricing.spec.ts`.
+> regresie. Regula, și sursa de adevăr pentru orice discuție despre prețuri: **350 de lei pe
+> luna plină pentru un copil, 600 pentru doi, 850 pentru trei**, iar unitatea
+> reală e ședința — 87,50 un copil, 75 fiecare din doi frați, 62,50 de la al treilea —, așa că o lună
+> scurtă costă mai puțin. Totul într-un singur loc, `apps/api/src/modules/invoice/pricing.ts`,
+> verificat de `pricing.spec.ts`.
 
 ### E16 · Încasări și facturare prin SmartBill — `construit, așteaptă contul real`
 
@@ -431,7 +432,7 @@ Niciun blocaj nu e de cod. În ordinea a cât deblochează:
 
 | Cine           | Ce                                | Ce ține în loc                                                                                                                                                                                                                                                                                                                                                                                 |
 | -------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Claude**     | Proba de restaurare               | E04 S4: prima rulare reușită a workflow-ului „Backup check”, cu durata notată — [`runbook.md`](../runbook.md), 3.13                                                                                                                                                                                                                                                                            |
+| **Tu**         | Retenția backup-urilor            | E04 S4: o regulă de lifecycle de 30 de zile pe `backups/`, în bucket-ul de producție                                                                                                                                                                                                                                                                                                           |
 | **Tu**         | `apt install ffmpeg` pe instanță  | Jumătatea de video din E14 S3b. Un pachet, ca pinul PM2 — codul e livrat și nu se schimbă, iar restanța de videouri se desenează singură la primul tick de după. `.sb3` nu așteaptă nimic                                                                                                                                                                                                      |
 | **Tu**         | SmartBill: token, serii, TVA      | Rularea lui E16 S0 pe contul real: `pnpm smartbill:check` cu tokenul în `.env`, o serie de facturi și una de chitanțe doar ale platformei, cota TVA stabilită cu contabilul și o ciornă privită și ștearsă (`--draft`, plus `--draft --receipt`). Apoi un extras al băncii exportat ca CSV, pentru rata de potrivire din S8. Codul e gata și nu trimite nimic până atunci — implicitul e `off` |
 | **Tu**         | Datele anului școlar din ordin    | Nimic. Ecranul E12 S2 există; intervalele se tastează în `/admin/calendar` o dată pe an                                                                                                                                                                                                                                                                                                        |

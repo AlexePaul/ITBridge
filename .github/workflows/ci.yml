@@ -226,6 +226,80 @@ jobs:
       - name: Accessibility behind the login
         run: pnpm test:a11y:auth
 
+  # January 2027 lived through the screens, on invented families: groups, registers, draft invoices,
+  # the same month for real against a SmartBill of our own, WhatsApp, the bank statement. The sums
+  # it expects were worked out by hand from the contract. Its report, with a picture of every step,
+  # is kept with the run whether it passed or not.
+  month:
+    name: A whole month (${{ matrix.device }})
+    # Not again on the push that deploys: the release pull request ran it on the same code.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: iphone
+            browser: webkit
+          - device: desktop
+            browser: chromium
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: itbridge
+          POSTGRES_PASSWORD: dev_password
+          POSTGRES_DB: itbridge_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U itbridge"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_USER: itbridge
+      DB_PASSWORD: dev_password
+      ROBOT_DEVICE: ${{ matrix.device }}
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # `--with-deps` is not optional for WebKit: it does not start without its system libraries.
+      - name: Install the browser
+        run: |
+          for attempt in 1 2 3; do
+            if timeout 240 pnpm --filter web exec playwright install --with-deps ${{ matrix.browser }}; then exit 0; fi
+          done
+          echo "::error::Could not install ${{ matrix.browser }}. The robot has not run."
+          exit 1
+
+      - name: A whole month
+        run: pnpm test:month
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: o-luna-intreaga-${{ matrix.device }}
+          path: apps/web/robot-report/
+          if-no-files-found: ignore
+
   e2e:
     name: Integration tests
     runs-on: ubuntu-latest

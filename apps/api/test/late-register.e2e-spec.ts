@@ -4,19 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { OutboxMessage } from 'src/entities/outbox-message.entity';
 import { DEDUPE_PREFIX, LateRegisterJob } from 'src/modules/class-session/late-register.job';
-import {
-    activateAccount,
-    createClassSession,
-    createRoom,
-    createTestApp,
-    enrolChild,
-    groupBody,
-    ownProfileId,
-    promoteToAdmin,
-    registerUser,
-    TestUser,
-    truncateAll,
-} from './helpers';
+import { createAdmin, createClassSession, createFamily, createRoom, createTestApp, enrolChild, groupBody, TestFamily, TestUser, truncateAll } from './helpers';
 
 /**
  * The fifteen-minute alert, against a real database.
@@ -34,7 +22,7 @@ describe('Fifteen-minute unmarked-register alert (e2e)', () => {
     let job: LateRegisterJob;
 
     let admin: TestUser;
-    let parent: TestUser;
+    let parent: TestFamily;
     let childId: number;
     let scratchId: number;
     let pythonId: number;
@@ -44,7 +32,7 @@ describe('Fifteen-minute unmarked-register alert (e2e)', () => {
     const AT_16_20 = new Date('2026-03-10T14:20:00Z');
     const AT_18_20 = new Date('2026-03-10T16:20:00Z');
 
-    /** The alert's own rows only: registration writes confirmation mail into the same table. */
+    /** The alert's own rows only: the queue is shared by everything the platform sends. */
     async function outboxRows(): Promise<OutboxMessage[]> {
         return dataSource
             .getRepository(OutboxMessage)
@@ -74,13 +62,13 @@ describe('Fifteen-minute unmarked-register alert (e2e)', () => {
     beforeEach(async () => {
         await truncateAll(dataSource);
 
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin'));
-        parent = await registerUser(app, 'ana');
+        admin = await createAdmin(app, 'admin');
+        parent = await createFamily(app, 'ana');
 
         const child = await request(app.getHttpServer())
             .post('/children')
-            .set('Authorization', parent.auth)
-            .send({ parentId: await ownProfileId(app, parent), firstName: 'Maria', lastName: 'Pop', birthDate: '2015-05-05' })
+            .set('Authorization', admin.auth)
+            .send({ parentId: parent.profileId, firstName: 'Maria', lastName: 'Pop', birthDate: '2015-05-05' })
             .expect(201);
         childId = child.body.id as number;
 
@@ -97,10 +85,9 @@ describe('Fifteen-minute unmarked-register alert (e2e)', () => {
         // Both groups have somebody in them: a class nobody is expected at is not reported.
         const other = await request(app.getHttpServer())
             .post('/children')
-            .set('Authorization', parent.auth)
-            .send({ parentId: await ownProfileId(app, parent), firstName: 'Radu', lastName: 'Pop', birthDate: '2015-05-05' })
+            .set('Authorization', admin.auth)
+            .send({ parentId: parent.profileId, firstName: 'Radu', lastName: 'Pop', birthDate: '2015-05-05' })
             .expect(201);
-        await activateAccount(dataSource, parent.userId);
         await enrolChild(app, admin, childId, scratchId, { startDate: '2026-01-05' });
         await enrolChild(app, admin, other.body.id as number, pythonId, { startDate: '2026-01-05' });
     });

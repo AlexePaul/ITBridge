@@ -6,7 +6,6 @@ import type {
   FamilyMonthAmountDto,
   InvoiceWorksheet,
   IssueInvoicesResult,
-  PaymentDetails,
   SessionCountOverrideDto,
 } from "~/types/invoice.types";
 import { useApi } from "./useApi";
@@ -21,7 +20,6 @@ export const useInvoiceApi = () => {
   /**
    * The invoices a screen shows. An admin screen names the month it is about: without it the API
    * answers with every invoice ever issued — 6.9 MB at three years (review of 26 September 2026).
-   * A parent's list is only ever their own, so the portal asks for all of it.
    */
   const fetchInvoices = async (filter: { monthIssued?: string } = {}) => {
     const query = filter.monthIssued
@@ -104,12 +102,6 @@ export const useInvoiceApi = () => {
     return api<unknown>("/invoices/amounts", { method: "PUT", headers, body });
   };
 
-  /** Where a bank transfer goes, from the school's settings — terms §11.3. Any account. */
-  const fetchPaymentDetails = async () =>
-    api<PaymentDetails>("/invoices/payment-details", {
-      headers: { Authorization: `Bearer ${tokenStore.accessToken}` },
-    });
-
   /** Who has not paid, oldest debt first — E16/S7. Admin only. */
   const fetchArrears = async () =>
     api<ArrearsRow[]>("/invoices/arrears", {
@@ -161,6 +153,10 @@ export const useInvoiceApi = () => {
       headers: { Authorization: `Bearer ${tokenStore.accessToken}` },
     });
 
+  /** Deletes a month's drafts; `kept` counts those with payments on them. */
+  const deleteDrafts = async (month: string) =>
+    api<{ deleted: number; kept: number }>(`/invoices/drafts/${month}`, { method: "DELETE" });
+
   /**
    * The office opened WhatsApp with this invoice's message. `keepalive`, because the phone leaves
    * for WhatsApp in the same tap and the browser may freeze the page behind it.
@@ -177,8 +173,8 @@ export const useInvoiceApi = () => {
     issueTestInvoice,
     fetchAutomation,
     setAutomation,
-    fetchPaymentDetails,
     deleteInvoice,
+    deleteDrafts,
     fetchFiscalQueue,
     retryFiscal,
     confirmFiscal,

@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { sendNotification, WebPushError } from 'web-push';
 import { PushSubscription } from 'src/entities/push-subscription.entity';
 import { Role } from 'src/enum/role.enum';
@@ -68,7 +68,7 @@ export class PushService {
     /** Tells every browser an admin turned notifications on in. Returns how many took the message. */
     async notifyOffice(message: PushMessage): Promise<number> {
         try {
-            const rows = await this.subscriptions.find({ where: { user: { role: Role.ADMIN, suspendedAt: IsNull() } } });
+            const rows = await this.subscriptions.find({ where: { user: { role: Role.ADMIN } } });
             return await this.sendTo(rows, message);
         } catch (error: unknown) {
             this.logger.warn(`Could not notify the office: ${error instanceof Error ? error.message : String(error)}`);

@@ -3,7 +3,7 @@ import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { ArrearsJob } from 'src/modules/invoice/arrears.job';
-import { createTestApp, enrolInNewGroup, holdSessions, ownProfileId, promoteToAdmin, registerUser, teachingMondays, TestUser, truncateAll } from './helpers';
+import { createAdmin, createFamily, createTestApp, enrolInNewGroup, holdSessions, teachingMondays, TestFamily, TestUser, truncateAll } from './helpers';
 
 /**
  * Arrears end to end — E16/S7.
@@ -19,7 +19,7 @@ describe('Arrears (e2e)', () => {
     let job: ArrearsJob;
 
     let admin: TestUser;
-    let parent: TestUser;
+    let parent: TestFamily;
     let profileId: number;
     let invoiceId: number;
 
@@ -36,13 +36,13 @@ describe('Arrears (e2e)', () => {
 
     beforeEach(async () => {
         await truncateAll(dataSource);
-        admin = await promoteToAdmin(app, dataSource, await registerUser(app, 'admin.restante'));
-        parent = await registerUser(app, 'parinte.restante');
-        profileId = await ownProfileId(app, parent);
+        admin = await createAdmin(app, 'admin.restante');
+        parent = await createFamily(app, 'parinte.restante');
+        profileId = parent.profileId;
 
         const child = await request(app.getHttpServer())
             .post('/children')
-            .set('Authorization', parent.auth)
+            .set('Authorization', admin.auth)
             .send({ firstName: 'Maria', lastName: 'Pop', birthDate: '2016-01-01', parentId: profileId })
             .expect(201);
         // Enrolled before March and present at four of its Mondays: a 350-lei month, counted from
@@ -67,7 +67,7 @@ describe('Arrears (e2e)', () => {
             [day],
         );
 
-    const arrears = (user: TestUser = admin) => request(app.getHttpServer()).get('/invoices/arrears').set('Authorization', user.auth);
+    const arrears = () => request(app.getHttpServer()).get('/invoices/arrears').set('Authorization', admin.auth);
 
     const pay = (amount: number) =>
         request(app.getHttpServer()).post('/payments').set('Authorization', admin.auth).send({ invoiceId, amount, method: 'cash', date: '2026-03-20' });
@@ -94,10 +94,6 @@ describe('Arrears (e2e)', () => {
             // Not a rule anybody applies: the invoice is `paid`, so the query does not see it, so
             // the job has nobody to write to.
             await expect(arrears().expect(200)).resolves.toMatchObject({ body: [] });
-        });
-
-        it('is closed to parents — it is every family’s debts on one screen', async () => {
-            await arrears(parent).expect(403);
         });
     });
 

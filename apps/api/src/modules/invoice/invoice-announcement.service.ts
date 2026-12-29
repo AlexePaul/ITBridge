@@ -13,7 +13,6 @@ import { formatLeiRo, romanianDay, romanianMonth } from './money-words';
 import { paymentReference } from './payment-reference';
 import { paymentInstructions, transferDetails } from './school-identity';
 import { familyContact } from 'src/modules/mail/family-contact';
-import { familyAccount } from 'src/modules/mail/portal-line';
 import { PaymentStatus } from 'src/enum/payment-status.enum';
 
 /** One email per invoice, ever: the key carries nothing but the id, as a receipt's does. */
@@ -24,16 +23,17 @@ export type AnnouncedInvoice = Pick<Invoice, 'id' | 'publicId' | 'amount' | 'mon
 };
 
 /**
- * Tells the family a month's invoice is there — terms §11.2 („o vezi în portal și ești anunțat pe
- * email când apare") and §13, where „factura lunii" is a service message. The template was sketched
+ * Tells the family a month's invoice is there — terms §11.2 and §13, where „factura
+ * lunii" is a service message. The template was sketched
  * by E17 and never sent: the seed even carried a sample of it in the delivery log, and nothing in the
  * code queued one, so the first a family heard of a month's bill was the reminder three days before
  * it was due.
  *
  * **When is the moment the invoice exists for the family**, and it depends on who makes the document:
  *
- * - `off` and `draft`: the platform's own invoice is the document, and it exists at issue — the
- *   email is queued in the issuing transaction;
+ * - `off`: the platform's own invoice is the document, and it exists at issue — the email is queued
+ *   in the issuing transaction;
+ * - `draft`: a rehearsal, so nobody is written to; the month's real invoices write later;
  * - `live`: the invoice is SmartBill's, and until it has a number there is nothing to download and no
  *   reference to write on a transfer. The email goes when the number is recorded — by the fiscal
  *   queue, or by a person confirming it after a lost answer.
@@ -55,18 +55,17 @@ export class InvoiceAnnouncementService {
         const reader = manager ?? this.dataSource.manager;
 
         // What is left, not the total — the rule for everything a family reads as "de plătit". At
-        // issue in `off` and `draft` nothing has been paid yet; in `live` the email waits for
+        // issue in `off` nothing has been paid yet; in `live` the email waits for
         // SmartBill's number, and a refusal or a review can hold that for days while the family pays
         // at the office. A month already settled by then says nothing more: its receipt said it.
         const outstanding = outstandingOf(invoice.amount, await this.paidOn(reader, invoice.id));
         if (outstanding <= 0) return;
 
-        // The reference a transfer is matched by, from the one function the statement import and the
-        // portal read too: the fiscal number when SmartBill gave one, the platform's own number while
+        // The reference a transfer is matched by, from the one function the statement import reads
+        // too: the fiscal number when SmartBill gave one, the platform's own number while
         // its PDF is the invoice. Never absent here in practice — `live` announces once the number is in.
         const reference = paymentReference(invoice, smartBillMode());
 
-        const account = await familyAccount(reader, invoice.parent.id);
         const contact = familyContact(invoice.parent);
         const mail = await this.mailTemplates.render('invoice-issued', {
             firstName: contact.firstName,
@@ -80,10 +79,8 @@ export class InvoiceAnnouncementService {
             officeEmail: officeAddress(),
         });
 
-        // The address gate (E11/S2): an amount, a reference and an account number do not go to an
-        // address the family has not proven since it last changed it.
         await this.outbox.queueOrRecord(
-            { email: contact.email, confirmed: account.addressProven },
+            { email: contact.email },
             {
                 subject: mail.subject,
                 bodyText: mail.bodyText,

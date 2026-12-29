@@ -181,8 +181,8 @@ copilului transferat.
 **11.1 Ce plătești.** Prețul e cel din contractul de înscriere și de pe site. Se facturează
 **pe ședință ținută**, lunar: numărul ședințelor lunii la care grupa copilului a avut curs, înmulțit
 cu tariful pe ședință. Într-o lună obișnuită de patru ședințe asta înseamnă exact suma lunară de pe
-site; într-o lună cu vacanță, mai puțin. Când o familie are mai mulți copii înscriși, copilul cu
-cele mai multe ședințe în lună plătește tariful întreg, iar ceilalți tariful redus pentru frați.
+site; într-o lună cu vacanță, mai puțin. Când o familie are mai mulți copii înscriși, fiecare
+plătește tariful redus pentru frați, inclusiv pentru o ședință care i se facturează doar unuia dintre ei.
 În vacanțele școlare orele sunt opționale: se plătesc doar cele la care copilul a venit.
 Proba nu se facturează, iar un copil care nu e înscris activ în nicio grupă nu apare pe factură.
 

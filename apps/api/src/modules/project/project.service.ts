@@ -1,7 +1,6 @@
 import {
     BadRequestException,
     ConflictException,
-    ForbiddenException,
     Injectable,
     Logger,
     NotFoundException,
@@ -16,7 +15,6 @@ import { ProjectFile } from 'src/entities/project-file.entity';
 import { ProjectLink } from 'src/entities/project-link.entity';
 import { Child } from 'src/entities/child.entity';
 import { ClassSession } from 'src/entities/class-session.entity';
-import { Role } from 'src/enum/role.enum';
 import { ProjectSource } from 'src/enum/project-source.enum';
 import { ProjectStatus } from 'src/enum/project-status.enum';
 import { ObjectNotFoundError, S3Service } from 'src/modules/storage/s3.service';
@@ -40,11 +38,8 @@ export interface UploadedFile {
 
 /**
  * The relations a project needs to be answerable: whose it is, and what is in it.
- *
- * `child.parent.user` is in the list for the ownership branches in `findByPublicId` and `findOne`
- * and for nothing else — see `withoutAccount`, which takes it back off before anybody sees it.
  */
-const PROJECT_RELATIONS = ['child', 'child.parent', 'child.parent.user', 'child.group', 'versions', 'versions.files', 'links'];
+const PROJECT_RELATIONS = ['child', 'child.parent', 'child.group', 'versions', 'versions.files', 'links'];
 
 /** What is waiting to be sent, for the whole school and per group — E17/S8. */
 export interface PendingSummary {
@@ -337,17 +332,10 @@ export class ProjectService {
     }
 
     /**
-     * The list, narrowed by who is asking.
-     *
-     * An admin sees everything. **A parent sees only their own children's work, and only what has
-     * been sent** — a document in `nou` is still in review, and the portal must not be the back door
-     * through which a parent sees something nobody has checked yet.
-     *
-     * `andWhere` throughout, never `where`: a `where` after the user restriction replaces it
-     * silently, which is precisely how `PaymentService.findOne` once handed every family's payments
-     * to anyone who asked.
+     * The list for the office. `andWhere` throughout, never `where`: a `where` after another condition
+     * replaces it silently.
      */
-    async findProjects(filters: FilterProjectDto, role: Role, userId: number): Promise<Project[]> {
+    async findProjects(filters: FilterProjectDto): Promise<Project[]> {
         const qb = this.projectRepository
             .createQueryBuilder('project')
             .leftJoinAndSelect('project.child', 'child')
@@ -357,10 +345,6 @@ export class ProjectService {
             .leftJoinAndSelect('version.files', 'file')
             .leftJoinAndSelect('project.links', 'link');
 
-        if (role !== Role.ADMIN) {
-            qb.leftJoin('parent.user', 'user').andWhere('user.id = :userId', { userId }).andWhere('project.status = :sent', { sent: ProjectStatus.SENT });
-        }
-
         if (filters.groupId) qb.andWhere('group.id = :groupId', { groupId: filters.groupId });
         if (filters.childId) qb.andWhere('child.id = :childId', { childId: filters.childId });
         if (filters.status) qb.andWhere('project.status = :status', { status: filters.status });
@@ -368,46 +352,13 @@ export class ProjectService {
         if (filters.dateTo) qb.andWhere('project.capturedOn <= :to', { to: filters.dateTo });
 
         const projects = await qb.orderBy('project.capturedOn', 'DESC').addOrderBy('project.id', 'DESC').getMany();
-        return role === Role.ADMIN ? projects : projects.map((project) => ProjectService.forParent(project));
+        return projects;
     }
 
-    /**
-     * One project by the identifier in a parent's link. E14/S5.
-     *
-     * **403, not 404, when it belongs to another family** — the resource exists, and a silent refusal
-     * is harder to report than an explicit one. That is the opposite of the rule the list follows,
-     * and deliberately: a list narrows, because "not yours" and "not there" are the same answer to a
-     * query, whereas a link that a parent was given and cannot open needs to say which of the two it
-     * is.
-     */
-    async findByPublicId(publicId: string, role: Role, userId: number): Promise<Project> {
-        const project = await this.projectRepository.findOne({ where: { publicId }, relations: PROJECT_RELATIONS });
-        if (!project) throw new NotFoundException('Project not found');
-
-        if (role !== Role.ADMIN) {
-            // `?.` on `user`: a profile an admin typed in has no account attached, and without the
-            // optional chain a child of such a profile throws a TypeError instead of answering 403.
-            if (project.child.parent.user?.id !== userId) {
-                throw new ForbiddenException({ message: "This is another family's document.", error: 'PROJECT_NOT_YOURS' });
-            }
-            if (project.status !== ProjectStatus.SENT) {
-                // Not yet reviewed, so as far as a parent is concerned it does not exist. They have
-                // no way to hold such a link — nothing is mailed before the send — so this is a
-                // guard against a link that was shared sideways, not a case anyone meets.
-                throw new NotFoundException('Project not found');
-            }
-        }
-
-        return role === Role.ADMIN ? ProjectService.withoutAccount(project) : ProjectService.forParent(project);
-    }
-
-    async findOne(id: number, role: Role, userId: number): Promise<Project> {
+    async findOne(id: number): Promise<Project> {
         const project = await this.projectRepository.findOne({ where: { id }, relations: PROJECT_RELATIONS });
         if (!project) throw new NotFoundException('Project not found');
-        if (role !== Role.ADMIN && project.child.parent.user?.id !== userId) {
-            throw new ForbiddenException({ message: "This is another family's document.", error: 'PROJECT_NOT_YOURS' });
-        }
-        return ProjectService.withoutAccount(project);
+        return project;
     }
 
     /**
@@ -419,11 +370,8 @@ export class ProjectService {
      * business being interpreted by a browser on the school's own domain, and a signed URL is the
      * one path that goes around this application's own response headers.
      */
-    async fileDownloadUrl(projectId: number, fileId: number, role: Role, userId: number): Promise<{ url: string; filename: string }> {
-        const project = await this.findOne(projectId, role, userId);
-        if (role !== Role.ADMIN && project.status !== ProjectStatus.SENT) {
-            throw new NotFoundException('Project not found');
-        }
+    async fileDownloadUrl(projectId: number, fileId: number): Promise<{ url: string; filename: string }> {
+        const project = await this.findOne(projectId);
 
         const version = project.versions.find((candidate) => candidate.files.some((file) => file.id === fileId));
         const file = version?.files.find((candidate) => candidate.id === fileId);
@@ -449,11 +397,8 @@ export class ProjectService {
      * uploaded file is not: these bytes were produced by sharp on this server, not supplied by
      * whoever wrote to the share.
      */
-    async thumbnail(projectId: number, role: Role, userId: number): Promise<Buffer> {
-        const project = await this.findOne(projectId, role, userId);
-        if (role !== Role.ADMIN && project.status !== ProjectStatus.SENT) {
-            throw new NotFoundException('Project not found');
-        }
+    async thumbnail(projectId: number): Promise<Buffer> {
+        const project = await this.findOne(projectId);
         if (!project.hasThumbnail) throw new NotFoundException('This project has no thumbnail');
 
         return this.s3Service.downloadFile(projectThumbnailKey(project.id));
@@ -616,76 +561,18 @@ export class ProjectService {
     async requireProject(id: number): Promise<Project> {
         const project = await this.projectRepository.findOne({ where: { id }, relations: PROJECT_RELATIONS });
         if (!project) throw new NotFoundException('Project not found');
-        return ProjectService.withoutAccount(project);
+        return project;
     }
 
-    /**
-     * The project, minus the account that was loaded only to work out whose it is.
-     *
-     * `PROJECT_RELATIONS` pulls `child.parent.user` so that `findByPublicId` and `findOne` can
-     * compare it to the caller — and then every one of them handed it straight back. What the link
-     * in a parent's email opens, `GET /projects/link/:publicId`, answered with the family's own
-     * account row on it: `rejectionReason`, the admin's note about why an account was refused,
-     * which `user.entity.ts` says is shown to nobody but another admin. It carried `passwordHash`
-     * too until that column became `select: false`; the column guard is the backstop, not the
-     * reason this is allowed.
-     *
-     * Same rule and same shape as `ChildService.updateChild`, `ProfileService` and
-     * `AbsenceNoticeService.forResponse`: the account does not come back from a route that loaded
-     * it to check something. Applied on the way out rather than by narrowing the query, because the
-     * ownership branches need the row to do their job.
-     *
-     * Nothing downstream reads it: the two callers of `findOne` want `versions` and `status`,
-     * `requireProject` answers admin routes that never look at the account, and `report` wants the
-     * parent's name. The delivery service does read `parent.user.emailConfirmedAt`, from its own
-     * query, which does not come through here.
-     *
-     * Copied rather than unset in place, and the difference is not style. `child.parent` is a
-     * loaded relation, so clearing the field would reach through into whatever else holds that same
-     * object — which is exactly what the first attempt did: the unit spec shares one `child` fixture
-     * across its cases, and stripping it in one turned the *next* case's ownership check into a 403
-     * against `undefined`. Production loads a fresh row per request and would not have shown it.
-     */
-    /**
-     * What a parent may read of a project — the inventory's `readableBy`, applied (review of 25
-     * September 2026). The rows went out whole, so a family whose child was given a document moved
-     * from another child (E14 S7) read the other family's email address in `sentToEmail` and the
-     * other child's id in `reassignedFromChildId`. `withRecorder` does the same for payments.
-     */
-    private static forParent(project: Project): Project {
-        const {
-            sentToEmail: _sentToEmail,
-            sentOutboxMessageId: _message,
-            reassignedAt: _reassignedAt,
-            reassignedFromChildId: _reassignedFrom,
-            reassignedBy: _reassignedBy,
-            source: _source,
-            ...visible
-        } = ProjectService.withoutAccount(project);
-        return visible as Project;
-    }
-
-    private static withoutAccount(project: Project): Project {
-        if (!project.child?.parent) return project;
-        const { user: _user, ...parent } = project.child.parent;
-        return { ...project, child: { ...project.child, parent } } as Project;
-    }
-
-    /**
-     * Stripped here rather than at the callers, because one of them answers with what it finds:
-     * `ingest`'s fast path returns this row straight to the caller instead of going round through
-     * `requireProject`, so a re-ingest of a file already on file would have carried the account
-     * while a first ingest of the same file did not.
-     */
     private async findByIngestionKey(key: string): Promise<Project | null> {
         const file = await this.fileRepository.findOne({ where: { ingestionKey: key }, relations: ['version', 'version.project'] });
         if (!file) return null;
         const project = await this.projectRepository.findOne({ where: { id: file.version.project.id }, relations: PROJECT_RELATIONS });
-        return project && ProjectService.withoutAccount(project);
+        return project;
     }
 
     private async requireChild(childId: number): Promise<Child> {
-        const child = await this.childRepository.findOne({ where: { id: childId }, relations: ['parent', 'parent.user', 'group'] });
+        const child = await this.childRepository.findOne({ where: { id: childId }, relations: ['parent', 'group'] });
         if (!child) throw new NotFoundException('Child not found');
         return child;
     }

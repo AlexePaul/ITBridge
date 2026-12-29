@@ -6,33 +6,16 @@ rezultatul e exact cel descris; orice altceva e un bug, chiar și o propoziție 
 
 Totul se face **pe laptop**, la `http://localhost:3001`, pe datele de seed — nu în producție, unde
 fiecare pas de mai jos ar scrie într-o bază adevărată. **Paginile parcate**
-(`apps/web/shared/parked-pages.ts`) răspund 404 și aici: V3–V5, V7, P1–P5, P16, P21, linkurile din P24,
-B2.4 și partea cu `/proba` din T2 se pot face abia când se deschid, sau golind local, fără commit,
-`PARKED_PAGES` și `PARKED_SERVER_ROUTES` din fișierul acela. Ordinea contează doar în interiorul unei secțiuni;
-secțiunile se pot lua în orice ordine, cu excepția lui 2.1–2.3, care fac un cont nou de la zero.
+(`apps/web/shared/parked-pages.ts`) răspund 404 și aici: V3–V5, V7, B2.4 și partea cu `/proba` din T2 se pot face abia când se deschid, sau golind local, fără commit,
+`PARKED_PAGES` și `PARKED_SERVER_ROUTES` din fișierul acela. Pe API, aceleași rute stau în `PARKED_ROUTES` (`apps/api/src/common/parked-routes.ts`). Ordinea contează doar în interiorul unei secțiuni; secțiunile se pot lua în orice ordine.
 
 ## 0. Pregătire
 
-**Conturi.** Parola tuturor conturilor de mai jos e `parola123`. **Începe cu date
-proaspete**: repopularea, cu „azi" pus pe ziua testării, e în
-[runbook.md](runbook.md), 3.14 — altfel testele de mai jos pornesc de la ce au lăsat în urmă
-testările de dinainte.
+**Contul** e unul: `admin`, cu parola `parola123` — biroul, și profesorul. Părinții n-au cont. **Începe
+cu date proaspete**: repopularea, cu „azi" pus pe ziua testării, e în [runbook.md](runbook.md), 3.14 —
+altfel testele de mai jos pornesc de la ce au lăsat în urmă testările de dinainte.
 
-| Cont                                                            | Ce e                                                    |
-| --------------------------------------------------------------- | ------------------------------------------------------- |
-| `admin`                                                         | biroul — și profesorul, fiindcă în MVP toți sunt admini |
-| `ana.popescu`                                                   | părinte activ, cu copil înscris și facturi              |
-| `bogdan.ionescu`                                                | părinte activ                                           |
-| `david.georgescu`, `elena.stan`, `gabriela.radu`, `horia.barbu` | părinți activi                                          |
-| `lucian.ionescu`                                                | cont confirmat, **așteaptă aprobarea** biroului         |
-| `diana.moldovan`                                                | cont **neconfirmat** (n-a deschis linkul din email)     |
-
-Familiile **fără cont**, trecute de birou: Cristina Dumitrescu, Florin Marin, Ioana Popescu.
-
-**Emailurile nu pleacă de pe laptop**, fără `MAIL_RESEND_API_KEY` în `.env`. Fiecare mesaj se scrie
-totuși, cu tot cu linkurile din el: **Livrări** (`/admin/livrari`) → mesajul → „Vezi mesajul". Așa se
-iau linkurile de confirmare, de resetare a parolei și de cont în testele de mai jos. Din același
-motiv, pe tabloul de bord „Mesaje nelivrate" crește — aici e normal. **Verifică întâi primul link:**
+**Emailurile nu pleacă de pe laptop**, fără `MAIL_RESEND_API_KEY` în `.env`. Fiecare mesaj se scrie totuși, cu tot cu linkurile din el: **Livrări** (`/admin/livrari`) → mesajul → „Vezi mesajul". Din același motiv, pe tabloul de bord „Mesaje nelivrate" crește — aici e normal. **Verifică întâi primul link:**
 trebuie să înceapă cu `http://localhost:3001`, adică `SITE_URL` din `.env`.
 
 **Starea platformei** (`/admin/sistem`), ca `admin`, înainte de orice: emailurile care nu pleacă, contul
@@ -42,8 +25,7 @@ se repară. La „Versiunea", commit-ul trebuie să fie cel pe care vrei să-l t
 **SmartBill** e oprit: facturile au PDF-ul platformei, nu număr fiscal.
 
 **Lățimea de telefon** pentru secțiunile 2 și 4: browserul pe 390 px. Un telefon real nu ajunge la
-`localhost`-ul laptopului. La T3, „mod avion" înseamnă DevTools → Network → Offline, iar la P13 al
-doilea dispozitiv e alt browser sau o fereastră privată.
+`localhost`-ul laptopului. La T3, „mod avion" înseamnă DevTools → Network → Offline, iar la C2 al doilea dispozitiv e alt browser sau o fereastră privată.
 
 **Când ceva nu merge:** notează ID-ul punctului (de exemplu **B9.2**), pașii, ce ai văzut și **codul
 de pe ecran**, dacă apare unul („cod 3f2a9c1d"). Codul găsește eroarea pe `/admin/erori`, cu tot ce
@@ -68,84 +50,30 @@ trebuie pentru reparat — vezi [runbook.md](runbook.md), „Un bug". O captură
 - [ ] **V7 · Documentele** — `/termeni`, `/confidentialitate`, `/cookies`, `/acord-lucrari`. → Se
       citesc, titlurile au ancore, linkurile dintre ele merg.
 
-## 2. Părintele
+## 2. Familia, fără cont
 
-### Contul nou, de la zero
+Familia vede două lucruri: mesajele și pagina facturii.
 
-- [ ] **P1 · Înregistrare** — Autentificare → „Creează cont": utilizator, parolă (minim 6), prenume,
-      nume, email, cele **două** bife. → „Contul a fost creat", apoi direct pasul doi (P2); după el,
-      pe Acasă, cardul „De confirmat" cu butonul de retrimitere a linkului. Fără a doua bifă (clauzele
-      neuzuale), formularul refuză și nu trimite nimic. Cu adresa unei familii trecute de birou, în
-      loc de cont apare „Verifică-ți emailul" — e P21, din partea familiei.
-- [ ] **P2 · Pasul doi** — imediat după: telefon, adresă, persoana de urgență. → Toate trei
-      obligatorii; până nu le completezi, orice pagină a portalului te aduce înapoi aici.
-- [ ] **P3 · Confirmarea emailului** — Livrări → mesajul de confirmare → linkul. → „Adresa ta este
-      confirmată" și că urmează aprobarea biroului. Linkul folosit a doua oară spune că adresa e deja
-      confirmată, fără să mai pomenească un link expirat.
-- [ ] **P4 · Aprobarea** — ca admin, **Conturi în așteptare** → „Aprobă". Ca părinte, reîncarcă. →
-      Portalul complet; mesajul de așteptare a dispărut.
-- [ ] **P5 · Emailul acceptării** — Livrări. → Un mesaj care confirmă termenii și nota acceptate, cu
-      versiunile lor.
+- [ ] **P1 · Pagina facturii** — Facturi → luna → o familie → linkul de WhatsApp, deschis în fereastră
+      privată. → Factura ei și numai ea: suma, **restul de plată** dacă s-a plătit o parte, datele de
+      transfer, PDF-ul. Niciun copil, nicio altă lună. O literă schimbată în adresă: 404.
+- [ ] **P2 · Mesajele** — Livrări: factura, confirmarea unei plăți, un memento. → Fiecare are linkul
+      paginii de mai sus; niciunul nu trimite la o autentificare.
+- [ ] **P3 · Cine primește** — pagina familiei → doi părinți, mesajele la al doilea. → Următorul mesaj
+      și linkul de WhatsApp merg la al doilea, factura rămâne pe numele primului.
 
-### Portalul, cu `ana.popescu`
+### Contul biroului
 
-- [ ] **P6 · Acasă** — următoarea oră a copilului, cu grupa și adresa; dacă biroul l-a mutat pe
-      săptămână, ora în care a fost mutat.
-- [ ] **P7 · Comutatorul de copil** — la o familie cu doi copii, schimbă copilul. → Toate filele
-      arată copilul ales, iar alegerea rămâne la trecerea între pagini.
-- [ ] **P8 · Prezența** — calendarul lunii, cu prezent / absent / nemarcat; lunile anterioare. →
-      Corespunde cu catalogul din admin (B4.6, T1). Orele grupei de dinainte de ziua în care copilul a
-      intrat în ea nu au niciun semn — nici „?" —, iar pentru o probă viitoare calendarul începe cu ora
-      probei.
-- [ ] **P9 · Absențe** — ce a notat biroul și, dacă e cazul, mutarea: „va veni joi la grupa X".
-- [ ] **P10 · Plăți** — facturile, cu **restul de plată** (nu totalul, dacă s-a plătit parțial),
-      datele pentru transfer și reducerile. PDF-ul facturii se descarcă.
-- [ ] **P11 · Proiecte** — doar lucrările trimise de birou; una încă „de verificat" nu apare.
-- [ ] **P12 · Copiii din Profil** — adaugă un copil (data nașterii nu poate fi în viitor), corectează-i
-      numele, șterge-l. → Merge; un copil **înscris** nu se poate șterge de aici, iar mesajul spune să
-      suni la școală.
-- [ ] **P13 · Sesiunile** — Profil → Sesiuni active: sesiunea de pe telefon și cea de pe laptop, cu
-      „Sesiunea aceasta" marcată. Închide-o pe cealaltă. → Celălalt dispozitiv e scos la următoarea
+- [ ] **C1 · Parola** — Parola și dispozitivele → schimbă parola: cere parola actuală, iar cea nouă are minimum 12
+      caractere. → Celelalte sesiuni se închid.
+- [ ] **C2 · Sesiunile** — Parola și dispozitivele → închide sesiunea celuilalt dispozitiv. → E scos la următoarea
       cerere (cel mult 15 minute).
-- [ ] **P14 · Parola** — Profil → schimbă parola (cere parola actuală). → Celelalte sesiuni se închid.
-- [ ] **P15 · „Ține-mă minte"** — autentificare fără bifă, închide browserul, redeschide. → Trebuie
+- [ ] **C3 · „Ține-mă minte"** — autentificare fără bifă, închide browserul, redeschide. → Trebuie
       să te autentifici din nou. Cu bifă: rămâi autentificat.
-- [ ] **P16 · Parola uitată** — deconectat, „Ți-ai uitat parola?" → Livrări → linkul (valabil o oră) →
-      parolă nouă. → Te poți autentifica cu ea; linkul nu mai merge a doua oară.
-- [ ] **P17 · Marketing** — Profil: comutatorul de mesaje promoționale. → Se salvează; un anunț de
-      marketing (B6.1) nu mai ajunge la familie. Dacă nicio familie din audiență n-a acceptat,
-      ecranul de anunțuri o spune și nu trimite.
-- [ ] **P18 · Acordul pentru lucrări** — Profil: pentru fiecare copil, dă și retrage acordul. →
-      Confirmarea e în Livrări de fiecare dată. **Acorduri pentru lucrări** listează doar acordurile în
-      vigoare, deci o retragere se vede prin copilul care dispare din listă, plus mesajul „Acord
-      retras" către birou, în Livrări.
-- [ ] **P19 · Datele mele** — Profil → „Descarcă datele mele". → Un fișier cu familia, copiii, facturile,
-      acceptările; nimic despre altă familie. Cererea de probă poartă și notițele biroului, iar o
-      absență anunțată, ora la care a fost mutat copilul.
-- [ ] **P20 · Cererea de ștergere** — Profil → „Cere ștergerea contului" (două apăsări), apoi retrage-o. → Apare și dispare de
-      la **Cereri de ștergere**; nimic nu se șterge fără biroul.
-
-### Drumurile speciale
-
-- [ ] **P21 · Cont pentru o familie trecută de birou** — ca admin, pagina familiei Florin Marin →
-      completează un email → „Trimite linkul de cont". Livrări → linkul → alege utilizator și parolă. →
-      Contul se creează, dar **nu vede familia** până nu-l aprobă biroul (Conturi în așteptare spune
-      ce familie cere contul). După aprobare, vede copiii și facturile familiei.
-- [ ] **P22 · Suspendarea** — ca admin, pagina familiei → suspendă, cu motiv. Ca părinte, încearcă să
-      te autentifici. → Cu parola corectă: mesajul că contul e suspendat; cu una greșită: „parolă
-      incorectă", ca oricui. Motivul e în Livrări. „Ridică suspendarea" redeschide contul.
-- [ ] **P23 · Cont neconfirmat** — autentificare ca `diana.moldovan`, o înregistrare abandonată:
-      n-a terminat nici pasul doi, nici confirmarea. → Întâi pasul doi (P2); după el, pe Acasă,
-      cardul „De confirmat" cu butonul de retrimitere a linkului.
-- [ ] **P24 · Termeni noi** — autentificare ca `david.georgescu`, care a acceptat o versiune mai veche
-      a termenilor. → Ecranul „Am schimbat termenii", cu linkurile către secțiuni și cele două bife;
-      după acceptare, portalul. Evidența din Profil arată ambele versiuni, fiecare cu ziua ei, iar
-      emailul acceptării e în Livrări.
 
 ## 3. Biroul
 
-- [ ] **B1 · Tabloul de bord** — cifrele (restanțe, cataloage nefăcute, cereri, conturi, contracte,
-      proiecte, mesaje) și orele de azi. → Fiecare cifră duce la lista ei și spune același număr.
+- [ ] **B1 · Tabloul de bord** — cifrele (restanțe, cataloage nefăcute, cereri, contracte, proiecte, mesaje) și orele de azi. → Fiecare cifră duce la lista ei și spune același număr.
 
 ### Familii și copii
 
@@ -159,6 +87,9 @@ trebuie pentru reparat — vezi [runbook.md](runbook.md), „Un bug". O captură
 - [ ] **B2.4 · Frați pe două familii** — o programare de pe `/proba` face o familie nouă pentru
       fiecare copil. Copilul → Editează → „Mută în altă familie". → Se mută cu tot ce are; familia
       rămasă goală se poate șterge din pagina ei.
+- [ ] **B2.6 · Datele familiei** — pagina familiei → „Avansat": descarcă datele, consemnează un acord pentru
+      lucrări semnat pe hârtie, apoi retrage-l. → Fișierul are doar familia aceea; acordul apare și
+      dispare de la **Acorduri pentru lucrări**, iar familia are confirmarea în Livrări.
 - [ ] **B2.5 · Retragerea** — pagina familiei → retrage. → Refuzată cât are un copil înscris (mesajul
       spune ce să închizi întâi); după, apare la **Cereri de ștergere** cu ziua la care se șterg datele.
 
@@ -167,8 +98,6 @@ trebuie pentru reparat — vezi [runbook.md](runbook.md), „Un bug". O captură
 - [ ] **B3.1 · Înscriere** — Grupe → grupa → „Gestionează" → „Adaugă" copilul. → O vârstă în afara
       grupei dă un avertisment care cere confirmare („Înscrie oricum"); o grupă plină refuză cu
       numere.
-- [ ] **B3.2 · Contul părintelui** — adaugă un copil familiei lui `lucian.ionescu` (cont neaprobat) și
-      înscrie-l. → Refuz: contul părintelui nu e activ.
 - [ ] **B3.3 · Transfer** — mută un copil în altă grupă. → Grupa veche are un loc liber, oferit
       primei familii de pe lista ei de așteptare (mesaj în Livrări).
 - [ ] **B3.4 · Proba** — Formarea grupelor → Probe fără decizie → Tudor Neagu (proba ținută din
@@ -197,7 +126,7 @@ trebuie pentru reparat — vezi [runbook.md](runbook.md), „Un bug". O captură
 - [ ] **B4.3 · Reactivare și recuperare** — reactivează ora anulată; recuperează o oră pierdută de
       sărbătoare (Recuperează, ferestrele din aceeași săptămână).
 - [ ] **B4.4 · Calendarul școlar** — o vacanță de o săptămână. → Orele din ea se anulează, cu numele
-      vacanței; ștergerea vacanței nu le reactivează.
+      vacanței; ștergerea vacanței le pune la loc pe cele viitoare.
 - [ ] **B4.5 · Absență anunțată** — Absențe anunțate → notează că un copil lipsește la o oră → mută-l
       la altă grupă în aceeași săptămână. → Familia are mesaj; copilul apare în catalogul orei-gazdă,
       marcat ca venit din altă grupă.

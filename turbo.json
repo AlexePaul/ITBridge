@@ -26,6 +26,8 @@
     // the two escape hatches for a machine whose Chromium is not the one Playwright installed.
     // `PLAYWRIGHT_*` is Playwright's own, `A11Y_*` is the script's.
     "A11Y_*",
+    // The month robot's (`apps/web/scripts/robot`): which device, where the report goes.
+    "ROBOT_*",
     "PLAYWRIGHT_*",
     "VERCEL_ENV",
     "CORS_ORIGINS",
@@ -113,6 +115,11 @@
     // in it, so it runs in the job that already has Postgres rather than beside the other three.
     "test:a11y:auth": {
       "dependsOn": ["build"],
+      "cache": false
+    },
+    // The robot starts the built API as well as the built site.
+    "test:month": {
+      "dependsOn": ["build", "api#build"],
       "cache": false
     },
     "dev": {

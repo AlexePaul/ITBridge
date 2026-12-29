@@ -3,7 +3,7 @@ import { TestInvoiceDto } from './dto/testInvoice.dto';
 import { TEST_INVOICE_MONTH } from './auto-invoicing.rules';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, LessThanOrEqual, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, IsNull, LessThanOrEqual, Repository } from 'typeorm';
 import { FISCAL_DOCUMENT_MAY_EXIST, Invoice, InvoiceFiscalStatus, InvoiceStatus } from 'src/entities/invoice.entity';
 import { BillingSettings } from 'src/entities/billing-settings.entity';
 import { Profile } from 'src/entities/profile.entity';
@@ -15,7 +15,6 @@ import { User } from 'src/entities/user.entity';
 import { CreateInvoiceDto } from './dto/createInvoice.dto';
 import { UpdateInvoiceDto } from './dto/updateInvoice.dto';
 import { FilterInvoiceDto } from './dto/filterInvoice.dto';
-import { Role } from 'src/enum/role.enum';
 import { DiscountType } from 'src/enum/discount-type.enum';
 import { PdfService } from './pdf.service';
 import { Discount } from 'src/entities/discount.entity';
@@ -28,19 +27,20 @@ import { BillableLine, notYetStarted } from './billable-sessions.rules';
 // E14 moved `S3Service` out of this module: it is no longer only about invoices, it stores
 // children's project files too.
 import { ObjectNotFoundError, S3Service } from 'src/modules/storage/s3.service';
-import { amountAfterDiscounts, amountForSessions, discountTotal, sessionAmountAfterDiscounts } from './pricing';
+import { amountAfterDiscounts, amountForSessions, discountTotal, ratesPerSession, sessionAmountAfterDiscounts } from './pricing';
 import { AuditService, type Actor } from 'src/modules/audit/audit.service';
 import { snapshotFields } from 'src/modules/audit/audit.rules';
 import { AuditAction } from 'src/enum/audit-action.enum';
 import { invoicePdfKey } from './invoice-pdf-key';
 import { FiscalIssuingService } from './fiscal-issuing.service';
 import { InvoiceAnnouncementService } from './invoice-announcement.service';
-import { fiscalStateAtIssue, servesLocalPdf } from './fiscal-issuing.rules';
+import { fiscalStateAtIssue, servesLocalPdf, isLeftoverDraft } from './fiscal-issuing.rules';
 import { smartBillMode } from 'src/modules/smartbill/smartbill.config';
 import { Payment } from 'src/entities/payment.entity';
 import { PaymentStatus } from 'src/enum/payment-status.enum';
 import { PaymentService } from 'src/modules/payment/payment.service';
-import { parseIsoDate } from 'src/modules/class-session/class-session.dates';
+import { addDays, parseIsoDate, toIsoDate } from 'src/modules/class-session/class-session.dates';
+import { DEFAULT_HORIZON_WEEKS } from 'src/modules/class-session/class-session.service';
 import { lockInvoiceMonth } from './invoice-month-lock';
 import { schoolDay, schoolLocalStamp } from 'src/common/school-clock';
 import { monthIsTaught, teachingMonthRange } from './billing-period.rules';
@@ -54,6 +54,8 @@ export interface InvoiceWorksheetRow {
     alreadyInvoiced: boolean;
     /** What the family's invoice for the month says, when there is one — `amount` is what the registers come to now. */
     invoicedAmount: number | null;
+    /** That invoice is a draft from before SmartBill went `live`: nothing was issued, and it stands in the way. */
+    draft: boolean;
     /** What the family will be billed after the month's discounts — read, so the screen shows what the server will write. */
     amount: number;
     /** The sum somebody set for this family and month, in place of `calculatedAmount`; `null` when nobody did. */
@@ -77,6 +79,8 @@ export interface InvoiceWorksheetRow {
         weekday: number | null;
         /** The number that reaches the price: the count, unless somebody decided otherwise below. */
         sessions: number;
+        /** What one session costs for this child. */
+        rate: number;
         /** What the registers say, always — shown next to `sessions` when the two differ. */
         counted: number;
         /** The decision on file for this child and month, if any. `sessions` is its number when set. */
@@ -105,6 +109,8 @@ export interface InvoiceWorksheet {
     issuable: boolean;
     /** From before the platform billed: that month's invoices were issued by hand in SmartBill. */
     issuedElsewhere: boolean;
+    /** The numbers count the timetable too: a month still being taught, asked for by the screen. Never what is issued. */
+    estimated: boolean;
     /**
      * The month's sessions that could have had a register and have none: the money not being asked
      * for. Shown first. Only sessions that have started — see `notYetHeld`.
@@ -220,11 +226,8 @@ export class InvoiceService {
         });
     }
 
-    async findInvoices(filterInvoiceDto: FilterInvoiceDto, role: Role, userId: number) {
+    async findInvoices(filterInvoiceDto: FilterInvoiceDto) {
         const qb = this.invoiceRepository.createQueryBuilder('invoice').leftJoinAndSelect('invoice.parent', 'parent');
-        if (role !== Role.ADMIN) {
-            qb.leftJoin('parent.user', 'user').andWhere('user.id = :userId', { userId });
-        }
         if (filterInvoiceDto.parentId) qb.andWhere('parent.id = :parentId', { parentId: filterInvoiceDto.parentId });
         if (filterInvoiceDto.status) qb.andWhere('invoice.status = :status', { status: filterInvoiceDto.status });
         if (filterInvoiceDto.dateFrom) qb.andWhere('invoice.dateIssued >= :from', { from: filterInvoiceDto.dateFrom });
@@ -248,11 +251,8 @@ export class InvoiceService {
         return rows.map((row) => row.month);
     }
 
-    async findOne(id: number, role: Role, userId: number) {
+    async findOne(id: number) {
         const qb = this.invoiceRepository.createQueryBuilder('invoice').leftJoinAndSelect('invoice.parent', 'parent');
-        if (role !== Role.ADMIN) {
-            qb.leftJoin('parent.user', 'user').andWhere('user.id = :userId', { userId });
-        }
         qb.andWhere('invoice.id = :id', { id });
 
         const invoice = await qb.getOne();
@@ -277,7 +277,7 @@ export class InvoiceService {
      *  - otherwise the payments decide, as they do everywhere else.
      */
     async updateInvoice(id: number, dto: UpdateInvoiceDto, actor: Actor) {
-        const invoice = await this.invoiceRepository.findOne({ where: { id }, relations: ['parent', 'parent.user'] });
+        const invoice = await this.invoiceRepository.findOne({ where: { id }, relations: ['parent'] });
 
         if (!invoice) throw new NotFoundException('Invoice not found');
 
@@ -325,10 +325,10 @@ export class InvoiceService {
             const balance = changes.amount !== undefined ? await this.payments.recomputeInvoiceStatus(id, manager) : null;
 
             // A month without charge turned into one with a sum has an invoice the family was never
-            // told about: a waived month is not announced (E15). In `off` and `draft` the platform's
-            // document exists now, so the email goes now, as at issue; in `live` it goes when
-            // SmartBill's number is recorded, like any other (review of 27 September 2026).
-            if (derived.status === InvoiceStatus.PENDING && smartBillMode() !== 'live') {
+            // told about: a waived month is not announced (E15). In `off` the platform's document
+            // exists now, so the email goes now, as at issue; in `live` it goes when SmartBill's
+            // number is recorded, and of a draft the family never hears.
+            if (derived.status === InvoiceStatus.PENDING && smartBillMode() === 'off') {
                 await this.announcement.announce({ ...invoice, ...derived }, manager);
             }
 
@@ -361,7 +361,7 @@ export class InvoiceService {
     }
 
     async deleteInvoice(id: number, actor: Actor) {
-        const invoice = await this.invoiceRepository.findOne({ where: { id }, relations: ['parent', 'parent.user'] });
+        const invoice = await this.invoiceRepository.findOne({ where: { id }, relations: ['parent'] });
 
         if (!invoice) throw new NotFoundException('Invoice not found');
 
@@ -382,8 +382,57 @@ export class InvoiceService {
             await manager.delete(Invoice, id);
             await this.recordInvoice(invoice, AuditAction.DELETED, actor, manager);
         });
-        // Drawings were kept until 28 December 2026, and once the row is gone nothing can name the
-        // key. Best effort: the invoice is already deleted.
+        await this.forgetKeptPdf(invoice);
+    }
+
+    /**
+     * Clears a month's drafts in one act, so the month can be issued again: the way from the
+     * rehearsal to the real invoices. Never one with payments on it, which is counted in `kept`. The sums set by hand, the corrections and the discounts are
+     * the month's, not the invoice's, so they stay. The drafts in SmartBill stay too: its API
+     * deletes an invoice by series and number, and a draft has neither.
+     *
+     * While SmartBill is on drafts the whole month is the rehearsal, so what is still queued or was
+     * refused goes too: kept, it would become a real invoice at the rehearsal's sum after the switch.
+     * In `live` a queued row may be real. The 0-lei rows go in both: they were counted from the same
+     * unfinished registers, and one left behind is a family that is never billed. Issuing writes them
+     * again where they still hold.
+     */
+    async deleteDrafts(monthIssued: string, actor: Actor): Promise<{ deleted: number; kept: number }> {
+        const { deleted, kept } = await this.dataSource.transaction(async (manager) => {
+            await lockInvoiceMonth(manager, monthIssued);
+            const rehearsed =
+                smartBillMode() === 'draft'
+                    ? [InvoiceFiscalStatus.DRAFT, InvoiceFiscalStatus.PENDING, InvoiceFiscalStatus.FAILED]
+                    : [InvoiceFiscalStatus.DRAFT];
+            if (!(await manager.exists(Invoice, { where: { monthIssued, fiscalStatus: In(rehearsed) } }))) return { deleted: [], kept: 0 };
+            const locked = await manager.find(Invoice, {
+                where: [
+                    { monthIssued, fiscalStatus: In(rehearsed) },
+                    { monthIssued, status: InvoiceStatus.WAIVED, fiscalStatus: IsNull() },
+                ],
+                lock: { mode: 'pessimistic_write' },
+            });
+            const drafts = await manager.find(Invoice, { where: { id: In(locked.map((invoice) => invoice.id)) }, relations: { parent: true } });
+
+            const gone: Invoice[] = [];
+            for (const invoice of drafts) {
+                if (await this.holdsPayments(invoice.id, manager)) continue;
+                const snapshot = { ...invoice };
+                await manager.delete(Invoice, invoice.id);
+                await this.recordInvoice(snapshot, AuditAction.DELETED, actor, manager);
+                gone.push(snapshot);
+            }
+            return { deleted: gone, kept: drafts.length - gone.length };
+        });
+        for (const invoice of deleted) await this.forgetKeptPdf(invoice);
+        return { deleted: deleted.length, kept };
+    }
+
+    /**
+     * Drawings were kept until 28 December 2026, and once the row is gone nothing can name the key.
+     * Best effort: the invoice is already deleted.
+     */
+    private async forgetKeptPdf(invoice: Pick<Invoice, 'id' | 'monthIssued' | 'createdAt'>): Promise<void> {
         try {
             await this.s3Service.deleteObject(invoicePdfKey(invoice));
         } catch (error: unknown) {
@@ -439,8 +488,8 @@ export class InvoiceService {
         );
     }
 
-    async getInvoicePdf(id: number, role: Role, userId: number) {
-        const invoice = await this.findOne(id, role, userId);
+    async getInvoicePdf(id: number) {
+        const invoice = await this.findOne(id);
 
         // A waived month has no document by design — nothing to print, nobody to ask for money.
         // Said outright rather than left to the storage lookup missing: "this month has no invoice"
@@ -455,6 +504,13 @@ export class InvoiceService {
         // at the key SmartBill's PDF belongs at, and was served in its place while that was missing.
         if (servesLocalPdf(invoice.fiscalStatus, smartBillMode())) {
             return this.pdfService.generateInvoicePdf(invoice);
+        }
+        // Before the store is asked: a drawing kept there while it was a rehearsal is not an invoice.
+        if (isLeftoverDraft(invoice.fiscalStatus, smartBillMode())) {
+            throw new NotFoundException({
+                message: 'This is a draft from before SmartBill issued for real; it is not an invoice',
+                error: 'INVOICE_IS_A_DRAFT',
+            });
         }
 
         if (invoice.fiscalStatus !== InvoiceFiscalStatus.ISSUED || !invoice.fiscalSeries || !invoice.fiscalNumber) {
@@ -543,11 +599,20 @@ export class InvoiceService {
      * "3, corectat din 4". The override is applied *here* rather than in the issuing path, so that
      * the worksheet and the invoice keep being the same number computed once.
      */
-    async getWorksheet(monthIssued: string): Promise<InvoiceWorksheet> {
-        const month = await this.billable.countForMonth(monthIssued);
+    async getWorksheet(monthIssued: string, { estimate = false } = {}): Promise<InvoiceWorksheet> {
+        const now = issuingNow();
+        const today = schoolDay(now);
+        // The same rule `issueFromSessions` refuses by, so the screen can say so before the press.
+        const issuable = !predatesPlatform(monthIssued) && monthIsTaught(monthIssued, today);
+        // Only a month that cannot be issued is ever estimated, and only as far as the timetable is
+        // written: beyond it the classes are missing, and the sum would be a confident wrong one.
+        const timetableEnd = toIsoDate(addDays(parseIsoDate(today), DEFAULT_HORIZON_WEEKS * 7));
+        const estimated = estimate && !issuable && !predatesPlatform(monthIssued) && teachingMonthRange(monthIssued).to <= timetableEnd;
+        const month = estimated ? await this.billable.countForMonth(monthIssued, { planned: true }) : await this.billable.countForMonth(monthIssued);
 
         const invoiced = await this.invoiceRepository.find({ where: { monthIssued }, relations: { parent: true } });
-        const invoicedAmountByParent = new Map(invoiced.map((invoice) => [invoice.parent?.id, invoice.amount]));
+        const invoiceByParent = new Map(invoiced.map((invoice) => [invoice.parent?.id, invoice]));
+        const mode = smartBillMode();
 
         const overrides = await this.overrideRepository.find({ where: { monthIssued }, relations: { child: true } });
         const overrideByChild = new Map(overrides.map((row) => [row.child.id, row]));
@@ -568,7 +633,7 @@ export class InvoiceService {
 
         const families: InvoiceWorksheetRow[] = [];
         for (const parent of parents) {
-            const children = month.children
+            const counted = month.children
                 .filter((child) => child.parentId === parent.id)
                 .sort((a, b) => a.firstName.localeCompare(b.firstName))
                 .map((child) => {
@@ -586,10 +651,16 @@ export class InvoiceService {
                         lines: count.lines,
                     };
                 });
+            // A child who left before the month's first class, or was enrolled by mistake and closed the
+            // same day, had no class here at all: that is not a sibling to lower the price for.
+            const siblings = counted.filter((child) => child.sessions > 0 || child.lines.length > 0);
+            const rates = ratesPerSession(siblings.map((child) => child.sessions));
+            const rateOf = new Map(siblings.map((child, index) => [child.childId, rates[index]]));
+            const children = counted.map((child) => ({ ...child, rate: rateOf.get(child.childId) ?? 0 }));
             const own = discounts.filter((discount) => discount.parent?.id === parent.id);
-            const listAmount = amountForSessions(children.map((child) => child.sessions));
+            const listAmount = amountForSessions(siblings.map((child) => child.sessions));
             const calculatedAmount = sessionAmountAfterDiscounts(
-                children.map((child) => child.sessions),
+                siblings.map((child) => child.sessions),
                 own,
             );
             const ownSums = customs.filter((row) => row.parent.id === parent.id);
@@ -599,8 +670,9 @@ export class InvoiceService {
                 parentId: parent.id,
                 parentName: `${parent.firstName} ${parent.lastName}`,
                 email: parent.email ?? null,
-                alreadyInvoiced: invoicedAmountByParent.has(parent.id),
-                invoicedAmount: invoicedAmountByParent.get(parent.id) ?? null,
+                alreadyInvoiced: invoiceByParent.has(parent.id),
+                invoicedAmount: invoiceByParent.get(parent.id)?.amount ?? null,
+                draft: isLeftoverDraft(invoiceByParent.get(parent.id)?.fiscalStatus ?? null, mode),
                 amount: customAmount ?? calculatedAmount,
                 customAmount,
                 calculatedAmount,
@@ -621,7 +693,6 @@ export class InvoiceService {
         // A class that has not started has no register because it has not happened: it is not the
         // money the "fără catalog" list is about, and was listed there for every month still being
         // taught (QA of 27 September 2026).
-        const now = issuingNow();
         const nowStamp = schoolLocalStamp(now);
         const ahead = month.unmarked.filter((session) => notYetStarted(session, nowStamp));
 
@@ -629,9 +700,9 @@ export class InvoiceService {
             month: month.month,
             from: month.from,
             to: month.to,
-            // The same rule `issueFromSessions` refuses by, so the screen can say so before the press.
-            issuable: !predatesPlatform(monthIssued) && monthIsTaught(monthIssued, schoolDay(now)),
+            issuable,
             issuedElsewhere: predatesPlatform(monthIssued),
+            estimated,
             unmarked: month.unmarked.filter((session) => !notYetStarted(session, nowStamp)),
             notYetHeld: ahead.length,
             families,
@@ -697,7 +768,7 @@ export class InvoiceService {
             const prepared: { parent: Profile; amount: number }[] = [];
             for (const family of worksheet.families) {
                 if (family.alreadyInvoiced) {
-                    passed.push({ parentId: family.parentId, reason: 'ALREADY_INVOICED' });
+                    passed.push({ parentId: family.parentId, reason: family.draft ? 'DRAFT_LEFT' : 'ALREADY_INVOICED' });
                     continue;
                 }
                 const parent = await this.profileRepository.findOne({ where: { id: family.parentId } });
@@ -725,9 +796,9 @@ export class InvoiceService {
 
                 if (amount > 0) {
                     created.push(persisted);
-                    // `off` and `draft`: the platform's invoice is the document, and it exists now.
-                    // In `live` it waits for SmartBill's number — `FiscalIssuingService` sends it then.
-                    if (mode !== 'live') await this.announcement.announce(persisted, manager);
+                    // `off`: the platform's invoice is the document, and it exists now. In `live` the
+                    // family hears once SmartBill gave the number; of a draft it never hears.
+                    if (mode === 'off') await this.announcement.announce(persisted, manager);
                 } else {
                     // Never a document: there is nothing to print, nobody to ask for money, and an
                     // empty one in the family's file would only ever confuse whoever opened it.

@@ -71,8 +71,6 @@ export interface Overview {
      * apart.
      */
     projectsAwaitingSendOldestDays: number | null;
-    /** Families who registered and are waiting to be let in. */
-    pendingApprovals: number;
     /**
      * Messages that have not reached a family — E17/S5.
      *
