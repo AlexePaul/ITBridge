@@ -21,7 +21,7 @@
       :empty-description="
         search
           ? 'Încearcă alt nume, telefon sau email.'
-          : 'Copiii apar aici după ce treci familia, din Părinți.'
+          : 'Copiii apar aici după ce treci familia, din Clienți.'
       "
       :to="(child) => `/admin/children/${child.id}/edit`"
     />
@@ -117,7 +117,7 @@ const filteredChildren = computed(() => {
     return (
       `${child.firstName} ${child.lastName}`.toLowerCase().includes(term) ||
       (child.group?.name ?? "").toLowerCase().includes(term) ||
-      // Either parent, by name, number or address: the same search as „Părinți".
+      // Either parent, by name, number or address: the same search as „Clienți".
       (child.parent ? familyMatches(child.parent as Profile, term) : false)
     );
   });

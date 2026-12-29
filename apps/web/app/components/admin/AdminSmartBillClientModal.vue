@@ -90,7 +90,7 @@ const save = async () => {
     open.value = false;
     emit("saved", client);
   } catch (err: unknown) {
-    error(apiErrorMessage(err, "Nu am putut salva clientul."));
+    error(apiErrorMessage(err, "Nu am putut salva clientul din SmartBill."));
   } finally {
     saving.value = false;
   }
