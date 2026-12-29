@@ -11,7 +11,7 @@ import { SCHOOL } from "./stack.mjs";
  * **Every amount in here was worked out by hand from the school's contract**, never read from the
  * application's code or copied from what it answered. The rules they come from:
  *
- *  - 87,50 lei a class for an only child, 75 for each of two siblings, 62,50 from the third on;
+ *  - 87,50 lei a class for an only child, 75 for each sibling, however many;
  *  - a billing month is whole weeks, by their Monday: January 2027 is 4 to 31 January;
  *  - an ordinary class is paid whether the child came or not; one in a school holiday only if they
  *    came; a cancelled one, or one on a closed day, is not paid;

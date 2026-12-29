@@ -2358,10 +2358,8 @@ numerele pe care le știe toată lumea — dar o lună cu vacanță costă mai p
 dintotdeauna cu calculatorul; codul factura 350 fix și supra-factura fiecare lună scurtă.
 
 **Doi frați fac 150 de lei pe ședință, iar o ședință pe care o plătește doar unul face 75** (Paul, 29
-decembrie 2026) — și când celălalt n-a avut nicio ședință în toată luna, dar e înscris. De la al treilea
-copil e 62,50, cât să rămână 850 pe luna plină; îl primesc cei cu cele mai puține ședințe, fiindcă altfel
-suma ar depinde de ordinea rândurilor dintr-o interogare. Regula e `ratesPerSession`, iar ecranul de emitere
-primește tariful fiecărui copil de la server (`rate`), nu-l recalculează.
+decembrie 2026) — și când celălalt n-a avut nicio ședință în toată luna, dar e înscris. Trei
+sau mai mulți plătesc tot 75 fiecare. Regula e `ratePerSession`, iar ecranul de emitere primește tariful fiecărui copil de la server (`rate`), nu-l recalculează.
 
 **Facturile pleacă singure, dacă biroul a pornit asta din „Facturi"** (`AutoInvoicingService`, 28
 decembrie 2026). Ruta e aceeași ca a butonului, `issueFromSessions`; automatizarea hotărăște doar
