@@ -81,17 +81,11 @@ trap cleanup EXIT
 # --- the newest dump -------------------------------------------------------------------------
 
 aws s3 ls "s3://$BUCKET" --recursive > "$WORK/listing" 2>> "$LOG" || fail "cannot list the bucket, see $LOG"
-# `date time size key`. The bucket also holds the families' invoices and the children's work.
-grep -E '\.(dump|pgdump|backup|sql|gz)$' "$WORK/listing" |
-    awk '$4 !~ /^(invoices|projects)\//' | sort > "$WORK/dumps" || true
-[ -s "$WORK/dumps" ] || fail "there is no database dump in the bucket"
-# The bucket holds other databases' dumps too, another application's among them. Only a key that
-# names this database counts or, when none does, one that names the environment. Whether the dump
-# really is this database's is settled below, from what is in it.
-grep -E "(^|[^A-Za-z0-9_])$DB([^A-Za-z0-9_]|_[0-9]|\$)" "$WORK/dumps" > "$WORK/own" ||
-    grep -E "(^|[^A-Za-z0-9])$ENV([^A-Za-z0-9]|\$)" "$WORK/dumps" > "$WORK/own" ||
-    fail "no dump in the bucket is named after this database"
-mv "$WORK/own" "$WORK/dumps"
+# `date time size key`. `backup.sh` uploads to `backups/<when>.dump`, so the key does not say whose
+# dump it is; anything that carries another name in there is not this one's. Whether the dump really
+# is this database's is settled below, from what is in it.
+grep -E ' backups/[0-9TZ_:.+-]+\.dump$' "$WORK/listing" | sort > "$WORK/dumps" ||
+    fail "there is no nightly dump in the bucket's backups folder"
 
 read -r DAY TIME SIZE KEY < <(tail -n 1 "$WORK/dumps")
 DUMPED_AT=$(date -d "$DAY $TIME" +%s)
