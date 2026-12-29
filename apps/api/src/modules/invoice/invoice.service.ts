@@ -27,7 +27,7 @@ import { BillableLine, notYetStarted } from './billable-sessions.rules';
 // E14 moved `S3Service` out of this module: it is no longer only about invoices, it stores
 // children's project files too.
 import { ObjectNotFoundError, S3Service } from 'src/modules/storage/s3.service';
-import { amountAfterDiscounts, amountForSessions, discountTotal, ratesPerSession, sessionAmountAfterDiscounts } from './pricing';
+import { amountAfterDiscounts, amountForSessions, discountTotal, ratePerSession, sessionAmountAfterDiscounts } from './pricing';
 import { AuditService, type Actor } from 'src/modules/audit/audit.service';
 import { snapshotFields } from 'src/modules/audit/audit.rules';
 import { AuditAction } from 'src/enum/audit-action.enum';
@@ -654,9 +654,8 @@ export class InvoiceService {
             // A child who left before the month's first class, or was enrolled by mistake and closed the
             // same day, had no class here at all: that is not a sibling to lower the price for.
             const siblings = counted.filter((child) => child.sessions > 0 || child.lines.length > 0);
-            const rates = ratesPerSession(siblings.map((child) => child.sessions));
-            const rateOf = new Map(siblings.map((child, index) => [child.childId, rates[index]]));
-            const children = counted.map((child) => ({ ...child, rate: rateOf.get(child.childId) ?? 0 }));
+            const rate = ratePerSession(siblings.length);
+            const children = counted.map((child) => ({ ...child, rate: siblings.includes(child) ? rate : 0 }));
             const own = discounts.filter((discount) => discount.parent?.id === parent.id);
             const listAmount = amountForSessions(siblings.map((child) => child.sessions));
             const calculatedAmount = sessionAmountAfterDiscounts(
