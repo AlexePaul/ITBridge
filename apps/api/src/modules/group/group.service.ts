@@ -1,7 +1,9 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { schoolLocalStamp } from 'src/common/school-clock';
 import { Group } from 'src/entities/group.entity';
 import { Room } from 'src/entities/room.entity';
+import { User } from 'src/entities/user.entity';
 import { DataSource, EntityManager, FindOperator, In, LessThan, MoreThan, Not, Raw, Repository } from 'typeorm';
 import { EnrollmentService } from 'src/modules/enrollment/enrollment.service';
 import { ClassSessionService } from 'src/modules/class-session/class-session.service';
@@ -23,6 +25,7 @@ export class GroupService {
     constructor(
         @InjectRepository(Group) private readonly groupRepository: Repository<Group>,
         @InjectRepository(Room) private readonly roomRepository: Repository<Room>,
+        @InjectRepository(User) private readonly userRepository: Repository<User>,
         @InjectDataSource() private readonly dataSource: DataSource,
         private readonly enrollments: EnrollmentService,
         private readonly classSessions: ClassSessionService,
@@ -35,8 +38,9 @@ export class GroupService {
         assertEndsAfterStart(createGroupDto.startTime, createGroupDto.endTime);
         await this.assertSlotIsFree(room.id, createGroupDto.weekday, createGroupDto.startTime, createGroupDto.endTime);
 
-        const { roomId: _roomId, ...fields } = createGroupDto;
+        const { roomId: _roomId, teacherId, ...fields } = createGroupDto;
         const group = this.groupRepository.create(fields);
+        group.teacher = await this.findTeacher(teacherId ?? null);
         group.room = room;
         group.isActive = true;
         return await this.groupRepository.save(group);
@@ -48,7 +52,7 @@ export class GroupService {
      */
     async getGroups(): Promise<Group[]> {
         return this.groupRepository.find({
-            relations: { room: { location: true } },
+            relations: { room: { location: true }, teacher: true },
             order: { weekday: 'ASC', startTime: 'ASC' },
         });
     }
@@ -60,6 +64,7 @@ export class GroupService {
             .leftJoinAndSelect('group.children', 'children')
             .leftJoinAndSelect('group.room', 'room')
             .leftJoinAndSelect('room.location', 'location')
+            .leftJoinAndSelect('group.teacher', 'teacher')
             .getOne();
         if (!group) {
             throw new NotFoundException('Group not found');
@@ -109,8 +114,10 @@ export class GroupService {
         const before = { weekday: group.weekday, startTime: group.startTime, endTime: group.endTime, room: group.room };
         group.room = room;
 
-        const { roomId: _roomId, ...fields } = updateGroupDto;
+        const { roomId: _roomId, teacherId, ...fields } = updateGroupDto;
         applyDefined(group, fields);
+        // Left out, the relation stays unloaded and `save` does not touch it.
+        if (teacherId !== undefined) group.teacher = await this.findTeacher(teacherId);
         const slotMoved =
             group.weekday !== before.weekday ||
             normalizeTime(group.startTime) !== normalizeTime(before.startTime) ||
@@ -122,6 +129,7 @@ export class GroupService {
             if (slotMoved) {
                 await this.assertNoMovedClassInTheWay(manager, room.id, weekday, startTime, endTime, id);
             }
+            if (teacherId !== undefined) await this.handOver(id, teacherId, manager);
             await manager.save(Group, group);
             // The coming classes follow the group to its new day, hour or room, and the families
             // hear once — see `followGroup`. Without it the edit left the old day's classes standing
@@ -173,6 +181,37 @@ export class GroupService {
                 throw new NotFoundException('Group not found');
             }
         });
+    }
+
+    /**
+     * The group changes hands, its past does not: a class that has started stays with whoever had the
+     * group then, so a register missing since yesterday still rings for them. Ahead, somebody who was
+     * to stand in for a class of what is now their own group stands in for nobody.
+     */
+    private async handOver(groupId: number, teacherId: number | null, manager: EntityManager): Promise<void> {
+        const now = schoolLocalStamp(new Date());
+        const before = await manager.findOneOrFail(Group, { where: { id: groupId }, relations: { teacher: true } });
+        if (before.teacher && before.teacher.id !== teacherId) {
+            await manager.query(
+                `UPDATE class_sessions SET substitute_id = $1
+                 WHERE group_id = $2 AND substitute_id IS NULL AND to_char(date + "startTime", 'YYYY-MM-DD"T"HH24:MI') <= $3`,
+                [before.teacher.id, groupId, now],
+            );
+        }
+        if (teacherId !== null) {
+            await manager.query(
+                `UPDATE class_sessions SET substitute_id = NULL
+                 WHERE group_id = $1 AND substitute_id = $2 AND to_char(date + "startTime", 'YYYY-MM-DD"T"HH24:MI') > $3`,
+                [groupId, teacherId, now],
+            );
+        }
+    }
+
+    private async findTeacher(id: number | null): Promise<User | null> {
+        if (id === null) return null;
+        const teacher = await this.userRepository.findOne({ where: { id } });
+        if (!teacher) throw new NotFoundException({ message: 'No such account', error: 'TEACHER_NOT_FOUND' });
+        return teacher;
     }
 
     private async findRoomOrFail(id: number): Promise<Room> {

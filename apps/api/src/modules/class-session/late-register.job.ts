@@ -7,6 +7,7 @@ import { schoolLocalStamp, sessionStartStamp } from 'src/modules/attendance/abse
 import { ClassSessionService } from './class-session.service';
 import { toIsoDate } from './class-session.dates';
 import { describeSession, formatTime, registerPath } from './class-session.text';
+import { teacherOf } from './teacher-of';
 import { PushService } from 'src/modules/push/push.service';
 
 /**
@@ -159,7 +160,7 @@ export class LateRegisterJob {
     }
 
     /**
-     * „A început ora": on the office's phones, when a class starts and its register is still empty.
+     * „A început ora": on the phones of whoever takes the class, when a class starts and its register is still empty.
      *
      * The phone rings once per class, here, and once the next morning for what is still missing; the
      * fifteen-minute alert below stays a mail, so a teacher busy seating children is not rung twice.
@@ -181,7 +182,7 @@ export class LateRegisterJob {
             const key = `${session.id}:${start}`;
             if (start > stamp || start <= opened || this.reminded.has(key)) continue;
             this.reminded.add(key);
-            await this.push.notifyOffice({
+            await this.push.notifyTeacher(teacherOf(session), {
                 title: `${session.group?.name ?? 'O grupă'}: a început ora`,
                 body: 'Nu uita prezența. Apasă și o faci acum.',
                 url: registerPath(session),

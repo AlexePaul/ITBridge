@@ -35,6 +35,7 @@ import { LeadModule } from './modules/lead/lead.module';
 import { ReconciliationModule } from './modules/reconciliation/reconciliation.module';
 import { ErrorReportModule } from './modules/error-report/error-report.module';
 import { PushModule } from './modules/push/push.module';
+import { UserModule } from './modules/user/user.module';
 
 @Module({
     imports: [
@@ -73,6 +74,7 @@ import { PushModule } from './modules/push/push.module';
         ReconciliationModule,
         ErrorReportModule,
         PushModule,
+        UserModule,
     ],
     providers: [
         {

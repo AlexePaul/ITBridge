@@ -5,7 +5,7 @@ import { PATH_METADATA, METHOD_METADATA, GUARDS_METADATA } from '@nestjs/common/
 import { RequestMethod } from '@nestjs/common';
 import { AuthGuard } from './guards/auth.guard';
 import { RolesGuard } from './guards/role.guard';
-import { ROLE_KEY } from './decorators/role.decorator';
+import { ADMIN_ONLY_KEY, ROLE_KEY } from './decorators/role.decorator';
 import { Role } from './enum/role.enum';
 
 import { CONTROLLERS } from './testing/controllers';
@@ -47,6 +47,7 @@ interface Handler {
     route: string;
     guards: unknown[];
     roles: Role[] | undefined;
+    adminOnly: boolean;
 }
 
 function handlersOf(controller: new (...args: never[]) => object): Handler[] {
@@ -68,6 +69,7 @@ function handlersOf(controller: new (...args: never[]) => object): Handler[] {
                 route: `/${basePath}${(Reflect.getMetadata(PATH_METADATA, fn) as string) || ''}`.replace(/\/+/g, '/'),
                 guards: [...classGuards, ...methodGuards],
                 roles: Reflect.getMetadata(ROLE_KEY, fn) as Role[] | undefined,
+                adminOnly: Reflect.getMetadata(ADMIN_ONLY_KEY, fn) === true,
             };
         });
 }
@@ -128,6 +130,11 @@ describe('authorization matrix', () => {
             if (!handler.guards.includes(RolesGuard)) return;
             expect(handler.roles).toBeDefined();
         });
+    });
+
+    it('keeps from a teacher the accounts, and nothing else', () => {
+        // Everything else a teacher may do as an admin does (`RolesGuard`); a line added or lost here is a decision.
+        expect(HANDLERS.filter((h) => h.adminOnly).map((h) => h.key)).toEqual(['UserController.create', 'UserController.update', 'UserController.remove']);
     });
 
     describe('writes are reserved for admins', () => {

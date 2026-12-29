@@ -117,7 +117,7 @@ export class AuthService {
 
     /** Who is signed in. */
     async getUserProfile(userId: number) {
-        return this.userRepository.findOne({ where: { id: userId }, select: ['id', 'username', 'role', 'createdAt'] });
+        return this.userRepository.findOne({ where: { id: userId }, select: ['id', 'username', 'name', 'role', 'createdAt'] });
     }
 
     private generateTokens(userId: number, username: string, role: string) {

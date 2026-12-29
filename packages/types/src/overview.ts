@@ -15,6 +15,8 @@ export interface OverviewSession {
     startTime: TimeOfDay;
     endTime: TimeOfDay;
     locationName: string | null;
+    /** Who takes it: the substitute, else the group's teacher. */
+    teacherName: string | null;
     /** Whether anybody has taken the register — the whole point of the row. */
     marked: boolean;
     /** Every child of the group is on the register, not only the first ones tapped. */

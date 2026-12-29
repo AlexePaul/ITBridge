@@ -32,7 +32,7 @@ describe('Closed-day notice (e2e)', () => {
     beforeAll(async () => {
         ({ app, dataSource } = await createTestApp());
         job = app.get(ClosedDayJob);
-        notify = jest.spyOn(app.get(PushService), 'notifyOffice');
+        notify = jest.spyOn(app.get(PushService), 'notifyAdmins');
     });
 
     beforeEach(async () => {

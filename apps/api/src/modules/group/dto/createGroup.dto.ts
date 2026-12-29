@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEnum, IsInt, IsString, Length, Matches, Max, Min } from 'class-validator';
+import { IsEnum, IsInt, IsOptional, IsString, Length, Matches, Max, Min } from 'class-validator';
 import { Weekday } from 'src/enum/weekday.enum';
 
 export class createGroupDto {
@@ -48,4 +48,10 @@ export class createGroupDto {
     @Min(3)
     @Max(21)
     maxAge: number;
+
+    /** `null` leaves the group with nobody, which `@IsOptional` lets through as it does an absent field. */
+    @ApiProperty({ required: false, nullable: true, example: 1, description: 'Id of the account that teaches the group' })
+    @IsOptional()
+    @IsInt()
+    teacherId?: number | null;
 }

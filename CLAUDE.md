@@ -207,11 +207,12 @@ două seturi de tipuri divergeau tăcut.
 
 ## Arhitectură
 
-**Backend** — douăzeci și șase de module în `apps/api/src/modules/`, șaptesprezece după același
+**Backend** — douăzeci și șase de module în `apps/api/src/modules/`, optsprezece după același
 tipar `controller / service / module / dto/`: `auth`, `profile`, `child`, `enrollment`,
 `location`, `room`, `group`, `class-session`, `attendance`, `invoice`, `payment`, `discount`,
-`announcement`, `lead`, `reconciliation`, `audit`, `error-report`.
-Nouă ies din tipar: `user` are un singur fișier, contul de admin pe care îl scrie `pnpm admin:create`; `push` n-are entitate proprie de domeniu, doar abonările telefoanelor; `storage` și `smartbill` n-au controller, fiindcă nimic din ele nu e expus pe HTTP — ce
+`announcement`, `lead`, `reconciliation`, `audit`, `error-report`, `user` — conturile, plus cel de admin pe care îl scrie
+`pnpm admin:create`.
+Opt ies din tipar: `push` n-are entitate proprie de domeniu, doar abonările telefoanelor; `storage` și `smartbill` n-au controller, fiindcă nimic din ele nu e expus pe HTTP — ce
 se cere SmartBill-ului decide modulul care deține rândul —, `mail` are unul singur
 și îngust — editorul de șabloane din E17 S2; trimiterea în sine rămâne neexpusă —, `health` are
 sondele publice și, pentru admin, starea configurației (`/admin/sistem`), fără servicii de domeniu, iar `project` are **două** controllere și patru servicii — audiențele sunt diferite
@@ -454,7 +455,7 @@ aceeași săptămână** — `RESCHEDULE_OUT_OF_WEEK` — fiindcă luna facturat
 săptămânii (E15 S9), iar `moveSession` **nu** verifică asta, prin decizie amânată, nu prin scăpare.
 Ferestrele din `GET /class-sessions/reschedule-windows` sunt pe grila școlii — orele de început ale
 grupelor active de la adresa grupei, în sălile ei, regula pură fiind în `reschedule.rules.ts` — și
-„liber" înseamnă doar sala: platforma nu are profesori (E09 e scos din MVP), deci o fereastră în care
+„liber" înseamnă doar sala: profesorul grupei nu se întreabă, deci o fereastră în care
 același om predă în cealaltă sală se oferă cu convingere.
 
 **O absență anunțată nu marchează pe nimeni absent** (E12 S3). `AbsenceNotice` leagă copilul de o
@@ -748,11 +749,27 @@ numele și data nașterii copilului din ea. `leadsOfFamily`, `messagesOfFamily` 
 golește și `Project.sentToEmail` rămas pe lucrări care nu mai sunt ale familiei: cascada ia lucrările
 copiilor ei, dar nu și una trimisă ei și mutată apoi la copilul altei familii.
 
-**Auth** — un singur rol, `ADMIN` (`apps/api/src/enum/role.enum.ts`): un cont e cineva din birou. Se
-scrie cu `pnpm admin:create`; **nu există înregistrare**. JWT în pereche access (15 min) / refresh (7
-zile), cu secrete distincte în `apps/api/src/constants/jwtConstants.ts`. Parola se schimbă și
-sesiunile se închid din „Parola și dispozitivele" (`/admin/cont`); o parolă uitată se pune la loc cu
+**Auth** — două roluri (`apps/api/src/enum/role.enum.ts`), amândouă oameni din școală: `ADMIN` și `TEACHER`.
+**Un profesor face tot ce face adminul, în afară de conturi** (29 decembrie 2026; cei doi care predau sunt și
+cei doi care administrează). De aceea `RolesGuard` lasă un `TEACHER` oriunde trece un `ADMIN`, iar ce e numai
+al adminului se scrie cu `@AdminOnly()` — lista e în `authorization.spec.ts`, pe nume; în site, `adminOnly` pe
+pagină și pe rândul din „Mai multe". Nu compara `role === "ADMIN"` ca să afli dacă cineva e din școală:
+`isStaff` din `composables/useTeachers.ts`. Conturile de profesor le face adminul din „Conturi și profesori"
+(`/admin/conturi`), unde le și redenumește, le pune altă parolă sau le închide; contul de admin se scrie cu
+`pnpm admin:create` și de acolo se poate doar redenumi, ca nimeni să nu încuie școala pe dinafară. **Nu există
+înregistrare**. JWT în pereche access (15 min) / refresh (7 zile), cu secrete distincte în
+`apps/api/src/constants/jwtConstants.ts`. Parola se schimbă și sesiunile se închid din „Parola și
+dispozitivele" (`/admin/cont`); parola uitată a adminului se pune la loc cu
 `pnpm admin:create --username x --reset-password`.
+
+**Fiecare grupă are un profesor, iar o oră o poate ține altcineva** (29 decembrie 2026). `Group.teacher` e al
+grupei; `ClassSession.substitute` e doar pentru ora aceea și `null` când o ține cine o ține mereu — alegerea
+profesorului grupei golește coloana. „Cine ține ora" are un singur răspuns, `teacherOf`
+(`class-session/teacher-of.ts`, cu geamănul din `useTeachers.ts`): nu citi `group.teacher` direct când vorbești
+despre o oră. Orice cont poate ține o grupă, și cel de admin,
+și orice cont poate schimba amândouă, oricine dă sau ia ora: pe o oră din Orar, de tot din editarea grupei. Amândouă coloanele sunt `SET NULL`: un cont
+închis lasă grupa fără profesor, nu o șterge. Când grupa trece la altcineva, orele deja începute rămân ale cui
+le-a ținut (`GroupService.handOver` îl scrie pe ele), iar înlocuirile de mai încolo ale noului profesor se golesc.
 
 **O cutie poștală e a unei singure familii, oricum ar fi scrisă.** Editările compară fără majuscule
 (`emailTakenByAnother` din `ProfileService`, cu rândul propriu scos, ca o familie să-și poată schimba
@@ -974,7 +991,7 @@ nimeni" și se arată nebifat, niciodată ghicit. Cine primește mesajele e o a 
 citește `profile.email` direct. WhatsApp e canalul principal către familii, prin
 `whatsappLink`; emailul e al doilea.
 
-**Telefoanele biroului primesc notificări** (`apps/api/src/modules/push/`), pe lângă email, niciodată în
+**Telefoanele școlii primesc notificări** (`apps/api/src/modules/push/`), pe lângă email, niciodată în
 locul lui: serviciile de push pot pierde un mesaj fără să spună. Cheia VAPID se derivă din secretul
 JWT, deci nu e nicio variabilă de pus; endpoint-ul e acceptat doar de la serviciile browserelor. O
 notificare se citește pe ecranul blocat, deci numește grupe, ore și numere, niciodată un copil. Linkurile
@@ -982,7 +999,8 @@ către ecrane de admin se construiesc cu `appBase()`, nu cu `siteBase()`: gazda 
 `/admin/**`.
 
 Telefonul sună o dată când începe ora (`LateRegisterJob.remindAtStart`) și o dată a doua zi la 10:00,
-pentru tot ce a rămas; alerta de la minutul 15 e doar email. Apăsarea deschide prezența orei aceleia.
+pentru tot ce a rămas; alerta de la minutul 15 e doar email. Apăsarea deschide prezența orei aceleia. **Sună la cine ține ora** (`notifyTeacher`); fără profesor, sau când niciun telefon al
+lui n-a primit-o, sună la toți, fiindcă un memento pe care nu l-a primit nimeni arată ca o prezență făcută.
 
 **Și în ajunul unei zile închise, la 10:00, pentru orele care nu se țin din cauza ei** (Paul, 29
 decembrie 2026; `ClosedDayJob`), o singură notificare pe zi, cu email lângă. Orele le spune

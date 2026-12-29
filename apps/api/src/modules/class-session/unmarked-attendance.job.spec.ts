@@ -17,7 +17,7 @@ import { DEFAULT_OFFICE_ADDRESS } from 'src/modules/mail/office-address';
  * `OutboxDispatcher`'s spec.
  */ import { PushService } from 'src/modules/push/push.service';
 
-const push = { notifyOffice: jest.fn() };
+const push = { notifyTeacher: jest.fn() };
 
 describe('UnmarkedAttendanceJob', () => {
     let classSessionService: { findUnmarkedSessions: jest.Mock };

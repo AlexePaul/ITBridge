@@ -26,8 +26,8 @@ Trei lucruri de citit înainte de tabele:
 
 ## Pe scurt
 
-- **35 tabele**, cu **311 coloane** clasificate — toate, fiindcă garda cere o clasificare, nu o listă.
-- **128 coloane sunt date personale**, în **25 tabele**.
+- **35 tabele**, cu **312 coloane** clasificate — toate, fiindcă garda cere o clasificare, nu o listă.
+- **129 coloane sunt date personale**, în **25 tabele**.
 - Restul de **183** sunt identificatori, marcaje de timp, orarul școlii sau mecanică internă; motivul e scris la fiecare.
 
 ## Datele personale, câmp cu câmp
@@ -35,6 +35,7 @@ Trei lucruri de citit înainte de tabele:
 | Câmp | Despre | Categorie | De ce | Temei | Cât | Cine vede |
 | ---- | ------ | --------- | ----- | ----- | --- | --------- |
 | `users.username` | Titularul contului | Identitate | Numele cu care se autentifică titularul contului. | Executarea contractului | Cât stă familia în evidență (termenul: E22 S3) | Admin |
+| `users.name` | Titularul contului | Identitate | Cum îi spune școala: numele de lângă grupa și ora pe care o ține. | Executarea contractului | Cât stă familia în evidență (termenul: E22 S3) | Admin |
 | `users.passwordHash` | Titularul contului | Credențiale | Verificarea parolei la autentificare. | Executarea contractului | Cât stă familia în evidență (termenul: E22 S3) | Nimeni (nu se citește înapoi) |
 | `users.role` | Titularul contului | Urme de utilizare | Ce poate face contul în platformă. | Executarea contractului | Cât stă familia în evidență (termenul: E22 S3) | Admin |
 | `profiles.email` | Părinte | Date de contact | Facturi, chitanțe, anunțuri despre ore și proiectele copilului. | Executarea contractului | Cât stă familia în evidență (termenul: E22 S3) | Admin |
@@ -171,7 +172,7 @@ așa dinadins, iar motivul e la fiecare în „Ce se ratează ușor".
 
 | Tabel | Despre | Cum se ajunge la familie | Ce ține |
 | ----- | ------ | ------------------------ | ------- |
-| `users` | Titularul contului | **nu se poate ajunge prin relații** | Contul unui admin: cine se poate autentifica. Familiile nu au cont. |
+| `users` | Titularul contului | **nu se poate ajunge prin relații** | Contul unui admin sau al unui profesor: cine se poate autentifica. Familiile nu au cont. |
 | `profiles` | Părinte | `self` | Familia: cine e părintele și cum se ia legătura cu el. |
 | `children` | Copil | `parent` | Copilul înscris: cine e și în ce grupă intră. |
 | `enrollments` | Copil | `child.parent` | Participarea unui copil la o grupă: de când, până când, în ce stare. |

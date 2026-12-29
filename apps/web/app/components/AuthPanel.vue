@@ -17,6 +17,7 @@
               class="input"
               type="text"
               autocomplete="username"
+              autocapitalize="none"
               placeholder="Numele tău de utilizator"
             />
             <p v-if="errors.username" class="field-error">{{ errors.username }}</p>

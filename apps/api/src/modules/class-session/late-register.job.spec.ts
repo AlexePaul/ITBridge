@@ -21,7 +21,7 @@ import { composeLateRegisterAlert, GRACE_MINUTES, isInProgressAndLate, LateRegis
 
  */
 
-const push = { notifyOffice: jest.fn() };
+const push = { notifyTeacher: jest.fn() };
 
 describe('LateRegisterJob', () => {
     let classSessionService: { findUnmarkedSessions: jest.Mock };
@@ -70,7 +70,7 @@ describe('LateRegisterJob', () => {
     });
 
     describe('the reminder when a class starts', () => {
-        beforeEach(() => push.notifyOffice.mockClear());
+        beforeEach(() => push.notifyTeacher.mockClear());
 
         it('rings once, at the start, and opens that class on that day', async () => {
             classSessionService.findUnmarkedSessions.mockResolvedValue([session({ id: 9 })]);
@@ -80,8 +80,9 @@ describe('LateRegisterJob', () => {
             expect(await job.remindAtStart(new Date('2026-08-28T13:00:00Z'))).toBe(1);
             expect(await job.remindAtStart(new Date('2026-08-28T13:01:00Z'))).toBe(0);
 
-            expect(push.notifyOffice).toHaveBeenCalledTimes(1);
-            expect(push.notifyOffice).toHaveBeenCalledWith(
+            expect(push.notifyTeacher).toHaveBeenCalledTimes(1);
+            expect(push.notifyTeacher).toHaveBeenCalledWith(
+                null,
                 expect.objectContaining({ title: 'Scratch Începători: a început ora', url: '/admin/attendance/azi?zi=2026-08-28&ora=9' }),
             );
         });
@@ -94,7 +95,7 @@ describe('LateRegisterJob', () => {
         it('leaves the fifteen-minute alert to the mail', async () => {
             classSessionService.findUnmarkedSessions.mockResolvedValue([session()]);
             await createJob().checkAt(AT_16_25);
-            expect(push.notifyOffice).not.toHaveBeenCalled();
+            expect(push.notifyTeacher).not.toHaveBeenCalled();
         });
     });
 
