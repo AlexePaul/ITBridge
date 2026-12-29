@@ -245,12 +245,12 @@ nu cod. Ce a mai rămas de făcut pentru MVP e în [Ce urmează](#ce-urmează).
 > Facturile și plățile nu respectă selectorul de locație, intenționat: sunt legate de părinte, iar un
 > părinte poate avea copii la ambele adrese.
 
-### E09 · Personal și alocare — `scos din MVP`
+### E09 · Personal și alocare — `livrat la scară mică`
 
-- [ ] S1 · Entitatea de personal
-- [ ] S4 · Profesor pe grupă — **fără relevanță în MVP**: toți cei care se autentifică sunt admini
+- [~] S1 · Entitatea de personal — un cont ajunge (`User.name`), fără `Staff`
+- [x] S4 · Profesor pe grupă (29 decembrie 2026) — plus înlocuitor pe o singură oră, iar notificările de prezență sună la cine ține ora
 - [ ] S6 · Disponibilitate
-- ~~S2 · Roluri noi~~ — amânat: fără rol de profesor deocamdată, toți sunt admin
+- [x] S2 · Roluri noi (29 decembrie 2026) — `TEACHER`, cu tot ce face adminul în afară de conturi, făcute din „Conturi și profesori"
 - ~~S3 · Restrângere pe locație~~ — amânat, cade odată cu rolurile
 - ~~S5 · Invitație pentru personal~~ — amânat, cade odată cu rolurile
 

@@ -1,5 +1,8 @@
 <template>
-  <AdminPage title="Orarul" subtitle="Apasă pe o oră ca să o muți sau să spui că nu se ține.">
+  <AdminPage
+    title="Orarul"
+    subtitle="Apasă pe o oră ca să o muți, să o ia altcineva sau să spui că nu se ține."
+  >
     <div class="flex flex-wrap items-center gap-3">
       <div class="flex items-center gap-1">
         <UButton
@@ -56,6 +59,9 @@
               <span class="min-w-0 flex-1">
                 <span class="block truncate font-medium">{{ session.group.name }}</span>
                 <span class="block truncate text-sm text-muted">{{ placeOf(session) }}</span>
+                <span v-if="teacherLine(session)" class="block truncate text-sm">{{
+                  teacherLine(session)
+                }}</span>
               </span>
               <UBadge
                 v-if="session.status === SessionStatus.CANCELLED"
@@ -114,6 +120,15 @@
             >
               {{ target.hasAttendance ? "Vezi prezența" : "Fă prezența" }}
             </UButton>
+            <UFormField v-if="people.length > 0" label="Cine ține ora" class="py-1">
+              <AdminTeacherSelect
+                :model-value="teacherOf(target)?.id ?? null"
+                :people="people"
+                :nobody="target.group.teacher ? undefined : 'Fără profesor'"
+                :disabled="teacherSaving"
+                @update:model-value="setTeacher"
+              />
+            </UFormField>
             <template v-if="!target.hasAttendance">
               <UButton
                 color="neutral"
@@ -343,6 +358,8 @@ import { apiErrorMessage } from "~/composables/useApiError";
 import { useClassSessionsApi } from "~/composables/api/useClassSessionsApi";
 import { useGroupsApi } from "~/composables/api/useGroupsApi";
 import { useRoomsApi } from "~/composables/api/useRoomsApi";
+import { useUsersApi } from "~/composables/api/useUsersApi";
+import { accountName, teacherLine, teacherOf } from "~/composables/useTeachers";
 import { registerLink } from "~/composables/useToday";
 import { useNotifications } from "~/composables/useNotifications";
 import { formatDateKey } from "~/composables/useAdminFormat";
@@ -360,6 +377,7 @@ import type { ClassSessionWithAttendance, RescheduleWindows } from "~/types/clas
 import { SessionStatus } from "~/types/class-session.types";
 import type { Group } from "~/types/group.types";
 import type { Room } from "~/types/room.types";
+import type { User } from "~/types/user.types";
 
 /**
  * The timetable, two weeks at a time, by day — E12/S5, S8 and S9.
@@ -378,6 +396,7 @@ definePageMeta({
 const sessionsApi = useClassSessionsApi();
 const groupsApi = useGroupsApi();
 const roomsApi = useRoomsApi();
+const usersApi = useUsersApi();
 const { error, success } = useNotifications();
 
 /** Two weeks at a time: long enough to hold next week's problem, short enough to read. */
@@ -393,6 +412,7 @@ const loadError = ref("");
 const sessions = ref<ClassSessionWithAttendance[]>([]);
 const groups = ref<Group[]>([]);
 const rooms = ref<Room[]>([]);
+const people = ref<User[]>([]);
 
 /** `?zi=…&muta=<ora>`, from the register: that week, with the move already open. */
 const query = useRoute().query;
@@ -523,6 +543,25 @@ const toggleVacation = async (session: ClassSessionWithAttendance) => {
     error("Nu am putut schimba bifa de vacanță", apiErrorMessage(err));
   } finally {
     vacationSavingId.value = null;
+  }
+};
+
+const teacherSaving = ref(false);
+/** This class only: the group keeps its teacher, and picking that teacher gives the class back. */
+const setTeacher = async (teacherId: number | null | undefined) => {
+  const session = target.value;
+  if (!session || teacherId === undefined) return;
+  teacherSaving.value = true;
+  try {
+    const updated = await sessionsApi.setSubstitute(session.id, teacherId);
+    session.substitute = updated.substitute;
+    session.group.teacher = updated.group.teacher;
+    const teacher = teacherOf(session);
+    success(teacher ? `Ora o ține ${accountName(teacher)}.` : "Ora a rămas fără profesor.");
+  } catch (err: unknown) {
+    error("Nu am putut schimba profesorul", apiErrorMessage(err));
+  } finally {
+    teacherSaving.value = false;
   }
 };
 
@@ -730,10 +769,12 @@ const confirmRecover = async () => {
 
 onMounted(async () => {
   try {
-    const [fetchedGroups, fetchedRooms] = await Promise.all([
+    const [fetchedGroups, fetchedRooms, accounts] = await Promise.all([
       groupsApi.fetchGroups(),
       roomsApi.fetchRooms(),
+      usersApi.fetchUsers(),
     ]);
+    people.value = accounts;
     groups.value = fetchedGroups ?? [];
     rooms.value = fetchedRooms ?? [];
   } catch {

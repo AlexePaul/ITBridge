@@ -2,6 +2,7 @@ import type { ISODate, ISODateTime, TimeOfDay } from './common';
 import type { Group } from './group';
 import type { Location } from './location';
 import type { Room } from './room';
+import type { User } from './user';
 
 /**
  * The life of one scheduled class. Mirrors `ClassSessionStatus` in
@@ -43,6 +44,8 @@ export interface ClassSession {
      * the register. What it means for money is E15/S9: billed only to the children marked present.
      */
     isVacation: boolean;
+    /** Who takes this one class instead of the group's teacher; `null` when the teacher does. */
+    substitute?: User | null;
 }
 
 /**

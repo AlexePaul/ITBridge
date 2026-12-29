@@ -128,7 +128,8 @@
           <div>
             <p class="font-medium text-lg">{{ session.group.name }}</p>
             <p class="text-muted text-sm tabular-nums">
-              {{ session.startTime.slice(0, 5) }}–{{ session.endTime.slice(0, 5) }}
+              {{ session.startTime.slice(0, 5) }}–{{ session.endTime.slice(0, 5)
+              }}<template v-if="teacherLine(session)"> · {{ teacherLine(session) }}</template>
             </p>
           </div>
           <UBadge v-if="session.hasAttendance" color="success" variant="subtle">Marcată</UBadge>
@@ -339,6 +340,7 @@
 </template>
 
 <script setup lang="ts">
+import { teacherLine } from "~/composables/useTeachers";
 import { countOf } from "~/composables/useRomanianCount";
 import { apiErrorMessage } from "~/composables/useApiError";
 import { useAttendanceApi } from "~/composables/api/useAttendanceApi";

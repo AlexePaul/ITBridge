@@ -1,9 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { FindOptionsWhere, Repository } from 'typeorm';
 import { sendNotification, WebPushError } from 'web-push';
 import { PushSubscription } from 'src/entities/push-subscription.entity';
-import { Role } from 'src/enum/role.enum';
+import { User } from 'src/entities/user.entity';
 import { officeAddress } from 'src/modules/mail/office-address';
 import { SubscribePushDto } from './dto/pushSubscription.dto';
 import { vapidKeys } from './vapid';
@@ -65,13 +65,26 @@ export class PushService {
         await this.subscriptions.delete({ endpoint, user: { id: userId } });
     }
 
-    /** Tells every browser an admin turned notifications on in. Returns how many took the message. */
+    /** Tells every browser of every account. Returns how many took the message. */
     async notifyOffice(message: PushMessage): Promise<number> {
+        return this.notify({}, message);
+    }
+
+    /**
+     * Tells the one person a class is about. With nobody assigned, or no phone of theirs reached, the
+     * whole office hears instead: a reminder nobody got looks exactly like a register nobody forgot.
+     */
+    async notifyTeacher(teacher: Pick<User, 'id'> | null, message: PushMessage): Promise<number> {
+        const reached = teacher ? await this.notify({ user: { id: teacher.id } }, message) : 0;
+        return reached > 0 ? reached : this.notifyOffice(message);
+    }
+
+    private async notify(where: FindOptionsWhere<PushSubscription>, message: PushMessage): Promise<number> {
         try {
-            const rows = await this.subscriptions.find({ where: { user: { role: Role.ADMIN } } });
+            const rows = await this.subscriptions.find({ where });
             return await this.sendTo(rows, message);
         } catch (error: unknown) {
-            this.logger.warn(`Could not notify the office: ${error instanceof Error ? error.message : String(error)}`);
+            this.logger.warn(`Could not send a notification: ${error instanceof Error ? error.message : String(error)}`);
             return 0;
         }
     }

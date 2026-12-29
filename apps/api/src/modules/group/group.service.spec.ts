@@ -3,6 +3,7 @@ import { LessThan, MoreThan } from 'typeorm';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { GroupService } from './group.service';
 import { Group } from 'src/entities/group.entity';
+import { User } from 'src/entities/user.entity';
 import { Room } from 'src/entities/room.entity';
 import {
     createMockEntityManager,
@@ -52,6 +53,7 @@ describe('GroupService', () => {
                 GroupService,
                 provideMockRepository(Group, groupRepo),
                 provideMockRepository(Room, roomRepo),
+                provideMockRepository(User, createMockRepository()),
                 provideMockDataSource(manager),
                 { provide: EnrollmentService, useValue: enrollments },
                 { provide: ClassSessionService, useValue: classSessions },
@@ -143,7 +145,7 @@ describe('GroupService', () => {
 
         await service.getGroups();
 
-        expect(groupRepo.find).toHaveBeenCalledWith(expect.objectContaining({ relations: { room: { location: true } } }));
+        expect(groupRepo.find).toHaveBeenCalledWith(expect.objectContaining({ relations: { room: { location: true }, teacher: true } }));
     });
 
     it('getGroupById rejects a group that does not exist', async () => {

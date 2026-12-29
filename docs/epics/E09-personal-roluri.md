@@ -1,7 +1,15 @@
 # E09 · Personal și alocare
 
-**Status:** **scos din MVP** · **Pistă:** Domeniu · **Depinde de:** E08 · **Blochează:** E08 S3, E11
+**Status:** **livrat la scară mică** (29 decembrie 2026), restul scos din MVP · **Pistă:** Domeniu · **Depinde de:** E08 · **Blochează:** E08 S3, E11
 
+> ## Ce s-a livrat pe 29 decembrie 2026
+>
+> Paul a cerut un cont al lui și unul al soției, fiecare grupă cu profesorul ei și posibilitatea ca o oră
+> să fie ținută de altcineva. Există deci rolul `TEACHER`, care face tot ce face adminul **în afară de
+> conturi**, un profesor pe grupă (S4), un înlocuitor pe oră și notificările de prezență trimise la cine
+> ține ora. Nu există entitatea `Staff`, disponibilitate sau acces restrâns: un cont e tot ce trebuie ca să
+> predai. Ce scrie mai jos despre lipsa rolului descrie starea dinainte.
+>
 > ## Scos din MVP
 >
 > **Nu există rol `TEACHER`: toți cei care se autentifică sunt admini.** Decizia e a școlii și e

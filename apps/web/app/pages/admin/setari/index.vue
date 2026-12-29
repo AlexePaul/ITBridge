@@ -1,7 +1,7 @@
 <template>
   <AdminPage title="Mai multe">
     <ul class="grid gap-3 sm:grid-cols-2">
-      <li v-for="link in MORE_LINKS" :key="link.to">
+      <li v-for="link in moreLinks" :key="link.to">
         <NuxtLink
           :to="link.to"
           class="flex h-full items-center gap-4 rounded-lg border border-default p-4 transition-colors hover:bg-elevated"
@@ -59,6 +59,8 @@
 import { ADVANCED_LINKS, MORE_LINKS } from "~/composables/useAdminNav";
 import { useErrorReportsStore } from "~/stores/errorReportsStore";
 import { usePendingProjectsStore } from "~/stores/pendingProjectsStore";
+import { useUserStore } from "~/stores/userStore";
+import { Role } from "~/types/user.types";
 
 /** Everything that is not one of the week's five screens — `useAdminNav` holds the lists. */
 definePageMeta({
@@ -69,6 +71,11 @@ definePageMeta({
 
 /** Remembered while the app is open: coming back from a screen in here finds the list still open. */
 const advancedOpen = useState("more-advanced-open", () => false);
+
+const userStore = useUserStore();
+const moreLinks = computed(() =>
+  MORE_LINKS.filter((link) => !link.adminOnly || userStore.user?.role === Role.ADMIN)
+);
 
 const pendingProjects = usePendingProjectsStore();
 const errorReports = useErrorReportsStore();

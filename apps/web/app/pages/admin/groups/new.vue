@@ -15,6 +15,15 @@
           <UInput v-model="state.name" placeholder="Scratch Începători" icon="i-lucide-tag" />
         </UFormField>
 
+        <UFormField name="teacherId">
+          <template #label>Profesorul<span class="text-error">*</span></template>
+          <AdminTeacherSelect
+            v-model="state.teacherId"
+            :people="people"
+            placeholder="Alege profesorul"
+          />
+        </UFormField>
+
         <!-- Room -->
         <UFormField name="roomId">
           <template #label>Sala<span class="text-error">*</span></template>
@@ -80,6 +89,8 @@ import { useGroupsApi } from "~/composables/api/useGroupsApi";
 import { useLocationsApi } from "~/composables/api/useLocationsApi";
 import { useClassSessionsApi } from "~/composables/api/useClassSessionsApi";
 import { useRoomsApi } from "~/composables/api/useRoomsApi";
+import { useUsersApi } from "~/composables/api/useUsersApi";
+import type { User } from "~/types/user.types";
 import { useLocationStore } from "~/stores/locationStore";
 
 definePageMeta({
@@ -104,6 +115,8 @@ const { success, error } = useNotifications();
 const dayOptions = WEEKDAYS_IN_ORDER.map((id) => ({ value: id, label: WEEKDAY_LABELS[id] }));
 const groupsApi = useGroupsApi();
 const saving = ref(false);
+const usersApi = useUsersApi();
+const people = ref<User[]>([]);
 
 const locationStore = useLocationStore();
 const locationsApi = useLocationsApi();
@@ -113,6 +126,7 @@ const classSessionsApi = useClassSessionsApi();
 const schema = z.object({
   name: z.string().min(1, "Numele grupei este obligatoriu").max(120),
   roomId: z.number({ error: "Sala este obligatorie" }).min(1, "Sala este obligatorie"),
+  teacherId: z.number({ error: "Alege cine ține grupa" }),
   weekday: z.number().min(1, "Ziua săptămânii este obligatorie"),
   startTime: z.string().min(1, "Scrie ora de început"),
   endTime: z.string().min(1, "Scrie ora de sfârșit"),
@@ -126,6 +140,7 @@ type Schema = z.output<typeof schema>;
 const state = reactive<Partial<Schema>>({
   name: "",
   roomId: undefined,
+  teacherId: undefined,
   weekday: 1,
   startTime: "",
   endTime: "",
@@ -142,15 +157,19 @@ const roomOptions = computed(() => roomItems(locationStore.usableRooms, main.val
 
 onMounted(async () => {
   try {
-    const [groups] = await Promise.all([
+    const [groups, accounts] = await Promise.all([
       groupsApi.fetchGroups(),
+      usersApi.fetchUsers(),
       ...(locationStore.rooms.length === 0
         ? [locationsApi.fetchLocations(), roomsApi.fetchRooms()]
         : []),
     ]);
     main.value = mainLocationId(groups);
+    people.value = accounts;
+    // Nothing to choose while there is one account.
+    if (accounts.length === 1) state.teacherId = accounts[0]!.id;
   } catch (err: unknown) {
-    error(apiErrorMessage(err, "Nu am putut încărca sălile."));
+    error(apiErrorMessage(err, "Nu am putut încărca sălile și profesorii."));
   }
   // The location in the header, if somebody picked one; otherwise the school's main one.
   const preferred =
@@ -196,6 +215,7 @@ async function handleSubmit(event: FormSubmitEvent<Schema>) {
     const payload = {
       name: event.data.name,
       roomId: event.data.roomId,
+      teacherId: event.data.teacherId,
       weekday: event.data.weekday,
       startTime: event.data.startTime,
       endTime: event.data.endTime,

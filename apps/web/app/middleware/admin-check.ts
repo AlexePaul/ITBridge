@@ -1,5 +1,7 @@
 import { authInitialized } from "~/plugins/01.auth.client";
 import { useUserStore } from "~/stores/userStore";
+import { isStaff } from "~/composables/useTeachers";
+import { Role } from "~/types/user.types";
 
 export default defineNuxtRouteMiddleware(async (to) => {
   // Server-side: skip, plugin is client-only; client nav will enforce
@@ -25,7 +27,12 @@ export default defineNuxtRouteMiddleware(async (to) => {
     return navigateTo({ path: "/auth/login", query: { inapoi: to.fullPath } });
   }
 
-  if (userStore.user.role !== "ADMIN") {
+  if (!isStaff(userStore.user.role)) {
     return navigateTo("/");
+  }
+
+  // The accounts are the admin's; everything else is a teacher's too.
+  if (to.meta.adminOnly && userStore.user.role !== Role.ADMIN) {
+    return navigateTo("/admin/dashboard");
   }
 });

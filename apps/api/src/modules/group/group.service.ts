@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { Group } from 'src/entities/group.entity';
 import { Room } from 'src/entities/room.entity';
+import { User } from 'src/entities/user.entity';
 import { DataSource, EntityManager, FindOperator, In, LessThan, MoreThan, Not, Raw, Repository } from 'typeorm';
 import { EnrollmentService } from 'src/modules/enrollment/enrollment.service';
 import { ClassSessionService } from 'src/modules/class-session/class-session.service';
@@ -23,6 +24,7 @@ export class GroupService {
     constructor(
         @InjectRepository(Group) private readonly groupRepository: Repository<Group>,
         @InjectRepository(Room) private readonly roomRepository: Repository<Room>,
+        @InjectRepository(User) private readonly userRepository: Repository<User>,
         @InjectDataSource() private readonly dataSource: DataSource,
         private readonly enrollments: EnrollmentService,
         private readonly classSessions: ClassSessionService,
@@ -35,8 +37,9 @@ export class GroupService {
         assertEndsAfterStart(createGroupDto.startTime, createGroupDto.endTime);
         await this.assertSlotIsFree(room.id, createGroupDto.weekday, createGroupDto.startTime, createGroupDto.endTime);
 
-        const { roomId: _roomId, ...fields } = createGroupDto;
+        const { roomId: _roomId, teacherId, ...fields } = createGroupDto;
         const group = this.groupRepository.create(fields);
+        group.teacher = await this.findTeacher(teacherId ?? null);
         group.room = room;
         group.isActive = true;
         return await this.groupRepository.save(group);
@@ -48,7 +51,7 @@ export class GroupService {
      */
     async getGroups(): Promise<Group[]> {
         return this.groupRepository.find({
-            relations: { room: { location: true } },
+            relations: { room: { location: true }, teacher: true },
             order: { weekday: 'ASC', startTime: 'ASC' },
         });
     }
@@ -60,6 +63,7 @@ export class GroupService {
             .leftJoinAndSelect('group.children', 'children')
             .leftJoinAndSelect('group.room', 'room')
             .leftJoinAndSelect('room.location', 'location')
+            .leftJoinAndSelect('group.teacher', 'teacher')
             .getOne();
         if (!group) {
             throw new NotFoundException('Group not found');
@@ -109,8 +113,10 @@ export class GroupService {
         const before = { weekday: group.weekday, startTime: group.startTime, endTime: group.endTime, room: group.room };
         group.room = room;
 
-        const { roomId: _roomId, ...fields } = updateGroupDto;
+        const { roomId: _roomId, teacherId, ...fields } = updateGroupDto;
         applyDefined(group, fields);
+        // Left out, the relation stays unloaded and `save` does not touch it.
+        if (teacherId !== undefined) group.teacher = await this.findTeacher(teacherId);
         const slotMoved =
             group.weekday !== before.weekday ||
             normalizeTime(group.startTime) !== normalizeTime(before.startTime) ||
@@ -173,6 +179,13 @@ export class GroupService {
                 throw new NotFoundException('Group not found');
             }
         });
+    }
+
+    private async findTeacher(id: number | null): Promise<User | null> {
+        if (id === null) return null;
+        const teacher = await this.userRepository.findOne({ where: { id } });
+        if (!teacher) throw new NotFoundException({ message: 'No such account', error: 'TEACHER_NOT_FOUND' });
+        return teacher;
     }
 
     private async findRoomOrFail(id: number): Promise<Room> {

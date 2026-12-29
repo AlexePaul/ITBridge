@@ -25,6 +25,9 @@
       <template v-if="showWeekday">{{ getWeekdayName(group.weekday) }}, </template
       >{{ formatTime(group.startTime) }}–{{ formatTime(group.endTime) }}
     </p>
+    <p v-if="!to" class="truncate text-sm" :class="group.teacher ? '' : 'text-warning'">
+      {{ group.teacher ? accountName(group.teacher) : "Fără profesor" }}
+    </p>
     <!-- Seats. D7: a trial sits in the room, so the number has one owner and this is not it. -->
     <p class="text-sm text-muted">
       <template v-if="occupancy">
@@ -45,6 +48,7 @@
 
 <script setup lang="ts">
 import { countOf } from "~/composables/useRomanianCount";
+import { accountName } from "~/composables/useTeachers";
 import { formatTime, getWeekdayName } from "~/composables/useUtils";
 import type { Group } from "~/types/group.types";
 

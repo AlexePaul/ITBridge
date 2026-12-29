@@ -37,7 +37,7 @@ export const DATA_INVENTORY: Record<string, EntityInventory> = {
 
     User: {
         table: 'users',
-        purpose: 'Contul unui admin: cine se poate autentifica. Familiile nu au cont.',
+        purpose: 'Contul unui admin sau al unui profesor: cine se poate autentifica. Familiile nu au cont.',
         subject: 'account-holder',
         linkedVia: null,
         columns: {
@@ -47,6 +47,15 @@ export const DATA_INVENTORY: Record<string, EntityInventory> = {
                 about: 'account-holder',
                 category: 'identity',
                 purpose: 'Numele cu care se autentifică titularul contului.',
+                basis: 'contract',
+                retention: 'account',
+                readableBy: ['admin'],
+            },
+            name: {
+                personal: true,
+                about: 'account-holder',
+                category: 'identity',
+                purpose: 'Cum îi spune școala: numele de lângă grupa și ora pe care o ține.',
                 basis: 'contract',
                 retention: 'account',
                 readableBy: ['admin'],

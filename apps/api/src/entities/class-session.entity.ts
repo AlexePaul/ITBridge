@@ -1,6 +1,7 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, Unique } from 'typeorm';
 import { Group } from './group.entity';
 import { Room } from './room.entity';
+import { User } from './user.entity';
 import { Attendance } from './attendance.entity';
 import { ClassSessionStatus } from '../enum/class-session-status.enum';
 
@@ -23,8 +24,7 @@ import { ClassSessionStatus } from '../enum/class-session-status.enum';
  * that today runs on a rolling horizon becomes generation for the length of a module. The absence
  * is a decision, not an oversight.
  *
- * **No teacher either**, for the same kind of reason: there is no teacher entity in this codebase
- * yet, only the `ADMIN` and `PARENT` roles.
+ * **Who takes it is `substitute`, else the group's teacher** — `teacherOf` answers it.
  */
 @Entity('class_sessions')
 // A group meets once on a given day. This is what makes generation idempotent: the second run
@@ -36,6 +36,7 @@ import { ClassSessionStatus } from '../enum/class-session-status.enum';
 @Unique('UQ_class_sessions_group_date', ['group', 'date'])
 @Index('UQ_class_sessions_group_slot', ['group', 'scheduledFor'], { unique: true, where: '"scheduledFor" IS NOT NULL' })
 @Index('IDX_class_sessions_room_id', ['room'])
+@Index('IDX_class_sessions_substitute_id', ['substitute'])
 export class ClassSession {
     @PrimaryGeneratedColumn('increment')
     id: number;
@@ -106,6 +107,11 @@ export class ClassSession {
      */
     @Column({ type: 'boolean', default: false })
     isVacation: boolean;
+
+    /** Who takes this one class instead of the group's teacher. `null`: the teacher does. */
+    @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+    @JoinColumn({ name: 'substitute_id' })
+    substitute?: User | null;
 
     @OneToMany(() => Attendance, (attendance) => attendance.classSession)
     attendances: Attendance[];

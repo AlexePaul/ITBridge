@@ -11,6 +11,7 @@ import { RescheduleService } from './reschedule.service';
 import { CancelClassSessionDto } from './dto/cancelClassSession.dto';
 import { RescheduleClassSessionDto } from './dto/rescheduleClassSession.dto';
 import { RescheduleWindowsDto } from './dto/rescheduleWindows.dto';
+import { SetSubstituteDto } from './dto/setSubstitute.dto';
 import { SetVacationDto } from './dto/setVacation.dto';
 import { MoveClassSessionDto } from './dto/moveClassSession.dto';
 import { CreateNonTeachingPeriodDto } from './dto/nonTeachingPeriod.dto';
@@ -237,6 +238,17 @@ export class ClassSessionController {
     @ApiResponse({ status: 200, description: 'Empty when nothing was ever announced about the class' })
     async announcement(@Param('id', ParseIntPipe) id: number) {
         return this.announcements.latestFor(id);
+    }
+
+    @Put(':id/teacher')
+    @ApiBearerAuth()
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
+    @ApiOperation({ summary: "Somebody else takes this one class; null gives it back to the group's teacher" })
+    @ApiResponse({ status: 200, description: 'Session updated' })
+    @ApiResponse({ status: 404, description: 'Class session not found, or TEACHER_NOT_FOUND' })
+    async setSubstitute(@Param('id', ParseIntPipe) id: number, @Body() dto: SetSubstituteDto) {
+        return this.classSessionService.setSubstitute(id, dto);
     }
 
     @Put(':id/vacation')

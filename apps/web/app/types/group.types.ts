@@ -18,4 +18,6 @@ export interface GroupPayload {
   minAge: number;
   maxAge: number;
   isActive: boolean;
+  /** Who teaches it; `null` leaves it with nobody. */
+  teacherId?: number | null;
 }

@@ -204,6 +204,10 @@ export const useClassSessionsApi = () => {
       body: { isVacation },
     });
 
+  /** Somebody else takes this one class; `null` gives it back to the group's teacher. */
+  const setSubstitute = async (id: EntityId, teacherId: number | null) =>
+    api<ClassSession>(`/class-sessions/${id}/teacher`, { method: "PUT", body: { teacherId } });
+
   /** Puts a cancelled class back on — and tells the families, who were told it was off. */
   const reinstateSession = async (id: EntityId) =>
     api<ClassSessionWithAttendance>(`/class-sessions/${id}/reinstate`, {
@@ -273,6 +277,7 @@ export const useClassSessionsApi = () => {
     fetchRescheduleWindows,
     rescheduleSession,
     setVacation,
+    setSubstitute,
     fetchNonTeachingPeriods,
     fetchNonTeachingImpact,
     createNonTeachingPeriod,
