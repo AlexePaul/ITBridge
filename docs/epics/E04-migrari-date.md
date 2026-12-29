@@ -182,20 +182,23 @@ restaurare e scrisă și **executată o dată**, cu durata măsurată și notat�
 **Acceptanță:** există un document cu pașii de restaurare și data ultimei probe reale. Dacă data e
 mai veche de șase luni, se repetă.
 
-**Livrat pe jumătate — jumătatea care nu închide story-ul.** Odată cu
+**Dump-ul zilnic** a venit primul. Odată cu
 [E01](E01-infrastructura-medii.md) S4 există instanța, bucket-ul și `pg_dump`-ul zilnic:
 `/srv/itbridge/backup.sh`, rulat de cron la 03:15, cu ținte separate pentru cele două medii. Un dump
 gol nu se urcă și nu oprește rularea celuilalt mediu — o bază neseedată nu are voie nici să
 suprascrie un backup bun, nici să blocheze backup-ul care contează.
 
-**Ce lipsește e exact acceptanța: proba de restaurare, cu durata măsurată,** și documentul care o
-datează. Un backup care n-a fost restaurat niciodată e o presupunere, nu o siguranță — iar acum
-există și ce restaura, și pe ce. Story-ul rămâne deschis până se face.
+**Proba de restaurare a trecut pe 29 decembrie 2026: o secundă**, din dump-ul nopții, luat din S3.
+Baza refăcută avea tabelele și migrările celei din producție, conturile și ultima intrare din jurnal
+de dinaintea dump-ului. Prima rulare picase cu o zi înainte: verificarea căuta numele bazei în numele
+fișierului, iar `backup.sh` pune acolo doar data și ora.
 
-**Proba se face singură din 28 decembrie 2026**, prin workflow-ul „Backup check" (`scripts/check-backup.sh`,
+**Proba se face singură**, prin workflow-ul „Backup check" (`scripts/check-backup.sh`,
 [runbook](../runbook.md) 3.13), în fiecare dimineață după backup, nu o dată la șase luni. Judecă ce e în
-bucket, nu codul de ieșire al lui `backup.sh`, care sare peste un dump gol fără eroare. Story-ul se
-închide la prima rulare reușită, cu durata ei notată aici.
+bucket, nu codul de ieșire al lui `backup.sh`, care sare peste un dump gol fără eroare.
+
+**Rămâne de văzut retenția de 30 de zile**: pe 29 decembrie în bucket era încă un dump din septembrie,
+deci regula de lifecycle ori lipsește, ori nu acoperă `backups/`.
 
 **Forma e însă decisă (septembrie 2026): `pg_dump` zilnic, urcat în același bucket S3** în care stau
 facturile și proiectele. Nu snapshot-uri de volum, nu un serviciu gestionat, nu replicare — o
@@ -205,8 +208,7 @@ care scrie. Baza e mică și intră înapoi într-un singur `pg_restore`; orice 
 pentru un risc pe care școala nu-l are.
 
 Ce nu schimbă decizia e acceptanța: un backup din care n-a restaurat nimeni niciodată nu e un
-backup, e un fișier în S3. Proba rămâne, cu durata măsurată, și rămâne motivul pentru care story-ul
-nu se închide înainte să existe instanța.
+backup, e un fișier în S3.
 
 ### S5 · Retenție
 
@@ -354,13 +356,13 @@ Prima factură emisă cap-coadă din istoria proiectului, de altfel.
 
 ## Ce rămâne
 
-| Story                     | Stare              | Blocat de                   |
-| ------------------------- | ------------------ | --------------------------- |
-| S1 · Migrarea de bază     | ✅ livrat          | —                           |
-| S2 · Migrările în deploy  | ✅ livrat          | —                           |
-| S3 · Seed                 | ✅ livrat          | —                           |
-| S4 · Backup și restaurare | ~ dump-uri zilnice | proba de restaurare, datată |
-| S5 · Retenție             | ✅ livrat          | —                           |
+| Story                     | Stare            | Blocat de              |
+| ------------------------- | ---------------- | ---------------------- |
+| S1 · Migrarea de bază     | ✅ livrat        | —                      |
+| S2 · Migrările în deploy  | ✅ livrat        | —                      |
+| S3 · Seed                 | ✅ livrat        | —                      |
+| S4 · Backup și restaurare | ~ proba a trecut | retenția de 30 de zile |
+| S5 · Retenție             | ✅ livrat        | —                      |
 
 **S2 e închis.** Ce ținea de repo era livrat de mult: comenzile, `migrationsRun: false` ca ele să
 fie rulate explicit, și garda de CI care prinde entitățile divergente. Pasul de `migration:run` între
