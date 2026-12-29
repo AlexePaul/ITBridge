@@ -1,11 +1,12 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDrawn, openContext, settled, signIn } from "./browser.mjs";
+import { georgeStatement } from "./george.mjs";
 import { SCHOOL } from "./stack.mjs";
 
 /**
  * January 2027, lived through the screens: groups, families, registers, invoices as drafts, the
- * same month for real, WhatsApp, the bank statement.
+ * same month for real, WhatsApp, the bank statement; then February's invoices and a second one.
  *
  * **Every amount in here was worked out by hand from the school's contract**, never read from the
  * application's code or copied from what it answered. The rules they come from:
@@ -99,6 +100,18 @@ const BILLED = FAMILIES.filter((family) => family.amount !== null);
 /** 350 + 375 + 300 + 175 + 175. */
 const TOTAL = 1375;
 
+/**
+ * February, all of it paid by the ordinary rule: 4 Mondays, 4 Wednesdays, 4 Thursdays, no holiday.
+ * Ilinca joins her brother on the 9th, so she has the 11th, 18th and 25th.
+ */
+const FEBRUARY = {
+  Ionescu: 525, // two siblings: 4 × 75 + 3 × 75
+  Georgescu: 600, // two siblings: 4 × 75 + 4 × 75
+  Marinescu: 350, // 4 × 87,50: the sum agreed for January was for January
+  Dumitrescu: 350,
+  Stanciu: 350,
+};
+
 /** The registers, day by day. `absent` lists who did not come; everybody else did. */
 const DAYS = [
   { day: "04", group: "luni", absent: ["Ana"], holiday: true },
@@ -121,20 +134,6 @@ const lei = (amount) =>
 const parentOf = (family) => `${family.main.first} ${family.name}`;
 const sector = (family) => /Sector \d/.exec(family.address)[0];
 const street = (family) => family.address.split(",")[0];
-
-/** One statement of George's, with the payments of a week in February. */
-function statement(rows) {
-  const school = `${SCHOOL.SCHOOL_LEGAL_NAME}; ${SCHOOL.SCHOOL_IBAN}`;
-  const head =
-    "Issuing date of the statement,Account owner,Transaction completion date,Transaction completion hour,Transaction's details,Operation's reference,Debit (amount),Credit (amount),Final accounting balance";
-  const lines = rows.map(
-    ({ day, payer, iban, amount, details }, at) =>
-      `09.02.2027,${SCHOOL.SCHOOL_LEGAL_NAME},${day}.02.2027,10:1${at}:00,` +
-      `"Referinta ${900 + at}S1, data valutei ${day}-02-2027, Plata Instant -Platitor: ${payer}; ${iban}` +
-      `-Beneficiar: ${school}-Detalii: ${details}",${7000 + at} Data de valuta ${day}.02.2027,,"${amount}",`
-  );
-  return [head, ...lines, ',,08.02.2027,,,,,,"9,999.99"'].join("\n");
-}
 
 export async function liveTheMonth(browser, { device, stack, out }) {
   const phone = device === "iphone";
@@ -791,72 +790,74 @@ export async function liveTheMonth(browser, { device, stack, out }) {
     });
 
     await nextDay("2027-02-09T10:00");
-    await step("Extrasul din George", async () => {
+    /** Loads what George exported for these days, and keeps the file beside the report. */
+    const loadStatement = async (name, days) => {
       await menu("Facturi", "Extras");
-      const file = join(out, `${device}-extras.csv`);
-      writeFileSync(
-        file,
-        statement([
-          {
-            day: "03",
-            payer: "IONESCU IOANA",
-            iban: "RO49AAAA1B31007593840001",
-            amount: "350.00",
-            details: references.Ionescu,
-          },
-          {
-            day: "04",
-            payer: "GEORGESCU MIHAI",
-            iban: "RO49AAAA1B31007593840002",
-            amount: "375.00",
-            details: "cursuri copii",
-          },
-          {
-            day: "05",
-            payer: "DUMITRESCU VICTOR",
-            iban: "RO49AAAA1B31007593840003",
-            amount: "175.00",
-            details: "ianuarie Radu",
-          },
-          {
-            day: "05",
-            payer: "MARINESCU ELENA",
-            iban: "RO49AAAA1B31007593840004",
-            amount: "200.00",
-            details: references.Marinescu,
-          },
-          {
-            day: "08",
-            payer: SCHOOL.SCHOOL_LEGAL_NAME,
-            iban: "RO49AAAA1B31007593840009",
-            amount: "5,000.00",
-            details: "transfer intern",
-          },
-        ])
-      );
+      const file = join(out, `${device}-${name}.csv`);
+      writeFileSync(file, georgeStatement(days, references));
       await page.locator('input[type="file"]').setInputFiles(file);
-      const all = page.getByRole("button", { name: /^Confirmă toate/ });
-      await all.waitFor();
-      check("Plăți recunoscute din 5 linii", "Confirmă toate 4", (await all.innerText()).trim());
+      const summary = page.getByRole("status").filter({ hasText: /de decis|nou:|încasare/ });
+      await summary.waitFor();
+      await settled(page);
+      return summary.innerText();
+    };
+    // By the payer as the bank wrote it: the proposal on another line can name the same person.
+    const bankLine = (payer) =>
+      page.locator("li").filter({ has: page.getByText(payer, { exact: true }) });
+    const confirmAlone = async (family, payer) => {
+      await bankLine(payer)
+        .getByRole("button", { name: new RegExp(`^Confirmă: ${family}`) })
+        .click();
+      await bankLine(payer).waitFor({ state: "detached" });
+      await settled(page);
+    };
+    const lineAction = async (payer, action) => {
+      await bankLine(payer)
+        .getByRole("button", { name: /^Mai multe pentru/ })
+        .click();
+      await page.getByRole("menuitem", { name: action, exact: true }).click();
+    };
+    const count = (state, lines) => button(`${state} (${lines})`).waitFor();
+
+    await step("Primul extras din George", async () => {
+      const summary = await loadStatement("extras-1", {
+        from: "2027-01-01",
+        until: "2027-02-08",
+        issued: "2027-02-09",
+      });
+      check(
+        "Plata pentru decembrie e pusă deoparte singură",
+        true,
+        summary.includes("dinainte de prima factură din platformă: o plată") ||
+          summary.includes("dinainte de prima factură din platformă: 1 plată")
+      );
+      check("Toate rândurile s-au citit", false, summary.includes("nu s-a putut citi"));
+      const all = page.getByRole("button", { name: /^Confirmă (toate|plata)/ });
+      check("Plăți sigure din 6", "Confirmă toate 3", (await all.innerText()).trim());
       check(
         "Transferul școlii nu e pus pe nicio familie",
-        1,
-        await page.getByText("Nu știu a cui e").count()
+        true,
+        (await bankLine(SCHOOL.SCHOOL_LEGAL_NAME).innerText()).includes("Nu știu a cui e")
       );
       await all.click();
-      await all.waitFor({ state: "detached" });
+      await count("Înregistrate", 3);
       await settled(page);
+      await confirmAlone("Georgescu", "GEORGESCU MIHAI");
+      check(
+        "Restul, din alt cont, e recunoscut după copil",
+        "Confirmă plata",
+        (await all.innerText()).trim()
+      );
+      await all.click();
+      await count("Înregistrate", 5);
+      await settled(page);
+      await lineAction(SCHOOL.SCHOOL_LEGAL_NAME, "Pune deoparte tot din contul ăsta");
       await page
-        .getByRole("button", {
-          name: new RegExp(`^Mai multe pentru ${SCHOOL.SCHOOL_LEGAL_NAME}`, "i"),
-        })
+        .getByRole("dialog")
+        .getByRole("button", { name: "Pune deoparte", exact: true })
         .click();
-      await page
-        .getByRole("menuitem", { name: /^Pune deoparte/ })
-        .first()
-        .click();
-      await page.getByRole("button", { name: "Înregistrate (4)" }).waitFor();
-      await page.getByRole("button", { name: "Puse deoparte (1)" }).waitFor();
+      await count("Puse deoparte", 2);
+      await count("De decis", 0);
     });
 
     await step("Stanciu plătește numerar", async () => {
@@ -877,13 +878,17 @@ export async function liveTheMonth(browser, { device, stack, out }) {
     await step("Cine a plătit și cine nu", async () => {
       await menu("Facturi", "De încasat");
       const owed = page.getByRole("button", { name: /^Încasează: / });
-      check("O singură familie mai are de plată", 1, await owed.count());
+      check(
+        "O singură familie mai are de plată, nu și cea cu 50 de bani lipsă",
+        1,
+        await owed.count()
+      );
       check(
         "Marinescu mai are 100 de lei",
         1,
         await page.getByText("A plătit 200 lei din 300 lei").count()
       );
-      await exactly("încasările în SmartBill", 5, () => stack.smartBill.collections);
+      await exactly("încasările în SmartBill", 6, () => stack.smartBill.collections);
       const collected = stack.smartBill.collections
         .map(({ type, value }) => `${type} ${value}`)
         .sort();
@@ -891,10 +896,11 @@ export async function liveTheMonth(browser, { device, stack, out }) {
         "Încasările ajunse în SmartBill",
         [
           "Chitanta 175",
-          "Ordin plata 175",
+          "Ordin plata 150",
+          "Ordin plata 174.5",
           "Ordin plata 200",
+          "Ordin plata 225",
           "Ordin plata 350",
-          "Ordin plata 375",
         ].join(", "),
         collected.join(", ")
       );
@@ -929,6 +935,121 @@ export async function liveTheMonth(browser, { device, stack, out }) {
         "Ilinca nu mai e oferită ca „fără grupă”",
         0,
         await page.getByRole("heading", { name: "Copii fără grupă" }).count()
+      );
+    });
+
+    // --- the second month: what only happens once an account is known ---------------------------
+
+    await nextDay("2027-03-01T10:00");
+    await step("Facturile pe februarie", async () => {
+      // How a register is taken was seen all January; here they only have to be there.
+      const classes = await stack.query(
+        `SELECT id FROM class_sessions WHERE date BETWEEN '2027-02-01' AND '2027-02-28'`
+      );
+      check("Orele din februarie", 12, classes.length);
+      const office = await stack.signInApi();
+      for (const { id } of classes) {
+        const { entries } = JSON.parse(await office("GET", `/attendance/session/${id}/register`));
+        await office("POST", `/attendance/session/${id}`, {
+          childrenAttendance: entries.map(({ childId }) => ({ childId, present: true })),
+        });
+      }
+      await open("/admin/invoices/emitere?luna=2027-02");
+      for (const family of BILLED)
+        check(parentOf(family), lei(FEBRUARY[family.name]), await sumOf(family));
+      await issue();
+      await exactly("facturile pe februarie în SmartBill", 10, () => stack.smartBill.issued);
+      check("Facturi în SmartBill, pe două luni", 10, stack.smartBill.issued.length);
+      const sent = stack.smartBill.issued.slice(5).map(({ payload }) => {
+        const total = payload.products.reduce((sum, line) => sum + line.price * line.quantity, 0);
+        return `${payload.client.name} ${total}`;
+      });
+      check(
+        "Fiecare factură din SmartBill are clientul și suma ei",
+        BILLED.map(({ name, main }) => `${name} ${main.first} ${FEBRUARY[name]}`)
+          .sort()
+          .join(", "),
+        sent.sort().join(", ")
+      );
+    });
+
+    await nextDay("2027-03-05T10:00");
+    await step("Al doilea extras: conturile cunoscute se înregistrează singure", async () => {
+      const summary = await loadStatement("extras-2", {
+        from: "2027-02-05",
+        until: "2027-03-04",
+        issued: "2027-03-05",
+      });
+      check(
+        "Ionescu și Georgescu, fără nicio apăsare",
+        "2 plăți s-au înregistrat singure, 4 de decis.",
+        summary.split("\n")[0].trim()
+      );
+      check(
+        "Plățile din extrasul trecut nu intră a doua oară",
+        true,
+        summary.includes("Încărcate deja înainte: 3 plăți.")
+      );
+      check(
+        "Transferul școlii se pune deoparte singur",
+        true,
+        /din conturile alese de tine: (1|o) plată/.test(summary)
+      );
+      check(
+        "Un cont nou, cu nume și sumă bune, cere o apăsare",
+        "Confirmă plata",
+        (await page.getByRole("button", { name: /^Confirmă (toate|plata)/ }).innerText()).trim()
+      );
+      check(
+        "Un necunoscut nu e pus pe nicio familie, deși suma se potrivește",
+        true,
+        (await bankLine("VASILESCU COSTIN").innerText()).includes("Nu știu a cui e")
+      );
+      check(
+        "O plată pentru două luni e arătată ca prea mare",
+        true,
+        (await bankLine("MARINESCU ELENA").innerText()).includes("A plătit mai mult")
+      );
+    });
+
+    await step("Ce a rămas de decis din extras", async () => {
+      await page.getByRole("button", { name: "Confirmă plata", exact: true }).click();
+      await count("De decis", 3);
+      await settled(page);
+      await confirmAlone("Dumitrescu", "DUMITRESCU VICTOR");
+      await lineAction("MARINESCU ELENA", "Pune deoparte");
+      await count("De decis", 1);
+      await settled(page);
+      await menu("Facturi", "De încasat");
+      for (const month of ["ianuarie", "februarie"]) {
+        const due = button(`Încasează: Elena Marinescu, ${month} 2027`);
+        await due.click();
+        const form = page.getByRole("dialog");
+        await form.getByText("Transfer bancar").click();
+        await form.getByRole("button", { name: "Înregistrează", exact: true }).click();
+        await form.waitFor({ state: "detached" });
+        await due.waitFor({ state: "detached" });
+        await settled(page);
+      }
+      check(
+        "Doar Dumitrescu mai are de plată",
+        1,
+        await page.getByRole("button", { name: /^Încasează: / }).count()
+      );
+      check(
+        "Dumitrescu mai are 10 lei",
+        1,
+        await page.getByText("A plătit 340 lei din 350 lei").count()
+      );
+      await exactly("încasările pe februarie în SmartBill", 12, () => stack.smartBill.collections);
+      check(
+        "Încasările din februarie ajunse în SmartBill",
+        "100, 340, 350, 350, 525, 600",
+        stack.smartBill.collections
+          .slice(6)
+          .map(({ value }) => value)
+          .sort((a, b) => a - b)
+          .join(", ")
       );
     });
   } catch (error) {
