@@ -267,7 +267,7 @@ const MESSAGES: Record<string, string> = {
   SMARTBILL_CLIENT_NEEDS_SECTOR:
     "Pentru București scrie sectorul la localitate, de exemplu „Sector 6”. Fără el, ANAF refuză factura.",
   SMARTBILL_CLIENTS_NOT_READ:
-    "Nu am găsit clienții în text. Copiază tot tabelul din Excel, cu rândul de titluri: „Client” și „Adresa”.",
+    "Nu am găsit clienții din SmartBill în text. Copiază tot tabelul din Excel, cu rândul de titluri: „Client” și „Adresa”.",
   INVOICE_HAS_PAYMENTS:
     "Factura are plăți înregistrate pe ea. Ca s-o ștergi, șterge întâi plățile; ca s-o treci la 0 lei, stornează sau șterge plățile încasate.",
 

@@ -467,7 +467,7 @@ Pagina: `apps/web/app/pages/admin/payments/new.vue`
 | `GET /invoices/arrears` | `InvoiceController.arrears` în `apps/api/src/modules/invoice/invoice.controller.ts` | `ArrearsService.list` în `apps/api/src/modules/invoice/arrears.service.ts` |
 | `POST /payments` | `PaymentController.createPayment` în `apps/api/src/modules/payment/payment.controller.ts` | `PaymentService.createPayment` în `apps/api/src/modules/payment/payment.service.ts` |
 
-### `/admin/profiles` — Părinți
+### `/admin/profiles` — Clienți
 
 Pagina: `apps/web/app/pages/admin/profiles/index.vue`
 

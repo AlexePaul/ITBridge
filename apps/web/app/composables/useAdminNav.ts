@@ -51,7 +51,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   },
   {
     key: "parinti",
-    label: "Părinți",
+    label: "Clienți",
     icon: "i-lucide-heart-handshake",
     to: "/admin/profiles",
     tabs: [
