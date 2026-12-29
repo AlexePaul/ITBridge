@@ -420,7 +420,10 @@ const groups = ref<Group[]>([]);
 const rooms = ref<Room[]>([]);
 const people = ref<User[]>([]);
 
-/** `?zi=…&muta=<ora>`, from the register: that week, with the move already open. */
+/**
+ * `?zi=…&muta=<ora>`, from the register: that week, with the move already open. `?zi=…&grupa=<id>`,
+ * from the notification about a closed day: the same, for a class that may have no row.
+ */
 const query = useRoute().query;
 const askedDay = typeof query.zi === "string" && /^\d{4}-\d{2}-\d{2}$/.test(query.zi);
 const dateFrom = ref(askedDay ? String(query.zi) : todayKey());
@@ -722,16 +725,17 @@ const loadWindows = async () => {
   }
 };
 
-const startRecover = (session: ClassSessionWithAttendance | null) => {
+const startRecover = (
+  session: ClassSessionWithAttendance | null,
+  preset?: { groupId: number; date: string }
+) => {
   target.value = session;
   reason.value = MOVE_REASON;
   recoverFromRow.value = session !== null;
   recoverGroupId.value = session
     ? session.group.id
-    : groupId.value === "all"
-      ? groups.value[0]?.id
-      : groupId.value;
-  recoverDate.value = session ? session.date : todayKey();
+    : (preset?.groupId ?? (groupId.value === "all" ? groups.value[0]?.id : groupId.value));
+  recoverDate.value = session?.date ?? preset?.date ?? todayKey();
   recovering.value = true;
   void loadWindows();
 };
@@ -790,5 +794,8 @@ onMounted(async () => {
   await load();
   const asked = sessions.value.find((session) => String(session.id) === query.muta);
   if (asked) startRecover(asked);
+  else if (askedDay && groups.value.some((group) => String(group.id) === query.grupa)) {
+    startRecover(null, { groupId: Number(query.grupa), date: String(query.zi) });
+  }
 });
 </script>
