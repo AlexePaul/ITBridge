@@ -98,6 +98,11 @@ sandbox. Tokenul nou se ia din SmartBill Cloud, se pune în Parameter Store, dep
 greșit, SmartBill răspunde 401 și coada așteaptă fără să consume încercări (E16 S2), deci nicio
 factură nu se pierde și niciuna nu pleacă de două ori.
 
+**`SMARTBILL_V3_TOKEN`** — al doilea token SmartBill, pentru API-ul V3; platforma citește cu el numai
+lista de clienți. Se ia din SmartBill Cloud → Integrări, se pune în Parameter Store ca
+`SecureString`, deploy. Lipsă sau greșit, facturile merg mai departe, iar părinții noi se leagă de
+mână de clientul lor, din „Facturi".
+
 **`ITBRIDGE_AGENT_PASSWORD`** — contul cu care agentul din birou urcă lucrările copiilor. Se schimbă
 parola contului — autentificat ca el, din schimbarea de parolă, care revocă și sesiunile lui — și în
 configurația agentului, apoi se repornește serviciul Windows.

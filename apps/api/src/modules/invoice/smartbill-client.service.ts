@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, IsNull, Repository } from 'typeorm';
 import { Profile, type SmartBillClient } from 'src/entities/profile.entity';
@@ -7,12 +7,26 @@ import { Invoice, InvoiceFiscalStatus } from 'src/entities/invoice.entity';
 import { EnrollmentStatus } from 'src/enum/enrollment-status.enum';
 import { AuditAction } from 'src/enum/audit-action.enum';
 import { AuditService, type Actor } from 'src/modules/audit/audit.service';
+import { SmartBillService } from 'src/modules/smartbill/smartbill.service';
+import { SmartBillError } from 'src/modules/smartbill/smartbill.rules';
 import { assertNotErased } from 'src/modules/privacy/erasure.rules';
 import { schoolDay } from 'src/common/school-clock';
 import { parseIsoDate, toIsoDate } from 'src/modules/class-session/class-session.dates';
 import { issuingNow } from './issuing-clock';
-import { smartBillMode } from 'src/modules/smartbill/smartbill.config';
-import { clientKey, matchClients, normalizePlace, placeProblem, readPastedClients, suggestedClient } from './smartbill-client.rules';
+import { canListClients, smartBillMode } from 'src/modules/smartbill/smartbill.config';
+import {
+    byInvoiceParent,
+    clientKey,
+    correctedClients,
+    incompleteClients,
+    listedClient,
+    matchClients,
+    normalizePlace,
+    placeProblem,
+    readPastedClients,
+    suggestedClient,
+    type FamilyForMatching,
+} from './smartbill-client.rules';
 
 export interface FamilyWithoutClient {
     parentId: number;
@@ -27,16 +41,34 @@ export interface PastedClientsResult {
     left: SmartBillClient[];
 }
 
+/** What reading the client list from SmartBill did. */
+export interface ClientRefreshResult {
+    /** Whether the platform can read the list at all: `SMARTBILL_V3_TOKEN` is set. */
+    automatic: boolean;
+    /** Why the list could not be read: the token or its rights, or SmartBill not answering. */
+    problem: 'access' | 'unreachable' | null;
+    linked: number;
+    /** Linked families whose client was corrected in SmartBill, and now is here too. */
+    updated: number;
+    /** Families whose client is in SmartBill without an address, or without its sector. */
+    incomplete: number[];
+    /** Clients no family took, to choose from by hand. */
+    left: SmartBillClient[];
+}
+
 /**
  * Which SmartBill client each family is invoiced as. The platform never creates one: an invoice for
  * a family without a client waits until the office says the client is in SmartBill.
  */
 @Injectable()
 export class SmartBillClientService {
+    private readonly logger = new Logger('SmartBillClients');
+
     constructor(
         @InjectRepository(Profile) private readonly profiles: Repository<Profile>,
         @InjectDataSource() private readonly dataSource: DataSource,
         private readonly audit: AuditService,
+        private readonly smartBill: SmartBillService,
     ) {}
 
     /** The families that will be invoiced, or already are, and have no client. Empty while SmartBill is off. */
@@ -69,7 +101,7 @@ export class SmartBillClientService {
 
     async link(parentId: number, typed: SmartBillClient, actor: Actor): Promise<SmartBillClient> {
         const client = this.checked(typed);
-        await this.write(parentId, client, actor, false);
+        await this.write(parentId, client, actor);
         return client;
     }
 
@@ -84,19 +116,24 @@ export class SmartBillClientService {
         return client;
     }
 
-    /** `onlyIfEmpty`: a client chosen by hand while the list was being read stays. False when nothing was written. */
-    private async write(parentId: number, client: SmartBillClient, actor: Actor, onlyIfEmpty: boolean): Promise<boolean> {
+    /**
+     * `expected`: the client the family had when the list was read, `null` for none. One chosen by
+     * hand in the meantime stays. False when nothing was written.
+     */
+    private async write(parentId: number, client: SmartBillClient, actor: Actor, expected?: SmartBillClient | null): Promise<boolean> {
         return this.dataSource.transaction(async (manager) => {
             const profile = await manager.findOne(Profile, { where: { id: parentId }, lock: { mode: 'pessimistic_write' } });
             if (!profile) throw new NotFoundException('Profile not found');
             assertNotErased(profile);
-            if (onlyIfEmpty && profile.smartBillClient) return false;
+            const current = profile.smartBillClient ? clientKey(profile.smartBillClient) : null;
+            if (expected !== undefined && current !== (expected ? clientKey(expected) : null)) return false;
             await manager.update(Profile, parentId, { smartBillClient: client });
             await this.audit.recordPersonalDataChange(
                 { actor, action: AuditAction.UPDATED, entityType: 'Profile', entityId: parentId, fields: ['smartBillClient'] },
                 manager,
             );
-            await this.redateWaiting(parentId, actor, manager);
+            // A corrected address held no invoice back, so it moves no date.
+            if (!expected) await this.redateWaiting(parentId, actor, manager);
             return true;
         });
     }
@@ -134,24 +171,76 @@ export class SmartBillClientService {
                 error: 'SMARTBILL_CLIENTS_NOT_READ',
             });
         }
-        const linked = await this.profiles.createQueryBuilder('profile').andWhere('profile.smartBillClient IS NOT NULL').getMany();
-        const taken = new Set(linked.flatMap((profile) => (profile.smartBillClient ? [clientKey(profile.smartBillClient)] : [])));
-        const free = clients.filter((client) => !taken.has(clientKey(client)));
-        const families = await this.profiles.find({ where: { smartBillClient: IsNull(), erasedAt: IsNull() } });
-        const matched = matchClients(families, free);
-        let count = 0;
-        for (const [parentId, client] of matched) if (await this.linkOpenRow(parentId, client, actor)) count++;
-        const used = new Set([...matched.values()].map(clientKey));
-        return { read: clients.length, linked: count, left: free.filter((client) => !used.has(clientKey(client))) };
+        const { linked, left } = await this.linkByName(clients, await this.openFamilies(), actor);
+        return { read: clients.length, linked, left };
     }
 
-    private async linkOpenRow(parentId: number, client: SmartBillClient, actor: Actor): Promise<boolean> {
+    /**
+     * Reads the client list from SmartBill and brings the platform up to it: links the families the
+     * names leave no doubt about, and copies over a client corrected there. Reads only: nothing is
+     * ever written in SmartBill. A list that cannot be read is an answer, not an error — the office
+     * can still link by hand.
+     */
+    async refresh(actor: Actor): Promise<ClientRefreshResult> {
+        const nothing: ClientRefreshResult = { automatic: false, problem: null, linked: 0, updated: 0, incomplete: [], left: [] };
+        if (smartBillMode() === 'off' || !canListClients()) return nothing;
+        let clients: SmartBillClient[];
         try {
-            return await this.write(parentId, client, actor, true);
+            clients = uniqueClients((await this.smartBill.clients()).map(listedClient));
         } catch (error: unknown) {
-            // Erased while the list was being read: a closed row is left as it is.
-            if (error instanceof ConflictException) return false;
+            if (!(error instanceof SmartBillError)) throw error;
+            this.logger.warn(`The client list could not be read from SmartBill: ${error.message}`);
+            const access = error.kind === 'configuration' || error.kind === 'refused';
+            return { ...nothing, automatic: true, problem: access ? 'access' : 'unreachable' };
+        }
+
+        const holders = await this.linkedFamilies();
+        let updated = 0;
+        for (const [parentId, client] of correctedClients(holders, await this.openFamilies(), clients)) {
+            const before = holders.find((family) => family.id === parentId)?.client;
+            if (before && (await this.writeOpenRow(parentId, client, actor, before))) updated++;
+        }
+        return { automatic: true, problem: null, updated, ...(await this.linkByName(clients, byInvoiceParent(await this.openFamilies()), actor)) };
+    }
+
+    private async linkedFamilies(): Promise<{ id: number; client: SmartBillClient }[]> {
+        const linked = await this.profiles
+            .createQueryBuilder('profile')
+            .andWhere('profile.smartBillClient IS NOT NULL')
+            .andWhere('profile.erasedAt IS NULL')
+            .getMany();
+        return linked.flatMap((profile) => (profile.smartBillClient ? [{ id: profile.id, client: profile.smartBillClient }] : []));
+    }
+
+    private async openFamilies(): Promise<FamilyForMatching[]> {
+        return this.profiles.find({ where: { smartBillClient: IsNull(), erasedAt: IsNull() } });
+    }
+
+    private async linkByName(
+        clients: SmartBillClient[],
+        families: FamilyForMatching[],
+        actor: Actor,
+    ): Promise<Pick<ClientRefreshResult, 'linked' | 'incomplete' | 'left'>> {
+        const taken = new Set((await this.linkedFamilies()).map(({ client }) => clientKey(client)));
+        const free = clients.filter((client) => !taken.has(clientKey(client)));
+        const matched = matchClients(families, free);
+        let linked = 0;
+        for (const [parentId, client] of matched) if (await this.writeOpenRow(parentId, client, actor, null)) linked++;
+        const used = new Set([...matched.values()].map(clientKey));
+        return { linked, incomplete: incompleteClients(families, free), left: free.filter((client) => !used.has(clientKey(client))) };
+    }
+
+    private async writeOpenRow(parentId: number, client: SmartBillClient, actor: Actor, expected: SmartBillClient | null): Promise<boolean> {
+        try {
+            return await this.write(parentId, client, actor, expected);
+        } catch (error: unknown) {
+            // Erased or deleted while the list was being read.
+            if (error instanceof ConflictException || error instanceof NotFoundException) return false;
             throw error;
         }
     }
+}
+
+function uniqueClients(clients: SmartBillClient[]): SmartBillClient[] {
+    return [...new Map(clients.map((client) => [clientKey(client), client])).values()];
 }

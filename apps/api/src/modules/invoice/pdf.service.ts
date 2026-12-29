@@ -122,7 +122,7 @@ export class PdfService {
                 .font('Roboto-Bold')
                 .text(`${invoice.parent?.firstName ?? ''} ${invoice.parent?.lastName ?? ''}`.trim(), 300, customerInformationTop)
                 .font('Roboto')
-                .text(invoice.parent?.address?.trim() ?? '', 300, customerInformationTop + 15, { width: 250 })
+                .text(buyerAddress(invoice.parent), 300, customerInformationTop + 15, { width: 250 })
                 .moveDown();
             // Below the fourth row. It sat at 252, sized for three: when the due date was added it
             // ran straight through it, and the date read as struck out.
@@ -216,4 +216,10 @@ export function supplierLines(identity: SchoolIdentity): string[] {
 function printedDay(value: Date | string): string {
     const [year, month, day] = (typeof value === 'string' ? value.slice(0, 10) : toIsoDate(value)).split('-');
     return `${day}.${month}.${year}`;
+}
+
+/** The address of the family's SmartBill client, as on the fiscal invoice, or the one typed here. */
+function buyerAddress(parent: Invoice['parent'] | undefined): string {
+    const client = parent?.smartBillClient;
+    return client ? `${client.address}, ${client.city}, ${client.county}` : (parent?.address?.trim() ?? '');
 }

@@ -28,6 +28,18 @@ export interface PastedClientsResult {
     left: SmartBillClient[];
 }
 
+/** What reading the client list from SmartBill did. */
+export interface ClientRefreshResult {
+    /** False when the platform has no V3 token, so the office links by hand. */
+    automatic: boolean;
+    problem: 'access' | 'unreachable' | null;
+    linked: number;
+    updated: number;
+    /** Families whose client is in SmartBill without an address, or without its sector. */
+    incomplete: number[];
+    left: SmartBillClient[];
+}
+
 /**
  * Contact fields are nullable in `profile.entity.ts`. An admin can create a profile with nothing but
  * a first and last name.

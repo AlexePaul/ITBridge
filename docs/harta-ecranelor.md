@@ -331,6 +331,7 @@ Pagina: `apps/web/app/pages/admin/invoices/index.vue`
 | `GET /reports/finance` | `ReportsController.financeReport` în `apps/api/src/modules/dashboard/reports.controller.ts` | `FinanceReportService.build` în `apps/api/src/modules/dashboard/finance-report.service.ts` |
 | `GET /smartbill-clients/missing` | `SmartBillClientController.missing` în `apps/api/src/modules/invoice/smartbill-client.controller.ts` | `SmartBillClientService.missing` în `apps/api/src/modules/invoice/smartbill-client.service.ts` |
 | `POST /smartbill-clients/paste` | `SmartBillClientController.paste` în `apps/api/src/modules/invoice/smartbill-client.controller.ts` | `SmartBillClientService.paste` în `apps/api/src/modules/invoice/smartbill-client.service.ts` |
+| `POST /smartbill-clients/refresh` | `SmartBillClientController.refresh` în `apps/api/src/modules/invoice/smartbill-client.controller.ts` | `SmartBillClientService.refresh` în `apps/api/src/modules/invoice/smartbill-client.service.ts` |
 | `PUT /invoices/automation` | `InvoiceController.setAutomation` în `apps/api/src/modules/invoice/invoice.controller.ts` | `AutoInvoicingService.setEnabled` în `apps/api/src/modules/invoice/auto-invoicing.service.ts` |
 | `PUT /smartbill-clients/:parentId` | `SmartBillClientController.link` în `apps/api/src/modules/invoice/smartbill-client.controller.ts` | `SmartBillClientService.link` în `apps/api/src/modules/invoice/smartbill-client.service.ts` |
 
@@ -369,6 +370,7 @@ Pagina: `apps/web/app/pages/admin/invoices/emitere.vue`
 | `GET /smartbill-clients/missing` | `SmartBillClientController.missing` în `apps/api/src/modules/invoice/smartbill-client.controller.ts` | `SmartBillClientService.missing` în `apps/api/src/modules/invoice/smartbill-client.service.ts` |
 | `POST /invoices/issue` | `InvoiceController.issueFromSessions` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.issueFromSessions` în `apps/api/src/modules/invoice/invoice.service.ts` |
 | `POST /smartbill-clients/paste` | `SmartBillClientController.paste` în `apps/api/src/modules/invoice/smartbill-client.controller.ts` | `SmartBillClientService.paste` în `apps/api/src/modules/invoice/smartbill-client.service.ts` |
+| `POST /smartbill-clients/refresh` | `SmartBillClientController.refresh` în `apps/api/src/modules/invoice/smartbill-client.controller.ts` | `SmartBillClientService.refresh` în `apps/api/src/modules/invoice/smartbill-client.service.ts` |
 | `PUT /invoices/amounts` | `InvoiceController.setAmount` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.setFamilyMonthAmount` în `apps/api/src/modules/invoice/invoice.service.ts` |
 | `PUT /invoices/overrides` | `InvoiceController.setOverride` în `apps/api/src/modules/invoice/invoice.controller.ts` | `InvoiceService.setSessionCountOverride` în `apps/api/src/modules/invoice/invoice.service.ts` |
 | `PUT /smartbill-clients/:parentId` | `SmartBillClientController.link` în `apps/api/src/modules/invoice/smartbill-client.controller.ts` | `SmartBillClientService.link` în `apps/api/src/modules/invoice/smartbill-client.service.ts` |
@@ -504,6 +506,7 @@ Pagina: `apps/web/app/pages/admin/profiles/[profileId]/index.vue`
 | `POST /payments` | `PaymentController.createPayment` în `apps/api/src/modules/payment/payment.controller.ts` | `PaymentService.createPayment` în `apps/api/src/modules/payment/payment.service.ts` |
 | `POST /privacy/erasure/:profileId/request` | `PrivacyController.recordErasureRequest` în `apps/api/src/modules/privacy/privacy.controller.ts` | `ErasureService.request` în `apps/api/src/modules/privacy/erasure.service.ts` |
 | `POST /privacy/retention/:profileId` | `PrivacyController.withdraw` în `apps/api/src/modules/privacy/privacy.controller.ts` | `RetentionService.withdraw` în `apps/api/src/modules/privacy/retention.service.ts` |
+| `POST /smartbill-clients/refresh` | `SmartBillClientController.refresh` în `apps/api/src/modules/invoice/smartbill-client.controller.ts` | `SmartBillClientService.refresh` în `apps/api/src/modules/invoice/smartbill-client.service.ts` |
 | `PUT /privacy/consents/:childId/:purpose` | `ConsentController.grant` în `apps/api/src/modules/privacy/consent.controller.ts` | `PublicationConsentService.grant` în `apps/api/src/modules/privacy/publication-consent.service.ts` |
 | `PUT /smartbill-clients/:parentId` | `SmartBillClientController.link` în `apps/api/src/modules/invoice/smartbill-client.controller.ts` | `SmartBillClientService.link` în `apps/api/src/modules/invoice/smartbill-client.service.ts` |
 

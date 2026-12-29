@@ -11,6 +11,7 @@ import {
     type SmartBillInvoiceRequest,
     type TaxEntry,
 } from './smartbill.rules';
+import { classifyV3Failure, describeV3Failure, readClientPage, type ListedClient } from './smartbill-v3.rules';
 import {
     readPaymentStatus,
     readRecordedPayment,
@@ -38,6 +39,10 @@ import {
  */
 const ISSUE_TIMEOUT_MS = 30_000;
 const READ_TIMEOUT_MS = 15_000;
+
+/** V3's largest page, and more pages than the school will ever have: past it something loops. */
+const CLIENTS_PER_PAGE = 100;
+const MAX_CLIENT_PAGES = 50;
 
 /**
  * At least this long between two calls from this process: at most twenty-five in any ten seconds,
@@ -68,6 +73,9 @@ export class SmartBillService implements OnModuleInit {
      * refused here instead, without leaving the building.
      */
     private lockedUntil = 0;
+
+    /** The same for V3, whose limits are its own: a client list asked too often must not hold an invoice. */
+    private v3LockedUntil = 0;
 
     /** Says once, at boot, what this backend will do — the first sign of a wrong mode must not be an invoice. */
     onModuleInit(): void {
@@ -247,6 +255,56 @@ export class SmartBillService implements OnModuleInit {
         return Buffer.from(await response.arrayBuffer());
     }
 
+    /**
+     * Every client in the account, from V3: `GET /v3/companies/{cif}/clients`. Read-only. The whole
+     * list or an error, never a part of it — a name counts as unambiguous only against all of them.
+     */
+    async clients(): Promise<ListedClient[]> {
+        const config = smartBillConfig();
+        if (!config.v3Token || !config.cif) {
+            throw new SmartBillError('configuration', 'SMARTBILL_V3_TOKEN or SMARTBILL_CIF is not set; the client list cannot be read.');
+        }
+        this.refuseProductionUnderTest(config);
+        const clients: ListedClient[] = [];
+        let after: string | undefined;
+        for (let page = 0; page < MAX_CLIENT_PAGES; page++) {
+            const body = await this.clientPage(config, after);
+            const read = readClientPage(body);
+            if (!read) throw new SmartBillError('ambiguous', 'SmartBill answered without a client list.');
+            clients.push(...read.clients);
+            if (!read.hasNext) return clients;
+            // The next page is asked by id, not by the address in the answer: the token goes only
+            // where the configuration says.
+            if (!read.lastId || read.lastId === after) break;
+            after = read.lastId;
+        }
+        throw new SmartBillError('ambiguous', 'The client list did not come to an end.');
+    }
+
+    private async clientPage(config: SmartBillConfig, after: string | undefined): Promise<unknown> {
+        if (this.v3LockedUntil > Date.now()) {
+            throw new SmartBillError('throttled', `SmartBill V3 asked to wait until ${new Date(this.v3LockedUntil).toISOString()}; nothing was sent.`);
+        }
+        const query = `limit=${CLIENTS_PER_PAGE}${after ? `&after=${encodeURIComponent(after)}` : ''}`;
+        const url = `${config.baseUrl}/v3/companies/${encodeURIComponent((config.cif ?? '').replace(/\s+/g, ''))}/clients?${query}`;
+        let response: Response;
+        let body: unknown;
+        try {
+            response = await fetch(url, {
+                headers: { authorization: `Bearer ${config.v3Token}`, accept: 'application/json' },
+                signal: AbortSignal.timeout(READ_TIMEOUT_MS),
+            });
+            body = await response.json().catch(() => null);
+        } catch (error: unknown) {
+            // The name only: Node quotes a header it refuses, and that one is the token.
+            throw new SmartBillError('ambiguous', `SmartBill V3 could not be reached: ${error instanceof Error ? error.name : 'unknown error'}`);
+        }
+        if (response.ok) return body;
+        const wait = Number(response.headers.get('retry-after'));
+        if (response.status === 429 || wait > 0) this.v3LockedUntil = Date.now() + (wait > 0 ? wait : 60) * 1000;
+        throw new SmartBillError(classifyV3Failure(response.status), `SmartBill V3 answered ${describeV3Failure(response.status, body)}`, response.status);
+    }
+
     /** The configuration, or a `configuration` failure naming what is missing. */
     private readyConfig(): SmartBillConfig & { cif: string } {
         const config = smartBillConfig();
@@ -254,13 +312,17 @@ export class SmartBillService implements OnModuleInit {
         if (missing.length > 0) {
             throw new SmartBillError('configuration', `SmartBill is not configured: ${missing.join(', ')} not set. Nothing was sent.`);
         }
+        this.refuseProductionUnderTest(config);
+        return config as SmartBillConfig & { cif: string };
+    }
+
+    private refuseProductionUnderTest(config: SmartBillConfig): void {
         // The one guard that keeps a test from ever issuing a real document: under jest the
         // production host is refused outright, whatever the mode says. A suite that wants SmartBill
         // points `SMARTBILL_BASE_URL` at a fake.
         if (process.env.NODE_ENV === 'test' && config.baseUrl === SMARTBILL_DEFAULT_BASE_URL) {
             throw new SmartBillError('configuration', 'Refusing to call the production SmartBill API under NODE_ENV=test; point SMARTBILL_BASE_URL at a fake.');
         }
-        return config as SmartBillConfig & { cif: string };
     }
 
     /** One JSON call: success envelope back, anything else as a classified `SmartBillError`. */

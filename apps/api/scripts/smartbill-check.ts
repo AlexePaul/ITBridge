@@ -126,6 +126,17 @@ async function main(): Promise<number> {
         return 1;
     }
 
+    if (config.v3Token) {
+        try {
+            console.log(`  ✓ Tokenul V3 merge: ${(await smartBill.clients()).length} clienți în cont.`);
+        } catch (error: unknown) {
+            console.log(`  ✗ Lista de clienți (V3): ${error instanceof Error ? error.message : String(error)}`);
+            failures++;
+        }
+    } else {
+        console.log('    Fără SMARTBILL_V3_TOKEN: părinții se leagă de clienții din SmartBill de mână.');
+    }
+
     try {
         const invoiceSeries = await smartBill.series('f');
         const receiptSeries = await smartBill.series('c');

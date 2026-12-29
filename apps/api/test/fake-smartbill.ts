@@ -53,12 +53,23 @@ export interface FakeRequest {
  */
 export type FakeFailure = 'none' | 'refuse' | 'lockout' | 'drop-after-issue' | 'drop-before-issue' | 'empty-after-issue' | 'unauthorised';
 
-export const FAKE_CREDENTIALS = { username: 'office@itbridgeschool.test', token: 'fake-token-123', cif: 'RO12345678' };
+export const FAKE_CREDENTIALS = { username: 'office@itbridgeschool.test', token: 'fake-token-123', cif: 'RO12345678', v3Token: 'fake-v3-token' };
+
+/** A client as `GET /v3/companies/{cif}/clients` gives it, the fields the platform reads. */
+export interface FakeClient {
+    id: string;
+    name: string;
+    address: string;
+    city: string;
+    county: string;
+}
 
 export class FakeSmartBill {
     readonly documents: FakeDocument[] = [];
     readonly collections: FakeCollection[] = [];
     readonly requests: FakeRequest[] = [];
+    /** The clients the office keeps in SmartBill Cloud. */
+    readonly clients: FakeClient[] = [];
     readonly series = new Map<string, { nextNumber: number; type: 'f' | 'p' | 'c' }>([
         ['ITB', { nextNumber: 41, type: 'f' }],
         ['FCT', { nextNumber: 900, type: 'f' }],
@@ -157,6 +168,7 @@ export class FakeSmartBill {
         this.documents.length = 0;
         this.collections.length = 0;
         this.requests.length = 0;
+        this.clients.length = 0;
         this.failures = [];
         this.paymentFailures = [];
         this.pdfFailures = [];
@@ -178,6 +190,8 @@ export class FakeSmartBill {
             this.hooks.delete(path);
             await hook();
         }
+
+        if (path.startsWith('/v3/')) return this.answerV3(req, res, path, url.searchParams);
 
         const expected = `Basic ${Buffer.from(`${FAKE_CREDENTIALS.username}:${FAKE_CREDENTIALS.token}`).toString('base64')}`;
         if (req.headers.authorization !== expected) {
@@ -230,6 +244,20 @@ export class FakeSmartBill {
             return;
         }
         return json(res, 404, { errorText: 'Not found' });
+    }
+
+    /** V3: a Bearer token, cursor pages, and errors in a shape of their own. */
+    private answerV3(req: IncomingMessage, res: ServerResponse, path: string, query: URLSearchParams): void {
+        const fail = (status: number, code: string) => json(res, status, { status, errors: [{ code, message: code }] });
+        if (req.headers.authorization !== `Bearer ${FAKE_CREDENTIALS.v3Token}`) return fail(401, 'invalid_api_key');
+        if (req.method !== 'GET' || path !== `/v3/companies/${FAKE_CREDENTIALS.cif}/clients`) return fail(404, 'company_not_found');
+        const limit = Number(query.get('limit') ?? 20);
+        if (limit < 1 || limit > 100) return fail(400, 'invalid_field_value');
+        const after = query.get('after');
+        const from = after ? this.clients.findIndex((client) => client.id === after) + 1 : 0;
+        const items = this.clients.slice(from, from + limit);
+        const next = from + limit < this.clients.length ? `http://elsewhere.invalid${path}?limit=${limit}&after=${items.at(-1)?.id}` : null;
+        return json(res, 200, { items, pagination: { next, previous: null } });
     }
 
     private issue(req: IncomingMessage, res: ServerResponse, payload: Record<string, unknown>): void {

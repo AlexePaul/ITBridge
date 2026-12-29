@@ -1,13 +1,21 @@
 <template>
-  <UCard v-if="families.length > 0" class="border border-warning" variant="subtle">
+  <UCard v-if="families.length > 0 || editOpen" class="border border-warning" variant="subtle">
     <div class="space-y-3">
       <div>
         <h2 class="font-semibold">
           {{ countOf(families.length, "părinte", "părinți") }} fără client în SmartBill
         </h2>
         <p class="text-sm text-muted">
-          Factura lor așteaptă. Dacă sunt deja în SmartBill, leagă-i dintr-o listă.
+          <template v-if="reading">Caut clienții în SmartBill…</template>
+          <template v-else-if="readsAlone">
+            Factura lor așteaptă. Adaugă-i în SmartBill, cu adresă, și se leagă singuri după nume.
+            Dacă unul e deja acolo și rămâne aici, alege-i tu clientul.
+          </template>
+          <template v-else>
+            Factura lor așteaptă. Dacă sunt deja în SmartBill, leagă-i dintr-o listă.
+          </template>
         </p>
+        <p v-if="problem" class="mt-1 text-sm text-warning">{{ problem }}</p>
       </div>
       <ul class="divide-y divide-default">
         <li
@@ -17,6 +25,9 @@
         >
           <NuxtLink :to="`/admin/profiles/${family.parentId}`" class="min-w-0 hover:text-primary">
             {{ family.name }}
+            <span v-if="incomplete.has(family.parentId)" class="block text-sm text-muted">
+              în SmartBill îi lipsește adresa sau sectorul
+            </span>
           </NuxtLink>
           <UButton
             variant="soft"
@@ -38,7 +49,21 @@
         >
           Arată toți cei {{ families.length }}
         </UButton>
-        <UButton class="min-h-11" icon="i-lucide-clipboard-paste" @click="pasteOpen = true">
+        <UButton
+          v-if="readsAlone"
+          class="min-h-11"
+          icon="i-lucide-refresh-cw"
+          :loading="reading"
+          @click="readAgain"
+        >
+          Caută din nou în SmartBill
+        </UButton>
+        <UButton
+          v-else-if="!reading"
+          class="min-h-11"
+          icon="i-lucide-clipboard-paste"
+          @click="pasteOpen = true"
+        >
           Leagă-i dintr-o listă
         </UButton>
       </div>
@@ -93,7 +118,7 @@ import type { FamilyWithoutClient, SmartBillClient } from "~/types/profile.types
  * The parents SmartBill does not know yet, as far as the office has said. Nothing is drawn when
  * there are none, which is every month nobody new came.
  */
-const { fetchMissing, pasteClients } = useSmartBillClientsApi();
+const { fetchMissing, pasteClients, refreshClients } = useSmartBillClientsApi();
 const { success, error } = useNotifications();
 
 const families = ref<FamilyWithoutClient[]>([]);
@@ -105,7 +130,12 @@ const editOpen = ref(false);
 const pasteOpen = ref(false);
 const pasted = ref("");
 const pasting = ref(false);
-/** Clients of the pasted list no family took by itself, offered in the form. */
+/** SmartBill gave its client list, so nothing has to be pasted. */
+const readsAlone = ref(false);
+const reading = ref(false);
+const problem = ref("");
+const incomplete = ref(new Set<number>());
+/** Clients no family took by itself, offered in the form. */
 const left = ref<SmartBillClient[]>([]);
 
 const clientLabel = (client: SmartBillClient) => `${client.name}, ${client.address}`;
@@ -116,6 +146,40 @@ const load = async () => {
   } catch (err: unknown) {
     error(apiErrorMessage(err, "Nu am putut verifica clienții din SmartBill."));
   }
+};
+
+/** Lets the platform look in SmartBill first; what it cannot settle stays on the card. */
+const readFromSmartBill = async (): Promise<number> => {
+  reading.value = true;
+  try {
+    const result = await refreshClients();
+    readsAlone.value = result.automatic && !result.problem;
+    problem.value =
+      result.problem === "access"
+        ? "SmartBill n-a primit tokenul V3, deci nu pot citi clienții de acolo."
+        : result.problem === "unreachable"
+          ? "SmartBill nu răspunde acum, deci n-am putut citi clienții."
+          : "";
+    incomplete.value = new Set(result.incomplete);
+    if (result.automatic) left.value = result.left;
+    await load();
+    return result.linked;
+  } catch (err: unknown) {
+    readsAlone.value = false;
+    problem.value = apiErrorMessage(err, "Nu am putut citi clienții din SmartBill.");
+    return 0;
+  } finally {
+    reading.value = false;
+  }
+};
+
+const linkedMessage = (count: number) =>
+  `${countOf(count, "părinte legat", "părinți legați")} de clientul din SmartBill.`;
+
+const readAgain = async () => {
+  const count = await readFromSmartBill();
+  if (count > 0) success(linkedMessage(count));
+  else if (!problem.value) success("Niciun părinte nou găsit în SmartBill.");
 };
 
 const edit = (family: FamilyWithoutClient) => {
@@ -138,7 +202,7 @@ const paste = async () => {
     pasted.value = "";
     success(
       result.linked > 0
-        ? `${countOf(result.linked, "părinte legat", "părinți legați")} de clientul din SmartBill.`
+        ? linkedMessage(result.linked)
         : "Niciun nume nu s-a potrivit singur. Alege clientul la fiecare părinte."
     );
   } catch (err: unknown) {
@@ -148,5 +212,10 @@ const paste = async () => {
   }
 };
 
-onMounted(load);
+onMounted(async () => {
+  await load();
+  if (families.value.length === 0) return;
+  const count = await readFromSmartBill();
+  if (count > 0) success(linkedMessage(count));
+});
 </script>
