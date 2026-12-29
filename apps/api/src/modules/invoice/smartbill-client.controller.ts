@@ -23,6 +23,15 @@ export class SmartBillClientController {
         return this.clients.missing();
     }
 
+    @Post('refresh')
+    @HttpCode(200)
+    @UseGuards(AuthGuard, RolesGuard)
+    @Roles(Role.ADMIN)
+    @ApiOperation({ summary: 'Read the client list from SmartBill and link the families it settles' })
+    async refresh(@Request() req: AuthenticatedRequest) {
+        return this.clients.refresh(actorFrom(req));
+    }
+
     @Post('paste')
     @HttpCode(200)
     @UseGuards(AuthGuard, RolesGuard)

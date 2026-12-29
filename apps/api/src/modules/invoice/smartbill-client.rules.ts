@@ -1,5 +1,5 @@
 import { foldDiacritics } from 'src/common/fold-diacritics';
-import { samePerson } from 'src/common/person-name';
+import { nameWords, samePerson } from 'src/common/person-name';
 import type { SmartBillClient } from 'src/entities/profile.entity';
 
 /**
@@ -103,24 +103,88 @@ export interface FamilyForMatching extends Parents {
 }
 
 /**
- * Which client each family is, when the names leave no doubt: one client for the family and one
- * family for the client. The parent on the invoice is asked first, the other one only when no client
- * carries the first one's name. Everything else is left for a person.
+ * The one client that can only be this family's: one client for the family and one family for the
+ * client. The parent on the invoice is asked first, the other one only when no client carries the
+ * first one's name. Everything else is left for a person.
  */
-export function matchClients(families: FamilyForMatching[], clients: SmartBillClient[]): Map<number, SmartBillClient> {
-    const usable = clients.filter((client) => client.address !== '' && placeProblem(client) === null);
+function soleClients(families: FamilyForMatching[], clients: SmartBillClient[]): Map<number, SmartBillClient> {
     const candidates = families.map((family) => {
         const main = clients.filter((client) => samePerson(client.name, `${family.lastName} ${family.firstName}`));
         const other = clients.filter((client) => samePerson(client.name, `${family.secondLastName ?? ''} ${family.secondFirstName ?? ''}`));
         return { id: family.id, found: main.length > 0 ? main : other };
     });
-    const matched = new Map<number, SmartBillClient>();
+    const sole = new Map<number, SmartBillClient>();
     for (const { id, found } of candidates) {
-        if (found.length !== 1 || !usable.includes(found[0])) continue;
+        if (found.length !== 1) continue;
         if (candidates.filter((other) => other.found.includes(found[0])).length > 1) continue;
-        matched.set(id, found[0]);
+        sole.set(id, found[0]);
     }
-    return matched;
+    return sole;
+}
+
+/** Whether an invoice can be written to the client as it stands. */
+const isComplete = (client: SmartBillClient) => client.address !== '' && placeProblem(client) === null;
+
+/** Which client each family is, when the names leave no doubt and the client has all an invoice needs. */
+export function matchClients(families: FamilyForMatching[], clients: SmartBillClient[]): Map<number, SmartBillClient> {
+    return new Map([...soleClients(families, clients)].filter(([, client]) => isComplete(client)));
+}
+
+/** The families whose client is in SmartBill, but without its address, or without the sector in Bucharest. */
+export function incompleteClients(families: FamilyForMatching[], clients: SmartBillClient[]): number[] {
+    return [...soleClients(families, clients)].filter(([, client]) => !isComplete(client)).map(([id]) => id);
+}
+
+/**
+ * The families as the unattended reading sees them: by the parent on the invoice alone. The other
+ * parent may well be a client from before, and an invoice just moved away from them would go back.
+ */
+export function byInvoiceParent(families: FamilyForMatching[]): FamilyForMatching[] {
+    return families.map(({ id, firstName, lastName }) => ({ id, firstName, lastName }));
+}
+
+/**
+ * The linked families whose client was corrected in SmartBill since: what the platform holds is no
+ * longer there, and exactly one complete client carries the very same name. Not when it could be
+ * another family's, linked or still `open`.
+ */
+export function correctedClients(
+    linked: { id: number; client: SmartBillClient }[],
+    open: FamilyForMatching[],
+    clients: SmartBillClient[],
+): Map<number, SmartBillClient> {
+    const listed = new Set(clients.map(clientKey));
+    const held = new Set(linked.map(({ client }) => clientKey(client)));
+    const stale = linked.filter(({ client }) => !listed.has(clientKey(client)));
+    const corrected = new Map<number, SmartBillClient>();
+    for (const { id, client } of stale) {
+        const found = clients.filter((other) => samePerson(other.name, client.name));
+        if (found.length !== 1 || !isComplete(found[0]) || held.has(clientKey(found[0]))) continue;
+        if (nameWords(found[0].name).length !== nameWords(client.name).length) continue;
+        if (open.some((family) => isParentOf(family, found[0].name))) continue;
+        if (stale.some((other) => other.id !== id && samePerson(found[0].name, other.client.name))) continue;
+        corrected.set(id, found[0]);
+    }
+    return corrected;
+}
+
+function isParentOf(family: FamilyForMatching, name: string): boolean {
+    return samePerson(name, `${family.lastName} ${family.firstName}`) || samePerson(name, `${family.secondLastName ?? ''} ${family.secondFirstName ?? ''}`);
+}
+
+/** A client as SmartBill lists it, its sector looked for in the address when the city is only Bucharest. */
+export function listedClient(raw: SmartBillClient): SmartBillClient {
+    const place = normalizePlace(raw.city, raw.county);
+    return {
+        name: raw.name.trim(),
+        address: raw.address.trim(),
+        ...(placeProblem(place) === 'sector' ? normalizeFromAddress(raw.address, place) : place),
+    };
+}
+
+function normalizeFromAddress(address: string, place: { city: string; county: string }): { city: string; county: string } {
+    const read = normalizePlace(address, place.county);
+    return placeProblem(read) === null && read.city.startsWith('Sector') ? read : place;
 }
 
 /** What the form opens with for a family that has no client yet; the sector is read off the address when it is there. */

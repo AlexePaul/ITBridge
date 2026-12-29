@@ -4,4 +4,5 @@ export type {
   SmartBillClient,
   FamilyWithoutClient,
   PastedClientsResult,
+  ClientRefreshResult,
 } from "@itbridge/types";

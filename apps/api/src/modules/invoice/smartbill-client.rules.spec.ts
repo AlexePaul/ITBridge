@@ -1,4 +1,15 @@
-import { keepsClient, matchClients, normalizePlace, placeProblem, readPastedClients, suggestedClient } from './smartbill-client.rules';
+import {
+    byInvoiceParent,
+    correctedClients,
+    incompleteClients,
+    keepsClient,
+    listedClient,
+    matchClients,
+    normalizePlace,
+    placeProblem,
+    readPastedClients,
+    suggestedClient,
+} from './smartbill-client.rules';
 
 const client = (name: string) => ({ name, address: 'Str. Exemplu 1', city: 'Sector 6', county: 'Bucuresti' });
 const family = (id: number, lastName: string, firstName: string, second: { secondFirstName?: string; secondLastName?: string } = {}) => ({
@@ -110,5 +121,52 @@ describe('the client once the parents are edited', () => {
         expect(keepsClient('Pop Dan', maria, { ...maria, firstName: 'Mariana' })).toBe(true);
         expect(keepsClient('Pop Maria', { ...maria, firstName: 'Mria' }, maria)).toBe(true);
         expect(keepsClient('Bunica Elena', maria, { ...maria })).toBe(true);
+    });
+});
+
+describe('the client list read from SmartBill', () => {
+    it('finds the sector in the address when the city only says Bucharest', () => {
+        expect(listedClient({ name: ' Pop Ana ', address: 'Str. X 1, Sector 3', city: 'Bucuresti', county: 'Bucuresti' })).toEqual({
+            name: 'Pop Ana',
+            address: 'Str. X 1, Sector 3',
+            city: 'Sector 3',
+            county: 'Bucuresti',
+        });
+        expect(listedClient({ name: 'Pop Ana', address: 'Str. X 1', city: 'Bucuresti', county: '' }).city).toBe('Bucuresti');
+        expect(listedClient({ name: 'Pop Ana', address: 'Str. Sector 3', city: 'Chitila', county: 'Ilfov' }).city).toBe('Chitila');
+    });
+
+    it('names the families whose client has no address or no sector', () => {
+        const families = [family(1, 'Pop', 'Ana'), family(2, 'Radu', 'Ion'), family(3, 'Stan', 'Eva')];
+        const clients = [{ ...client('Pop Ana'), address: '' }, { ...client('Radu Ion'), city: 'Bucuresti' }, client('Stan Eva')];
+        expect(incompleteClients(families, clients)).toEqual([1, 2]);
+        expect([...matchClients(families, clients).keys()]).toEqual([3]);
+    });
+
+    it('follows a client corrected there, and only when it is certain which one it is', () => {
+        const old = client('Pop Ana');
+        const corrected = { ...old, address: 'Str. Noua 9' };
+        expect(correctedClients([{ id: 1, client: old }], [], [corrected]).get(1)).toEqual(corrected);
+        expect(correctedClients([{ id: 1, client: old }], [], [old, corrected]).size).toBe(0);
+        expect(correctedClients([{ id: 1, client: old }], [], [corrected, { ...old, address: 'Str. Alta 2' }]).size).toBe(0);
+        expect(correctedClients([{ id: 1, client: old }], [], [{ ...corrected, address: '' }]).size).toBe(0);
+        expect(
+            correctedClients(
+                [
+                    { id: 1, client: old },
+                    { id: 2, client: corrected },
+                ],
+                [],
+                [corrected],
+            ).size,
+        ).toBe(0);
+        expect(correctedClients([{ id: 1, client: old }], [], []).size).toBe(0);
+        expect(correctedClients([{ id: 1, client: old }], [family(2, 'Pop', 'Ana')], [corrected]).size).toBe(0);
+        expect(correctedClients([{ id: 1, client: old }], [], [client('Pop Ana Maria')]).size).toBe(0);
+    });
+
+    it('does not send an invoice back to the parent it was moved away from', () => {
+        const moved = [family(1, 'Pop', 'Ana', { secondFirstName: 'Ion', secondLastName: 'Pop' })];
+        expect(matchClients(byInvoiceParent(moved), [client('Pop Ion')]).size).toBe(0);
     });
 });

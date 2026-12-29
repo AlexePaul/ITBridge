@@ -3,16 +3,16 @@
     <template #body>
       <form id="smartbill-client" class="space-y-4" @submit.prevent="save">
         <p class="text-muted">
-          Factura pleacă exact cu datele de aici. Platforma nu creează clienți: îl adaugi tu în
-          SmartBill, cu aceleași date.
+          Factura pleacă exact cu datele de aici, deci scrie-le ca în SmartBill.
         </p>
-        <UFormField v-if="choices.length > 0" name="choice" label="Alege din lista lipită">
+        <p v-if="note" class="text-sm text-warning">{{ note }}</p>
+        <UFormField v-if="choices.length > 0" name="choice" label="Alege din SmartBill">
           <USelectMenu
             :model-value="undefined"
             :items="choices.map(clientLabel)"
             placeholder="Caută clientul"
             :search-input="{ placeholder: 'Caută după nume' }"
-            aria-label="Clientul din lista lipită"
+            aria-label="Clientul din SmartBill"
             class="min-h-11 w-full"
             @update:model-value="choose"
           />
@@ -59,8 +59,13 @@ import { useNotifications } from "~/composables/useNotifications";
 import type { SmartBillClient } from "~/types/profile.types";
 
 const props = withDefaults(
-  defineProps<{ parentId: number; initial: SmartBillClient; choices?: SmartBillClient[] }>(),
-  { choices: () => [] }
+  defineProps<{
+    parentId: number;
+    initial: SmartBillClient;
+    choices?: SmartBillClient[];
+    note?: string;
+  }>(),
+  { choices: () => [], note: "" }
 );
 const open = defineModel<boolean>("open", { required: true });
 const emit = defineEmits<{ saved: [client: SmartBillClient] }>();

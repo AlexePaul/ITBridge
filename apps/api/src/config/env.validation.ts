@@ -160,6 +160,11 @@ export class EnvironmentVariables {
     @IsString()
     SMARTBILL_TOKEN?: string;
 
+    /** The V3 (Bearer) token of the same page: reads the client list, and nothing else. */
+    @IsOptional()
+    @IsString()
+    SMARTBILL_V3_TOKEN?: string;
+
     /** The school's CIF, exactly as SmartBill Cloud has it — sent as `companyVatCode`. */
     @IsOptional()
     @IsString()

@@ -34,6 +34,7 @@ import { PushModule } from 'src/modules/push/push.module';
 import { BillingSettings } from 'src/entities/billing-settings.entity';
 import { AutoInvoicingService } from './auto-invoicing.service';
 import { SmartBillClientController } from './smartbill-client.controller';
+import { SmartBillClientJob } from './smartbill-client.job';
 import { SmartBillClientService } from './smartbill-client.service';
 import { AutoInvoicingJob } from './auto-invoicing.job';
 
@@ -94,6 +95,7 @@ import { AutoInvoicingJob } from './auto-invoicing.job';
         // number arrives in `live`.
         InvoiceAnnouncementService,
         SmartBillClientService,
+        SmartBillClientJob,
         AutoInvoicingService,
         AutoInvoicingJob,
         AuthGuard,
