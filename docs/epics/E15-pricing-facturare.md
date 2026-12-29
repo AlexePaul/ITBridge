@@ -6,8 +6,8 @@
 >
 > **Unitatea de facturare rămâne luna. Prețul e pe ședință.**
 >
-> `87,50 lei/ședință` pentru un copil, `75` pentru fiecare din doi frați (din 29 decembrie 2026; până
-> atunci 87,50 și 62,50, tot 150 împreună), `62,50` de la al treilea — adică exact numerele pe
+> `87,50 lei/ședință` pentru un copil, `75` pentru fiecare frate, oricâți ar fi (din 29 decembrie 2026;
+> până atunci doi frați erau 87,50 și 62,50, tot 150 împreună) — adică exact numerele pe
 > care le știe toată lumea (350 și 600 pe o lună de patru ședințe), dar corecte și în lunile scurte.
 > Asta e ce a făcut școala dintotdeauna, cu calculatorul, în fiecare lună; codul factura 350 fix și
 > ar fi supra-facturat fiecare lună cu vacanță.
@@ -23,7 +23,7 @@
 >
 > **Livrat:** ecranul `/admin/invoices/emitere` — arbore familie → copii, o valoare per copil,
 > validare că fiecare câmp are un răspuns, sumele calculate în timp real, total jos, un buton.
-> Emiterea creează o factură pe familie; tariful fiecărui copil vine din `ratesPerSession`.
+> Emiterea creează o factură pe familie; tariful fiecărui copil vine din `ratePerSession`.
 >
 > **Oricum s-ar calcula suma, reducerile se scad la final, din tabelul `discounts`.** Regula nu ține
 > de unitatea de preț și supraviețuiește oricărei schimbări de model: rândurile familiei pe luna

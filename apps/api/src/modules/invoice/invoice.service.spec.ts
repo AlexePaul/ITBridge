@@ -204,13 +204,13 @@ describe('InvoiceService', () => {
             await expect(service.calculateAmount(1, '2026-03')).resolves.toBe(600);
         });
 
-        it('charges 850 for three children, and keeps going for four', async () => {
+        it('charges 900 for three children, and keeps going for four', async () => {
             profileRepo.findOne!.mockResolvedValue({ ...aProfile(), erasedAt: null });
             withEnrolledChildren(3);
-            await expect(service.calculateAmount(1, '2026-03')).resolves.toBe(850);
+            await expect(service.calculateAmount(1, '2026-03')).resolves.toBe(900);
 
             withEnrolledChildren(4);
-            await expect(service.calculateAmount(1, '2026-03')).resolves.toBe(1100);
+            await expect(service.calculateAmount(1, '2026-03')).resolves.toBe(1200);
         });
 
         it('subtracts the discounts for that month', async () => {

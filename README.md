@@ -228,9 +228,9 @@ biroului.
 
 Niciun `it.failing` nu mai e viu în repo: bug-urile de preț pe care le documentau sunt reparate și
 testele au devenit teste de regresie. Regula, și sursa de adevăr pentru orice discuție despre
-prețuri: **350 de lei pe luna plină pentru un copil, 600 pentru doi frați, 850 pentru trei**,
-cât scrie și pe site. Unitatea reală e **ședința** — 87,50 un copil, 75 fiecare din doi frați, 62,50 de
-la al treilea —, deci o lună de patru ședințe
+prețuri: **350 de lei pe luna plină pentru un copil, 600 pentru doi frați**, cât
+scrie și pe site, și încă 300 de fiecare frate în plus. Unitatea reală e **ședința** — 87,50 un copil,
+75 fiecare frate, oricâți ar fi —, deci o lună de patru ședințe
 dă exact cifrele pe care le știe toată lumea, iar una cu vacanță costă mai puțin. Într-un singur
 loc: `apps/api/src/modules/invoice/pricing.ts`.
 

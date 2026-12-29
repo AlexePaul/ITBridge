@@ -3,9 +3,9 @@ import { DiscountType } from 'src/enum/discount-type.enum';
 /**
  * The price of a family, in one place, so the invoice, the screens and the seed cannot disagree.
  *
- * The unit is a session: 87.50 lei for an only child, 75 for each of two siblings, 62.50 from the
- * third on. A four-session month therefore comes to 350, 600 and 850, the monthly figures families
- * know; the public site quotes the first two (`apps/web/shared/courses.ts`).
+ * The unit is a session: 87.50 lei for an only child, 75 for each sibling, however many they are.
+ * A four-session month therefore comes to 350 and 600, the monthly figures families know and the
+ * public site quotes (`apps/web/shared/courses.ts`), and 300 more for every further child.
  */
 
 /**
@@ -23,14 +23,11 @@ import { DiscountType } from 'src/enum/discount-type.enum';
 export const ONLY_CHILD_PER_SESSION = 87.5;
 
 /**
- * What one session costs for each of two siblings: 150 for the pair, 75 when only one of them is
- * billed for it (the school, 29 December 2026). Until then the two were 87.50 and 62.50, the same
- * 150 together, and a session billed to one alone cost more or less depending on which child it was.
+ * What one session costs for each sibling: 150 for two, 75 when only one of them is billed for it,
+ * 225 for three (the school, 29 December 2026). Until then two were 87.50 and 62.50, the same 150
+ * together, and a session billed to one alone cost more or less depending on which child it was.
  */
 export const SIBLING_PER_SESSION = 75;
-
-/** From the third child on. Keeps three siblings at the 212.50 a session they already pay. */
-export const FURTHER_SIBLING_PER_SESSION = 62.5;
 
 /** What a full four-session month comes to. Kept for the public site, which quotes a monthly figure. */
 export const ONLY_CHILD_MONTHLY = ONLY_CHILD_PER_SESSION * 4;
@@ -46,21 +43,13 @@ export function monthlyAmountFor(childCount: number): number {
 }
 
 /**
- * What one session costs for each child, in the order given.
+ * What one session costs for each child of a family with this many children in the month's classes.
  *
- * One entry per child with classes in the month, **a child billed for none included**: a sibling who
- * stayed home all month is still a sibling, so the other pays 75 and not the only child's price.
- *
- * The lower rate from the third child on goes to those with the fewest sessions. Sorting is what
- * keeps the amount from depending on the order of rows in a query.
+ * **A child billed for no session counts**: a sibling who stayed home all month is still a sibling,
+ * so the other pays 75 and not the only child's price.
  */
-export function ratesPerSession(sessionsPerChild: number[]): number[] {
-    if (sessionsPerChild.length === 1) return [ONLY_CHILD_PER_SESSION];
-
-    const ranked = sessionsPerChild.map((_, index) => index).sort((a, b) => sessionsPerChild[b] - sessionsPerChild[a] || a - b);
-    const rates = new Array<number>(sessionsPerChild.length);
-    ranked.forEach((child, rank) => (rates[child] = rank < 2 ? SIBLING_PER_SESSION : FURTHER_SIBLING_PER_SESSION));
-    return rates;
+export function ratePerSession(childCount: number): number {
+    return childCount === 1 ? ONLY_CHILD_PER_SESSION : SIBLING_PER_SESSION;
 }
 
 /**
@@ -69,8 +58,8 @@ export function ratesPerSession(sessionsPerChild: number[]): number[] {
  * Fractions are real here, so the total is rounded to the bani rather than left to float arithmetic.
  */
 export function amountForSessions(sessionsPerChild: number[]): number {
-    const rates = ratesPerSession(sessionsPerChild);
-    return roundToBani(sessionsPerChild.reduce((sum, sessions, child) => sum + sessions * rates[child], 0));
+    const sessions = sessionsPerChild.reduce((sum, own) => sum + own, 0);
+    return roundToBani(sessions * ratePerSession(sessionsPerChild.length));
 }
 
 /** Two decimals, without the floating-point tail. Money on an invoice has to add up on paper. */
@@ -88,9 +77,8 @@ export interface PricedDiscount {
  * What a set of discounts takes off a list price — E15/S5.
  *
  * **Every percentage is of the list price**, never of a running total, so the order the discounts
- * happen to come back from the database in cannot change the invoice. That is the same property
- * `amountForSessions` buys by sorting, and for the same reason: an amount that depends on row order
- * is an amount nobody can check.
+ * happen to come back from the database in cannot change the invoice: an amount that depends on row
+ * order is an amount nobody can check.
  *
  * The consequence, stated because it is a choice and not an accident: two 50% discounts take the
  * invoice to zero rather than to a quarter. That is the reading anybody would expect from "half off

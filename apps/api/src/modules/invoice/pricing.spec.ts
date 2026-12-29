@@ -1,4 +1,4 @@
-import { amountAfterDiscounts, amountForSessions, discountTotal, ratesPerSession, sessionAmountAfterDiscounts } from './pricing';
+import { amountAfterDiscounts, amountForSessions, discountTotal, ratePerSession, sessionAmountAfterDiscounts } from './pricing';
 import { DiscountType } from 'src/enum/discount-type.enum';
 
 /**
@@ -31,16 +31,12 @@ describe('amountForSessions', () => {
         expect(amountForSessions([0, 4])).toBe(300);
     });
 
-    it('keeps three siblings at the 850 they pay for a full month', () => {
-        expect(amountForSessions([4, 4, 4])).toBe(850);
-        expect(amountForSessions([4, 4, 4, 4])).toBe(1100);
-    });
-
-    it('gives the lowest rate to the child with the fewest sessions, whatever order they arrive in', () => {
-        // Otherwise the amount would depend on the order of rows in a query.
-        expect(ratesPerSession([4, 2, 3])).toEqual([75, 62.5, 75]);
-        expect(ratesPerSession([3, 4, 2])).toEqual([75, 75, 62.5]);
-        expect(amountForSessions([4, 2, 3])).toBe(amountForSessions([3, 4, 2]));
+    it('charges every sibling 75, however many they are', () => {
+        expect(ratePerSession(3)).toBe(75);
+        expect(amountForSessions([1, 1, 1])).toBe(225);
+        expect(amountForSessions([4, 4, 4])).toBe(900);
+        expect(amountForSessions([4, 4, 4, 4])).toBe(1200);
+        expect(amountForSessions([4, 2, 3])).toBe(675);
     });
 
     it('comes to nothing when nobody attended', () => {
