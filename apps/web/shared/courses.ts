@@ -135,32 +135,19 @@ export const ONLINE_NOTE =
   "Cursurile se țin la sală, la cele două locații. Singura excepție sunt meditațiile pentru " +
   "Bacalaureat, care se pot face și online.";
 
-/** What a module costs and how long it runs — stated once, quoted everywhere. */
+/**
+ * What a module costs and how long it runs — stated once, quoted everywhere.
+ *
+ * The prices describe a four-session month. What bills a family is the price of a session, in
+ * `apps/api/src/modules/invoice/pricing.ts`, so a month with a holiday costs less.
+ */
 export const PRICE_ONE_CHILD = 350;
 export const PRICE_TWO_CHILDREN = 600;
+/** Two siblings pay the same, each. */
+export const PRICE_PER_SIBLING = PRICE_TWO_CHILDREN / 2;
 export const SESSION_HOURS = 1.5;
 export const MODULE_WEEKS_MIN = 6;
 export const MODULE_WEEKS_MAX = 8;
-
-/**
- * How many sessions the monthly figures above describe.
- *
- * The unit the school actually charges in is the **session**, not the month — a month with a holiday
- * genuinely costs less. The monthly numbers are what a normal four-session month comes to, and they
- * are what the public site quotes, so they stay the ones written down.
- */
-export const SESSIONS_PER_FULL_MONTH = 4;
-
-/**
- * The per-session rates, derived rather than written down a second time.
- *
- * `apps/api/src/modules/invoice/pricing.ts` is the authority — it is what actually bills a family —
- * and it derives the same two numbers from the same two monthly figures. Deriving them here too
- * means a screen cannot quote a rate the invoice does not use: there is one pair of numbers in
- * this file, and both sides divide it by four.
- */
-export const FIRST_CHILD_PER_SESSION = PRICE_ONE_CHILD / SESSIONS_PER_FULL_MONTH;
-export const SIBLING_PER_SESSION = (PRICE_TWO_CHILDREN - PRICE_ONE_CHILD) / SESSIONS_PER_FULL_MONTH;
 
 /**
  * Bacalaureat prep is the one level that is mostly taught one-to-one, and it is

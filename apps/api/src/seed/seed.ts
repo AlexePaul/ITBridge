@@ -315,7 +315,7 @@ export async function seed(dataSource: DataSource): Promise<void> {
     }
 
     // One family with three children, so the sibling rule is checkable by hand on a real invoice:
-    // 350 for the first and 250 for each of the other two, which is 850 in a four-session month.
+    // 300 for each of two and 250 for the third, which is 850 in a four-session month.
     const bigFamily = profiles[0];
     for (const name of ['Ștefan', 'Irina']) {
         const birthDate = new Date(SEED_TODAY);

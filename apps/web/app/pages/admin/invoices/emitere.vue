@@ -210,7 +210,7 @@
                       v-if="!family.alreadyInvoiced && child.sessions > 0"
                       class="block text-muted"
                     >
-                      {{ formatLei(lineTotal(family, child.childId)) }}
+                      {{ formatLei(lineTotal(child)) }}
                     </span>
                   </span>
                 </button>
@@ -498,10 +498,6 @@ definePageMeta({
   title: "Emitere facturi",
 });
 
-/** 87,50 lei for the first child, 62,50 for each sibling. Mirrors `pricing.ts`, for the per-line hint only. */
-const FIRST_CHILD_PER_SESSION = 87.5;
-const SIBLING_PER_SESSION = 62.5;
-
 const MONTHS = [
   "ianuarie",
   "februarie",
@@ -616,20 +612,6 @@ const toggle = (childId: number) => {
   open.value = next;
 };
 
-/**
- * The per-line hint mirrors the server's rule: the full rate goes to the child with the most
- * sessions, the sibling rate to the rest. The family total shown is the server's own `amount`,
- * which also carries the month's discounts — this hint is per line and does not.
- */
-const rateFor = (family: InvoiceWorksheetRow, childId: number) => {
-  const ranked = [...family.children]
-    .filter((child) => child.sessions > 0)
-    .sort((a, b) => b.sessions - a.sessions);
-  const index = ranked.findIndex((child) => child.childId === childId);
-  if (index === -1) return FIRST_CHILD_PER_SESSION;
-  return index === 0 ? FIRST_CHILD_PER_SESSION : SIBLING_PER_SESSION;
-};
-
 /** The group is the heading above the card; said again only when this child is in another one. */
 const groupNoteFor = (family: InvoiceWorksheetRow, child: WorksheetChild): string => {
   const own = child.groupId === primaryGroupOf(family)?.groupId ? null : child.groupName;
@@ -639,11 +621,8 @@ const groupNoteFor = (family: InvoiceWorksheetRow, child: WorksheetChild): strin
     .join(" · ");
 };
 
-const lineTotal = (family: InvoiceWorksheetRow, childId: number) => {
-  const child = family.children.find((row) => row.childId === childId);
-  if (!child) return 0;
-  return Math.round(child.sessions * rateFor(family, childId) * 100) / 100;
-};
+/** Before the month's discounts, which only the family total carries. */
+const lineTotal = (child: WorksheetChild) => Math.round(child.sessions * child.rate * 100) / 100;
 
 /**
  * What is being typed, per child, until it is committed. Keyed by child because the sheet reloads

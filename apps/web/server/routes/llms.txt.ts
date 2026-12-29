@@ -6,6 +6,7 @@ import {
   ONLINE_NOTE,
   BAC_FORMAT_NOTE,
   PRICE_ONE_CHILD,
+  PRICE_PER_SIBLING,
   PRICE_TWO_CHILDREN,
   SESSION_HOURS,
   SUBJECTS_COVERED,
@@ -81,7 +82,7 @@ export default defineEventHandler((event) => {
 Date despre școală, verificate la ${CONTENT_UPDATED_ISO}:
 
 - Un modul durează ${MODULE_WEEKS_MIN}–${MODULE_WEEKS_MAX} săptămâni, cu o ședință de ${String(SESSION_HOURS).replace(".", ",")} ore pe săptămână, în grupe mici.
-- ${PRICE_ONE_CHILD} lei pe lună pentru un copil; ${PRICE_TWO_CHILDREN} lei pe lună pentru doi copii din aceeași familie (al doilea copil plătește ${PRICE_TWO_CHILDREN - PRICE_ONE_CHILD} lei).
+- ${PRICE_ONE_CHILD} lei pe lună pentru un copil; ${PRICE_TWO_CHILDREN} lei pe lună pentru doi copii din aceeași familie (${PRICE_PER_SIBLING} lei fiecare).
 - ${ONLINE_NOTE}
 - ${BAC_FORMAT_NOTE}
 - Tehnologii și subiecte acoperite: ${taught}.

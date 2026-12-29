@@ -1,4 +1,4 @@
-import { amountAfterDiscounts, amountForSessions, discountTotal, FIRST_CHILD_PER_SESSION, sessionAmountAfterDiscounts, SIBLING_PER_SESSION } from './pricing';
+import { amountAfterDiscounts, amountForSessions, discountTotal, ratesPerSession, sessionAmountAfterDiscounts } from './pricing';
 import { DiscountType } from 'src/enum/discount-type.enum';
 
 /**
@@ -19,24 +19,28 @@ describe('amountForSessions', () => {
         expect(amountForSessions([5])).toBe(437.5);
     });
 
-    it('gives the sibling rate to every child after the first', () => {
+    it('charges two siblings 150 a session together, so a full month is still 600', () => {
+        expect(amountForSessions([1, 1])).toBe(150);
         expect(amountForSessions([4, 4])).toBe(600);
+    });
+
+    it('charges 75 for a session only one of two siblings is billed for', () => {
+        expect(amountForSessions([1, 0])).toBe(75);
+        expect(amountForSessions([4, 3])).toBe(525);
+        expect(amountForSessions([4, 0])).toBe(300);
+        expect(amountForSessions([0, 4])).toBe(300);
+    });
+
+    it('keeps three siblings at the 850 they pay for a full month', () => {
         expect(amountForSessions([4, 4, 4])).toBe(850);
+        expect(amountForSessions([4, 4, 4, 4])).toBe(1100);
     });
 
-    it('puts the full rate on the child with the most sessions, whatever order they arrive in', () => {
-        // Otherwise the amount would depend on the order of rows in a query, which is not a thing a
-        // family's invoice may depend on.
-        expect(amountForSessions([3, 5])).toBe(amountForSessions([5, 3]));
-        expect(amountForSessions([3, 5])).toBe(5 * FIRST_CHILD_PER_SESSION + 3 * SIBLING_PER_SESSION);
-    });
-
-    it('does not let a child with no sessions consume the full rate', () => {
-        // A family whose only attending child happens to be listed second still pays the
-        // first-child rate for them. The alternative charges a discount nobody earned and a full
-        // rate to nobody.
-        expect(amountForSessions([0, 4])).toBe(350);
-        expect(amountForSessions([4, 0])).toBe(350);
+    it('gives the lowest rate to the child with the fewest sessions, whatever order they arrive in', () => {
+        // Otherwise the amount would depend on the order of rows in a query.
+        expect(ratesPerSession([4, 2, 3])).toEqual([75, 62.5, 75]);
+        expect(ratesPerSession([3, 4, 2])).toEqual([75, 75, 62.5]);
+        expect(amountForSessions([4, 2, 3])).toBe(amountForSessions([3, 4, 2]));
     });
 
     it('comes to nothing when nobody attended', () => {
@@ -47,8 +51,8 @@ describe('amountForSessions', () => {
 
     it('returns money, not floating-point sludge', () => {
         // 4 × 87.5 is 350, not 350.00000000000006. This goes on a document.
-        expect(amountForSessions([4, 3])).toBe(537.5);
-        expect(Number.isInteger(amountForSessions([4, 4]) * 100)).toBe(true);
+        expect(amountForSessions([3])).toBe(262.5);
+        expect(Number.isInteger(amountForSessions([3, 3, 1]) * 100)).toBe(true);
     });
 });
 

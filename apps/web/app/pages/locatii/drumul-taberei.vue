@@ -118,9 +118,8 @@
           <h3 class="sub-title">Cât costă</h3>
           <p class="body-text">
             {{ PRICE_ONE_CHILD }} lei pe lună pentru un copil. {{ PRICE_TWO_CHILDREN }} lei pe lună
-            pentru doi copii din aceeași familie: al doilea copil plătește
-            {{ PRICE_TWO_CHILDREN - PRICE_ONE_CHILD }} lei. Un modul durează 6–8 săptămâni, cu o
-            ședință de 1,5 ore pe săptămână.
+            pentru doi copii din aceeași familie, adică {{ PRICE_PER_SIBLING }} lei fiecare. Un
+            modul durează 6–8 săptămâni, cu o ședință de 1,5 ore pe săptămână.
           </p>
           <p class="body-text">Prețurile sunt aceleași la ambele locații.</p>
         </div>
@@ -168,7 +167,7 @@ import {
   SCHOOL_PHONE,
   SCHOOL_PHONE_HREF,
 } from "#shared/school";
-import { PRICE_ONE_CHILD, PRICE_TWO_CHILDREN } from "#shared/courses";
+import { PRICE_ONE_CHILD, PRICE_PER_SIBLING, PRICE_TWO_CHILDREN } from "#shared/courses";
 import { CONTENT_UPDATED, pageSeo } from "#shared/seo";
 import {
   breadcrumbNode,

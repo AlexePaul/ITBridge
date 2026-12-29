@@ -118,15 +118,14 @@
             <AnimatedNumber :value="`${PRICE_TWO_CHILDREN} lei`" />
           </p>
           <p class="stat-label">
-            Pe lună, pentru doi copii din aceeași familie. Al doilea plătește
-            {{ PRICE_TWO_CHILDREN - PRICE_ONE_CHILD }} lei
+            Pe lună, pentru doi copii din aceeași familie. Fiecare plătește
+            {{ PRICE_PER_SIBLING }} lei
           </p>
         </div>
         <p class="body-text measure">
           {{ PRICE_ONE_CHILD }} lei pe lună pentru un copil și {{ PRICE_TWO_CHILDREN }} lei pe lună
-          pentru doi copii din aceeași familie: al doilea copil plătește
-          {{ PRICE_TWO_CHILDREN - PRICE_ONE_CHILD }} lei. Prețul acoperă ședințele lunii și
-          materialele de curs. Aceleași prețuri la
+          pentru doi copii din aceeași familie, adică {{ PRICE_PER_SIBLING }} lei fiecare. Prețul
+          acoperă ședințele lunii și materialele de curs. Aceleași prețuri la
           <NuxtLink to="/locatii/drumul-taberei" class="link">Drumul Taberei</NuxtLink> și la
           <NuxtLink to="/locatii/straulesti" class="link">Străulești</NuxtLink>.
         </p>
@@ -194,6 +193,7 @@ import {
   COURSE_LEVELS,
   ONLINE_NOTE,
   PRICE_ONE_CHILD,
+  PRICE_PER_SIBLING,
   PRICE_TWO_CHILDREN,
 } from "#shared/courses";
 import { SUBJECTS, courseSubjects, subjectAges } from "#shared/subjects";
@@ -291,8 +291,8 @@ const faq = [
     question: "Cât costă?",
     answer:
       `${PRICE_ONE_CHILD} lei pe lună pentru un copil și ${PRICE_TWO_CHILDREN} lei pe lună pentru ` +
-      `doi copii din aceeași familie, adică ${PRICE_TWO_CHILDREN - PRICE_ONE_CHILD} lei pentru al ` +
-      `doilea copil. ${BAC_FORMAT_NOTE} Prețuri verificate în ${updated}.`,
+      `doi copii din aceeași familie, adică ${PRICE_PER_SIBLING} lei fiecare. ` +
+      `${BAC_FORMAT_NOTE} Prețuri verificate în ${updated}.`,
   },
   {
     question: "Unde au loc cursurile?",

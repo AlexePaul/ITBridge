@@ -212,7 +212,7 @@ describe('Issuing invoices from the registers (e2e)', () => {
 
             const res = await issue().expect(201);
 
-            // Three each: 3 × 87,50 + 3 × 62,50.
+            // Three each: two siblings, 75 a session.
             expect(res.body.issued[0].amount).toBe(450);
         });
 
@@ -242,9 +242,37 @@ describe('Issuing invoices from the registers (e2e)', () => {
             expect(counts[ana]).toBe(4);
             expect(counts[radu]).toBe(2);
 
-            // 4 × 87,50 for Ana, 2 × 62,50 for Radu.
+            // Two siblings: 6 × 75.
             const res = await issue().expect(201);
-            expect(res.body.issued[0].amount).toBe(475);
+            expect(res.body.issued[0].amount).toBe(450);
+        });
+
+        it('charges the sibling price while the other sibling is billed for nothing', async () => {
+            const ana = await makeChild();
+            const radu = await makeChild();
+            for (const session of await october()) {
+                await request(app.getHttpServer())
+                    .put(`/class-sessions/${session}/vacation`)
+                    .set('Authorization', admin.auth)
+                    .send({ isVacation: true })
+                    .expect(200);
+                await mark(session, ana, true);
+                await mark(session, radu, false);
+            }
+
+            const [family] = (await worksheet().expect(200)).body.families;
+            expect(family.children.map((child: { rate: number }) => child.rate)).toEqual([75, 75]);
+            expect(family.amount).toBe(300);
+        });
+
+        it('does not count as a sibling a child who left before the first class of the month', async () => {
+            const ana = await makeChild();
+            const radu = await makeChild();
+            await dataSource.query(`UPDATE enrollments SET status = 'WITHDRAWN', "endDate" = '2026-10-05' WHERE child_id = $1`, [radu]);
+            for (const session of await october()) await mark(session, ana, true);
+
+            const [family] = (await worksheet().expect(200)).body.families;
+            expect(family.amount).toBe(350);
         });
 
         it('a child enrolled on the 20th owes only what came after', async () => {

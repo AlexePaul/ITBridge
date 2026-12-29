@@ -87,9 +87,9 @@
         </p>
         <p class="body-text measure-wide">
           La noi: {{ PRICE_ONE_CHILD }} lei pe lună pentru un copil și {{ PRICE_TWO_CHILDREN }} lei
-          pe lună pentru doi copii din aceeași familie, adică
-          {{ PRICE_TWO_CHILDREN - PRICE_ONE_CHILD }} lei pentru al doilea. Prețul acoperă ședințele
-          lunii și materialele de curs. O ședință ține 1,5 ore, o dată pe săptămână.
+          pe lună pentru doi copii din aceeași familie, adică {{ PRICE_PER_SIBLING }} lei fiecare.
+          Prețul acoperă ședințele lunii și materialele de curs. O ședință ține 1,5 ore, o dată pe
+          săptămână.
         </p>
       </section>
 
@@ -185,7 +185,7 @@
 <script setup lang="ts">
 import { useReveal } from "~/composables/useReveal";
 import { useGuidePage } from "~/composables/useGuidePage";
-import { PRICE_ONE_CHILD, PRICE_TWO_CHILDREN } from "#shared/courses";
+import { PRICE_ONE_CHILD, PRICE_PER_SIBLING, PRICE_TWO_CHILDREN } from "#shared/courses";
 import { SCHOOL_PHONE, SCHOOL_PHONE_HREF } from "#shared/school";
 
 definePageMeta({ layout: "default" });
