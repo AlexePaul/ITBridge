@@ -41,7 +41,11 @@
             :key="`${contact.label}-${contact.name}`"
             :contact="contact"
           />
-          <p v-if="profile.address" class="text-sm text-muted">{{ profile.address }}</p>
+          <!-- The one the invoice carries: SmartBill's, once the parent is linked there. -->
+          <p v-if="profile.smartBillClient" class="text-sm text-muted">
+            {{ clientAddress(profile.smartBillClient) }} (din SmartBill)
+          </p>
+          <p v-else-if="profile.address" class="text-sm text-muted">{{ profile.address }}</p>
         </div>
       </UCard>
 
@@ -346,8 +350,7 @@
             <p v-if="profile.smartBillClient">
               {{ profile.smartBillClient.name }}
               <span class="block text-sm text-muted">
-                {{ profile.smartBillClient.address }}, {{ profile.smartBillClient.city }},
-                {{ profile.smartBillClient.county }}
+                {{ clientAddress(profile.smartBillClient) }}
               </span>
             </p>
             <p v-else class="text-muted">
@@ -484,6 +487,9 @@ const foundInSmartBill = async (family: Profile): Promise<boolean> => {
     clientBusy.value = false;
   }
 };
+const clientAddress = ({ address, city, county }: SmartBillClient) =>
+  [address, city, county].join(", ");
+
 /** The current client, or what the server reads off the family's address. */
 const openClient = async () => {
   const family = profile.value;

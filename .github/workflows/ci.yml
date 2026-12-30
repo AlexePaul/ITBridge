@@ -285,6 +285,10 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             if timeout 240 pnpm --filter web exec playwright install --with-deps ${{ matrix.browser }}; then exit 0; fi
+            # `timeout` stops pnpm, not the root apt-get under it. Left alive on a stalled mirror,
+            # that one keeps the dpkg lock and every later attempt fails in a second.
+            sudo pkill -9 -x apt-get || true
+            sudo dpkg --configure -a || true
           done
           echo "::error::Could not install ${{ matrix.browser }}. The robot has not run."
           exit 1
