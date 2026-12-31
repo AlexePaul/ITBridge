@@ -27,7 +27,7 @@ describe('GroupService', () => {
     let roomRepo: MockRepository;
     let manager: MockEntityManager;
     let enrollments: { offerFreeSeatsIn: jest.Mock };
-    let classSessions: { followGroup: jest.Mock };
+    let classSessions: { followGroup: jest.Mock; writeAhead: jest.Mock };
 
     /**
      * The group an edit starts from. `findOne` answers two questions in this service — "load the
@@ -47,7 +47,7 @@ describe('GroupService', () => {
         roomRepo = createMockRepository();
         manager = createMockEntityManager();
         enrollments = { offerFreeSeatsIn: jest.fn().mockResolvedValue(undefined) };
-        classSessions = { followGroup: jest.fn().mockResolvedValue({ moved: 0, kept: 0, created: 0 }) };
+        classSessions = { followGroup: jest.fn().mockResolvedValue({ moved: 0, kept: 0, created: 0 }), writeAhead: jest.fn().mockResolvedValue([]) };
         const module: TestingModule = await Test.createTestingModule({
             providers: [
                 GroupService,
@@ -76,6 +76,25 @@ describe('GroupService', () => {
         expect(created.room).toBe(room);
         // The foreign key travels on the relation, not as a stray column of its own.
         expect(created).not.toHaveProperty('roomId');
+    });
+
+    it('writes the coming classes with the group, in one transaction', async () => {
+        const created = await service.createGroup(dto);
+
+        expect(classSessions.writeAhead).toHaveBeenCalledWith(created, manager);
+    });
+
+    it('writes the coming classes of a group made active again, and only then', async () => {
+        editing({ id: 1, weekday: 2, startTime: '17:00:00', endTime: '18:30:00', capacity: 10, room, isActive: false });
+        await service.updateGroup(1, { name: 'Scratch' });
+        expect(classSessions.writeAhead).not.toHaveBeenCalled();
+
+        await service.updateGroup(1, { isActive: true });
+        expect(classSessions.writeAhead).toHaveBeenCalledTimes(1);
+
+        editing({ id: 1, weekday: 2, startTime: '17:00:00', endTime: '18:30:00', capacity: 10, room, isActive: true });
+        await service.updateGroup(1, { isActive: true });
+        expect(classSessions.writeAhead).toHaveBeenCalledTimes(1);
     });
 
     it('rejects a room that does not exist', async () => {

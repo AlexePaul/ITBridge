@@ -13,7 +13,7 @@ import { MoveClassSessionDto } from './dto/moveClassSession.dto';
 import { FilterClassSessionDto } from './dto/filterClassSession.dto';
 import { GenerateClassSessionsDto } from './dto/generateClassSessions.dto';
 import { UnmarkedClassSessionsDto } from './dto/unmarkedClassSessions.dto';
-import { addDays, isoWeekday, occurrencesOf, parseIsoDate, startOfIsoWeek, startOfToday, toIsoDate } from './class-session.dates';
+import { addDays, endOfIsoWeek, isoWeekday, occurrencesOf, parseIsoDate, startOfIsoWeek, startOfToday, toIsoDate } from './class-session.dates';
 import { vacationTick } from './vacation-tick';
 import { schoolDay, schoolLocalStamp } from 'src/common/school-clock';
 import { romanianDayAndDate, romanianWeekdayName } from 'src/modules/mail/romanian-date';
@@ -122,6 +122,46 @@ export class ClassSessionService {
             skipped,
             sessions: created,
         };
+    }
+
+    /**
+     * Writes one group's coming classes in the caller's transaction, from today on the school's clock.
+     *
+     * For the moments a group starts needing a timetable — made, or active again — so nobody has to
+     * press anything or wait for the 04:30 pass. `group` comes with `room.location` loaded.
+     *
+     * A class of today that is already over is left out: written now, it would be a class nobody held,
+     * and tomorrow at 10:00 somebody's phone would ask for its register.
+     */
+    async writeAhead(group: Group, manager?: EntityManager): Promise<ClassSession[]> {
+        const now = schoolLocalStamp(new Date());
+        const today = parseIsoDate(now.slice(0, 10));
+        const from = group.endTime.slice(0, 5) <= now.slice(11) ? addDays(today, 1) : today;
+        return (await this.generateForGroup(group, from, addDays(today, DEFAULT_HORIZON_WEEKS * 7), manager)).created;
+    }
+
+    /**
+     * Removes a period without teaching and gives its days their classes back at once.
+     *
+     * A closed day leaves a cancelled class, which the calendar puts back itself, or no class at all,
+     * when the period was there before the timetable reached it. The second kind used to wait for the
+     * night. `restored` counts both. The period is gone by then, so a failed top-up is left to the
+     * nightly pass rather than reported as a failed removal.
+     */
+    async removeNonTeachingPeriod(id: number): Promise<{ message: string; restored: number }> {
+        const { period, ...removed } = await this.nonTeachingPeriodService.remove(id);
+        try {
+            const sessions: ClassSession[] = [];
+            for (const group of await this.findGroupsToGenerateFor()) sessions.push(...(await this.writeAhead(group)));
+            const written = sessions.filter((session) => {
+                const day = toIsoDate(session.date);
+                return day >= period.startDate && day <= period.endDate;
+            });
+            return { ...removed, restored: removed.restored + written.length };
+        } catch (error: unknown) {
+            this.logger.error(`The timetable was not topped up after removing period ${id}: ${error instanceof Error ? error.message : String(error)}`);
+            return removed;
+        }
     }
 
     /**
@@ -787,7 +827,9 @@ export class ClassSessionService {
         // about the day alone, a class moved from Friday to Saturday left Friday free, and the next
         // morning's run wrote Friday again: two classes that week, and the phantom one sold on
         // `/proba`, offered for replacements and reported unmarked.
-        const window = Between(from, addDays(until, -1));
+        // Read over whole weeks, because `taughtWeeks` below judges weeks: cut mid-week, the class held on
+        // the other side of the cut would not be seen and its week would look empty.
+        const window = Between(startOfIsoWeek(from), endOfIsoWeek(addDays(until, -1)));
         const known = await repository.find({
             where: [
                 { group: { id: group.id }, date: window },
@@ -798,7 +840,13 @@ export class ClassSessionService {
         // both forms go through `toIsoDate` before anything is compared. Comparing them raw is how
         // an idempotent generator quietly stops being idempotent.
         const taken = new Set(known.flatMap((session) => [toIsoDate(session.date), ...(session.scheduledFor ? [toIsoDate(session.scheduledFor)] : [])]));
-        const missing = wanted.filter((date) => !taken.has(toIsoDate(date)));
+        // Behind today, a week that had its class is complete: a group that has since changed its day
+        // would otherwise get last month's classes twice, once on each day. A class belongs to the week it
+        // was written for, wherever it was moved.
+        const today = schoolDay(new Date());
+        const weekOf = (date: Date) => toIsoDate(startOfIsoWeek(parseIsoDate(toIsoDate(date))));
+        const taughtWeeks = new Set(known.map((session) => weekOf(session.scheduledFor ?? session.date)));
+        const missing = wanted.filter((date) => !taken.has(toIsoDate(date)) && (toIsoDate(date) >= today || !taughtWeeks.has(weekOf(date))));
         if (missing.length === 0) {
             return { created: [], existing: wanted.length, skipped };
         }

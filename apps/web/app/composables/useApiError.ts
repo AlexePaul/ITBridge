@@ -169,7 +169,7 @@ const MESSAGES: Record<string, string> = {
 
   // E12. Only reachable by opening an inactive group's attendance page directly - the listing
   // filters them out - but without an entry here the admin gets the English sentence from the API.
-  GROUP_INACTIVE: "Grupa este inactivă. Reactiveaz-o înainte să îi generezi orarul.",
+  GROUP_INACTIVE: "Grupa este inactivă. Reactiveaz-o întâi.",
 
   // A family's contact details, typed by the office.
   PROFILE_EMAIL_TAKEN: "Adresa de email este deja trecută la altă familie.",

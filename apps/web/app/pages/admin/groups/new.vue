@@ -87,7 +87,6 @@ import { showFirstError } from "~/composables/useFormErrors";
 import { useNotifications } from "~/composables/useNotifications";
 import { useGroupsApi } from "~/composables/api/useGroupsApi";
 import { useLocationsApi } from "~/composables/api/useLocationsApi";
-import { useClassSessionsApi } from "~/composables/api/useClassSessionsApi";
 import { useRoomsApi } from "~/composables/api/useRoomsApi";
 import { useUsersApi } from "~/composables/api/useUsersApi";
 import type { User } from "~/types/user.types";
@@ -121,7 +120,6 @@ const people = ref<User[]>([]);
 const locationStore = useLocationStore();
 const locationsApi = useLocationsApi();
 const roomsApi = useRoomsApi();
-const classSessionsApi = useClassSessionsApi();
 
 const schema = z.object({
   name: z.string().min(1, "Numele grupei este obligatoriu").max(120),
@@ -224,15 +222,8 @@ async function handleSubmit(event: FormSubmitEvent<Schema>) {
       maxAge: event.data.maxAge,
     };
 
-    const group = await groupsApi.createGroup(payload);
-    try {
-      // Its classes, now: the nightly run would write them tomorrow, and a group with no classes
-      // cannot have its register taken today.
-      await classSessionsApi.generateSessions({ groupId: group.id });
-      success("Grupa a fost salvată.", "Orarul ei e scris pe următoarele 8 săptămâni.");
-    } catch {
-      success("Grupa a fost salvată.", "Orarul ei se scrie la noapte.");
-    }
+    await groupsApi.createGroup(payload);
+    success("Grupa a fost salvată.", "Orele ei sunt deja în orar.");
     await navigateTo("/admin/groups");
   } catch (err: unknown) {
     error(apiErrorMessage(err, "Nu am putut salva grupa."));

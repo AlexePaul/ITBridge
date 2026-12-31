@@ -43,7 +43,12 @@ export class GroupService {
         group.teacher = await this.findTeacher(teacherId ?? null);
         group.room = room;
         group.isActive = true;
-        return await this.groupRepository.save(group);
+        return this.dataSource.transaction(async (manager) => {
+            const saved = await manager.save(Group, group);
+            // With the group, not at 04:30: a group made in the morning has a register to take that day.
+            await this.classSessions.writeAhead(saved, manager);
+            return saved;
+        });
     }
 
     /**
@@ -110,6 +115,7 @@ export class GroupService {
         ) {
             await this.assertSlotIsFree(room.id, weekday, startTime, endTime, id);
         }
+        const wasActive = group.isActive;
         // Where the group met until now — its coming classes are found by it, and told from it.
         const before = { weekday: group.weekday, startTime: group.startTime, endTime: group.endTime, room: group.room };
         group.room = room;
@@ -135,6 +141,8 @@ export class GroupService {
             // hear once — see `followGroup`. Without it the edit left the old day's classes standing
             // and the next generation wrote the new day's beside them.
             if (slotMoved) await this.classSessions.followGroup(group, before, manager);
+            // The nightly pass skips an inactive group, so one made active again has no classes ahead.
+            if (group.isActive && !wasActive) await this.classSessions.writeAhead(group, manager);
             // A capacity raised, or a group made active again, is seats a waiting family can have.
             // Asked in the same transaction, the way every release is; a no-op when nothing is free
             // or nobody waits.

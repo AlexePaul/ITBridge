@@ -48,9 +48,6 @@ export interface CreateNonTeachingPeriodPayload {
   classesOptional?: boolean;
 }
 
-/** The rolling horizon the API generates by default, mirrored here so a screen can say "8 weeks". */
-export const DEFAULT_HORIZON_WEEKS = 8;
-
 export const useClassSessionsApi = () => {
   const api = useApi();
   const tokenStore = useTokenStore();

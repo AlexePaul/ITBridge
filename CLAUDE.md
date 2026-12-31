@@ -1011,11 +1011,9 @@ Telefonul sună o dată când începe ora (`LateRegisterJob.remindAtStart`) și 
 pentru tot ce a rămas; alerta de la minutul 15 e doar email. Apăsarea deschide prezența orei aceleia. **Sună la cine ține ora** (`notifyTeacher`); fără profesor, sau când niciun telefon al
 lui n-a primit-o, sună la toți, fiindcă un memento pe care nu l-a primit nimeni arată ca o prezență făcută.
 
-**Și în ajunul unei zile închise, la 10:00, pentru orele care nu se țin din cauza ei** (Paul, 29
-decembrie 2026; `ClosedDayJob`), o singură notificare pe zi, cu email lângă. Orele le spune
-`NonTeachingPeriodService.classesClosedOn`, fiindcă o zi închisă lasă două urme: un rând anulat, dacă
-perioada a venit după orar, sau niciun rând. Tac ora deja pusă în altă zi, cea anulată de birou și grupa
-fără copii. Apăsarea deschide mutarea în aceeași săptămână (`/admin/orar?zi=…&grupa=…`).
+**O zi închisă nu sună pe nimeni** (Paul, 31 decembrie 2026). Două zile a existat o notificare în ajun,
+„mâine nu se ține ora"; prima care a sosit vorbea despre o oră din vacanța de iarnă, deci care nu exista.
+Cine a trecut perioada în calendar știe deja că e închis.
 
 **Zona de admin se instalează ca aplicație de telefon, iar site-ul public nu** (14 decembrie 2026).
 Layout-ul `dashboard` înlocuiește manifestul site-ului cu `admin.webmanifest` (aceeași `key`), care
@@ -1644,7 +1642,7 @@ neterminat își îngropa singur coada — șapte treceri, cam două ore, și to
 `failed`, stare pe care `claim` n-o mai atinge niciodată —, deci cheia pusă după aceea nu mai salva
 nimic. Acum `recordFailure` dă încercarea înapoi, și odată cu ea și amânarea crescătoare: backoff-ul
 temperează furnizorul, iar ăsta n-a fost atins, deci coada reîncearcă pe cadența de bază și pleacă
-întreagă în clipa în care apare variabila. `MAIL_OUTBOX_ENABLED=false` oprește doar scheduler-ul;
+întreagă în clipa în care apare variabila. `MAIL_OUTBOX_ENABLED=false` oprește doar scheduler-ul (`office` îl lasă doar spre birou);
 testele de integrare îl setează, ca o trecere de fundal să nu miște rândurile sub aserțiuni.
 
 **O eroare lasă un rând pe `/admin/erori`, nu doar o linie în `pm2 logs`** (E06 S1, 27 septembrie
@@ -2076,6 +2074,12 @@ pentru rândurile de dinainte. Dacă adaugi un expeditor către o familie, dă-i
   ticuri ratate** la `POLL_INTERVAL_MS` de 30 de secunde, și pleacă pe sârmă ca să numească ecranul
   linia, nu s-o deseneze a doua oară.
 
+**`MAIL_OUTBOX_ENABLED=office` trimite numai către birou** (Paul, 31 decembrie 2026; `mail-audience.ts`):
+mementourile interne pleacă, iar familiile rămân pe WhatsApp. Poarta e una singură, `claim`, și numește cine
+**are voie** — adresa biroului, pe un rând fără familie —, deci un expeditor nou e oprit fără să știe de ea.
+Ce e oprit dinadins, cu `office` sau cu `false`, nu se numără pe „Azi": acolo stau lucruri de reparat, nu
+decizii. O spune ecranul emailurilor. Când pornește pentru toți, pleacă și ce s-a adunat pentru familii.
+
 Tile-ul scria „Mesaje nelivrate" și număra doar al doilea fel, deci un mesaj refuzat de furnizor
 arăta zero, iar o coadă **oprită de tot** arăta tot zero — exact defecțiunea pe care epicul o
 descrie: „un mesaj care nu ajunge nu seamănă cu o eroare, seamănă cu liniște."
@@ -2266,13 +2270,15 @@ tick. Fixarea e în `/srv/itbridge/ecosystem.config.js`, pe instanță: `instanc
 `exec_mode: 'fork'`. Fișierul **nu e în repo** — vezi „Infrastructură — stare reală". Dacă cineva
 trece vreodată aplicația pe `cluster`, asta e linia care se rupe prima, tăcut.
 
-**Orizontul de opt săptămâni se rulează acum singur, iar până de curând nu se rula.** Ședințele se
-scriu prin `POST /class-sessions/generate` (admin) **și** prin `TimetableHorizonJob`
-(`apps/api/src/modules/class-session/timetable-horizon.job.ts`), la 04:30 pe ceasul școlii, pentru
-toate grupele active. Butonul rămâne: jobul nu e altă cale, e aceeași cale chemată de un ceas —
-`topUp` deleagă lui `generateSessions`, fiindcă acolo stau deja calendarul școlar, idempotența și
-refuzul pe grupă inactivă, iar a doua implementare a lui „ce zile are grupa asta" e exact felul în
-care două răspunsuri încep să difere.
+**Orele viitoare se scriu singure, fără niciun buton** (Paul, 31 decembrie 2026). `TimetableHorizonJob`
+(`apps/api/src/modules/class-session/timetable-horizon.job.ts`) ține orizontul de opt săptămâni, la 04:30
+pe ceasul școlii, pentru toate grupele active. Între două nopți, orele se scriu în clipa în care apare
+nevoia: odată cu grupa nouă și cu cea reactivată (`writeAhead`, în tranzacția grupei), la schimbarea
+zilei (`followGroup`) și la ștergerea unei perioade închise (`removeNonTeachingPeriod`). Toate trec prin
+`generateForGroup`, fiindcă acolo stau calendarul școlar și idempotența. **`POST
+/class-sessions/generate` a rămas pentru trecut**: „Adaugă orele trecute", din prezența unei grupe care
+se ținea dinainte să fie trecută în aplicație. Trecutul nu se scrie singur: o oră ghicită ar cere
+prezență și ar ajunge pe factură.
 
 **De ce e zilnic și nu săptămânal**: orizontul se măsoară din _ziua de azi_, deci o trecere
 săptămânală l-ar lăsa să respire între șapte și opt săptămâni. Zilnic ține promisiunea pe care o face

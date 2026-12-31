@@ -116,9 +116,9 @@ export class EnvironmentVariables {
     @IsString()
     MAIL_FROM?: string;
 
-    /** `false` stops the outbox scheduler; queueing still works. The e2e suites set it. */
+    /** `false` sends nothing, `office` writes to the school's own mailbox alone (`mail-audience.ts`); queueing still works. */
     @IsOptional()
-    @IsIn(['true', 'false'])
+    @IsIn(['true', 'false', 'office'])
     MAIL_OUTBOX_ENABLED?: string;
 
     /**

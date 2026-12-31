@@ -130,7 +130,7 @@
         This block was `<template #footer>` of the `<UCard>` that used to wrap the page. S5b
         replaced that wrapper with `<AdminPage>`, which has only `#actions` and a default slot, so
         from that day the slot named nothing: Vue dropped the session picker, the "generate the
-        schedule" escape hatch and the **Salvează Prezența** button without a word, and a teacher
+        schedule" button and the **Salvează Prezența** button without a word, and a teacher
         could mark a whole group and had no way to save it.
 
         A slot that matches nothing is silent by design, which is why nothing failed — no test, no
@@ -166,8 +166,9 @@
           </p>
           <div v-if="sessionOptions.length === 0" class="mt-2 space-y-2">
             <p class="text-sm text-warning">
-              Grupa nu are ore programate fără prezență înregistrată. Generează-i orarul chiar de
-              aici, pentru ultimele 4 săptămâni și pentru următoarele 8.
+              Nicio oră din ultimele 4 săptămâni nu așteaptă prezența. Orele noi se scriu singure în
+              orar. Dacă grupa se ținea dinainte să fie trecută în aplicație, adaugă-i aici orele
+              trecute.
             </p>
             <UButton
               color="primary"
@@ -178,12 +179,8 @@
               :disabled="isGeneratingSchedule"
               @click="handleGenerateSchedule"
             >
-              Generează orarul grupei
+              Adaugă orele trecute
             </UButton>
-            <p class="text-xs text-muted">
-              Poți apăsa liniștit de mai multe ori: orele care există deja rămân neatinse, iar cele
-              anulate nu sunt reînviate.
-            </p>
           </div>
         </div>
         <UModal title="Confirmare Salvare Prezență">
@@ -218,7 +215,7 @@ import { apiErrorMessage } from "~/composables/useApiError";
 import { useNotifications } from "~/composables/useNotifications";
 import { useAttendanceApi } from "~/composables/api/useAttendanceApi";
 import { useChildrenApi } from "~/composables/api/useChildrenApi";
-import { DEFAULT_HORIZON_WEEKS, useClassSessionsApi } from "~/composables/api/useClassSessionsApi";
+import { useClassSessionsApi } from "~/composables/api/useClassSessionsApi";
 import { useGroupsApi } from "~/composables/api/useGroupsApi";
 import { generatedScheduleMessage } from "~/composables/useClassSessionSchedule";
 import { formatTime, getWeekdayName } from "~/composables/useUtils";
@@ -485,13 +482,11 @@ onMounted(load);
 const { success, error } = useNotifications();
 
 /**
- * Generates this group's timetable, from where the admin is actually blocked.
+ * Writes the group's **past** classes, over the picker's own four weeks.
  *
- * The horizon starts at the beginning of the picker's own window, not today, and that is the whole
- * point: an admin lands here to record a register for a class that has already happened, and a
- * run that only writes future classes would leave the picker just as empty as it found it. Four
- * weeks back fills exactly what this screen can offer, and `DEFAULT_HORIZON_WEEKS` on top leaves
- * the group with the same eight weeks ahead that generating from the groups page would give it.
+ * The coming ones need no button: the API writes them with the group and every night after. The past
+ * is asked for by a person, because only a person knows the group was already meeting before it was
+ * entered here, and a class written by guess would ask for a register and be billed.
  *
  * Safe to repeat: the API is idempotent by (group, day), so a second press writes nothing and
  * cannot resurrect a cancelled class.
@@ -502,12 +497,12 @@ const handleGenerateSchedule = async () => {
     const result = await classSessionsApi.generateSessions({
       groupId: parseInt(groupId.value),
       from: isoDate(addDays(new Date(), -SESSION_WINDOW_DAYS)),
-      weeks: SESSION_WINDOW_DAYS / 7 + DEFAULT_HORIZON_WEEKS,
+      weeks: SESSION_WINDOW_DAYS / 7,
     });
     await loadSessions();
     success(generatedScheduleMessage(result));
   } catch (err: unknown) {
-    error(apiErrorMessage(err, "Nu am putut genera orarul grupei."));
+    error(apiErrorMessage(err, "Nu am putut adăuga orele trecute."));
   } finally {
     isGeneratingSchedule.value = false;
   }
