@@ -96,7 +96,11 @@
         <h2 class="text-lg font-semibold">Lista de așteptare</h2>
         <p class="mb-3 mt-1 max-w-prose text-muted">
           În ordinea în care s-a cerut. Când se eliberează un loc, îl oferim automat primului de pe
-          listă și îi trimitem un email.
+          listă{{
+            familyMail.emailed
+              ? " și îi trimitem un email."
+              : ". Familia nu primește email: scrie-i pe WhatsApp, are 48 de ore să răspundă."
+          }}
         </p>
         <AdminListRow
           v-for="(entry, index) in waitlist"
@@ -175,7 +179,12 @@
       <template #body>
         <p v-if="removeTarget">
           {{ removeTarget.firstName }} {{ removeTarget.lastName }} iese din grupă de azi, iar locul
-          lui se oferă primei familii de pe lista de așteptare, care primește un email.
+          lui se oferă primei familii de pe lista de așteptare.
+          {{
+            familyMail.emailed
+              ? "Familia primește un email."
+              : "Dacă așteaptă cineva, scrie-i pe WhatsApp: familia nu primește email."
+          }}
         </p>
       </template>
     </AdminConfirmModal>
@@ -191,7 +200,10 @@
         <p>{{ fullMessage }}</p>
         <p class="text-sm text-muted mt-3">
           Pe listă, copilul primește primul loc care se eliberează, în ordinea cererilor, iar
-          familia are 48 de ore să răspundă la email.
+          familia are 48 de ore să răspundă.
+          {{
+            familyMail.emailed ? "Află pe email." : "Nu primește email: îi scrii tu pe WhatsApp."
+          }}
         </p>
       </template>
     </AdminConfirmModal>
@@ -215,6 +227,7 @@
 </template>
 
 <script setup lang="ts">
+import { useFamilyMailStore } from "~/stores/familyMailStore";
 import { countOf } from "~/composables/useRomanianCount";
 import { formatTime, getWeekdayName } from "~/composables/useUtils";
 import { useNotifications } from "~/composables/useNotifications";
@@ -234,6 +247,8 @@ definePageMeta({
   middleware: "admin-check" as any,
   title: "Grupa",
 });
+
+const familyMail = useFamilyMailStore();
 
 const route = useRoute();
 const { success, error } = useNotifications();
@@ -416,7 +431,9 @@ const addFullToWaitlist = async () => {
     fullOpen.value = false;
     await refreshSeats(groupId);
     success(
-      "Copilul e pe lista de așteptare. Familia primește un email când se eliberează un loc."
+      familyMail.emailed
+        ? "Copilul e pe lista de așteptare. Familia primește un email când se eliberează un loc."
+        : "Copilul e pe lista de așteptare. Când se eliberează un loc, scrie-i familiei pe WhatsApp."
     );
   } catch (err: unknown) {
     error(apiErrorMessage(err, "Nu am putut pune copilul pe lista de așteptare."));

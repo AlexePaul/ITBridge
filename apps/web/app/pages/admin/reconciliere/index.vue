@@ -299,8 +299,13 @@
           />
         </UFormField>
         <p class="text-sm text-muted mt-3">
-          Se înregistrează ca transfer bancar, cu data din extras: familia primește confirmarea, iar
-          plata pleacă spre SmartBill ca orice altă încasare.
+          Se înregistrează ca transfer bancar, cu data din extras, și pleacă spre SmartBill ca orice
+          altă încasare.
+          {{
+            familyMail.emailed
+              ? "Familia primește confirmarea pe email."
+              : "Familia nu primește confirmare pe email."
+          }}
         </p>
         <p v-if="pickError" class="text-sm text-error mt-2" role="alert">{{ pickError }}</p>
       </template>
@@ -360,6 +365,7 @@
 </template>
 
 <script setup lang="ts">
+import { useFamilyMailStore } from "~/stores/familyMailStore";
 import { countOf } from "~/composables/useRomanianCount";
 import type { DropdownMenuItem } from "@nuxt/ui";
 import type { AdminTableColumn } from "~/types/admin-ui.types";
@@ -400,6 +406,8 @@ definePageMeta({
   middleware: "admin-check" as any,
   title: "Extras bancar",
 });
+
+const familyMail = useFamilyMailStore();
 
 const reconciliation = useReconciliationApi();
 const invoiceApi = useInvoiceApi();
