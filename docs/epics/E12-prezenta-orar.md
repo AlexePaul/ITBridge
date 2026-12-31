@@ -456,8 +456,8 @@ anulată, și una care are prezențe înregistrate — aia s-a ținut, orice ar 
 anularea ei ar lăsa marcaje atârnate de o oră care oficial n-a existat, exact ce crede raportul de
 nemarcate.
 
-**Ecranul există de acum: `/admin/orar`.** Ședințele următoarelor două săptămâni, filtrabile pe zile
-și pe grupă, cu trei butoane pe rând — mută, anulează, reactivează. Nu e un calendar în grilă,
+**Ecranul există de acum: `/admin/orar`.** Două săptămâni întregi odată, de luni până duminică
+(21 dec. – 3 ian., apoi 4 – 17 ian.), filtrabile pe grupă, cu trei butoane pe rând — mută, anulează, reactivează. Nu e un calendar în grilă,
 fiindcă întrebarea căreia îi răspunde e „care oră nu se ține", și se pune despre câteva zile odată.
 Nu e nici singura cale prin care se scoate din orar o ședință căzută în vacanță: de la S2, ecranul
 `/admin/calendar` le anulează pe toate deodată, iar asta rămâne pentru cazul punctual — profesorul

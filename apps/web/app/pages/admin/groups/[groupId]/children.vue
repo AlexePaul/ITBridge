@@ -24,202 +24,127 @@
         numbers used to be printed here as „probe programate"; all it ever measured was how old the
         list was, so a child just enrolled from another screen read as a trial nobody had booked.
       -->
-      <UCard v-if="occupancy" variant="subtle">
-        <div class="flex flex-col sm:flex-row sm:items-center gap-4">
-          <div class="flex items-center gap-3 flex-1">
-            <UIcon
-              :name="occupancy.free > 0 ? 'i-lucide-armchair' : 'i-lucide-user-x'"
-              class="text-2xl"
-              :class="occupancy.free > 0 ? 'text-success' : 'text-warning'"
-            />
-            <div>
-              <p class="font-bold text-lg">
-                {{ occupancy.taken }} din
-                {{ countOf(occupancy.capacity, "loc ocupat", "locuri ocupate") }}
-              </p>
-              <p class="text-sm text-muted">
-                {{
-                  occupancy.free > 0
-                    ? countOf(occupancy.free, "loc liber", "locuri libere")
-                    : "Grupa este plină. Copiii noi merg pe lista de așteptare."
-                }}
-                <!--
-                  A seat offered to the list is not free until the family answers, so `free`
-                  already leaves it out; saying so is what keeps "N din M" and "X libere" adding up.
-                -->
-                <template v-if="occupancy.held > 0">
-                  ·
-                  {{
-                    occupancy.held === 1
-                      ? "un loc oferit listei, în așteptarea răspunsului"
-                      : `${countOf(occupancy.held, "loc oferit", "locuri oferite")} listei, în așteptarea răspunsului`
-                  }}
-                </template>
-              </p>
-            </div>
-          </div>
-          <UBadge
-            v-if="occupancy.waiting > 0"
-            class="w-fit"
-            color="warning"
-            variant="subtle"
-            size="lg"
-          >
-            {{ occupancy.waiting }} pe listă
-          </UBadge>
+      <div
+        v-if="occupancy"
+        class="space-y-3 rounded-lg border border-default bg-default px-4 py-4 sm:max-w-md"
+      >
+        <AdminSeats
+          :taken="occupancy.taken"
+          :held="occupancy.held"
+          :capacity="occupancy.capacity"
+        />
+        <div>
+          <p class="text-lg font-semibold">
+            {{ occupancy.taken }} din
+            {{ countOf(occupancy.capacity, "loc ocupat", "locuri ocupate") }}
+          </p>
+          <p class="text-muted">
+            {{
+              occupancy.free > 0
+                ? countOf(occupancy.free, "loc liber", "locuri libere")
+                : "Grupa este plină. Copiii noi merg pe lista de așteptare."
+            }}
+          </p>
+          <!--
+            A seat offered to the list is not free until the family answers, so `free` already
+            leaves it out; saying so is what keeps "N din M" and "X libere" adding up.
+          -->
+          <p v-if="occupancy.held > 0" class="text-muted">
+            {{
+              occupancy.held === 1
+                ? "Un loc oferit listei, în așteptarea răspunsului"
+                : `${countOf(occupancy.held, "loc oferit", "locuri oferite")} listei, în așteptarea răspunsului`
+            }}
+          </p>
         </div>
-      </UCard>
+      </div>
 
-      <!-- Children in Group Section -->
-      <UCard class="hover:shadow-lg transition-shadow">
-        <template #header>
-          <div class="flex items-center gap-2">
-            <UIcon name="i-lucide-users" class="text-primary" />
-            <h2 class="font-semibold">Copii</h2>
-            <UBadge color="primary" variant="subtle">
-              {{ childrenInGroup.length }}
+      <section>
+        <h2 class="mb-3 text-lg font-semibold">Copiii din grupă</h2>
+        <AdminListRow
+          v-for="child in childrenInGroup"
+          :key="child.id"
+          :title="`${child.firstName} ${child.lastName}`"
+        >
+          <template #badges>
+            <UBadge v-if="onTrial.has(child.id)" color="info" variant="subtle">Probă</UBadge>
+            <!-- E07/S8: seen in the list, not found in the binder at the wrong moment. -->
+            <UBadge v-if="withoutContract.has(child.id)" color="warning" variant="subtle">
+              Fără contract
             </UBadge>
-          </div>
-        </template>
-
-        <div v-if="childrenInGroup.length > 0" class="space-y-3">
-          <div
-            v-for="child in childrenInGroup"
-            :key="child.id"
-            class="flex items-center justify-between p-4 border border-muted rounded-lg hover:bg-muted/50 transition-colors"
-          >
-            <div>
-              <p class="font-semibold">
-                {{ child.firstName }} {{ child.lastName }}
-                <UBadge
-                  v-if="onTrial.has(child.id)"
-                  color="info"
-                  variant="subtle"
-                  size="sm"
-                  class="ml-2"
-                >
-                  Probă
-                </UBadge>
-                <!-- E07/S8: seen in the list, not found in the binder at the wrong moment. -->
-                <UBadge
-                  v-if="withoutContract.has(child.id)"
-                  color="warning"
-                  variant="subtle"
-                  size="sm"
-                  class="ml-2"
-                >
-                  Fără contract
-                </UBadge>
-              </p>
-            </div>
+          </template>
+          <template #actions>
             <UButton
               color="neutral"
-              variant="soft"
+              variant="ghost"
               class="min-h-11"
-              icon="i-lucide-minus"
               :aria-label="`Scoate pe ${child.firstName} ${child.lastName} din grupă`"
               @click="askRemoveChild(child)"
             >
               Scoate
             </UButton>
-          </div>
-        </div>
+          </template>
+        </AdminListRow>
+        <AdminEmpty
+          v-if="childrenInGroup.length === 0"
+          icon="i-lucide-users"
+          title="Niciun copil în grupă încă."
+        />
+      </section>
 
-        <div v-else class="text-center py-8">
-          <UIcon name="i-lucide-inbox" class="mx-auto text-4xl text-muted mb-3" />
-          <p class="text-muted">Niciun copil în grupă încă.</p>
-        </div>
-      </UCard>
-
-      <!-- Add Children Section -->
-      <UCard v-if="childrenWithoutGroup.length > 0" class="hover:shadow-lg transition-shadow">
-        <template #header>
-          <div class="flex items-center gap-2">
-            <UIcon name="i-lucide-plus" class="text-secondary" />
-            <h2 class="font-semibold">Copii fără grupă</h2>
-            <UBadge color="secondary" variant="subtle">
-              {{ childrenWithoutGroup.length }}
-            </UBadge>
-          </div>
-        </template>
-
-        <div class="space-y-3">
-          <div
-            v-for="child in childrenWithoutGroup"
-            :key="child.id"
-            class="flex items-center justify-between p-4 border border-muted rounded-lg hover:bg-muted/50 transition-colors"
-          >
-            <div>
-              <p class="font-semibold">{{ child.firstName }} {{ child.lastName }}</p>
-            </div>
-            <UButton
-              color="primary"
-              variant="soft"
-              class="min-h-11"
-              icon="i-lucide-plus"
-              @click="handleAddChild(child.id)"
-            >
-              Adaugă
-            </UButton>
-          </div>
-        </div>
-      </UCard>
-
-      <!-- Waiting list -->
-      <UCard v-if="waitlist.length > 0" class="hover:shadow-lg transition-shadow">
-        <template #header>
-          <div class="flex items-center gap-2">
-            <UIcon name="i-lucide-clock" class="text-warning" />
-            <h2 class="font-semibold">Listă de așteptare</h2>
-            <UBadge color="warning" variant="subtle">{{ waitlist.length }}</UBadge>
-          </div>
-        </template>
-
-        <p class="text-sm text-muted mb-4">
+      <section v-if="waitlist.length > 0">
+        <h2 class="text-lg font-semibold">Lista de așteptare</h2>
+        <p class="mb-3 mt-1 max-w-prose text-muted">
           În ordinea în care s-a cerut. Când se eliberează un loc, îl oferim automat primului de pe
           listă și îi trimitem un email.
         </p>
-
-        <div class="space-y-3">
-          <div
-            v-for="(entry, index) in waitlist"
-            :key="entry.id"
-            class="flex items-center justify-between p-4 border border-muted rounded-lg"
-          >
-            <div class="flex items-center gap-3">
-              <UBadge variant="subtle" color="secondary" class="w-8 justify-center">
-                {{ index + 1 }}
-              </UBadge>
-              <div>
-                <p class="font-semibold">
-                  {{ entry.child?.firstName }} {{ entry.child?.lastName }}
-                  <UBadge
-                    :color="entry.status === 'OFFERED' ? 'warning' : 'neutral'"
-                    variant="subtle"
-                    size="sm"
-                    class="ml-2"
-                  >
-                    {{ WAITLIST_STATUS_LABELS[entry.status] }}
-                  </UBadge>
-                </p>
-                <p v-if="entry.note" class="text-sm text-muted">{{ entry.note }}</p>
-                <p v-if="entry.respondBy" class="text-sm text-warning">
-                  Așteptăm răspuns până pe {{ formatDeadline(entry.respondBy) }}
-                </p>
-              </div>
-            </div>
+        <AdminListRow
+          v-for="(entry, index) in waitlist"
+          :key="entry.id"
+          :title="`${index + 1}. ${entry.child?.firstName} ${entry.child?.lastName}`"
+          :subtitle="entry.note ?? undefined"
+        >
+          <template #badges>
+            <UBadge :color="entry.status === 'OFFERED' ? 'warning' : 'neutral'" variant="subtle">
+              {{ WAITLIST_STATUS_LABELS[entry.status] }}
+            </UBadge>
+          </template>
+          <p v-if="entry.respondBy" class="text-sm text-warning">
+            Așteptăm răspuns până pe {{ formatDeadline(entry.respondBy) }}
+          </p>
+          <template #actions>
             <UButton
               color="neutral"
               variant="ghost"
-              size="sm"
-              icon="i-lucide-x"
+              class="min-h-11"
+              :aria-label="`Scoate pe ${entry.child?.firstName} ${entry.child?.lastName} de pe listă`"
               @click="handleRemoveFromWaitlist(entry.id)"
             >
               Scoate
             </UButton>
-          </div>
-        </div>
-      </UCard>
+          </template>
+        </AdminListRow>
+      </section>
+
+      <section v-if="childrenWithoutGroup.length > 0">
+        <h2 class="mb-3 text-lg font-semibold">Copii fără grupă</h2>
+        <AdminListRow
+          v-for="child in childrenWithoutGroup"
+          :key="child.id"
+          :title="`${child.firstName} ${child.lastName}`"
+        >
+          <template #actions>
+            <UButton
+              variant="soft"
+              class="min-h-11"
+              :aria-label="`Adaugă pe ${child.firstName} ${child.lastName} în grupă`"
+              @click="handleAddChild(child.id)"
+            >
+              Adaugă
+            </UButton>
+          </template>
+        </AdminListRow>
+      </section>
 
       <!--
         No save row here, deliberately. Every change on this screen is already written when it is

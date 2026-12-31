@@ -3,7 +3,13 @@ import { automationWords } from "~/composables/useAutoInvoicing";
 import { classEnd } from "~/composables/useClassSessionSchedule";
 import { NO_GROUP, ageWarning, childSchema, emptyChild } from "~/composables/useChildSignup";
 import { keyBytes, pushStateFor } from "~/composables/useOfficePush";
-import { classMoment, missingRegisters, registerLink, todoRows } from "~/composables/useToday";
+import {
+  classHasStarted,
+  classMoment,
+  missingRegisters,
+  registerLink,
+  todoRows,
+} from "~/composables/useToday";
 import type { AutoInvoicingStatus } from "~/types/invoice.types";
 import type { Overview } from "~/types/overview.types";
 
@@ -27,6 +33,14 @@ const auto = (over: Partial<AutoInvoicingStatus> = {}): AutoInvoicingStatus => (
   total: 1050,
   unmarked: [],
   ...over,
+});
+
+describe("whether a class of today has begun", () => {
+  it("is read on the school's clock, not the device's", () => {
+    const at = new Date("2026-12-28T14:05:00Z"); // 16:05 in Bucharest
+    expect(classHasStarted("16:00:00", at)).toBe(true);
+    expect(classHasStarted("16:30:00", at)).toBe(false);
+  });
 });
 
 describe("what „Azi” asks for", () => {

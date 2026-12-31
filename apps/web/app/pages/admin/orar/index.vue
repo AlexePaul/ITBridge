@@ -44,7 +44,9 @@
     <div v-else class="space-y-6">
       <section v-for="day in days" :key="day.date" class="space-y-2">
         <h2 class="font-semibold first-letter:uppercase">{{ dayLabel(day.date) }}</h2>
-        <ul class="divide-y divide-default overflow-hidden rounded-lg border border-default">
+        <ul
+          class="divide-y divide-default overflow-hidden rounded-lg border border-default bg-default"
+        >
           <li v-for="session in day.sessions" :key="session.id">
             <button
               type="button"
@@ -370,6 +372,8 @@ import { registerLink } from "~/composables/useToday";
 import { useNotifications } from "~/composables/useNotifications";
 import { formatDateKey } from "~/composables/useAdminFormat";
 import { todayKey } from "~/composables/useAttendanceCalendar";
+import { addDaysToKey } from "~/composables/useAbsenceOffice";
+import { TIMETABLE_DAYS, timetableStart } from "~/composables/useTimetableWeeks";
 import {
   NO_WINDOWS_SENTENCE,
   dayLabel,
@@ -386,7 +390,7 @@ import type { Room } from "~/types/room.types";
 import type { User } from "~/types/user.types";
 
 /**
- * The timetable, two weeks at a time, by day — E12/S5, S8 and S9.
+ * The timetable, two whole weeks at a time (Monday to Sunday), by day — E12/S5, S8 and S9.
  *
  * A row opens one sheet with everything that can be done to that class. „Mută ora" offers the free
  * hours of the same week, which is where the class belongs (its week decides the month it is billed
@@ -405,14 +409,6 @@ const roomsApi = useRoomsApi();
 const usersApi = useUsersApi();
 const { error, success } = useNotifications();
 
-/** Two weeks at a time: long enough to hold next week's problem, short enough to read. */
-const HORIZON_DAYS = 14;
-const addDays = (key: string, days: number) => {
-  const [year, month, day] = key.split("-").map(Number);
-  const shifted = new Date(year!, month! - 1, day! + days);
-  return todayKey(shifted);
-};
-
 const loading = ref(true);
 const loadError = ref("");
 const sessions = ref<ClassSessionWithAttendance[]>([]);
@@ -421,20 +417,20 @@ const rooms = ref<Room[]>([]);
 const people = ref<User[]>([]);
 
 /**
- * `?zi=…&muta=<ora>`, from the register: that week, with the move already open. `?zi=…&grupa=<id>`,
+ * `?zi=…&muta=<ora>`, from the register: the weeks around it, with the move already open. `?zi=…&grupa=<id>`,
  * from the notification about a closed day: the same, for a class that may have no row.
  */
 const query = useRoute().query;
 const askedDay = typeof query.zi === "string" && /^\d{4}-\d{2}-\d{2}$/.test(query.zi);
-const dateFrom = ref(askedDay ? String(query.zi) : todayKey());
-const dateTo = computed(() => addDays(dateFrom.value, HORIZON_DAYS - 1));
+const dateFrom = ref(timetableStart(askedDay ? String(query.zi) : todayKey()));
+const dateTo = computed(() => addDaysToKey(dateFrom.value, TIMETABLE_DAYS - 1));
 const rangeText = computed(() => {
   const short = (key: string) =>
     new Date(`${key}T12:00:00`).toLocaleDateString("ro-RO", { day: "numeric", month: "short" });
   return `${short(dateFrom.value)} – ${short(dateTo.value)}`;
 });
 const shift = (direction: 1 | -1) => {
-  dateFrom.value = addDays(dateFrom.value, direction * HORIZON_DAYS);
+  dateFrom.value = addDaysToKey(dateFrom.value, direction * TIMETABLE_DAYS);
 };
 const groupId = ref<number | "all">("all");
 

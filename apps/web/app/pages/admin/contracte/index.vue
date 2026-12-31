@@ -41,7 +41,7 @@
               <span class="font-semibold text-lg">
                 {{ row.child?.firstName }} {{ row.child?.lastName }}
               </span>
-              <UBadge color="neutral" variant="subtle" size="sm">{{ row.group?.name }}</UBadge>
+              <UBadge color="neutral" variant="subtle">{{ row.group?.name }}</UBadge>
             </div>
             <p class="text-sm text-muted">
               Înscris din {{ formatDateKey(row.startDate) }}

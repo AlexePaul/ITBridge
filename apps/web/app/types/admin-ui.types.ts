@@ -12,8 +12,6 @@ export type AdminBadgeColor =
 export interface AdminTableColumn<R> {
   key: string;
   label: string;
-  /** Icon rendered in the header, before the label. */
-  icon?: string;
   /**
    * `id` → subtle `#id` badge · `badge` → a badge colored by `badgeColor` · `date` → formatted
    * from the `YYYY-MM-DD` string · `money` → right-aligned tabular figure. Default: plain text.

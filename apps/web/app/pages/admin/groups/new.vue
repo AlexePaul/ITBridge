@@ -1,7 +1,7 @@
 <template>
   <AdminPage title="Grupă nouă" back-to="/admin/groups">
     <!-- Form Card -->
-    <UCard class="hover:shadow-lg transition-shadow">
+    <UCard>
       <UForm
         :schema="schema"
         :state="state"
@@ -12,7 +12,7 @@
         <!-- Name -->
         <UFormField name="name">
           <template #label>Numele grupei<span class="text-error">*</span></template>
-          <UInput v-model="state.name" placeholder="Scratch Începători" icon="i-lucide-tag" />
+          <UInput v-model="state.name" placeholder="Scratch Începători" class="w-full" />
         </UFormField>
 
         <UFormField name="teacherId">
@@ -40,29 +40,29 @@
         <div class="grid grid-cols-2 gap-6">
           <UFormField name="startTime">
             <template #label>Ora de început<span class="text-error">*</span></template>
-            <UInput type="time" v-model="state.startTime" icon="i-lucide-clock" />
+            <UInput type="time" v-model="state.startTime" class="w-full" />
           </UFormField>
           <UFormField name="endTime">
             <template #label>Ora de sfârșit<span class="text-error">*</span></template>
-            <UInput type="time" v-model="state.endTime" icon="i-lucide-clock" />
+            <UInput type="time" v-model="state.endTime" class="w-full" />
           </UFormField>
         </div>
 
         <!-- Capacity -->
         <UFormField name="capacity" help="Nu poate depăși numărul de locuri din sală.">
           <template #label>Număr maxim de copii<span class="text-error">*</span></template>
-          <UInput type="number" v-model.number="state.capacity" icon="i-lucide-users-round" />
+          <UInput type="number" v-model.number="state.capacity" class="w-full" />
         </UFormField>
 
         <!-- Age Range -->
         <div class="grid grid-cols-2 gap-6">
           <UFormField name="minAge">
             <template #label>Vârsta minimă<span class="text-error">*</span></template>
-            <UInput type="number" v-model.number="state.minAge" icon="i-lucide-users" />
+            <UInput type="number" v-model.number="state.minAge" class="w-full" />
           </UFormField>
           <UFormField name="maxAge">
             <template #label>Vârsta maximă<span class="text-error">*</span></template>
-            <UInput type="number" v-model.number="state.maxAge" icon="i-lucide-users" />
+            <UInput type="number" v-model.number="state.maxAge" class="w-full" />
           </UFormField>
         </div>
 

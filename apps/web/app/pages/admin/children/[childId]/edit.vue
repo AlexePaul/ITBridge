@@ -26,12 +26,9 @@
     the old single foreign key on `Child` could not answer at all, and the one that comes up when a
     family disputes an invoice.
   -->
-      <UCard variant="subtle">
+      <UCard>
         <template #header>
-          <div class="flex items-center gap-2">
-            <UIcon name="i-lucide-history" class="text-primary" />
-            <h2 class="text-xl font-bold">Grupa</h2>
-          </div>
+          <h2 class="text-lg font-semibold">Grupa</h2>
         </template>
 
         <AdminLoading v-if="historyLoading" />
@@ -47,7 +44,7 @@
           <div
             v-for="entry in history"
             :key="entry.id"
-            class="flex flex-col gap-3 rounded-lg border border-default p-4 sm:flex-row sm:items-start sm:justify-between"
+            class="flex flex-col gap-3 rounded-lg border border-default p-4 sm:flex-row sm:items-start sm:justify-between bg-default"
           >
             <div>
               <p class="font-semibold">
@@ -55,7 +52,6 @@
                 <UBadge
                   :color="entry.endDate === null ? 'success' : 'neutral'"
                   variant="subtle"
-                  size="sm"
                   class="ml-2"
                 >
                   {{ ENROLLMENT_STATUS_LABELS[entry.status] }}

@@ -61,21 +61,19 @@
       </p>
 
       <!-- One card per family: a seven-column table hid its buttons off the side of a phone. -->
-      <ul class="space-y-2">
-        <li
-          v-for="invoice in filteredInvoices"
-          :key="invoice.id"
-          class="rounded-lg border border-muted p-4"
-        >
-          <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-            <div class="min-w-0">
-              <p class="flex flex-wrap items-center gap-2 font-medium">
-                {{ familyName(invoice) }}
-                <UBadge :color="getStatusColor(invoice.status)" variant="subtle" size="sm">
+      <ul>
+        <li v-for="invoice in filteredInvoices" :key="invoice.id" class="sheet-row px-4 py-3">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div class="min-w-0 flex-1 basis-64">
+              <!-- The sum on the family's own line, where the eye runs down the month. -->
+              <p class="flex items-baseline justify-between gap-3 font-semibold">
+                <span>{{ familyName(invoice) }}</span>
+                <span class="shrink-0 text-lg tabular-nums">{{ formatLei(invoice.amount) }}</span>
+              </p>
+              <p class="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-muted tabular-nums">
+                <UBadge :color="getStatusColor(invoice.status)" variant="subtle">
                   {{ formatStatus(invoice.status) }}
                 </UBadge>
-              </p>
-              <p class="mt-0.5 text-sm text-muted tabular-nums">
                 nr. {{ invoice.id }} · emisă {{ formatDate(invoice.dateIssued) }}
               </p>
               <p v-if="otherReceiver(invoice)" class="mt-0.5 text-sm text-muted">
@@ -101,15 +99,14 @@
                 </NuxtLink>
               </p>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <p class="mr-2 text-lg font-bold tabular-nums">{{ formatLei(invoice.amount) }}</p>
+            <div class="ml-auto flex flex-wrap items-center justify-end gap-2 sm:min-w-64">
               <UButton
                 v-if="whatsappFor(invoice)"
                 :to="whatsappFor(invoice)!"
                 target="_blank"
                 rel="noopener"
                 color="success"
-                :variant="invoice.whatsappOpenedAt ? 'ghost' : 'solid'"
+                :variant="invoice.whatsappOpenedAt ? 'ghost' : 'soft'"
                 icon="i-lucide-message-circle"
                 class="min-h-11"
                 :aria-label="`Trimite pe WhatsApp factura familiei ${familyName(invoice)}`"
@@ -121,7 +118,7 @@
                    only lead to "there is no invoice". -->
               <UButton
                 v-if="invoice.status !== 'waived' && !leftoverDraft(invoice)"
-                variant="soft"
+                variant="ghost"
                 icon="i-lucide-file-text"
                 class="min-h-11"
                 :aria-label="`Vezi PDF-ul facturii familiei ${familyName(invoice)}`"
@@ -137,7 +134,7 @@
               <UButton
                 v-if="!hasFiscalDocument(invoice)"
                 variant="ghost"
-                color="error"
+                color="neutral"
                 icon="i-lucide-trash"
                 class="min-h-11 min-w-11 justify-center"
                 :aria-label="`Șterge factura familiei ${familyName(invoice)}`"

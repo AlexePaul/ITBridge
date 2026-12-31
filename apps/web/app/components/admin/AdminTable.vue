@@ -1,5 +1,5 @@
 <template>
-  <UCard>
+  <UCard :ui="{ body: 'p-0 sm:p-0 overflow-x-auto' }">
     <UTable
       :data="rows"
       :columns="tableColumns"
@@ -31,7 +31,7 @@
  *
  *   <AdminTable :rows="payments" :columns="[
  *     { key: 'id', label: '#', type: 'id' },
- *     { key: 'parent', label: 'Nume', icon: 'i-lucide-user', accessor: (p) => name(p) },
+ *     { key: 'parent', label: 'Nume', accessor: (p) => name(p) },
  *     { key: 'status', label: 'Stare', type: 'badge', accessor: (p) => label(p.status),
  *       badgeColor: (p) => color(p.status) },
  *     { key: 'amount', label: 'Sumă', type: 'money' },
@@ -100,7 +100,6 @@ const tableMeta = computed(() => (props.to ? { class: { tr: "relative" } } : und
 
 const UBadge = resolveComponent("UBadge");
 const NuxtLink = resolveComponent("NuxtLink");
-const UIcon = resolveComponent("UIcon");
 const UButton = resolveComponent("UButton");
 const UDropdownMenu = resolveComponent("UDropdownMenu");
 
@@ -203,11 +202,7 @@ const tableColumns = computed<TableColumn<T>[]>(() => {
         column.type === "money" || column.align === "right"
           ? h("div", { class: "text-right" }, column.label)
           : h("span", column.label);
-      if (!column.icon) return label;
-      return h("div", { class: "flex items-center gap-2" }, [
-        h(UIcon, { name: column.icon, class: "text-secondary" }),
-        label,
-      ]);
+      return label;
     },
     cell: ({ row }: { row: TableRow<T> }) => {
       const content = cellFor(column, row.original);
@@ -217,7 +212,7 @@ const tableColumns = computed<TableColumn<T>[]>(() => {
         {
           to: props.to(row.original),
           class:
-            "font-medium hover:underline rounded-xs after:absolute after:inset-0 " +
+            "font-medium text-highlighted hover:underline rounded-xs after:absolute after:inset-0 " +
             "focus-visible:outline-2 focus-visible:outline-offset-2",
         },
         () => content

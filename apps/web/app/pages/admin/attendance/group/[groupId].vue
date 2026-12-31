@@ -36,15 +36,10 @@
                     is marked present or absent like anyone else — they are sitting there — but the
                     teacher should know this is somebody deciding whether to stay.
                   -->
-                  <UBadge
-                    v-if="trialChildIds.has(child.id)"
-                    color="info"
-                    variant="subtle"
-                    size="sm"
-                  >
+                  <UBadge v-if="trialChildIds.has(child.id)" color="info" variant="subtle">
                     Probă
                   </UBadge>
-                  <UBadge v-if="visitorIds.has(child.id)" color="info" variant="subtle" size="sm">
+                  <UBadge v-if="visitorIds.has(child.id)" color="info" variant="subtle">
                     Recuperare
                   </UBadge>
                 </div>

@@ -24,7 +24,7 @@
         <li
           v-for="family in families"
           :key="family.parentId"
-          class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-muted p-4"
+          class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-muted p-4 bg-default"
         >
           <div class="min-w-0">
             <p class="font-medium">{{ family.name }}</p>

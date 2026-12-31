@@ -130,10 +130,7 @@
           which is exactly what the sibling rate depends on.
         -->
         <template v-for="family in families" :key="family.parentId">
-          <h2
-            v-if="groupHeadingFor(family)"
-            class="text-sm font-semibold text-muted uppercase tracking-wide pt-2"
-          >
+          <h2 v-if="groupHeadingFor(family)" class="text-sm font-semibold text-muted pt-2">
             {{ groupHeadingFor(family) }}
           </h2>
 
@@ -220,7 +217,7 @@
                   v-if="child.override"
                   class="mt-1 flex flex-col sm:flex-row sm:items-center gap-2 text-sm"
                 >
-                  <UBadge color="warning" variant="subtle" size="sm" class="shrink-0">
+                  <UBadge color="warning" variant="subtle" class="shrink-0">
                     corectat din {{ child.counted }}
                   </UBadge>
                   <UInput
@@ -255,7 +252,7 @@
                     <span v-if="line.groupName !== child.groupName" class="text-muted">
                       {{ line.groupName }}
                     </span>
-                    <UBadge v-if="line.isVacation" color="warning" variant="subtle" size="sm">
+                    <UBadge v-if="line.isVacation" color="warning" variant="subtle">
                       vacanță
                     </UBadge>
                     <span class="text-muted">

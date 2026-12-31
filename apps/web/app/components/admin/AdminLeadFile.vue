@@ -10,7 +10,7 @@
           <UBadge :color="LEAD_STATUS_COLORS[lead.status]" variant="subtle">
             {{ LEAD_STATUS_LABELS[lead.status] }}
           </UBadge>
-          <UBadge color="neutral" variant="outline">{{ LEAD_SOURCE_LABELS[lead.source] }}</UBadge>
+          <UBadge color="neutral" variant="soft">{{ LEAD_SOURCE_LABELS[lead.source] }}</UBadge>
           <UBadge v-if="lead.noSeats" color="warning" variant="subtle">Fără loc liber</UBadge>
         </div>
 

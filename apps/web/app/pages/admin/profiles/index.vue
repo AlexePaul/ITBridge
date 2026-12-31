@@ -28,7 +28,10 @@
     />
 
     <!-- A list, not a table: two parents and three children on one line ran off a phone. -->
-    <ul v-else class="divide-y divide-default overflow-hidden rounded-lg border border-default">
+    <ul
+      v-else
+      class="divide-y divide-default overflow-hidden rounded-lg border border-default bg-default"
+    >
       <li v-for="profile in shown" :key="profile.id" class="flex items-center gap-2 pr-3">
         <NuxtLink
           :to="`/admin/profiles/${profile.id}`"
