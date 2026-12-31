@@ -15,3 +15,7 @@ docs/inventar-date.md
 # Generated from the sources by `pnpm --filter web screens:render`, and compared raw by
 # apps/web/test/screen-map.spec.ts — the same reason as the inventory above.
 docs/harta-ecranelor.md
+
+# A third-party skill, copied unchanged from dickwu/apple-design-skill (plugin/, commit 1a49b22), so
+# that an update is a plain copy and its diff shows only what changed upstream.
+.claude/skills/apple-design/
