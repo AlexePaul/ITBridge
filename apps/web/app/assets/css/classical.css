@@ -1805,8 +1805,10 @@ article > .section {
 }
 
 @media (max-width: 360px) {
-  .site .card .btn {
-    padding-inline: 14px;
+  /* The longest label, on the map card, needs the narrowest phone's every pixel. */
+  .site .btn:not(.btn-icon) {
+    padding-inline: 12px;
+    font-size: 15px;
   }
 }
 
