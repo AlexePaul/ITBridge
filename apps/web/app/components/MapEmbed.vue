@@ -27,7 +27,7 @@
         de aici.
       </p>
       <div class="actions">
-        <button type="button" class="btn btn-primary" @click="consent.grant('map')">
+        <button type="button" class="btn btn-secondary" @click="consent.grant('map')">
           Încarcă harta
         </button>
         <a :href="location.mapLink" class="btn btn-ghost" target="_blank" rel="noopener">

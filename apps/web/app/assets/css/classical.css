@@ -362,7 +362,7 @@ h6 {
 }
 
 /* One per page: the label over its title. The ones over each section stay grey. */
-[data-intro] > .kicker {
+.kicker:has(+ .display, + .page-title) {
   color: var(--color-accent-ink);
 }
 
@@ -619,7 +619,7 @@ a[href^="tel:"] {
 }
 
 .btn-secondary:active {
-  background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 16%, transparent);
 }
 
 .btn-ghost {
@@ -710,8 +710,11 @@ textarea.input {
 .field-error {
   font-size: 12px;
   margin: 5px 0 0;
-  font-weight: 600;
-  color: var(--color-text);
+  color: var(--ui-error);
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--ui-error);
 }
 
 /* What the field is for, under the label rather than in a tooltip.
