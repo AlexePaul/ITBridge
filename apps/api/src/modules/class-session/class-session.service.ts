@@ -13,7 +13,7 @@ import { MoveClassSessionDto } from './dto/moveClassSession.dto';
 import { FilterClassSessionDto } from './dto/filterClassSession.dto';
 import { GenerateClassSessionsDto } from './dto/generateClassSessions.dto';
 import { UnmarkedClassSessionsDto } from './dto/unmarkedClassSessions.dto';
-import { addDays, isoWeekday, occurrencesOf, parseIsoDate, startOfIsoWeek, startOfToday, toIsoDate } from './class-session.dates';
+import { addDays, endOfIsoWeek, isoWeekday, occurrencesOf, parseIsoDate, startOfIsoWeek, startOfToday, toIsoDate } from './class-session.dates';
 import { vacationTick } from './vacation-tick';
 import { schoolDay, schoolLocalStamp } from 'src/common/school-clock';
 import { romanianDayAndDate, romanianWeekdayName } from 'src/modules/mail/romanian-date';
@@ -827,7 +827,9 @@ export class ClassSessionService {
         // about the day alone, a class moved from Friday to Saturday left Friday free, and the next
         // morning's run wrote Friday again: two classes that week, and the phantom one sold on
         // `/proba`, offered for replacements and reported unmarked.
-        const window = Between(from, addDays(until, -1));
+        // Read over whole weeks, because `taughtWeeks` below judges weeks: cut mid-week, the class held on
+        // the other side of the cut would not be seen and its week would look empty.
+        const window = Between(startOfIsoWeek(from), endOfIsoWeek(addDays(until, -1)));
         const known = await repository.find({
             where: [
                 { group: { id: group.id }, date: window },
@@ -839,10 +841,11 @@ export class ClassSessionService {
         // an idempotent generator quietly stops being idempotent.
         const taken = new Set(known.flatMap((session) => [toIsoDate(session.date), ...(session.scheduledFor ? [toIsoDate(session.scheduledFor)] : [])]));
         // Behind today, a week that had its class is complete: a group that has since changed its day
-        // would otherwise get last month's classes twice, once on each day.
+        // would otherwise get last month's classes twice, once on each day. A class belongs to the week it
+        // was written for, wherever it was moved.
         const today = schoolDay(new Date());
         const weekOf = (date: Date) => toIsoDate(startOfIsoWeek(parseIsoDate(toIsoDate(date))));
-        const taughtWeeks = new Set(known.map((session) => weekOf(session.date)));
+        const taughtWeeks = new Set(known.map((session) => weekOf(session.scheduledFor ?? session.date)));
         const missing = wanted.filter((date) => !taken.has(toIsoDate(date)) && (toIsoDate(date) >= today || !taughtWeeks.has(weekOf(date))));
         if (missing.length === 0) {
             return { created: [], existing: wanted.length, skipped };

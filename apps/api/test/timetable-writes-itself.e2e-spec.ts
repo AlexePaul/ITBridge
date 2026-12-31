@@ -82,6 +82,13 @@ describe('The timetable writes itself (e2e)', () => {
         await send('post', '/class-sessions/generate', { groupId, from: past(4), weeks: 3 }).expect(201);
 
         expect(await days(groupId)).toEqual([past(4), past(3, 1), past(2)]);
+
+        // The button's window starts and ends on whatever day it is pressed: here it ends on a Tuesday,
+        // and that week's class was held on its Friday.
+        await createClassSession(dataSource, groupId, { date: past(1, 4) });
+        await send('post', '/class-sessions/generate', { groupId, from: past(2, 1), weeks: 1 }).expect(201);
+
+        expect(await days(groupId)).toEqual([past(4), past(3, 1), past(2), past(1, 4)]);
     });
 
     it('writes the class a removed holiday had kept off the timetable, and counts only that one', async () => {
