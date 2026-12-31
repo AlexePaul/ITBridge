@@ -18,8 +18,6 @@
       </div>
     </section>
 
-    <hr class="rule" />
-
     <section class="section" data-reveal>
       <h2 class="kicker">Pentru cine e această locație</h2>
       <p class="body-text measure-wide">
@@ -29,8 +27,6 @@
         Bucureștiului ar însemna un drum mult mai lung.
       </p>
     </section>
-
-    <hr class="rule" />
 
     <section class="section split split-even split-start" data-reveal>
       <figure class="plate">
@@ -58,8 +54,6 @@
         </p>
       </div>
     </section>
-
-    <hr class="rule" />
 
     <section class="section" data-reveal>
       <h2 class="kicker">Ce învață copiii aici</h2>
@@ -90,11 +84,9 @@
       <p class="body-text measure-wide">
         Grupele din Străulești se formează înainte de fiecare modul, iar orarul se stabilește
         atunci, în funcție de înscrieri. Sună-ne dacă vrei un loc și te anunțăm.
-        <NuxtLink to="/cursuri" class="link">Vezi programa completă →</NuxtLink>
+        <NuxtLink to="/cursuri" class="link">Vezi programa completă</NuxtLink>
       </p>
     </section>
-
-    <hr class="rule" />
 
     <section class="section" data-reveal>
       <h2 class="kicker">Adresa și programul</h2>
@@ -129,8 +121,6 @@
       <MapEmbed :location="location" />
     </section>
 
-    <hr class="rule" />
-
     <section class="section" data-reveal>
       <h2 class="kicker">Ce ne întreabă părinții din nordul orașului</h2>
       <div class="cols-2">
@@ -140,8 +130,6 @@
         </div>
       </div>
     </section>
-
-    <hr class="rule" />
 
     <section class="section-close" data-reveal>
       <h2 class="block-title">Vino să vezi sala din Străulești</h2>

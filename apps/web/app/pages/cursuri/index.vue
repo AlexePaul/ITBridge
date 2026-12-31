@@ -18,36 +18,35 @@
       <p class="note">Actualizat: {{ updated }}</p>
     </section>
 
-    <hr class="rule" />
-
-    <section aria-labelledby="niveluri">
+    <section class="section" aria-labelledby="niveluri">
       <h2 class="kicker" id="niveluri">Nivelurile de curs</h2>
-      <div v-for="course in COURSE_LEVELS" :id="course.slug" :key="course.slug" data-reveal>
-        <div class="course-row">
-          <p class="course-num">{{ course.num }}</p>
-          <div>
-            <h3 class="item-title">{{ course.title }}</h3>
-            <p class="label-sub">
-              {{ course.level }} · {{ course.minAge }}–{{ course.maxAge }} ani
-            </p>
+      <div class="ledger">
+        <div v-for="course in COURSE_LEVELS" :id="course.slug" :key="course.slug" data-reveal>
+          <div class="course-row">
+            <p class="course-num">{{ course.num }}</p>
+            <div>
+              <h3 class="item-title">{{ course.title }}</h3>
+              <p class="label-sub">
+                {{ course.level }} · {{ course.minAge }}–{{ course.maxAge }} ani
+              </p>
+            </div>
+            <div>
+              <p class="body-text">{{ course.topics }}</p>
+              <p v-if="courseSubjects(course).length" class="body-text">
+                Mai mult despre
+                <template v-for="(subject, index) in courseSubjects(course)" :key="subject.slug">
+                  <template v-if="index > 0">{{
+                    index === courseSubjects(course).length - 1 ? " și " : ", "
+                  }}</template>
+                  <NuxtLink :to="`/cursuri/${subject.slug}`" class="link">{{
+                    subject.name
+                  }}</NuxtLink> </template
+                >.
+              </p>
+            </div>
+            <NuxtLink to="/contact" class="btn btn-secondary">Cere informații</NuxtLink>
           </div>
-          <div>
-            <p class="body-text justified">{{ course.topics }}</p>
-            <p v-if="courseSubjects(course).length" class="body-text">
-              Mai mult despre
-              <template v-for="(subject, index) in courseSubjects(course)" :key="subject.slug">
-                <template v-if="index > 0">{{
-                  index === courseSubjects(course).length - 1 ? " și " : ", "
-                }}</template>
-                <NuxtLink :to="`/cursuri/${subject.slug}`" class="link">{{
-                  subject.name
-                }}</NuxtLink> </template
-              >.
-            </p>
-          </div>
-          <NuxtLink to="/contact" class="btn btn-secondary">Cere informații</NuxtLink>
         </div>
-        <hr class="rule" />
       </div>
     </section>
 
@@ -70,8 +69,6 @@
         </div>
       </div>
     </section>
-
-    <hr class="rule" />
 
     <section class="section" data-reveal>
       <h2 class="kicker">Cum funcționează</h2>
@@ -102,8 +99,6 @@
       </div>
     </section>
 
-    <hr class="rule" />
-
     <section class="section" aria-label="Prețuri" data-reveal>
       <h2 class="kicker">Prețuri</h2>
       <div class="price-grid" data-reveal-children>
@@ -132,19 +127,15 @@
       </div>
     </section>
 
-    <hr class="rule" />
-
     <section class="section" aria-label="Întrebări frecvente" data-reveal>
       <h2 class="kicker">Întrebări frecvente</h2>
       <div class="cols-2" data-reveal-children>
         <div v-for="entry in faq" :key="entry.question">
           <h3 class="sub-title">{{ entry.question }}</h3>
-          <p class="body-text justified">{{ entry.answer }}</p>
+          <p class="body-text">{{ entry.answer }}</p>
         </div>
       </div>
     </section>
-
-    <hr class="rule" />
 
     <!--
       The questions that come before "which level": answered at length under
@@ -155,8 +146,6 @@
       <GuideList />
     </section>
 
-    <hr class="rule" />
-
     <section class="section" data-reveal>
       <h2 class="kicker">Ce spun părinții</h2>
       <div class="cols-2" data-reveal-children>
@@ -166,8 +155,6 @@
         </figure>
       </div>
     </section>
-
-    <hr class="rule" />
 
     <section class="section-close" data-reveal>
       <h2 class="block-title">Nu știi de unde să începi?</h2>
@@ -244,27 +231,27 @@ const benefits = [
 const cards: Record<string, { blurb: string; cta: string }> = {
   canva: {
     blurb: "Afișe, felicitări și colaje: prima lucrare grafică, la primul nivel.",
-    cta: "Ce fac copiii cu Canva →",
+    cta: "Ce fac copiii cu Canva",
   },
   tinkercad: {
     blurb: "O casă, o mașină, un breloc cu numele lui: primele obiecte în trei dimensiuni.",
-    cta: "Ce fac copiii cu Tinkercad →",
+    cta: "Ce fac copiii cu Tinkercad",
   },
   office: {
     blurb: "Un referat, o prezentare, un tabel cu o formulă: ce cere școala, învățat cu structură.",
-    cta: "Ce fac copiii cu Office →",
+    cta: "Ce fac copiii cu Office",
   },
   scratch: {
     blurb: "Primul joc scris de copil: personaje, scor, bucle și condiții, fără sintaxă.",
-    cta: "Ce fac copiii cu Scratch →",
+    cta: "Ce fac copiii cu Scratch",
   },
   cpp: {
     blurb: "De la prima instrucțiune la probleme de olimpiadă și de Bacalaureat.",
-    cta: "Ce fac copiii cu C++ →",
+    cta: "Ce fac copiii cu C++",
   },
   "bac-informatica": {
     blurb: "Variante de examen rezolvate cap-coadă în C++, timp și strategie, corecturi pe loc.",
-    cta: "Meditații pentru BAC informatică →",
+    cta: "Meditații pentru BAC informatică",
   },
 };
 

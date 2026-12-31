@@ -28,14 +28,10 @@
       </figure>
     </section>
 
-    <hr class="rule" />
-
     <section class="section" data-reveal>
       <h2 class="kicker">Alege întrebarea ta</h2>
       <GuideList />
     </section>
-
-    <hr class="rule" />
 
     <section class="section-close" data-reveal>
       <h2 class="block-title">Ai o întrebare care nu e aici?</h2>

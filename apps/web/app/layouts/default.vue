@@ -13,4 +13,23 @@
 <script setup lang="ts">
 // Every page under this layout declares its own head through useSeo — a title
 // written here would fight with it.
+
+// The site's own look, over the tokens the office's app reads: see `html.site` in `classical.css`.
+useHead({
+  htmlAttrs: { class: "site" },
+  meta: [
+    {
+      key: "theme-light",
+      name: "theme-color",
+      content: "#f5f5f7",
+      media: "(prefers-color-scheme: light)",
+    },
+    {
+      key: "theme-dark",
+      name: "theme-color",
+      content: "#000000",
+      media: "(prefers-color-scheme: dark)",
+    },
+  ],
+});
 </script>

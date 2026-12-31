@@ -13,8 +13,6 @@
         <p class="note">IT Bridge School · {{ updated }}</p>
       </section>
 
-      <hr class="rule" />
-
       <section class="section" data-reveal>
         <h2 class="block-title">1. Câți copii sunt într-o grupă?</h2>
         <p class="body-text measure-wide">
@@ -28,8 +26,6 @@
         </p>
       </section>
 
-      <hr class="rule" />
-
       <section class="section" data-reveal>
         <h2 class="block-title">2. Cine predă, și e același om tot anul?</h2>
         <p class="body-text measure-wide">
@@ -42,8 +38,6 @@
           <NuxtLink to="/despre-noi" class="link">Despre noi</NuxtLink>.
         </p>
       </section>
-
-      <hr class="rule" />
 
       <section class="section" data-reveal>
         <h2 class="block-title">3. Cu ce pleacă de la o oră?</h2>
@@ -60,8 +54,6 @@
         </p>
       </section>
 
-      <hr class="rule" />
-
       <section class="section" data-reveal>
         <h2 class="block-title">4. Unde duce cursul peste doi-trei ani?</h2>
         <p class="body-text measure-wide">
@@ -77,8 +69,6 @@
         </p>
       </section>
 
-      <hr class="rule" />
-
       <section class="section" data-reveal>
         <h2 class="block-title">5. Cât costă pe lună, și ce intră în preț?</h2>
         <p class="body-text measure-wide">
@@ -92,8 +82,6 @@
           săptămână.
         </p>
       </section>
-
-      <hr class="rule" />
 
       <section class="section" data-reveal>
         <h2 class="block-title">6. Cât durează drumul?</h2>
@@ -111,8 +99,6 @@
         </p>
       </section>
 
-      <hr class="rule" />
-
       <section class="section" data-reveal>
         <h2 class="block-title">7. La sală sau online?</h2>
         <p class="body-text measure-wide">
@@ -127,8 +113,6 @@
           >, care se pot face și online.
         </p>
       </section>
-
-      <hr class="rule" />
 
       <section class="section" data-reveal>
         <h2 class="block-title">8. Cum se alege nivelul?</h2>
@@ -146,8 +130,6 @@
         </p>
       </section>
 
-      <hr class="rule" />
-
       <section class="section" data-reveal>
         <h2 class="kicker">Pe scurt</h2>
         <div class="cols-2">
@@ -159,14 +141,10 @@
       </section>
     </article>
 
-    <hr class="rule" />
-
     <section class="section" data-reveal>
       <h2 class="kicker">Alte ghiduri</h2>
       <GuideList :except="guide.slug" />
     </section>
-
-    <hr class="rule" />
 
     <section class="section-close" data-reveal>
       <h2 class="block-title">Pune-ne și nouă întrebările</h2>

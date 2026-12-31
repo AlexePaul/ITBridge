@@ -10,8 +10,6 @@
       </p>
     </section>
 
-    <hr class="rule" />
-
     <section class="section split split-start" data-reveal>
       <div>
         <!-- Booked -->

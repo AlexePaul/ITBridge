@@ -21,9 +21,11 @@
         the figure carries `aspect-ratio: 1 / 1` and every slide is `position: absolute; inset: 0`,
         so its height never depended on the pictures.
 
-        `preload` on the first one, not `fetchpriority`: it emits a `<link rel="preload">` carrying
-        the generated `imagesrcset`, so the browser starts the LCP image while the stylesheet is
-        still parsing, and starts the *right* size of it.
+        No `height`: with both, the image server crops to a square around the middle before the
+        browser sees the file, which cuts the heads off a portrait. The figure's own ratio does it.
+
+        No `preload`: the home page's first screen has its own photograph, and that is the one worth
+        starting early.
       -->
       <template v-for="(photo, index) in photos" :key="photo.src">
         <NuxtPicture
@@ -33,10 +35,8 @@
           :alt="photo.alt"
           class="slide"
           width="1200"
-          height="1200"
           sizes="sm:100vw md:70vw lg:620px"
-          :preload="index === 0"
-          :loading="index === 0 ? 'eager' : 'lazy'"
+          loading="lazy"
           :class="{ 'is-current': index === current }"
           :aria-hidden="index === current ? undefined : 'true'"
         />

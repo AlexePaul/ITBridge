@@ -13,8 +13,6 @@
       <p class="note">Actualizat: {{ CONTENT_UPDATED }}</p>
     </section>
 
-    <hr class="rule" />
-
     <section class="section split split-start" data-reveal>
       <div>
         <h2 class="block-title">Formular de contact</h2>
@@ -176,8 +174,6 @@
         </div>
       </div>
     </section>
-
-    <hr class="rule" />
 
     <section class="section-close" aria-label="Locații" data-reveal>
       <h2 class="kicker">Locațiile noastre</h2>

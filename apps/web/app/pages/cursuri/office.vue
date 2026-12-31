@@ -16,11 +16,9 @@
       </div>
     </section>
 
-    <hr class="rule" />
-
     <section class="section" data-reveal>
       <h2 class="kicker">Ce face copilul în Office</h2>
-      <div class="cols-3 cols-ruled">
+      <div class="cols-3 cols-tiles">
         <div>
           <h3 class="block-title">Word</h3>
           <p class="body-text">
@@ -46,8 +44,6 @@
         </div>
       </div>
     </section>
-
-    <hr class="rule" />
 
     <section class="section split split-even split-start" data-reveal>
       <figure class="plate">
@@ -78,9 +74,7 @@
       </div>
     </section>
 
-    <hr class="rule" />
-
-    <section aria-labelledby="niveluri">
+    <section class="section" aria-labelledby="niveluri">
       <h2 class="kicker" id="niveluri">La ce nivel se predă</h2>
       <SubjectLevels :subject="subject" />
     </section>
@@ -95,8 +89,6 @@
         <h2 class="kicker">Prezentări făcute de copii</h2>
         <SubjectGallery :subject="subject" />
       </section>
-
-      <hr class="rule" />
     </template>
 
     <section class="section" data-reveal>
@@ -108,8 +100,6 @@
         </div>
       </div>
     </section>
-
-    <hr class="rule" />
 
     <section class="section-close" data-reveal>
       <h2 class="block-title">Clasa 3–4, la 9 ani</h2>

@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="ledger">
     <div v-for="course in levels" :key="course.slug" data-reveal>
       <div class="course-row">
         <p class="course-num">{{ course.num }}</p>
@@ -7,10 +7,9 @@
           <h3 class="item-title">{{ course.title }}</h3>
           <p class="label-sub">{{ course.level }} · {{ course.minAge }}–{{ course.maxAge }} ani</p>
         </div>
-        <p class="body-text justified">{{ course.topics }}</p>
+        <p class="body-text">{{ course.topics }}</p>
         <NuxtLink :to="`/cursuri#${course.slug}`" class="btn btn-secondary">Vezi nivelul</NuxtLink>
       </div>
-      <hr class="rule" />
     </div>
   </div>
 </template>

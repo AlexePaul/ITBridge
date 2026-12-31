@@ -11,8 +11,6 @@
       </p>
     </section>
 
-    <hr class="rule" />
-
     <section class="section">
       <div class="cols-2" data-reveal-children>
         <div v-for="location in SCHOOL_LOCATIONS" :key="location.slug" class="card card-lg">
@@ -23,15 +21,13 @@
           </p>
           <p class="body-text">{{ coverage[location.slug] }}</p>
           <p class="body-text">
-            <NuxtLink :to="`/locatii/${location.slug}`" class="link">
-              Cum ajungi, program și întrebări frecvente →
-            </NuxtLink>
+            <NuxtLink :to="`/locatii/${location.slug}`" class="link"
+              >Cum ajungi, program și întrebări frecvente</NuxtLink
+            >
           </p>
         </div>
       </div>
     </section>
-
-    <hr class="rule" />
 
     <section class="section-close" data-reveal>
       <h2 class="block-title">Nu ești sigur care ți se potrivește?</h2>

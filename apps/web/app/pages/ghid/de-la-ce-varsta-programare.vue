@@ -13,8 +13,6 @@
         <p class="note">IT Bridge School · {{ updated }}</p>
       </section>
 
-      <hr class="rule" />
-
       <section class="section" data-reveal>
         <h2 class="block-title">6–9 ani: calculatorul ca unealtă de lucru</h2>
         <p class="body-text measure-wide">
@@ -33,8 +31,6 @@
         </p>
       </section>
 
-      <hr class="rule" />
-
       <section class="section" data-reveal>
         <h2 class="block-title">9–11 ani: primele programe, din blocuri</h2>
         <p class="body-text measure-wide">
@@ -52,8 +48,6 @@
         </p>
       </section>
 
-      <hr class="rule" />
-
       <section class="section" data-reveal>
         <h2 class="block-title">11–13 ani: algoritmi și proiecte mai mari</h2>
         <p class="body-text measure-wide">
@@ -63,8 +57,6 @@
           limbaj care se scrie literă cu literă.
         </p>
       </section>
-
-      <hr class="rule" />
 
       <section class="section" data-reveal>
         <h2 class="block-title">De la 13 ani: un limbaj scris</h2>
@@ -79,8 +71,6 @@
         </p>
       </section>
 
-      <hr class="rule" />
-
       <section class="section" data-reveal>
         <h2 class="block-title">Are 14 ani și n-a programat niciodată. E prea târziu?</h2>
         <p class="body-text measure-wide">
@@ -90,8 +80,6 @@
           exercițiul: programarea se învață rezolvând probleme, săptămână de săptămână.
         </p>
       </section>
-
-      <hr class="rule" />
 
       <section class="section" data-reveal>
         <h2 class="block-title">Cum îți dai seama că e pregătit</h2>
@@ -108,8 +96,6 @@
         </p>
       </section>
 
-      <hr class="rule" />
-
       <section class="section" data-reveal>
         <h2 class="kicker">Pe scurt</h2>
         <div class="cols-2">
@@ -121,14 +107,10 @@
       </section>
     </article>
 
-    <hr class="rule" />
-
     <section class="section" data-reveal>
       <h2 class="kicker">Alte ghiduri</h2>
       <GuideList :except="guide.slug" />
     </section>
-
-    <hr class="rule" />
 
     <section class="section-close" data-reveal>
       <h2 class="block-title">Spune-ne câți ani are</h2>

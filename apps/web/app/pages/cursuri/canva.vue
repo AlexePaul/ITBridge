@@ -16,8 +16,6 @@
       </div>
     </section>
 
-    <hr class="rule" />
-
     <section class="section" data-reveal>
       <h2 class="kicker">Ce face copilul în Canva</h2>
       <div class="cols-2">
@@ -41,9 +39,7 @@
       </div>
     </section>
 
-    <hr class="rule" />
-
-    <section aria-labelledby="niveluri">
+    <section class="section" aria-labelledby="niveluri">
       <h2 class="kicker" id="niveluri">La ce nivel se predă</h2>
       <SubjectLevels :subject="subject" />
     </section>
@@ -58,8 +54,6 @@
         <h2 class="kicker">Lucrări ale copiilor</h2>
         <SubjectGallery :subject="subject" />
       </section>
-
-      <hr class="rule" />
     </template>
 
     <section class="section" data-reveal>
@@ -71,8 +65,6 @@
         </div>
       </div>
     </section>
-
-    <hr class="rule" />
 
     <section class="section-close" data-reveal>
       <h2 class="block-title">Primul nivel, la 6 ani</h2>

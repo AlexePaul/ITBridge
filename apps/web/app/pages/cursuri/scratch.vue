@@ -16,8 +16,6 @@
       </div>
     </section>
 
-    <hr class="rule" />
-
     <section class="section split split-even split-start" data-reveal>
       <figure class="plate">
         <NuxtPicture
@@ -47,8 +45,6 @@
       </div>
     </section>
 
-    <hr class="rule" />
-
     <section class="section" data-reveal>
       <h2 class="kicker">Ce rămâne după</h2>
       <div class="cols-2">
@@ -72,9 +68,7 @@
       </div>
     </section>
 
-    <hr class="rule" />
-
-    <section aria-labelledby="niveluri">
+    <section class="section" aria-labelledby="niveluri">
       <h2 class="kicker" id="niveluri">La ce nivel se predă</h2>
       <SubjectLevels :subject="subject" />
     </section>
@@ -89,8 +83,6 @@
         <h2 class="kicker">Jocuri făcute de copii</h2>
         <SubjectGallery :subject="subject" />
       </section>
-
-      <hr class="rule" />
     </template>
 
     <section class="section" data-reveal>
@@ -102,8 +94,6 @@
         </div>
       </div>
     </section>
-
-    <hr class="rule" />
 
     <section class="section-close" data-reveal>
       <h2 class="block-title">Vrei să-l vezi scriind primul joc?</h2>
