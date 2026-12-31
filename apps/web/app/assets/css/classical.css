@@ -10,7 +10,7 @@
  *
  * Gold mostly means "you can press this": links and buttons wear it, and `.btn-primary` is the
  * only gold fill. A few small touches keep it beside them — the label that opens a page, the
- * numerals, the caret after the home headline, the reading line under the header. Everything
+ * numerals, the reading line under the header. Everything
  * else is ink or grey, so a new label starts grey: gold everywhere is gold nobody follows.
  *
  * Nothing outside this file may hard-code a color, a font or a size — pages
@@ -479,19 +479,6 @@ h2.kicker:not(:has(+ .section-title)) {
   overflow: hidden;
   padding: 0.08em 0 0.2em;
   margin: -0.08em 0 -0.2em;
-}
-
-/* The text caret: the sentence is still being written, and it is the children who write it.
-   It blinks four times, under the five seconds after which WCAG 2.2.2 asks for a way to stop it. */
-.display-caret::after {
-  content: "";
-  display: inline-block;
-  width: 0.065em;
-  height: 0.82em;
-  margin-left: 0.09em;
-  vertical-align: -0.07em;
-  border-radius: 1px;
-  background: var(--color-accent);
 }
 
 .page-title {
@@ -1199,18 +1186,6 @@ textarea.input {
   }
 }
 
-@keyframes classical-caret {
-  0%,
-  55% {
-    opacity: 1;
-  }
-
-  56%,
-  100% {
-    opacity: 0;
-  }
-}
-
 /* — the intro: no observer, no `reveal-on`, nothing to wait for. A reader who
      arrives with JavaScript disabled still gets it, and the first screen is
      moving while the rest of the page is still being wired up. — */
@@ -1254,10 +1229,6 @@ textarea.input {
 
   [data-intro] .display > span:nth-child(n + 3) > span {
     animation-delay: 220ms;
-  }
-
-  .display-caret::after {
-    animation: classical-caret 1.1s linear 0.9s 4;
   }
 }
 

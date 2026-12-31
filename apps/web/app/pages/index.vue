@@ -17,7 +17,7 @@
       <h1 class="kicker">Cursuri IT și programare pentru copii în București</h1>
       <p class="display">
         <span><span>Copiii nu doar folosesc tehnologia. </span></span>
-        <span><span class="display-caret">La noi învață să o creeze</span></span>
+        <span><span>La noi învață să o creeze</span></span>
       </p>
       <p class="lede">
         IT Bridge School este o școală de informatică pentru copii și elevi de 6–19 ani, cu două
