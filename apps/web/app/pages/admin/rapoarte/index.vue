@@ -214,7 +214,7 @@
                   v-for="slot in room.deadSlots"
                   :key="slotKey(slot)"
                   color="neutral"
-                  variant="outline"
+                  variant="soft"
                 >
                   {{ slotLabel(slot) }}
                 </UBadge>

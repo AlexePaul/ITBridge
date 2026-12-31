@@ -18,7 +18,12 @@
       <form class="space-y-4" @submit.prevent="handleSubmit">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <UFormField label="Denumire" required>
-            <UInput v-model="draft.name" placeholder="Vacanța de iarnă" class="w-full" />
+            <UInput
+              v-model="draft.name"
+              placeholder="Vacanța de iarnă"
+              :autofocus="periods.length > 0"
+              class="w-full"
+            />
           </UFormField>
           <UFormField v-if="locationStore.locations.length > 1" label="Unde">
             <USelect v-model="draft.locationId" :items="locationItems" class="w-full" />

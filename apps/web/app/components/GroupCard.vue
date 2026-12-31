@@ -1,6 +1,6 @@
 <template>
   <UCard
-    :class="['relative transition-colors hover:bg-muted', !group.isActive && 'opacity-60']"
+    :class="['relative transition-colors hover:bg-muted', !group.isActive && 'bg-muted']"
     :ui="{ body: 'space-y-1' }"
   >
     <div class="flex items-start justify-between gap-2">

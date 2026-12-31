@@ -46,7 +46,7 @@ html.office {
   --ui-success: #17652f;
   --ui-warning: #a03a00;
   --ui-error: #b0201a;
-  --ui-info: #1b5a9e;
+  --ui-info: #154a85;
 }
 
 html.office.dark {
@@ -100,10 +100,20 @@ html.office :is(h1, h2, h3, h4) {
  * the first and the last keep their corners. It is written on the neighbours, not on a wrapper, so
  * a row alone, a filtered list and a list a component draws in pieces all come out right.
  */
-.sheet-row {
-  background: var(--ui-bg);
-  border: 1px solid var(--ui-border);
-  border-radius: calc(var(--ui-radius) * 2);
+@layer components {
+  /* In a layer, so a row that can be pressed still answers with `hover:bg-…`; the neighbour rules
+     below are outside it, because they have to win over `space-y-*`. */
+  .sheet-row {
+    background: var(--ui-bg);
+    border: 1px solid var(--ui-border);
+    border-radius: calc(var(--ui-radius) * 2);
+  }
+}
+
+/* What fills its box to the edge shows its focus inside it: outside, the box cuts it off. */
+html.office
+  :is(.sheet-row > a, .overflow-hidden > button, .overflow-hidden > li > a, nav a):focus-visible {
+  outline-offset: -2px;
 }
 
 .sheet-row:has(+ .sheet-row) {

@@ -60,7 +60,7 @@
               v-for="tab in section.tabs"
               :key="tab.to"
               :to="tab.to"
-              class="inline-flex min-h-11 shrink-0 items-center border-b-2 px-3 text-base transition-colors focus-visible:-outline-offset-2"
+              class="inline-flex min-h-11 shrink-0 items-center border-b-2 px-3 text-base transition-colors"
               :class="
                 tab.to === activeTab
                   ? 'border-primary font-semibold text-highlighted'

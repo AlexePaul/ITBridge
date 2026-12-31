@@ -208,16 +208,19 @@
                 </div>
               </div>
               <!-- Saving and waiting are said; saved is the button's own colour. -->
-              <UIcon
-                v-if="rowState[entry.childId] === 'saving'"
-                name="i-lucide-loader-circle"
-                class="shrink-0 animate-spin text-muted"
-              />
-              <UIcon
-                v-else-if="rowState[entry.childId] === 'queued'"
-                name="i-lucide-cloud-off"
-                class="shrink-0 text-warning"
-              />
+              <!-- The room is kept, so a name does not wrap and unwrap under the thumb. -->
+              <span class="-mx-1.5 size-4 shrink-0">
+                <UIcon
+                  v-if="rowState[entry.childId] === 'saving'"
+                  name="i-lucide-loader-circle"
+                  class="block size-4 animate-spin text-muted"
+                />
+                <UIcon
+                  v-else-if="rowState[entry.childId] === 'queued'"
+                  name="i-lucide-cloud-off"
+                  class="block size-4 text-warning"
+                />
+              </span>
               <!-- The whole job: two targets a thumb cannot miss. -->
               <div class="grid shrink-0 grid-cols-2 gap-1.5">
                 <UButton

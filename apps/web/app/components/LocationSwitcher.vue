@@ -36,12 +36,11 @@ import { ALL_LOCATIONS, useLocationStore, type LocationSelection } from "~/store
  * overview, as long as the header admits it is happening.
  */
 const locationStore = useLocationStore();
+const filtering = computed(() => locationStore.selectedLocationId !== ALL_LOCATIONS);
 
 // A closed location stays in the list, marked, rather than disappearing: its groups and its
 // attendance history are still there to look at, and a location that vanishes from the header the
 // moment it is deactivated looks like data loss.
-const filtering = computed(() => locationStore.selectedLocationId !== ALL_LOCATIONS);
-
 const items = computed(() => [
   { label: "Toate locațiile", value: ALL_LOCATIONS as LocationSelection },
   ...locationStore.locations.map((location) => ({
