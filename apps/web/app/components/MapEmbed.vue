@@ -1,15 +1,19 @@
 <template>
   <div class="map-plate">
-    <!--
-      `is-revealed` is load-bearing, not decoration. `useReveal` puts `reveal-on` on <html>, and
-      that stylesheet clips every `.plate` to nothing until the observer marks it revealed — but
-      the observer took its census at mount, and this plate does not exist until the reader
-      presses. Without the class it stays at `clip-path: inset(0 0 100% 0)` for good: the request
-      goes to Google and the reader is shown an empty box. With it, the plate wipes in like every
-      other one on the site.
-    -->
-    <div v-if="consent.has('map')" class="plate is-revealed">
+    <div v-if="choice === 'essential'" class="card card-lg map-off">
+      <p class="body-text">{{ location.street }}, {{ location.district }}</p>
+      <div class="actions">
+        <a :href="location.mapLink" class="btn btn-secondary" target="_blank" rel="noopener">
+          Deschide în Google Maps
+        </a>
+        <button type="button" class="btn btn-ghost" @click="choose('all')">Arată harta aici</button>
+      </div>
+    </div>
+    <!-- `is-revealed` from the start: the plate can appear after `useReveal` took its census, and
+         one it never saw stays clipped to nothing. -->
+    <div v-else class="plate is-revealed map-frame">
       <iframe
+        v-if="known"
         :src="location.mapEmbedUrl"
         :title="`Hartă: ${SCHOOL_NAME} ${location.neighbourhood}`"
         width="100%"
@@ -19,23 +23,7 @@
         referrerpolicy="no-referrer-when-downgrade"
       ></iframe>
     </div>
-    <div v-else class="card card-lg map-gate">
-      <h3 class="sub-title">Harta</h3>
-      <p class="body-text">
-        {{ location.street }}, {{ location.district }}. Harta e încărcată de la Google, iar când o
-        ceri, Google află adresa ta IP și poate pune cookie-uri ale lui. Până apeși, nu pleacă nimic
-        de aici.
-      </p>
-      <div class="actions">
-        <button type="button" class="btn btn-secondary" @click="consent.grant('map')">
-          Încarcă harta
-        </button>
-        <a :href="location.mapLink" class="btn btn-ghost" target="_blank" rel="noopener">
-          Deschide în Google Maps
-        </a>
-      </div>
-      <p class="note">Alegerea ține cât stai pe site; la o vizită nouă întrebăm din nou.</p>
-    </div>
+    <CookieNotice />
   </div>
 </template>
 
@@ -43,22 +31,14 @@
 import { SCHOOL_NAME, type SchoolLocation } from "#shared/school";
 
 /**
- * The map on a location page, behind the reader's own press (E07 S5).
+ * The Google map on a location page. It loads by itself, as the reader scrolls near it, unless
+ * they answered "Doar esențiale" on the cookie line.
  *
- * The iframe used to sit inline on both pages with `loading="lazy"`, which reads as restraint and
- * is not: it fires when the reader scrolls near it, so Google learned the visitor's IP from a page
- * nobody had agreed to anything on. The gate is `v-if`, not `v-show` or a swapped `src` — the
- * element has to be absent from the DOM, because a hidden iframe with a `src` is a request that
- * already left.
- *
- * The address and the link to Google Maps stay visible in the placeholder on purpose. A reader who
- * would rather not be counted by Google still needs to find the building, and following the link
- * is their decision made in the open, in another tab.
- *
- * Both pages render this rather than a copy each: the two blocks were identical, and the one that
- * would have kept the eager iframe is whichever a later edit forgot.
+ * It sat behind a button until 31 December 2026 (E07 S5). The school chose the map in plain sight:
+ * a parent looks for the building, and a button in front of a map is a step nobody expects. The
+ * line about its cookies is rendered here, so no page can show the map without it.
  */
 defineProps<{ location: SchoolLocation }>();
 
-const consent = useConsentStore();
+const { choice, known, choose } = useCookieChoice();
 </script>

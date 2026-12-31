@@ -1869,25 +1869,71 @@ article > .section {
   margin-top: var(--rhythm-2);
 }
 
-/* The gate that stands where the map will stand, until the reader asks for it (E07 S5).
+/* The frame keeps the map's height before the map is in it, so nothing below it moves. */
+.map-frame {
+  min-height: 320px;
+}
 
-   It carries the map's own height so that pressing the button swaps one for the other without
-   moving the rest of the page — the story's own layout-shift rule applies to content a reader
-   summons, not only to content that arrives on its own.
-
-   Deliberately not inside `.plate`: that mat tints what it holds with `sepia(0.22)`, which is
-   right for a photograph and wrong for text and a button. The tint would also put the rendered
-   contrast a step away from the computed one, and the computed one is what the accessibility
-   gate reads — a difference nobody would see until a reader could not. */
-.map-gate {
-  /* 320px is the iframe's own `height` attribute; 12px is the mat the `.plate` draws around it,
-     6px on each side. Together they are what the map will occupy, measured rather than guessed —
-     at plain 320px the page still stepped 12px when the reader pressed the button. */
-  min-height: calc(320px + 12px);
+/* The cookie line, on the pages that have a map. On a phone it is a row at the
+   foot of the screen, low enough to leave the page's own buttons in reach. */
+.cookie-notice {
+  position: fixed;
+  z-index: 40;
+  inset-inline: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  width: fit-content;
+  max-width: calc(100vw - 24px);
+  margin-inline: auto;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--rhythm-1);
+  align-items: center;
+  gap: 12px;
+  padding: 6px 6px 6px 16px;
+  border: 1px solid var(--color-divider);
+  border-radius: 24px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-md);
+}
+
+.cookie-notice p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.cookie-notice a {
+  color: var(--color-accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.cookie-notice-actions {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+
+.cookie-notice .btn {
+  min-height: 44px;
+  padding-inline: 14px;
+  font-size: 14px;
+}
+
+@media (max-width: 360px) {
+  .cookie-notice {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    padding-top: 10px;
+  }
+}
+
+/* The end of the page, and whatever the keyboard lands on, stay clear of the line. */
+body:has(.cookie-notice) {
+  padding-bottom: 80px;
+}
+
+html:has(.cookie-notice) {
+  scroll-padding-bottom: 88px;
 }
 
 .footer-grid-5 {

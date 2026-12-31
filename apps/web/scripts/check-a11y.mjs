@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { keyboardProblemsOn } from "./keyboard.mjs";
-import { launchChromium, publicPaths, startPreviewServer } from "./preview-site.mjs";
+import { launchChromium, publicPaths, startPreviewServer, stubGoogleMap } from "./preview-site.mjs";
 
 /**
  * The automated half of E18/S6 — accessibility, checked rather than remembered.
@@ -100,6 +100,7 @@ async function main() {
         // and it is the only way the result is the same twice.
         reducedMotion: "reduce",
       });
+      await stubGoogleMap(context);
       for (const path of paths) {
         // The keyboard once, in the light pass: Tab order and focus do not change with the palette.
         const violations = await violationsOn(context, base, path, {

@@ -2,7 +2,7 @@
 
 **Versiunea 0.3 · ciornă din 26 septembrie 2026 · neverificată de un avocat · nepublicată.**
 Nu mai are fapte marcate `[[…]]`: cele două pe care le avea erau despre hartă, iar E07 S5 le-a
-răspuns în cod — harta stă acum în spatele unui buton, iar alegerea nu se scrie nicăieri. Ce mai
+răspuns în cod. Din 31 decembrie 2026 harta se încarcă singură, iar un rând jos lasă cititorul să aleagă „Doar esențiale". Ce mai
 lipsește înainte de publicare e în [README](README.md).
 
 ---
@@ -15,8 +15,8 @@ altele servesc la urmărirea vizitatorilor. Legea 506/2004 și GDPR spun că pen
 ne trebuie acordul tău înainte să le punem; pentru prima, nu.
 
 Site-ul `itbridgeschool.com` și portalul de părinte pun **numai cookie-uri necesare**, toate ale
-noastre. Singurul lucru de la un terț e harta Google de pe paginile locațiilor, care se încarcă
-doar dacă o ceri.
+noastre. Singurul lucru de la un terț e harta Google de pe paginile celor două locații, care se
+încarcă odată cu pagina și poate pune cookie-uri ale Google.
 
 ## 2. Cookie-urile noastre
 
@@ -34,7 +34,7 @@ portalul te recunoaște până la 7 zile, pe browserul acela. Niciunul nu conți
 despre copil — doar tokenuri și un identificator numeric — și niciunul nu e citit de altcineva
 decât de platforma noastră.
 
-Vizitatorii site-ului public, care nu se autentifică, **nu primesc niciun cookie**.
+Vizitatorii site-ului public, care nu se autentifică, **nu primesc niciun cookie de la noi**.
 
 Toate cinci sunt strict necesare în sensul Legii 506/2004, art. 4: fără primele trei nu poți
 rămâne autentificat — iar al treilea îl pui tu, cu bifa —, iar ultimele două apar doar după o
@@ -48,14 +48,16 @@ tot pe paginile publice, nu doar în portal:
 
 - `nuxt-color-mode` — dacă vrei temă deschisă, închisă, sau cea a sistemului tău. Se scrie pe orice
   pagină, de la prima, cu valoarea `system` până alegi altceva.
+- `cookie-choice` — ce ai ales pe rândul despre cookie-uri, „Accept" sau „Doar esențiale", ca să nu
+  te întrebăm din nou.
 - `attendance-pending-marks-v1` — doar pentru personalul școlii, în portal: marcajele de prezență
   care așteaptă o conexiune atunci când rețeaua din sală pică.
 - `dashboard-sidebar-admin` — doar pentru personalul școlii: cât de lată e bara laterală din zona
   de administrare și dacă e strânsă.
 
 Niciuna nu e un cookie, deci nu se trimite nicăieri cu fiecare cerere, și nimic din ele nu pleacă
-spre altcineva. Prima ține o preferință de afișare pe care ai exprimat-o tu, a doua ține munca
-făcută offline a unui profesor, a treia o preferință de afișare a personalului; toate sunt strict
+spre altcineva. Primele două țin ce ai ales tu, a treia ține munca făcută offline a unui profesor, a
+patra o preferință de afișare a personalului; toate sunt strict
 necesare în același sens ca și cookie-urile de mai sus, deci nu cerem acord nici pentru ele.
 
 ## 4. Harta Google
@@ -66,19 +68,19 @@ cookie-uri ale lui — `NID`, care ține până la 13 luni —, după propria
 [politică de confidențialitate](https://policies.google.com/privacy). Google LLC e certificată în
 Cadrul UE–SUA de protecție a datelor, deci transferul spre SUA e acoperit.
 
-De aceea **harta nu se încarcă până nu apeși pe ea**. Până atunci vezi adresa, o legătură către
-Google Maps care se deschide în altă filă, și un buton. Dacă nu apeși, Google nu află că ai fost
-pe pagină.
+**Harta se încarcă singură**, când derulezi până aproape de ea. Pe paginile acelea un rând în josul
+ecranului îți spune asta și îți lasă două butoane: cu „Accept" harta rămâne, iar cu „Doar esențiale"
+dispare și nu se mai încarcă nici la vizitele următoare; în locul ei vezi adresa, o legătură către
+Google Maps și un buton cu care o poți aduce înapoi. Harta nu e un cookie esențial. Pe celelalte
+pagini ale site-ului nu se încarcă nimic de la Google.
 
 ## 5. Cum le controlezi
 
 - Cookie-urile noastre le ștergi din setările browserului; la următoarea autentificare se pun la
   loc, fiindcă fără ele nu poți rămâne autentificat. Nu există o setare „fără cookie-uri
   necesare" — ar însemna „fără portal".
-- Harta o încarci sau nu, la fiecare vizită: alegerea ține cât stai pe site — apeși o dată și
-  amândouă paginile de locație o respectă —, dar nu o scriem nicăieri, deci la vizita următoare
-  întrebăm din nou. Un cookie care ține minte acordul ar fi fost legal fără acord, dar ar fi
-  costat propoziția de mai sus: că un vizitator care nu se autentifică nu primește niciun cookie.
+- Harta Google o oprești cu „Doar esențiale". Cookie-urile pe care le-a pus deja le ștergi din
+  setările browserului; restul paginii merge la fel fără ele.
 - Nu folosim unelte de analiză a traficului, pixeli de rețele sociale sau reclame, deci nu există
   nimic de refuzat în plus. Dacă vreodată adăugăm așa ceva, documentul ăsta se schimbă înainte, iar
   scripturile nu pornesc fără acordul tău.

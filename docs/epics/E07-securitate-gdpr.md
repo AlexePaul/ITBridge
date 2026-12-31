@@ -532,6 +532,16 @@ retragere în 14 zile nu intră în niciunul; motivul e la [Decizii luate](#deci
 cerere către un domeniu terț neesențial nu pleacă din pagină — verificat în tab-ul de rețea, nu în
 configurație.
 
+#### Butonul a fost scos (31 decembrie 2026)
+
+Prin decizia școlii, harta Google se încarcă singură, cu `loading="lazy"`, ca pe orice alt site, iar
+pe cele două pagini cu hartă un rând jos (`CookieNotice.vue`) are „Accept" și „Doar esențiale".
+Harta nu așteaptă răspunsul; „Doar esențiale" o scoate și n-o mai cere niciodată, iar în locul ei stau
+adresa, linkul către Google Maps și un buton care o aduce înapoi. Alegerea stă în `localStorage`
+(`useCookieChoice`), iar `<iframe>`-ul nu e în HTML-ul de pe server, fiindcă ar porni și pentru cine a
+refuzat. `consentStore` a plecat. O unealtă de analiză sau de reclame pornește numai după „Accept".
+`check-third-party.mjs` lasă numai cererea hărții și verifică și refuzul. Ce urmează descrie ce a fost.
+
 #### Ce s-a construit, și de ce nu e un banner
 
 **Nu există niciun script neesențial de blocat, și un singur terț de oprit: harta.** Inventarul,

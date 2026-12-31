@@ -1,4 +1,4 @@
-import { launchChromium, publicPaths, startPreviewServer } from "./preview-site.mjs";
+import { launchChromium, publicPaths, startPreviewServer, stubGoogleMap } from "./preview-site.mjs";
 
 /**
  * E19/S9 — every internal link on the public site goes somewhere, checked at every PR.
@@ -104,6 +104,7 @@ async function main() {
     const paths = await publicPaths(base);
     browser = await launchChromium();
     const context = await browser.newContext();
+    await stubGoogleMap(context);
 
     // Pass one: read every page the sitemap publishes, keeping its links and its ids.
     const pages = new Map();
