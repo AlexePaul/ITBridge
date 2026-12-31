@@ -27,7 +27,7 @@
           <p class="course-num">{{ course.num }}</p>
           <div>
             <h3 class="item-title">{{ course.title }}</h3>
-            <p class="label-accent">
+            <p class="label-sub">
               {{ course.level }} · {{ course.minAge }}–{{ course.maxAge }} ani
             </p>
           </div>
@@ -60,7 +60,7 @@
       <div class="cols-3" data-reveal-children>
         <div v-for="subject in SUBJECTS" :key="subject.slug" class="card card-lg">
           <h3 class="sub-title">{{ subject.name }}</h3>
-          <p class="label-accent">{{ subjectAges(subject) }}</p>
+          <p class="label-sub">{{ subjectAges(subject) }}</p>
           <p class="body-text">{{ cards[subject.slug]?.blurb }}</p>
           <p class="body-text">
             <NuxtLink :to="`/cursuri/${subject.slug}`" class="link">
@@ -108,7 +108,7 @@
       <h2 class="kicker">Prețuri</h2>
       <div class="price-grid" data-reveal-children>
         <div>
-          <p class="stat-num stat-accent">
+          <p class="stat-num">
             <AnimatedNumber :value="`${PRICE_ONE_CHILD} lei`" />
           </p>
           <p class="stat-label">Pe lună, pentru un copil</p>

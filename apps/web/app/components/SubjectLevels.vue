@@ -5,9 +5,7 @@
         <p class="course-num">{{ course.num }}</p>
         <div>
           <h3 class="item-title">{{ course.title }}</h3>
-          <p class="label-accent">
-            {{ course.level }} · {{ course.minAge }}–{{ course.maxAge }} ani
-          </p>
+          <p class="label-sub">{{ course.level }} · {{ course.minAge }}–{{ course.maxAge }} ani</p>
         </div>
         <p class="body-text justified">{{ course.topics }}</p>
         <NuxtLink :to="`/cursuri#${course.slug}`" class="btn btn-secondary">Vezi nivelul</NuxtLink>

@@ -30,7 +30,7 @@
         </figure>
         <div>
           <h3 class="section-title" :id="paul.slug">{{ paul.name }}</h3>
-          <p class="label-accent">{{ paul.role }}</p>
+          <p class="label-sub">{{ paul.role }}</p>
           <p class="body-text justified">{{ paul.bio }}</p>
           <div class="stack" data-reveal-children>
             <div v-for="item in paul.highlights" :key="item" class="marked">
@@ -46,7 +46,7 @@
       <div class="split split-start section" data-reveal>
         <div>
           <h3 class="section-title" :id="ana.slug">{{ ana.name }}</h3>
-          <p class="label-accent">{{ ana.role }}</p>
+          <p class="label-sub">{{ ana.role }}</p>
           <p class="body-text justified">{{ ana.bio }}</p>
           <div class="stack" data-reveal-children>
             <div v-for="item in ana.highlights" :key="item" class="marked">

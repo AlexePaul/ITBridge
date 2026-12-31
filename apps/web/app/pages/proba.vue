@@ -18,7 +18,7 @@
         <div
           v-if="booked"
           ref="resultCard"
-          class="card card-lg card-accent"
+          class="card card-lg card-notice"
           role="status"
           tabindex="-1"
         >
@@ -46,7 +46,7 @@
         <div
           v-else-if="kept"
           ref="resultCard"
-          class="card card-lg card-accent"
+          class="card card-lg card-notice"
           role="status"
           tabindex="-1"
         >
@@ -69,7 +69,7 @@
           <div
             v-if="errorMessage"
             ref="alertCard"
-            class="card card-lg card-accent"
+            class="card card-lg card-notice"
             role="alert"
             tabindex="-1"
           >

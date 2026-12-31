@@ -19,7 +19,7 @@
       <div>
         <h2 class="block-title">Formular de contact</h2>
 
-        <div v-if="sent" class="card card-lg card-accent" role="status">
+        <div v-if="sent" class="card card-lg card-notice" role="status">
           <p class="body-text">
             Mesajul a plecat. Îți răspundem în cel mult 24 de ore, la datele pe care ni le-ai lăsat.
           </p>
@@ -33,7 +33,7 @@
             When the message could not leave, the two ways that always work, as links a phone can
             tap — it named the address as plain text and no number at all (QA of 27 September 2026).
           -->
-          <div v-if="failure || errorMessage" class="card card-lg card-accent" role="alert">
+          <div v-if="failure || errorMessage" class="card card-lg card-notice" role="alert">
             <p v-if="failure === 'offline'" class="body-text">
               Nu am putut trimite mesajul — verifică-ți conexiunea și încearcă din nou. Ne găsești
               și la <a :href="SCHOOL_PHONE_HREF" class="link tnum">{{ SCHOOL_PHONE }}</a> sau la

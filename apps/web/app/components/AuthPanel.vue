@@ -4,7 +4,7 @@
       <div class="auth-panel">
         <h1 class="auth-title">Bine ai revenit</h1>
 
-        <div v-if="errorMessage" class="card card-lg card-accent" role="alert">
+        <div v-if="errorMessage" class="card card-lg card-notice" role="alert">
           <p class="body-text">{{ errorMessage }}</p>
         </div>
 
