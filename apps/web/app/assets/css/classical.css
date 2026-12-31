@@ -188,17 +188,17 @@
 }
 
 /* The public site: white tiles on a pale warm beige, and a warm grey in the dark — never the
-   blue-white of a clinic, never pure black. The gold is the yellow gold of a ring: neither brown nor orange. It is a
+   blue-white of a clinic, never pure black. The gold is satin and muted, never a bright yellow. It is a
    fill and a decoration; as text, an outline or a focus ring it is too light on the beige, and
    the ink beside it does that. */
 html.site {
   --color-bg: #f5f4ed;
   --color-surface: #ffffff;
   --color-text: #1f1e1d;
-  --color-accent: #dab83c;
-  --accent-sheen: linear-gradient(#e0c04a, #d6b235);
-  --color-accent-ink: #776000;
-  --color-accent-ink-hover: #584700;
+  --color-accent: #c6a55c;
+  --accent-sheen: linear-gradient(180deg, #d2b46e 0%, #bf9d52 100%);
+  --color-accent-ink: #765a20;
+  --color-accent-ink-hover: #57410f;
   --color-text-2: color-mix(in srgb, var(--color-text) 76%, transparent);
   --color-divider: color-mix(in srgb, var(--color-text) 13%, transparent);
 
@@ -212,9 +212,9 @@ html.site.dark {
   --color-bg: #262624;
   --color-surface: #30302e;
   --color-text: #faf9f5;
-  --color-accent: #dcbc48;
-  --color-accent-ink: #e2c65c;
-  --color-accent-ink-hover: #eeda92;
+  --color-accent: #d2b46e;
+  --color-accent-ink: #d9c081;
+  --color-accent-ink-hover: #ebdbb0;
   --color-divider: color-mix(in srgb, var(--color-text) 20%, transparent);
   --color-control-border: color-mix(in srgb, var(--color-text) 42%, transparent);
 }
@@ -719,12 +719,21 @@ a[href^="tel:"] {
   background: color-mix(in srgb, var(--color-accent) 70%, white);
 }
 
-/* A flat yellow is only a yellow; a little light falling across it reads as gold. Keep it barely
-   there: a visible gloss, a gold shadow or gold-filled text turns elegant into gaudy. The sheen
-   runs under the border too, or the edge would repeat it as a hard line. */
-.site .btn-primary:not(:active) {
+/* The primary button is satin: one quiet step from light to deep, with no reflection, edge or
+   shadow. Links, outlines and accents stay flat in the same family. The sheen runs under the
+   border too, or the edge would repeat it as a hard line. */
+.site .btn-primary {
+  color: #241b06;
   background: var(--accent-sheen) border-box;
   border-color: transparent;
+}
+
+.site .btn-primary::before {
+  background: rgb(255 255 255 / 0.22);
+}
+
+.site .btn-primary:active::before {
+  background: rgb(255 255 255 / 0.34);
 }
 
 .btn-secondary {
