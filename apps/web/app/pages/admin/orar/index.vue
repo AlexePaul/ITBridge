@@ -266,7 +266,12 @@
       <template #body>
         <p v-if="target" class="text-sm">
           {{ target.group.name }} · {{ formatDateKey(target.date) }},
-          {{ target.startTime.slice(0, 5) }}. Familiile grupei primesc un email că ora se ține.
+          {{ target.startTime.slice(0, 5) }}.
+          {{
+            familyMail.emailed
+              ? "Familiile grupei primesc un email că ora se ține."
+              : "Familiile nu primesc email: le scrii tu pe WhatsApp, din ecranul următor."
+          }}
         </p>
       </template>
     </AdminConfirmModal>
@@ -362,6 +367,7 @@
 </template>
 
 <script setup lang="ts">
+import { useFamilyMailStore } from "~/stores/familyMailStore";
 import { apiErrorMessage } from "~/composables/useApiError";
 import { useClassSessionsApi } from "~/composables/api/useClassSessionsApi";
 import { useGroupsApi } from "~/composables/api/useGroupsApi";
@@ -402,6 +408,8 @@ definePageMeta({
   middleware: "admin-check" as any,
   title: "Orarul",
 });
+
+const familyMail = useFamilyMailStore();
 
 const sessionsApi = useClassSessionsApi();
 const groupsApi = useGroupsApi();
@@ -594,7 +602,7 @@ const askReinstate = (session: ClassSessionWithAttendance) => {
 
 const confirmCancel = async () => {
   if (!target.value || reason.value.trim().length < 3) {
-    error("Scrie un motiv", "Părintele primește motivul în email, deci nu poate lipsi.");
+    error("Scrie un motiv", "Părintele primește motivul în mesaj, deci nu poate lipsi.");
     return;
   }
   saving.value = true;
@@ -612,7 +620,7 @@ const confirmCancel = async () => {
 const confirmMove = async () => {
   const session = target.value;
   if (!session || reason.value.trim().length < 3) {
-    error("Scrie un motiv", "Părintele primește motivul în email, deci nu poate lipsi.");
+    error("Scrie un motiv", "Părintele primește motivul în mesaj, deci nu poate lipsi.");
     return;
   }
   saving.value = true;
@@ -746,7 +754,7 @@ const confirmRecover = async () => {
     return;
   }
   if (reason.value.trim().length < 3) {
-    error("Scrie un motiv", "Părintele primește motivul în email, deci nu poate lipsi.");
+    error("Scrie un motiv", "Părintele primește motivul în mesaj, deci nu poate lipsi.");
     return;
   }
   saving.value = true;

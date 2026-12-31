@@ -25,6 +25,7 @@ ecran; dacă un număr din meniu e greșit, aici e cererea lui.
 | `GET /projects/pending` | `ProjectController.pending` în `apps/api/src/modules/project/project.controller.ts` | `ProjectService.pendingSummary` în `apps/api/src/modules/project/project.service.ts` |
 | `GET /push/key` | `PushController.key` în `apps/api/src/modules/push/push.controller.ts` | `PushService.publicKey` în `apps/api/src/modules/push/push.service.ts` |
 | `GET /rooms` | `RoomController.getRooms` în `apps/api/src/modules/room/room.controller.ts` | `RoomService.findRooms` în `apps/api/src/modules/room/room.service.ts` |
+| `GET /system/status` | `SystemStatusController.status` în `apps/api/src/modules/health/system-status.controller.ts` | `SystemStatusService.read` în `apps/api/src/modules/health/system-status.service.ts` |
 | `POST /auth/logout` | `AuthController.logout` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.logout` în `apps/api/src/modules/auth/auth.service.ts` |
 | `POST /push/subscribe` | `PushController.subscribe` în `apps/api/src/modules/push/push.controller.ts` | `PushService.subscribe` în `apps/api/src/modules/push/push.service.ts` |
 | `POST /push/unsubscribe` | `PushController.unsubscribe` în `apps/api/src/modules/push/push.controller.ts` | `PushService.unsubscribe` în `apps/api/src/modules/push/push.service.ts` |

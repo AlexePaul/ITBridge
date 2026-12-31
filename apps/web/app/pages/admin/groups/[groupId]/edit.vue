@@ -71,6 +71,7 @@
 </template>
 
 <script setup lang="ts">
+import { useFamilyMailStore } from "~/stores/familyMailStore";
 import { countOf } from "~/composables/useRomanianCount";
 import { WEEKDAYS_IN_ORDER, WEEKDAY_LABELS } from "~/types/group.types";
 import { apiErrorMessage } from "~/composables/useApiError";
@@ -92,6 +93,8 @@ definePageMeta({
   middleware: "admin-check" as any,
   title: "Editează grupa",
 });
+
+const familyMail = useFamilyMailStore();
 
 const route = useRoute();
 const { success, error } = useNotifications();
@@ -232,8 +235,24 @@ async function handleSubmit(event: FormSubmitEvent<Schema>) {
       isActive: event.data.isActive,
     };
 
+    const before = group.value;
+    // The coming classes follow the group, so its families have a new hour to hear about.
+    const timetableMoved =
+      payload.isActive &&
+      before !== null &&
+      (payload.weekday !== before.weekday ||
+        payload.roomId !== before.room?.id ||
+        payload.startTime !== formatTime(before.startTime) ||
+        payload.endTime !== formatTime(before.endTime));
     await groupsApi.updateGroup(route.params.groupId as string, payload);
-    success("Grup actualizat cu succes");
+    success(
+      "Grupa a fost salvată",
+      !timetableMoved
+        ? undefined
+        : familyMail.emailed
+          ? "Părinții primesc un email cu noul program."
+          : "Părinții nu primesc email: scrie-le noul program pe WhatsApp."
+    );
     await navigateTo("/admin/groups");
   } catch (err: unknown) {
     error(apiErrorMessage(err, "Eroare la actualizarea grupului"));
