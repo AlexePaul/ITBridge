@@ -29,20 +29,23 @@
         Nicio familie restantă nu se potrivește cu „{{ query }}".
       </p>
 
-      <div class="space-y-2">
+      <div>
         <div
           v-for="row in visible"
           :key="row.invoiceId"
-          class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-muted rounded-lg p-4"
+          class="sheet-row flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
         >
-          <div class="min-w-0">
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="font-medium">{{ row.parentName }}</span>
-              <UBadge :color="ARREARS_BUCKET_COLORS[row.bucket]" variant="subtle" size="sm">
+          <div class="min-w-0 flex-1 basis-72">
+            <p class="flex items-baseline justify-between gap-3 font-semibold">
+              <span>{{ row.parentName }}</span>
+              <span class="shrink-0 text-lg tabular-nums">{{ formatLei(row.outstanding) }}</span>
+            </p>
+            <div class="mt-0.5 flex flex-wrap items-center gap-2">
+              <UBadge :color="ARREARS_BUCKET_COLORS[row.bucket]" variant="subtle">
                 {{ ARREARS_BUCKET_LABELS[row.bucket] }}
               </UBadge>
               <!-- Money on its way (E16/S6): still owed, but not somebody to chase. -->
-              <UBadge v-if="row.announced > 0" color="info" variant="subtle" size="sm">
+              <UBadge v-if="row.announced > 0" color="info" variant="subtle">
                 Transfer anunțat {{ formatLei(row.announced) }}
               </UBadge>
             </div>
@@ -57,8 +60,7 @@
             </p>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2">
-            <p class="font-bold text-lg tabular-nums">{{ formatLei(row.outstanding) }}</p>
+          <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
             <UButton
               icon="i-lucide-wallet"
               class="min-h-11"

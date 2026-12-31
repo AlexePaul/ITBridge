@@ -4,7 +4,7 @@
     subtitle="O locație nouă se adaugă de aici, fără schimbări în cod. Sălile se adaugă după, din lista de locații."
     back-to="/admin/locations"
   >
-    <UCard class="hover:shadow-lg transition-shadow">
+    <UCard>
       <LocationForm submit-label="Creează" :loading="saving" @submit="handleSubmit" />
     </UCard>
   </AdminPage>

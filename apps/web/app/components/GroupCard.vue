@@ -1,13 +1,13 @@
 <template>
   <UCard
-    :class="['relative transition-shadow hover:shadow-lg', !group.isActive && 'opacity-60']"
+    :class="['relative transition-colors hover:bg-muted', !group.isActive && 'opacity-60']"
     :ui="{ body: 'space-y-1' }"
   >
     <div class="flex items-start justify-between gap-2">
       <!-- The whole card opens the group; „Editează" sits above that link. -->
       <NuxtLink
         :to="to ?? `/admin/groups/${group.id}/children`"
-        class="min-w-0 truncate font-semibold after:absolute after:inset-0"
+        class="min-w-0 truncate text-lg font-semibold after:absolute after:inset-0"
       >
         {{ group.name }}
       </NuxtLink>
@@ -29,19 +29,25 @@
       {{ group.teacher ? accountName(group.teacher) : "Fără profesor" }}
     </p>
     <!-- Seats. D7: a trial sits in the room, so the number has one owner and this is not it. -->
+    <AdminSeats
+      v-if="occupancy"
+      :taken="occupancy.taken"
+      :capacity="occupancy.capacity"
+      class="pt-2"
+    />
     <p class="text-sm text-muted">
       <template v-if="occupancy">
         {{ occupancy.taken }} din {{ countOf(occupancy.capacity, "loc", "locuri") }}
-        <span v-if="occupancy.free === 0" class="text-warning">plină</span>
+        <span v-if="occupancy.free === 0" class="font-medium text-default">plină</span>
         <template v-if="occupancy.waiting > 0"> · {{ occupancy.waiting }} pe listă</template>
       </template>
       <template v-else>{{ countOf(group.capacity, "loc", "locuri") }}</template>
     </p>
     <div v-if="locationNote || !group.isActive" class="flex gap-2 pt-1">
-      <UBadge v-if="locationNote" color="neutral" variant="subtle" size="sm">
+      <UBadge v-if="locationNote" color="neutral" variant="subtle">
         {{ locationNote }}
       </UBadge>
-      <UBadge v-if="!group.isActive" color="warning" variant="soft" size="sm">Inactivă</UBadge>
+      <UBadge v-if="!group.isActive" color="warning" variant="soft">Inactivă</UBadge>
     </div>
   </UCard>
 </template>

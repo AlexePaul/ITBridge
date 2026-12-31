@@ -34,8 +34,8 @@
           description="Absențele anunțate pentru săptămâna asta și pentru cele care urmează stau aici până muți copilul, până retragi anunțul sau până trece săptămâna lor."
         />
 
-        <div v-for="week in worklistByWeek" :key="week.week.from" class="space-y-2">
-          <h3 class="text-sm text-muted">Săptămâna {{ week.label }}</h3>
+        <div v-for="week in worklistByWeek" :key="week.week.from">
+          <h3 class="mb-2 text-sm text-muted">Săptămâna {{ week.label }}</h3>
           <AdminListRow
             v-for="notice in week.notices"
             :key="notice.id"
@@ -43,10 +43,10 @@
             :subtitle="`${notice.classSession.group.name} · ${classLabel(notice.classSession)}`"
           >
             <template #badges>
-              <UBadge :color="NOTICE_STATE_COLORS[noticeState(notice)]" variant="subtle" size="sm">
+              <UBadge :color="NOTICE_STATE_COLORS[noticeState(notice)]" variant="subtle">
                 {{ NOTICE_STATE_LABELS[noticeState(notice)] }}
               </UBadge>
-              <UBadge v-if="isSlipping(notice, today)" color="warning" variant="subtle" size="sm">
+              <UBadge v-if="isSlipping(notice, today)" color="warning" variant="subtle">
                 Ora e azi sau a trecut
               </UBadge>
             </template>
@@ -78,8 +78,8 @@
 
       <!-- What the office already did with this week, so a move can be looked up, changed or
            taken back without ringing anybody. -->
-      <section class="space-y-3">
-        <h2 class="text-lg font-semibold">Mutări consemnate</h2>
+      <section>
+        <h2 class="mb-3 text-lg font-semibold">Mutări consemnate</h2>
 
         <AdminEmpty
           v-if="placed.length === 0"
@@ -95,7 +95,7 @@
           :subtitle="`Lipsește ${classLabel(notice.classSession)} — ${notice.classSession.group.name}`"
         >
           <template #badges>
-            <UBadge :color="NOTICE_STATE_COLORS.placed" variant="subtle" size="sm">
+            <UBadge :color="NOTICE_STATE_COLORS.placed" variant="subtle">
               {{ NOTICE_STATE_LABELS.placed }}
             </UBadge>
           </template>

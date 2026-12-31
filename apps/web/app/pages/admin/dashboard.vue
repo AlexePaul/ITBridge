@@ -6,92 +6,121 @@
     <template v-else-if="overview">
       <AdminPushCard nudge />
 
-      <section class="space-y-3" aria-labelledby="today-heading">
-        <h2 id="today-heading" class="text-lg font-semibold">Orele de azi</h2>
-        <p v-if="overview.today.total === 0" class="text-muted">Azi nu e nicio oră.</p>
-        <ul v-else class="divide-y divide-default overflow-hidden rounded-lg border border-default">
-          <li v-for="session in overview.today.sessions" :key="session.id">
-            <NuxtLink
-              :to="registerLink(session.id, overview.date)"
-              class="flex min-h-16 items-center gap-4 px-4 py-3 transition-colors hover:bg-elevated"
+      <!-- What is on today beside what waits for somebody: two lists on a desk, one after the other
+           on a phone. -->
+      <div class="grid items-start gap-8 lg:grid-cols-2">
+        <div class="space-y-8">
+          <section class="space-y-3" aria-labelledby="today-heading">
+            <h2 id="today-heading" class="text-lg font-semibold">Orele de azi</h2>
+            <p v-if="overview.today.total === 0" class="text-muted">Azi nu e nicio oră.</p>
+            <ul
+              v-else
+              class="divide-y divide-default overflow-hidden rounded-lg border border-default bg-default"
             >
-              <span class="text-lg font-semibold tabular-nums">{{
-                session.startTime.slice(0, 5)
-              }}</span>
-              <span class="min-w-0 flex-1">
-                <span class="block truncate font-medium">{{ session.groupName }}</span>
-                <span
-                  v-if="session.locationName || session.teacherName"
-                  class="block truncate text-sm text-muted"
-                  >{{
-                    [session.teacherName, session.locationName].filter(Boolean).join(" · ")
-                  }}</span
+              <li v-for="session in overview.today.sessions" :key="session.id">
+                <NuxtLink
+                  :to="registerLink(session.id, overview.date)"
+                  class="flex min-h-16 items-center gap-4 px-4 py-3 transition-colors hover:bg-elevated"
                 >
-              </span>
-              <UBadge v-if="session.finished" color="success" variant="subtle">Făcută</UBadge>
-              <UBadge v-else-if="session.marked" color="warning" variant="subtle"
-                >Neterminată</UBadge
-              >
-              <UIcon name="i-lucide-chevron-right" class="size-5 shrink-0 text-muted" />
-            </NuxtLink>
-          </li>
-        </ul>
-      </section>
+                  <span class="text-lg font-semibold tabular-nums">{{
+                    session.startTime.slice(0, 5)
+                  }}</span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate font-medium">{{ session.groupName }}</span>
+                    <span
+                      v-if="session.locationName || session.teacherName"
+                      class="block truncate text-sm text-muted"
+                      >{{
+                        [session.teacherName, session.locationName].filter(Boolean).join(" · ")
+                      }}</span
+                    >
+                  </span>
+                  <!-- The state only once there is one: a class still ahead has nothing to say. -->
+                  <span
+                    v-if="session.finished"
+                    class="flex shrink-0 items-center gap-1 text-sm font-medium text-success"
+                  >
+                    <UIcon name="i-lucide-check" class="size-4" />
+                    Făcută
+                  </span>
+                  <span
+                    v-else-if="session.marked"
+                    class="shrink-0 text-sm font-medium text-warning"
+                  >
+                    Neterminată
+                  </span>
+                  <span
+                    v-else-if="classHasStarted(session.startTime)"
+                    class="shrink-0 text-sm font-medium text-primary"
+                  >
+                    Fă prezența
+                  </span>
+                  <UIcon name="i-lucide-chevron-right" class="size-5 shrink-0 text-muted" />
+                </NuxtLink>
+              </li>
+            </ul>
+          </section>
 
-      <!-- Each class by name, one tap from its register: a number would have to be opened first to
+          <!-- Each class by name, one tap from its register: a number would have to be opened first to
            learn which class it is about. -->
-      <section v-if="missing.length > 0" class="space-y-3" aria-labelledby="missing-heading">
-        <h2 id="missing-heading" class="text-lg font-semibold">Prezențe nefăcute</h2>
-        <ul class="divide-y divide-default overflow-hidden rounded-lg border border-warning">
-          <li v-for="row in shownMissing" :key="row.sessionId">
-            <NuxtLink
-              :to="registerLink(row.sessionId, row.date)"
-              class="flex min-h-14 items-center gap-4 px-4 py-3 transition-colors hover:bg-elevated"
+          <section v-if="missing.length > 0" class="space-y-3" aria-labelledby="missing-heading">
+            <h2 id="missing-heading" class="text-lg font-semibold">Prezențe nefăcute</h2>
+            <ul
+              class="divide-y divide-default overflow-hidden rounded-lg border border-default bg-default"
             >
-              <span class="min-w-0 flex-1">
-                <span class="block truncate font-medium">{{ row.groupName }}</span>
-                <span class="block text-sm text-muted">{{
-                  classMoment(row.date, row.startTime)
-                }}</span>
-              </span>
-              <UIcon name="i-lucide-chevron-right" class="size-5 shrink-0 text-muted" />
-            </NuxtLink>
-          </li>
-        </ul>
-        <UButton
-          v-if="missing.length > shownMissing.length"
-          color="neutral"
-          variant="ghost"
-          class="min-h-11"
-          @click="showAll = true"
-        >
-          Arată toate cele {{ missing.length }}
-        </UButton>
-      </section>
-
-      <section v-if="todo.length > 0" class="space-y-3" aria-labelledby="todo-heading">
-        <h2 id="todo-heading" class="text-lg font-semibold">De făcut</h2>
-        <ul class="divide-y divide-default overflow-hidden rounded-lg border border-default">
-          <li v-for="row in todo" :key="row.key">
-            <NuxtLink
-              :to="row.to"
-              class="flex min-h-14 items-center gap-4 px-4 py-3 transition-colors hover:bg-elevated"
+              <li v-for="row in shownMissing" :key="row.sessionId">
+                <NuxtLink
+                  :to="registerLink(row.sessionId, row.date)"
+                  class="flex min-h-14 items-center gap-4 px-4 py-3 transition-colors hover:bg-elevated"
+                >
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate font-medium">{{ row.groupName }}</span>
+                    <span class="block text-sm text-muted">{{
+                      classMoment(row.date, row.startTime)
+                    }}</span>
+                  </span>
+                  <UIcon name="i-lucide-chevron-right" class="size-5 shrink-0 text-muted" />
+                </NuxtLink>
+              </li>
+            </ul>
+            <UButton
+              v-if="missing.length > shownMissing.length"
+              color="neutral"
+              variant="ghost"
+              class="min-h-11"
+              @click="showAll = true"
             >
-              <UIcon :name="row.icon" class="size-5 shrink-0 text-primary" />
-              <span class="min-w-0 flex-1">
-                <span class="block font-medium">{{ row.title }}</span>
-                <span v-if="row.note" class="block text-sm text-muted">{{ row.note }}</span>
-              </span>
-              <UIcon name="i-lucide-chevron-right" class="size-5 shrink-0 text-muted" />
-            </NuxtLink>
-          </li>
-        </ul>
-      </section>
+              Arată toate cele {{ missing.length }}
+            </UButton>
+          </section>
+        </div>
 
-      <p v-else-if="missing.length === 0" class="flex items-center gap-2 text-muted">
-        <UIcon name="i-lucide-circle-check" class="size-5 text-success" />
-        Nimic altceva de făcut.
-      </p>
+        <section v-if="todo.length > 0" class="space-y-3" aria-labelledby="todo-heading">
+          <h2 id="todo-heading" class="text-lg font-semibold">De făcut</h2>
+          <ul
+            class="divide-y divide-default overflow-hidden rounded-lg border border-default bg-default"
+          >
+            <li v-for="row in todo" :key="row.key">
+              <NuxtLink
+                :to="row.to"
+                class="flex min-h-14 items-center gap-4 px-4 py-3 transition-colors hover:bg-elevated"
+              >
+                <UIcon :name="row.icon" class="size-5 shrink-0 text-primary" />
+                <span class="min-w-0 flex-1">
+                  <span class="block font-medium">{{ row.title }}</span>
+                  <span v-if="row.note" class="block text-sm text-muted">{{ row.note }}</span>
+                </span>
+                <UIcon name="i-lucide-chevron-right" class="size-5 shrink-0 text-muted" />
+              </NuxtLink>
+            </li>
+          </ul>
+        </section>
+
+        <p v-else-if="missing.length === 0" class="flex items-center gap-2 text-muted">
+          <UIcon name="i-lucide-circle-check" class="size-5 text-success" />
+          Nimic altceva de făcut.
+        </p>
+      </div>
     </template>
   </AdminPage>
 </template>
@@ -106,6 +135,7 @@ import { formatDateKey } from "~/composables/useAdminFormat";
 import { shiftDay } from "~/composables/useRegisterDay";
 import {
   classMoment,
+  classHasStarted,
   missingRegisters,
   registerLink,
   todoRows,

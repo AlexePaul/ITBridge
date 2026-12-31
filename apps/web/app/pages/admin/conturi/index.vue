@@ -8,7 +8,9 @@
     <AdminError v-else-if="loadError" :message="loadError" @retry="load" />
 
     <template v-else>
-      <ul class="divide-y divide-default overflow-hidden rounded-lg border border-default">
+      <ul
+        class="divide-y divide-default overflow-hidden rounded-lg border border-default bg-default"
+      >
         <li v-for="person in people" :key="person.id">
           <button
             type="button"
@@ -35,7 +37,9 @@
 
       <section v-if="activeGroups.length > 0" class="space-y-3" aria-labelledby="groups-heading">
         <h2 id="groups-heading" class="text-lg font-semibold">Cine ține fiecare grupă</h2>
-        <ul class="divide-y divide-default overflow-hidden rounded-lg border border-default">
+        <ul
+          class="divide-y divide-default overflow-hidden rounded-lg border border-default bg-default"
+        >
           <li
             v-for="group in activeGroups"
             :key="group.id"

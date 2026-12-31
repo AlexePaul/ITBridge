@@ -27,7 +27,7 @@
             v-for="child in searchResults"
             :key="child.id"
             :to="`/admin/attendance/children/${child.id}`"
-            class="flex items-center justify-between p-3 rounded-lg border border-muted hover:bg-muted/50 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+            class="flex items-center justify-between p-3 rounded-lg border border-muted hover:bg-muted/50 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 bg-default"
           >
             <div class="flex-1">
               <p class="font-semibold">{{ child.firstName }} {{ child.lastName }}</p>

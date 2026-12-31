@@ -66,6 +66,15 @@ function invoicesRow(auto: AutoInvoicingStatus): TodoRow | null {
   return null;
 }
 
+/** Whether a class of today has begun, on the school's clock whatever the device's. */
+export const classHasStarted = (startTime: string, now: Date = new Date()): boolean =>
+  startTime.slice(0, 5) <=
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Bucharest",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(now);
+
 /** Only what waits for somebody: a zero is good news and takes no room. */
 export function todoRows(
   overview: Overview,

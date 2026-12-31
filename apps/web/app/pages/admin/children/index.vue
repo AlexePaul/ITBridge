@@ -127,21 +127,18 @@ const columns: AdminTableColumn<Child>[] = [
   {
     key: "name",
     label: "Nume",
-    icon: "i-lucide-baby",
     accessor: (child) => `${child.firstName ?? ""} ${child.lastName ?? ""}`.trim(),
   },
   {
     key: "age",
     wideOnly: true,
     label: "Vârstă",
-    icon: "i-lucide-cake",
     accessor: (child) => (child.birthDate ? formatAge(child.birthDate) : null),
   },
   {
     key: "parent",
     wideOnly: true,
     label: "Părinte",
-    icon: "i-lucide-user",
     accessor: (child) => {
       const parent = child.parent;
       if (!parent) return null;
@@ -153,16 +150,12 @@ const columns: AdminTableColumn<Child>[] = [
   {
     key: "group",
     label: "Grupă",
-    icon: "i-lucide-users",
-    type: "badge",
     accessor: (child) => child.group?.name ?? null,
-    badgeColor: (child) => (child.group ? "primary" : "neutral"),
   },
   {
     key: "when",
     wideOnly: true,
     label: "Când",
-    icon: "i-lucide-clock",
     accessor: (child) => {
       const group = child.group;
       if (!group) return null;
@@ -173,7 +166,6 @@ const columns: AdminTableColumn<Child>[] = [
     key: "where",
     wideOnly: true,
     label: "Unde",
-    icon: "i-lucide-map-pin",
     accessor: (child) => {
       const room = child.group?.room;
       return room ? `${room.location.name} · ${room.name}` : null;

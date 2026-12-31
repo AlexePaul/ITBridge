@@ -6,8 +6,7 @@
     width="xl"
   >
     <template #actions>
-      <UButton color="secondary" variant="subtle" @click="openCreate()">
-        <UIcon name="i-lucide-plus" class="mr-2" />
+      <UButton icon="i-lucide-plus" class="min-h-11" @click="openCreate()">
         Adaugă reducere
       </UButton>
     </template>
@@ -200,10 +199,9 @@ const columns: AdminTableColumn<Discount>[] = [
   {
     key: "parent",
     label: "Familie",
-    icon: "i-lucide-users",
     accessor: (row) => (row.parent ? `${row.parent.firstName} ${row.parent.lastName}` : null),
   },
-  { key: "name", label: "Motiv", icon: "i-lucide-tag" },
+  { key: "name", label: "Motiv" },
   {
     key: "type",
     label: "Fel",
@@ -217,7 +215,7 @@ const columns: AdminTableColumn<Discount>[] = [
     align: "right",
     accessor: (row) => formatDiscountValue(row.value, row.type),
   },
-  { key: "monthIssued", label: "Luna", icon: "i-lucide-calendar" },
+  { key: "monthIssued", label: "Luna" },
   { key: "description", label: "Detaliu" },
 ];
 

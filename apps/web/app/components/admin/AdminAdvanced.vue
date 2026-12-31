@@ -1,5 +1,8 @@
 <template>
-  <UCollapsible v-model:open="open" class="rounded-lg border border-default">
+  <UCollapsible
+    v-model:open="open"
+    class="overflow-hidden rounded-lg border border-default bg-default"
+  >
     <button
       type="button"
       class="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-elevated"

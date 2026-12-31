@@ -72,7 +72,7 @@
       <!-- What would go out, exactly -->
       <div class="space-y-3">
         <div class="flex items-center justify-between">
-          <p class="text-sm font-semibold text-muted uppercase tracking-wide">Previzualizare</p>
+          <p class="text-sm font-semibold text-muted">Previzualizare</p>
           <UIcon
             v-if="previewLoading"
             name="i-lucide-loader-circle"
@@ -148,7 +148,6 @@
               :key="state"
               :color="DELIVERY_STATUS_COLORS[state]"
               variant="subtle"
-              size="sm"
             >
               {{ announcement.deliveries[state] }} {{ DELIVERY_STATUS_LABELS[state].toLowerCase() }}
             </UBadge>
