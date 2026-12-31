@@ -2,9 +2,11 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createAdmin, createTestApp, TestUser, truncateAll } from './helpers';
+import { createAdmin, createFamily, createTestApp, TestUser, truncateAll } from './helpers';
 import { OutboxMessage } from 'src/entities/outbox-message.entity';
 import { OutboxStatus } from 'src/enum/outbox-status.enum';
+import { MailService } from 'src/modules/mail/mail.service';
+import { OutboxService } from 'src/modules/mail/outbox.service';
 import { STUCK_AFTER_MINUTES } from 'src/modules/mail/outbox-health.rules';
 
 /**
@@ -41,12 +43,50 @@ describe('Outbox health (e2e)', () => {
         process.env.MAIL_OUTBOX_ENABLED = 'false';
     });
 
-    it('calls nothing stuck while sending is switched off on purpose, and still counts the rest', async () => {
+    it('asks nobody to mend mail that is switched off on purpose', async () => {
         process.env.MAIL_OUTBOX_ENABLED = 'false';
         await queue(OutboxStatus.PENDING, minutesAgo(120));
         await queue(OutboxStatus.UNDELIVERABLE, minutesAgo(120));
 
-        await expect(overview()).resolves.toMatchObject({ failed: 0, undeliverable: 1, stuck: 0 });
+        await expect(overview()).resolves.toMatchObject({ failed: 0, undeliverable: 0, stuck: 0 });
+    });
+
+    /** `MAIL_OUTBOX_ENABLED=office` (Paul, 31 December 2026): no family is written to, whatever is queued for one. */
+    describe('mail to the office alone', () => {
+        const OFFICE = 'office@itbridgeschool.com';
+
+        const queued = async () => {
+            const { profileId } = await createFamily(app, 'ana');
+            const outbox = app.get(OutboxService);
+            const past = new Date(Date.now() - 60_000 * 120);
+            await outbox.queue({ to: 'Office@ITBridgeSchool.com', subject: 'birou', bodyText: '-' });
+            await outbox.queue({ to: 'ana@example.com', subject: 'familie', bodyText: '-', profileId });
+            await outbox.queue({ to: 'cerere@example.com', subject: 'cerere de pe site', bodyText: '-' });
+            // A family typed with the school's own address is still a family.
+            await outbox.queue({ to: OFFICE, subject: 'familie cu adresa biroului', bodyText: '-', profileId });
+            await outbox.queueOrRecord({ email: null }, { subject: 'fără adresă', bodyText: '-', profileId });
+            await dataSource.query('UPDATE outbox SET "nextAttemptAt" = $1, "createdAt" = $1', [past]);
+        };
+
+        it.each(['office', ' Office '])('sends the office its message and leaves every other one waiting (%j)', async (value) => {
+            process.env.MAIL_OUTBOX_ENABLED = value;
+            await queued();
+            const send = jest.spyOn(app.get(MailService), 'send').mockResolvedValue(undefined as never);
+
+            await app.get(OutboxService).dispatchPending({ pacingMs: 0 });
+
+            expect(send.mock.calls.map(([message]) => message.subject)).toEqual(['birou']);
+            const waiting = await dataSource.query<{ attempts: number }[]>(`SELECT attempts FROM outbox WHERE status = 'pending'`);
+            expect(waiting.map((row) => row.attempts)).toEqual([0, 0, 0]);
+            send.mockRestore();
+        });
+
+        it('counts as late only what was meant to leave', async () => {
+            process.env.MAIL_OUTBOX_ENABLED = 'office';
+            await queued();
+
+            await expect(overview()).resolves.toMatchObject({ failed: 0, undeliverable: 0, stuck: 1 });
+        });
     });
 
     /** A queued message in whatever state the case needs. Nothing here goes through the senders. */

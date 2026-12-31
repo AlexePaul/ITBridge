@@ -8,7 +8,7 @@ import { Invoice } from 'src/entities/invoice.entity';
 import { teachingMonthOf } from 'src/modules/invoice/billing-period.rules';
 import { lockInvoiceMonths } from 'src/modules/invoice/invoice-month-lock';
 import { ClassSessionStatus } from 'src/enum/class-session-status.enum';
-import { schoolDay } from 'src/common/school-clock';
+import { schoolDay, schoolLocalStamp } from 'src/common/school-clock';
 import { addDays, parseIsoDate, toIsoDate } from './class-session.dates';
 import { vacationTick } from './vacation-tick';
 import { ReplacementService } from 'src/modules/attendance/replacement.service';
@@ -276,6 +276,8 @@ export class NonTeachingPeriodService {
             .innerJoinAndSelect('session.room', 'room')
             .innerJoinAndSelect('room.location', 'location')
             .andWhere('session.date BETWEEN :start AND :end', { start, end: period.endDate })
+            // Today's class, once over, was not held: put back, it would ask for a register.
+            .andWhere(`to_char(session.date + session."endTime", 'YYYY-MM-DD"T"HH24:MI') > :now`, { now: schoolLocalStamp(new Date()) })
             .andWhere('session.status = :cancelled', { cancelled: ClassSessionStatus.CANCELLED })
             .andWhere('session.notes = :note', { note: cancelledBy(period.name) })
             .andWhere('group.isActive = true')

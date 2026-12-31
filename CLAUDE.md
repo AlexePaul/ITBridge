@@ -1642,7 +1642,7 @@ neterminat își îngropa singur coada — șapte treceri, cam două ore, și to
 `failed`, stare pe care `claim` n-o mai atinge niciodată —, deci cheia pusă după aceea nu mai salva
 nimic. Acum `recordFailure` dă încercarea înapoi, și odată cu ea și amânarea crescătoare: backoff-ul
 temperează furnizorul, iar ăsta n-a fost atins, deci coada reîncearcă pe cadența de bază și pleacă
-întreagă în clipa în care apare variabila. `MAIL_OUTBOX_ENABLED=false` oprește doar scheduler-ul;
+întreagă în clipa în care apare variabila. `MAIL_OUTBOX_ENABLED=false` oprește doar scheduler-ul (`office` îl lasă doar spre birou);
 testele de integrare îl setează, ca o trecere de fundal să nu miște rândurile sub aserțiuni.
 
 **O eroare lasă un rând pe `/admin/erori`, nu doar o linie în `pm2 logs`** (E06 S1, 27 septembrie
@@ -2074,8 +2074,11 @@ pentru rândurile de dinainte. Dacă adaugi un expeditor către o familie, dă-i
   ticuri ratate** la `POLL_INTERVAL_MS` de 30 de secunde, și pleacă pe sârmă ca să numească ecranul
   linia, nu s-o deseneze a doua oară.
 
-**Cu `MAIL_OUTBOX_ENABLED=false` nimic nu e `stuck`** (Paul, 31 decembrie 2026): trimiterea oprită e o
-decizie, iar „Azi" cerea biroului să repare ceva ce nu se stricase. O spune ecranul emailurilor.
+**`MAIL_OUTBOX_ENABLED=office` trimite numai către birou** (Paul, 31 decembrie 2026; `mail-audience.ts`):
+mementourile interne pleacă, iar familiile rămân pe WhatsApp. Poarta e una singură, `claim`, și numește cine
+**are voie** — adresa biroului, pe un rând fără familie —, deci un expeditor nou e oprit fără să știe de ea.
+Ce e oprit dinadins, cu `office` sau cu `false`, nu se numără pe „Azi": acolo stau lucruri de reparat, nu
+decizii. O spune ecranul emailurilor. Când pornește pentru toți, pleacă și ce s-a adunat pentru familii.
 
 Tile-ul scria „Mesaje nelivrate" și număra doar al doilea fel, deci un mesaj refuzat de furnizor
 arăta zero, iar o coadă **oprită de tot** arăta tot zero — exact defecțiunea pe care epicul o

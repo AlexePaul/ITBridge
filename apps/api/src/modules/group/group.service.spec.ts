@@ -47,7 +47,7 @@ describe('GroupService', () => {
         roomRepo = createMockRepository();
         manager = createMockEntityManager();
         enrollments = { offerFreeSeatsIn: jest.fn().mockResolvedValue(undefined) };
-        classSessions = { followGroup: jest.fn().mockResolvedValue({ moved: 0, kept: 0, created: 0 }), writeAhead: jest.fn().mockResolvedValue(8) };
+        classSessions = { followGroup: jest.fn().mockResolvedValue({ moved: 0, kept: 0, created: 0 }), writeAhead: jest.fn().mockResolvedValue([]) };
         const module: TestingModule = await Test.createTestingModule({
             providers: [
                 GroupService,

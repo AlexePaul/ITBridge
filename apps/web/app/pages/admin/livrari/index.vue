@@ -17,9 +17,7 @@
       />
     </div>
 
-    <p v-if="sendingOff" class="text-sm text-muted">
-      Trimiterea emailurilor e oprită. Ce e „În așteptare” rămâne aici până o pornești.
-    </p>
+    <p v-if="heldNote" class="text-sm text-muted">{{ heldNote }}</p>
 
     <form class="flex flex-wrap items-end gap-3" @submit.prevent="load">
       <UFormField label="Destinatar" class="w-56">
@@ -204,13 +202,17 @@ const load = async () => {
   }
 };
 
-/** Sending switched off on the server, on purpose: why everything here waits. */
-const sendingOff = ref(false);
+/** Mail switched off on the server, on purpose: why so much here waits. */
+const heldNote = ref("");
 
 onMounted(async () => {
   void load();
   try {
-    sendingOff.value = !(await systemApi.fetchSystemStatus()).mail.sending;
+    const { mail } = await systemApi.fetchSystemStatus();
+    if (!mail.sending)
+      heldNote.value = "Trimiterea emailurilor e oprită, deci toate așteaptă aici.";
+    else if (!mail.families)
+      heldNote.value = "Pleacă doar emailurile către birou. Cele către părinți așteaptă aici.";
   } catch {
     // The list is the screen; without the answer it says nothing about sending.
   }

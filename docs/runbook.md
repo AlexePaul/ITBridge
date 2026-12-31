@@ -338,12 +338,12 @@ e a lui. Pe instanță: `aws s3 ls s3://<bucket> --region <regiunea>` trebuie s�
 
 - **blocat** (coada nu s-a mișcat de 15 minute) — cheia de trimitere lipsește sau procesul nu mai
   trimite; `/admin/sistem` spune care. Cu `MAIL_OUTBOX_ENABLED=false`, cum a pornit producția la
-  lansare, nu pleacă nimic dinadins, deci nimic nu se numără ca blocat; altfel se verifică `MAIL_RESEND_API_KEY` și `MAIL_FROM` în Parameter
-  Store. **Când emailurile pornesc, coada pleacă întreagă, oricât de veche**: citește întâi
+  lansare, nu pleacă nimic dinadins, iar cu `MAIL_OUTBOX_ENABLED=office` pleacă numai cele către birou; ce e
+  oprit așa nu se numără ca blocat; altfel se verifică `MAIL_RESEND_API_KEY` și `MAIL_FROM` în Parameter
+  Store. **Când emailurile pornesc pentru toți, coada pleacă întreagă, oricât de veche**: citește întâi
   `/admin/livrari`, fiindcă pleacă și anunțuri despre ore trecute, și linkuri expirate între timp. Din
   ecran nu se poate opri un mesaj: dacă în coadă e ceva ce nu trebuie să plece, nu porni emailurile
-  până nu e scos. Tot înainte se repară linkurile din emailurile către birou
-  ([lansare-platforma.md](lansare-platforma.md), pasul 10);
+  până nu e scos;
 - **eșuat** — furnizorul a refuzat; motivul e pe rând;
 - **nelivrabil** — familia n-are adresă sau n-a confirmat-o. Se completează adresa în fișa familiei;
   rândul numește familia.

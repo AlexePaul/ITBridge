@@ -87,7 +87,6 @@ import { showFirstError } from "~/composables/useFormErrors";
 import { useNotifications } from "~/composables/useNotifications";
 import { useGroupsApi } from "~/composables/api/useGroupsApi";
 import { useLocationsApi } from "~/composables/api/useLocationsApi";
-import { useClassSessionsApi } from "~/composables/api/useClassSessionsApi";
 import { useRoomsApi } from "~/composables/api/useRoomsApi";
 import { useUsersApi } from "~/composables/api/useUsersApi";
 import type { User } from "~/types/user.types";
@@ -121,7 +120,6 @@ const people = ref<User[]>([]);
 const locationStore = useLocationStore();
 const locationsApi = useLocationsApi();
 const roomsApi = useRoomsApi();
-const classSessionsApi = useClassSessionsApi();
 
 const schema = z.object({
   name: z.string().min(1, "Numele grupei este obligatoriu").max(120),

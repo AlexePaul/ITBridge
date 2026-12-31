@@ -13,6 +13,7 @@ export type SystemNoteCode =
     | 'PRODUCTION_WITHOUT_MAIL'
     | 'MAIL_KEY_MISSING'
     | 'MAIL_OFF'
+    | 'MAIL_OFFICE_ONLY'
     | 'TRANSFER_DETAILS_MISSING'
     | 'STORAGE_UNREACHABLE'
     | 'MIGRATIONS_PENDING'
@@ -33,6 +34,7 @@ export interface ConfigurationFacts {
     siteUrlConfigured: boolean;
     siteUrl: string;
     mailSending: boolean;
+    mailToFamilies: boolean;
     mailProviderConfigured: boolean;
     transferDetails: boolean;
     storageReachable: boolean;
@@ -72,6 +74,7 @@ export function configurationNotes(facts: ConfigurationFacts): SystemNote[] {
         else problem('MAIL_KEY_MISSING');
     }
     if (!facts.mailSending && facts.environment !== 'production') notice('MAIL_OFF');
+    if (facts.mailSending && !facts.mailToFamilies) notice('MAIL_OFFICE_ONLY');
 
     if (!facts.storageReachable) problem('STORAGE_UNREACHABLE');
     if (facts.pendingMigrations > 0) problem('MIGRATIONS_PENDING');

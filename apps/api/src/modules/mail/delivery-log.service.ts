@@ -5,7 +5,8 @@ import { OutboxMessage } from 'src/entities/outbox-message.entity';
 import { OutboxStatus } from 'src/enum/outbox-status.enum';
 import { SCHOOL_TIME_ZONE } from 'src/common/school-clock';
 import { OutboxHealth, STUCK_AFTER_MINUTES, stuckBefore } from './outbox-health.rules';
-import { dispatcherEnabled } from './outbox.dispatcher';
+import { mailAudience } from './mail-audience';
+import { officeAddress } from './office-address';
 
 /** What the delivery screen filters on. Everything optional; absent means "no narrowing". */
 export interface DeliveryLogFilter {
@@ -126,7 +127,8 @@ export class DeliveryLogService {
      * it this is a full scan on a screen an admin opens all day.
      */
     async health(now: Date = new Date()): Promise<OutboxHealth> {
-        const row = await this.outboxRepository
+        const audience = mailAudience();
+        const query = this.outboxRepository
             .createQueryBuilder('message')
             .select(`COUNT(*) FILTER (WHERE message.status = :failed)::int`, 'failed')
             .addSelect(`COUNT(*) FILTER (WHERE message.status = :undeliverable)::int`, 'undeliverable')
@@ -147,15 +149,19 @@ export class DeliveryLogService {
                 undeliverable: OutboxStatus.UNDELIVERABLE,
                 pending: OutboxStatus.PENDING,
                 due: stuckBefore(now),
-            })
-            .getRawOne<{ failed: number; undeliverable: number; stuck: number }>();
+            });
+        // Mail switched off on purpose is a decision, not a queue that broke, and the tile asked the
+        // office to mend something nobody had broken (Paul, 31 December 2026). So only what this backend
+        // means to send can be late, and a family without an address misses nothing while none is written to.
+        if (audience === 'office') {
+            query.andWhere('LOWER(message.to) = :office', { office: officeAddress().toLowerCase() }).andWhere('message.profile IS NULL');
+        }
+        const row = audience === 'none' ? undefined : await query.getRawOne<{ failed: number; undeliverable: number; stuck: number }>();
 
         return {
             failed: row?.failed ?? 0,
             undeliverable: row?.undeliverable ?? 0,
-            // Sending switched off is a decision, not a queue that broke: production runs that way, and
-            // the tile asked the office to mend something nobody had broken (Paul, 31 December 2026).
-            stuck: dispatcherEnabled() ? (row?.stuck ?? 0) : 0,
+            stuck: row?.stuck ?? 0,
             stuckAfterMinutes: STUCK_AFTER_MINUTES,
         };
     }

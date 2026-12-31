@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createAdmin, createRoom, createTestApp, groupBody, TestUser, truncateAll } from './helpers';
+import { createAdmin, createClassSession, createRoom, createTestApp, groupBody, TestUser, truncateAll } from './helpers';
 import { schoolDay } from 'src/common/school-clock';
 import { addDays, isoWeekday, parseIsoDate, toIsoDate } from 'src/modules/class-session/class-session.dates';
 
@@ -59,6 +59,29 @@ describe('The timetable writes itself (e2e)', () => {
         await send('put', `/groups/${groupId}`, { isActive: true }).expect(200);
 
         expect(await days(groupId)).toContain(monday(0));
+    });
+
+    it('leaves out a class of today that is already over, and keeps one still to come', async () => {
+        const today = schoolDay(new Date());
+        const weekday = isoWeekday(parseIsoDate(today));
+        const create = async (startTime: string, endTime: string) =>
+            days((await send('post', '/groups', groupBody(roomId, { weekday, startTime, endTime })).expect(201)).body.id as number);
+
+        // Two slots no hour of the day can be on the wrong side of, a minute from midnight aside.
+        expect(await create('00:00', '00:01')).not.toContain(today);
+        expect(await create('23:00', '23:59')).toContain(today);
+    });
+
+    it('adds the past classes of a group, but not beside the ones it had on its old day', async () => {
+        const groupId = await createGroup();
+        const past = (week: number, plus = 0) => toIsoDate(addDays(parseIsoDate(monday(0)), -7 * week + plus));
+        await dataSource.query('DELETE FROM class_sessions');
+        // Held on a Tuesday, before the group moved to Mondays.
+        await createClassSession(dataSource, groupId, { date: past(3, 1) });
+
+        await send('post', '/class-sessions/generate', { groupId, from: past(4), weeks: 3 }).expect(201);
+
+        expect(await days(groupId)).toEqual([past(4), past(3, 1), past(2)]);
     });
 
     it('writes the class a removed holiday had kept off the timetable, and counts only that one', async () => {

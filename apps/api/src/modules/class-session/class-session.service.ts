@@ -129,10 +129,15 @@ export class ClassSessionService {
      *
      * For the moments a group starts needing a timetable — made, or active again — so nobody has to
      * press anything or wait for the 04:30 pass. `group` comes with `room.location` loaded.
+     *
+     * A class of today that is already over is left out: written now, it would be a class nobody held,
+     * and tomorrow at 10:00 somebody's phone would ask for its register.
      */
-    async writeAhead(group: Group, manager: EntityManager): Promise<number> {
-        const today = parseIsoDate(schoolDay(new Date()));
-        return (await this.generateForGroup(group, today, addDays(today, DEFAULT_HORIZON_WEEKS * 7), manager)).created.length;
+    async writeAhead(group: Group, manager?: EntityManager): Promise<ClassSession[]> {
+        const now = schoolLocalStamp(new Date());
+        const today = parseIsoDate(now.slice(0, 10));
+        const from = group.endTime.slice(0, 5) <= now.slice(11) ? addDays(today, 1) : today;
+        return (await this.generateForGroup(group, from, addDays(today, DEFAULT_HORIZON_WEEKS * 7), manager)).created;
     }
 
     /**
@@ -146,7 +151,8 @@ export class ClassSessionService {
     async removeNonTeachingPeriod(id: number): Promise<{ message: string; restored: number }> {
         const { period, ...removed } = await this.nonTeachingPeriodService.remove(id);
         try {
-            const { sessions } = await this.generateSessions({ from: schoolDay(new Date()) });
+            const sessions: ClassSession[] = [];
+            for (const group of await this.findGroupsToGenerateFor()) sessions.push(...(await this.writeAhead(group)));
             const written = sessions.filter((session) => {
                 const day = toIsoDate(session.date);
                 return day >= period.startDate && day <= period.endDate;
@@ -832,7 +838,12 @@ export class ClassSessionService {
         // both forms go through `toIsoDate` before anything is compared. Comparing them raw is how
         // an idempotent generator quietly stops being idempotent.
         const taken = new Set(known.flatMap((session) => [toIsoDate(session.date), ...(session.scheduledFor ? [toIsoDate(session.scheduledFor)] : [])]));
-        const missing = wanted.filter((date) => !taken.has(toIsoDate(date)));
+        // Behind today, a week that had its class is complete: a group that has since changed its day
+        // would otherwise get last month's classes twice, once on each day.
+        const today = schoolDay(new Date());
+        const weekOf = (date: Date) => toIsoDate(startOfIsoWeek(parseIsoDate(toIsoDate(date))));
+        const taughtWeeks = new Set(known.map((session) => weekOf(session.date)));
+        const missing = wanted.filter((date) => !taken.has(toIsoDate(date)) && (toIsoDate(date) >= today || !taughtWeeks.has(weekOf(date))));
         if (missing.length === 0) {
             return { created: [], existing: wanted.length, skipped };
         }

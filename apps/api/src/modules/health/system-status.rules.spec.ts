@@ -6,6 +6,7 @@ const healthy = (fields: Partial<ConfigurationFacts> = {}): ConfigurationFacts =
     siteUrlConfigured: true,
     siteUrl: 'https://itbridgeschool.com',
     mailSending: true,
+    mailToFamilies: true,
     mailProviderConfigured: true,
     transferDetails: true,
     storageReachable: true,
@@ -35,6 +36,10 @@ describe('configurationNotes', () => {
             'notice:TRANSFER_DETAILS_MISSING',
             'notice:SMARTBILL_DRAFT',
         ]);
+    });
+
+    it('says when only the office is written to', () => {
+        expect(codes(healthy({ mailToFamilies: false }))).toEqual(['notice:MAIL_OFFICE_ONLY', 'notice:SMARTBILL_LIVE']);
     });
 
     it('takes a missing SITE_URL as right in production, where the fallback is the real domain', () => {

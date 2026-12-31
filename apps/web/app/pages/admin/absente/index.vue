@@ -155,8 +155,7 @@
               Alege întâi copilul — orele sunt ale grupei lui.
             </p>
             <p v-else-if="sessionItems.length === 0" class="text-sm text-muted">
-              Grupa nu are nicio oră în orar în următoarele patru săptămâni. Generează orarul din
-              ecranul grupei, apoi revino.
+              Grupa nu are nicio oră în următoarele patru săptămâni: e vacanță sau grupa e inactivă.
             </p>
             <USelect v-else v-model="announceSessionId" :items="sessionItems" class="w-full" />
           </UFormField>

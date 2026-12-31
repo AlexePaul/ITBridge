@@ -9,7 +9,7 @@ import { ClassSessionStatus } from 'src/enum/class-session-status.enum';
 import { OutboxStatus } from 'src/enum/outbox-status.enum';
 import { familyContact } from 'src/modules/mail/family-contact';
 import { missingMailConfiguration } from 'src/modules/mail/mail.service';
-import { dispatcherEnabled } from 'src/modules/mail/outbox.dispatcher';
+import { mailAudience } from 'src/modules/mail/mail-audience';
 import { CANCELLED_DEDUPE_PREFIX, MOVED_DEDUPE_PREFIX, REINSTATED_DEDUPE_PREFIX } from './class-session-notifier';
 
 /** One family told about a class, with what to write to it on WhatsApp. */
@@ -62,8 +62,8 @@ export class ClassAnnouncementService {
         const told = rows.flatMap((row) => (row.profile ? [{ row, family: row.profile }] : []));
         const booked = await this.bookingPhones(told.filter(({ family }) => !familyContact(family).phone).map(({ family }) => family.id));
 
-        // Queued counts only while the queue is sending: with email switched off, nobody else has heard.
-        const sending = dispatcherEnabled() && missingMailConfiguration().length === 0;
+        // Queued counts only while families are written to: with their email off, nobody else has heard.
+        const sending = mailAudience() === 'everyone' && missingMailConfiguration().length === 0;
 
         const families = told.map(({ row, family }) => ({
             parentId: family.id,

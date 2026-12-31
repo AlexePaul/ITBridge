@@ -85,7 +85,7 @@ export async function createTestApp(options: { realStorage?: boolean; throttling
 
     // A new group writes its own eight weeks, from the machine's today. The suites say themselves
     // which classes exist, on days of their own, so only the one about the writing keeps it.
-    if (!options.writesTimetable) jest.spyOn(app.get(ClassSessionService), 'writeAhead').mockResolvedValue(0);
+    if (!options.writesTimetable) jest.spyOn(app.get(ClassSessionService), 'writeAhead').mockResolvedValue([]);
 
     const dataSource = app.get(DataSource);
     return { app, dataSource };
