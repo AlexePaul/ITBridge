@@ -19,16 +19,15 @@ export interface HorizonTopUp {
 /**
  * Keeps the rolling horizon rolling — the job E12/S1 describes and nobody had written.
  *
- * The timetable is eight weeks deep *from the day somebody last pressed the button*. Nothing moved
- * it forward on its own, so `CLAUDE.md` recorded the gap in the plainest terms available: "job-ul de
- * generare tot nu există — o cheamă cineva." Until somebody did, the horizon thinned by a day every
- * day.
+ * The timetable is eight weeks deep, counted from today, so without a pass that moves it forward it
+ * thins by a day every day. Nobody presses anything: this runs every night, and a new group, a group
+ * made active again and a removed holiday write their own classes on the spot.
  *
  * **What running out actually looks like, which is the reason this is not cosmetic.** Attendance is
  * marked on `POST /attendance/session/:classSessionId`, so a class with no row cannot be marked at
  * all: the register answers 404 and the screen has nothing to draw. The teacher standing in the room
  * is the person who finds out. And the failure arrives quietly — the horizon does not end, it
- * recedes, so the first missing day is eight weeks after the last press and looks like a bug in the
+ * recedes, so the first missing day is eight weeks after the last pass and looks like a bug in the
  * register rather than a timetable that was never written.
  *
  * **Daily rather than weekly, because the horizon is defined from today.** A weekly pass would let

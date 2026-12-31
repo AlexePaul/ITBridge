@@ -106,11 +106,11 @@ export class ClassSessionController {
     @ApiBearerAuth()
     @ApiOperation({
         summary: 'Șterge un interval',
-        description: 'Ședințele pe care le-a anulat rămân anulate — reactivarea e o decizie per ședință, prin ruta ei.',
+        description: 'Orele viitoare anulate de el revin în orar, iar cele care nu fuseseră scrise se scriu acum.',
     })
     @ApiResponse({ status: 200, description: 'Removed' })
     async removeNonTeachingPeriod(@Param('id', ParseIntPipe) id: number) {
-        return this.nonTeachingPeriodService.remove(id);
+        return this.classSessionService.removeNonTeachingPeriod(id);
     }
 
     @Get()

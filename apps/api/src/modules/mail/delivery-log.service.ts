@@ -5,6 +5,7 @@ import { OutboxMessage } from 'src/entities/outbox-message.entity';
 import { OutboxStatus } from 'src/enum/outbox-status.enum';
 import { SCHOOL_TIME_ZONE } from 'src/common/school-clock';
 import { OutboxHealth, STUCK_AFTER_MINUTES, stuckBefore } from './outbox-health.rules';
+import { dispatcherEnabled } from './outbox.dispatcher';
 
 /** What the delivery screen filters on. Everything optional; absent means "no narrowing". */
 export interface DeliveryLogFilter {
@@ -152,7 +153,9 @@ export class DeliveryLogService {
         return {
             failed: row?.failed ?? 0,
             undeliverable: row?.undeliverable ?? 0,
-            stuck: row?.stuck ?? 0,
+            // Sending switched off is a decision, not a queue that broke: production runs that way, and
+            // the tile asked the office to mend something nobody had broken (Paul, 31 December 2026).
+            stuck: dispatcherEnabled() ? (row?.stuck ?? 0) : 0,
             stuckAfterMinutes: STUCK_AFTER_MINUTES,
         };
     }

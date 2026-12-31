@@ -17,6 +17,10 @@
       />
     </div>
 
+    <p v-if="sendingOff" class="text-sm text-muted">
+      Trimiterea emailurilor e oprită. Ce e „În așteptare” rămâne aici până o pornești.
+    </p>
+
     <form class="flex flex-wrap items-end gap-3" @submit.prevent="load">
       <UFormField label="Destinatar" class="w-56">
         <UInput v-model="filter.to" placeholder="nume sau adresă" class="w-full" />
@@ -124,6 +128,7 @@
 <script setup lang="ts">
 import { apiErrorMessage } from "~/composables/useApiError";
 import { useDeliveriesApi } from "~/composables/api/useDeliveriesApi";
+import { useSystemApi } from "~/composables/api/useSystemApi";
 import { formatDateKey } from "~/composables/useAdminFormat";
 import { countOf } from "~/composables/useRomanianCount";
 
@@ -152,6 +157,7 @@ definePageMeta({
 });
 
 const deliveriesApi = useDeliveriesApi();
+const systemApi = useSystemApi();
 
 const loading = ref(true);
 const loadError = ref("");
@@ -198,7 +204,17 @@ const load = async () => {
   }
 };
 
-onMounted(load);
+/** Sending switched off on the server, on purpose: why everything here waits. */
+const sendingOff = ref(false);
+
+onMounted(async () => {
+  void load();
+  try {
+    sendingOff.value = !(await systemApi.fetchSystemStatus()).mail.sending;
+  } catch {
+    // The list is the screen; without the answer it says nothing about sending.
+  }
+});
 
 /** Clicking the same card again clears the filter — the count stays a count, not a mode. */
 const toggleStatus = (state: DeliveryStatus) => {

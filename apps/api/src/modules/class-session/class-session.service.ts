@@ -125,6 +125,40 @@ export class ClassSessionService {
     }
 
     /**
+     * Writes one group's coming classes in the caller's transaction, from today on the school's clock.
+     *
+     * For the moments a group starts needing a timetable — made, or active again — so nobody has to
+     * press anything or wait for the 04:30 pass. `group` comes with `room.location` loaded.
+     */
+    async writeAhead(group: Group, manager: EntityManager): Promise<number> {
+        const today = parseIsoDate(schoolDay(new Date()));
+        return (await this.generateForGroup(group, today, addDays(today, DEFAULT_HORIZON_WEEKS * 7), manager)).created.length;
+    }
+
+    /**
+     * Removes a period without teaching and gives its days their classes back at once.
+     *
+     * A closed day leaves a cancelled class, which the calendar puts back itself, or no class at all,
+     * when the period was there before the timetable reached it. The second kind used to wait for the
+     * night. `restored` counts both. The period is gone by then, so a failed top-up is left to the
+     * nightly pass rather than reported as a failed removal.
+     */
+    async removeNonTeachingPeriod(id: number): Promise<{ message: string; restored: number }> {
+        const { period, ...removed } = await this.nonTeachingPeriodService.remove(id);
+        try {
+            const { sessions } = await this.generateSessions({ from: schoolDay(new Date()) });
+            const written = sessions.filter((session) => {
+                const day = toIsoDate(session.date);
+                return day >= period.startDate && day <= period.endDate;
+            });
+            return { ...removed, restored: removed.restored + written.length };
+        } catch (error: unknown) {
+            this.logger.error(`The timetable was not topped up after removing period ${id}: ${error instanceof Error ? error.message : String(error)}`);
+            return removed;
+        }
+    }
+
+    /**
      * The timetable, filtered. Both ends of the interval are inclusive, because a caller asking for
      * `2026-09-01`..`2026-09-30` means September, not September minus the last day.
      *

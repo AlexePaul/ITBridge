@@ -224,15 +224,8 @@ async function handleSubmit(event: FormSubmitEvent<Schema>) {
       maxAge: event.data.maxAge,
     };
 
-    const group = await groupsApi.createGroup(payload);
-    try {
-      // Its classes, now: the nightly run would write them tomorrow, and a group with no classes
-      // cannot have its register taken today.
-      await classSessionsApi.generateSessions({ groupId: group.id });
-      success("Grupa a fost salvată.", "Orarul ei e scris pe următoarele 8 săptămâni.");
-    } catch {
-      success("Grupa a fost salvată.", "Orarul ei se scrie la noapte.");
-    }
+    await groupsApi.createGroup(payload);
+    success("Grupa a fost salvată.", "Orele ei sunt deja în orar.");
     await navigateTo("/admin/groups");
   } catch (err: unknown) {
     error(apiErrorMessage(err, "Nu am putut salva grupa."));

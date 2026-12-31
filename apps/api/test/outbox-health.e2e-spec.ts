@@ -32,6 +32,21 @@ describe('Outbox health (e2e)', () => {
     beforeEach(async () => {
         await truncateAll(dataSource);
         admin = await createAdmin(app, 'admin.coada');
+        // The suites run with sending off, which is the one case where nothing counts as stuck. Read
+        // when the question is asked, so no timer starts: the dispatcher read it at boot.
+        process.env.MAIL_OUTBOX_ENABLED = 'true';
+    });
+
+    afterEach(() => {
+        process.env.MAIL_OUTBOX_ENABLED = 'false';
+    });
+
+    it('calls nothing stuck while sending is switched off on purpose, and still counts the rest', async () => {
+        process.env.MAIL_OUTBOX_ENABLED = 'false';
+        await queue(OutboxStatus.PENDING, minutesAgo(120));
+        await queue(OutboxStatus.UNDELIVERABLE, minutesAgo(120));
+
+        await expect(overview()).resolves.toMatchObject({ failed: 0, undeliverable: 1, stuck: 0 });
     });
 
     /** A queued message in whatever state the case needs. Nothing here goes through the senders. */
