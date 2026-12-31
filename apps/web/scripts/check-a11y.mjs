@@ -57,6 +57,11 @@ async function violationsOn(context, base, path, { keyboard = false } = {}) {
     if (!response || !response.ok()) {
       throw new Error(`${path} answered ${response ? response.status() : "nothing"}`);
     }
+    // The map and its cookie line only appear once the reader comes near.
+    if (await page.locator(".map-plate").count()) {
+      await page.locator(".map-plate").scrollIntoViewIfNeeded();
+      await page.locator(".cookie-notice").waitFor({ timeout: 10_000 });
+    }
     await page.addScriptTag({ content: AXE_SOURCE });
     // Serialised out of the page: axe's result carries DOM nodes, and only the readable parts
     // survive the boundary anyway.

@@ -1,3 +1,4 @@
+import { untilHydrated } from "./keyboard.mjs";
 import {
   isMapRequest,
   launchChromium,
@@ -106,6 +107,11 @@ async function mapProblems(context, base, path) {
   });
   try {
     await page.goto(`${base}${path}`, { waitUntil: "load" });
+    await untilHydrated(page);
+    await page.waitForTimeout(300);
+    if (mapRequests > 0 || (await page.locator(".cookie-notice").isVisible())) {
+      problems.push("the map or its cookie line is there before the reader comes near");
+    }
     await scrollThrough(page);
 
     // The plate is animated open, so the clip is read until it gets there rather than once.

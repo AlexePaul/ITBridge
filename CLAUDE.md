@@ -2811,7 +2811,8 @@ verificării autentificate, deci cele două comenzi nu se puteau rula împreună
 - **Harta Google se încarcă singură** (Paul, 31 decembrie 2026; până atunci stătea în spatele unui
   buton), numai pe paginile celor două locații, cu un rând „Accept" / „Doar esențiale"
   (`CookieNotice`, pus de `MapEmbed`). După „Doar esențiale" nu mai pleacă nicio cerere, iar garda
-  verifică. Harta nu așteaptă răspunsul; **o unealtă de analiză sau de reclame da**: pornește numai pe
+  verifică. Harta și rândul apar împreună, abia când cititorul ajunge lângă hartă: la deschiderea paginii,
+  pe telefon, rândul acoperea butonul principal. Harta nu așteaptă răspunsul; **o unealtă de analiză sau de reclame da**: pornește numai pe
   `choice === "all"` din `useCookieChoice`.
 - **Google e înlocuit cu o pagină goală în toate verificările** (`stubGoogleMap` din
   `preview-site.mjs`), altfel axe ar judeca harta lor.
