@@ -23,8 +23,9 @@
  * seconds; only something structural delays it by a quarter of an hour. Two structural things do,
  * and both want a human:
  *
- * - **Nothing is claiming.** The process is down, `MAIL_OUTBOX_ENABLED` is off, or the
- *   `@Interval` never armed. Messages accumulate and nothing anywhere says so.
+ * - **Nothing is claiming.** The process is down, or the `@Interval` never armed. Messages
+ *   accumulate and nothing anywhere says so. `MAIL_OUTBOX_ENABLED=false` is not one of these: it is a
+ *   decision, so `DeliveryLogService.health` counts nothing as stuck under it.
  * - **The queue cannot keep up.** A pass claims `DEFAULT_BATCH_SIZE` (25) every thirty seconds —
  *   three thousand an hour — so reaching this line by volume means a backlog over seven hundred
  *   deep, which for a school this size is itself the news.

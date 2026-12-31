@@ -35,9 +35,9 @@ pentru site, în **Vercel**, la Production.
 
 **Ce refuză singur să pornească**, ca să nu se descopere lipsa de la un părinte: un backend cu
 `NODE_ENV=production` fără `AWS_S3_BUCKET`, sau fără `MAIL_RESEND_API_KEY` și `MAIL_FROM` cât timp
-trimite email — `MAIL_OUTBOX_ENABLED=false` spune că nu trimite, cum a pornit la lansare, deci variabila
-**se scoate** în ziua în care emailurile trebuie să plece, după ce s-a citit `/admin/livrari` (coada
-adunată de la lansare pleacă toată deodată) și după ce s-au reparat linkurile către birou (pasul 10); un IBAN cu o cifră
+trimite email — `MAIL_OUTBOX_ENABLED=false` spune că nu trimite, cum a pornit la lansare, `office`
+lasă să plece numai emailurile către birou, iar variabila **se scoate** în ziua în care trebuie să plece
+și cele către familii, după ce s-a citit `/admin/livrari` (coada adunată pleacă toată deodată); un IBAN cu o cifră
 greșită sau fără beneficiar; `SMARTBILL_MODE=live` fără serii, fără `SMARTBILL_LIVE_DB` sau în afara
 producției; secretele JWT scurte, egale sau implicite. Mesajul numește variabila. Cu linia din pasul 6
 în `deploy.sh`, un refuz oprește deploy-ul, nu API-ul.

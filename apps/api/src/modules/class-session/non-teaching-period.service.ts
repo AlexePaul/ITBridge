@@ -3,14 +3,13 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Not, Repository } from 'typeorm';
 import { NonTeachingPeriod } from 'src/entities/non-teaching-period.entity';
 import { ClassSession } from 'src/entities/class-session.entity';
-import { Group } from 'src/entities/group.entity';
 import { Location } from 'src/entities/location.entity';
 import { Invoice } from 'src/entities/invoice.entity';
 import { teachingMonthOf } from 'src/modules/invoice/billing-period.rules';
 import { lockInvoiceMonths } from 'src/modules/invoice/invoice-month-lock';
 import { ClassSessionStatus } from 'src/enum/class-session-status.enum';
-import { schoolDay } from 'src/common/school-clock';
-import { addDays, isoWeekday, parseIsoDate, toIsoDate } from './class-session.dates';
+import { schoolDay, schoolLocalStamp } from 'src/common/school-clock';
+import { addDays, parseIsoDate, toIsoDate } from './class-session.dates';
 import { vacationTick } from './vacation-tick';
 import { ReplacementService } from 'src/modules/attendance/replacement.service';
 import { romanianDateRange } from 'src/modules/mail/romanian-date';
@@ -30,20 +29,8 @@ export interface NonTeachingImpact {
     byGroup: { groupId: number; groupName: string; count: number; dates: string[] }[];
 }
 
-/** A class that would have been held on a day, had the calendar not closed it. */
-export interface ClosedClass {
-    groupId: number;
-    groupName: string;
-    /** `HH:mm`. */
-    startTime: string;
-    /** The period that closes the day, as the office named it. */
-    period: string;
-}
-
-const CANCELLED_BY = 'Anulată automat: ';
-
 /** The note a closed period leaves on the classes it cancels, and what finds them when it is removed. */
-const cancelledBy = (name: string): string => `${CANCELLED_BY}${name}`;
+const cancelledBy = (name: string): string => `Anulată automat: ${name}`;
 
 @Injectable()
 export class NonTeachingPeriodService {
@@ -114,54 +101,6 @@ export class NonTeachingPeriodService {
             }
         }
         return dates;
-    }
-
-    /**
-     * The classes a closed period takes from one day, by hour.
-     *
-     * A closed day leaves two different traces: a period added after the timetable was written
-     * cancelled the row, and one added before it left no row at all. Left out are the classes nobody
-     * has to be told about: one already put on another day (its row carries this day in
-     * `scheduledFor`), one the office called off itself, and one of a group with no children.
-     */
-    async classesClosedOn(day: string): Promise<ClosedClass[]> {
-        const date = parseIsoDate(day);
-        const groups = await this.dataSource.manager
-            .createQueryBuilder(Group, 'group')
-            .innerJoinAndSelect('group.room', 'room')
-            .innerJoinAndSelect('room.location', 'location')
-            .andWhere('group.isActive = true')
-            .andWhere(
-                `EXISTS (
-                    SELECT 1 FROM enrollments member
-                    WHERE member.group_id = group.id AND member."startDate" <= :day
-                      AND (member."endDate" IS NULL OR member."endDate" > :day)
-                )`,
-                { day },
-            )
-            .getMany();
-        const rows = await this.classSessionRepository.find({
-            where: [{ date }, { scheduledFor: date }],
-            relations: { group: true, room: { location: true } },
-        });
-
-        const closed: ClosedClass[] = [];
-        for (const group of groups) {
-            const ofGroup = rows.filter((row) => row.group.id === group.id);
-            const row = ofGroup.find((candidate) => toIsoDate(candidate.date) === day);
-            // The calendar's note stands alone; with more under it, somebody has since put the class
-            // back or called it off by hand, and the families were written to.
-            const missing = row
-                ? row.status === ClassSessionStatus.CANCELLED && (row.notes ?? '').startsWith(CANCELLED_BY) && !row.notes?.includes('\n')
-                : ofGroup.length === 0 && isoWeekday(date) === group.weekday;
-            if (!missing) continue;
-
-            const locationId = (row?.room ?? group.room).location.id;
-            const period = (await this.namesByDate(false, date, addDays(date, 1), locationId)).get(day);
-            if (period === undefined) continue;
-            closed.push({ groupId: group.id, groupName: group.name, startTime: (row ?? group).startTime.slice(0, 5), period });
-        }
-        return closed.sort((a, b) => a.startTime.localeCompare(b.startTime) || a.groupName.localeCompare(b.groupName));
     }
 
     /**
@@ -305,7 +244,7 @@ export class NonTeachingPeriodService {
      * has changed its day meanwhile, and one whose room now holds another class at that hour. Nobody
      * is written to, as nobody was when the period was added.
      */
-    async remove(id: number): Promise<{ message: string; restored: number }> {
+    async remove(id: number): Promise<{ period: NonTeachingPeriod; message: string; restored: number }> {
         const period = await this.periodRepository.findOne({ where: { id }, relations: { location: true } });
         if (!period) throw new NotFoundException('Non-teaching period not found');
 
@@ -314,7 +253,7 @@ export class NonTeachingPeriodService {
                 await manager.delete(NonTeachingPeriod, id);
                 return this.restoreCancelledBy(manager, period);
             });
-            return { message: 'Intervalul a fost șters.', restored };
+            return { period, message: 'Intervalul a fost șters.', restored };
         }
 
         // A holiday typed by mistake takes its ticks back with it, where nobody has marked anybody
@@ -323,7 +262,7 @@ export class NonTeachingPeriodService {
             await manager.delete(NonTeachingPeriod, id);
             await this.tickOptional(manager, period, false);
         });
-        return { message: 'Vacanța a fost ștearsă. Orele din ea sunt din nou ore obișnuite.', restored: 0 };
+        return { period, message: 'Vacanța a fost ștearsă. Orele din ea sunt din nou ore obișnuite.', restored: 0 };
     }
 
     private async restoreCancelledBy(manager: EntityManager, period: NonTeachingPeriod): Promise<number> {
@@ -337,6 +276,8 @@ export class NonTeachingPeriodService {
             .innerJoinAndSelect('session.room', 'room')
             .innerJoinAndSelect('room.location', 'location')
             .andWhere('session.date BETWEEN :start AND :end', { start, end: period.endDate })
+            // Today's class, once over, was not held: put back, it would ask for a register.
+            .andWhere(`to_char(session.date + session."endTime", 'YYYY-MM-DD"T"HH24:MI') > :now`, { now: schoolLocalStamp(new Date()) })
             .andWhere('session.status = :cancelled', { cancelled: ClassSessionStatus.CANCELLED })
             .andWhere('session.notes = :note', { note: cancelledBy(period.name) })
             .andWhere('group.isActive = true')

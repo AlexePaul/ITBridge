@@ -36,7 +36,7 @@ export const SYSTEM_NOTE_TEXT: Record<
   PRODUCTION_WITHOUT_MAIL: () => ({
     title: "Emailurile sunt oprite în producție",
     detail:
-      "MAIL_OUTBOX_ENABLED=false: niciun email nu pleacă, nici spre familii, nici spre birou. Înainte să scoți variabila, pune MAIL_RESEND_API_KEY și MAIL_FROM, altfel API-ul nu mai pornește, și citește ce s-a adunat în Livrări, fiindcă pleacă tot deodată (runbook, 3.8).",
+      "MAIL_OUTBOX_ENABLED=false: niciun email nu pleacă, nici spre familii, nici spre birou. Întâi pune MAIL_RESEND_API_KEY și MAIL_FROM, altfel API-ul nu mai pornește. Apoi MAIL_OUTBOX_ENABLED=office trimite doar către birou; fără variabilă pleacă tot, și ce s-a adunat (runbook, 3.8).",
   }),
   MAIL_KEY_MISSING: () => ({
     title: "Emailurile se scriu, dar nu pleacă",
@@ -47,6 +47,11 @@ export const SYSTEM_NOTE_TEXT: Record<
     title: "Emailurile nu pleacă, dinadins",
     detail:
       "MAIL_OUTBOX_ENABLED=false: fiecare mesaj se scrie totuși și se citește în Livrări, cu linkurile din el.",
+  }),
+  MAIL_OFFICE_ONLY: () => ({
+    title: "Pleacă doar emailurile către birou",
+    detail:
+      "MAIL_OUTBOX_ENABLED=office: cele către familii se scriu și rămân „În așteptare”. Pornite pentru toți, pleacă și cele adunate (runbook, 3.8).",
   }),
   TRANSFER_DETAILS_MISSING: () => ({
     title: "Contul pentru transfer nu e setat",

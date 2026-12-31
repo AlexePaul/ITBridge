@@ -17,6 +17,8 @@
       />
     </div>
 
+    <p v-if="heldNote" class="text-sm text-muted">{{ heldNote }}</p>
+
     <form class="flex flex-wrap items-end gap-3" @submit.prevent="load">
       <UFormField label="Destinatar" class="w-56">
         <UInput v-model="filter.to" placeholder="nume sau adresă" class="w-full" />
@@ -124,6 +126,7 @@
 <script setup lang="ts">
 import { apiErrorMessage } from "~/composables/useApiError";
 import { useDeliveriesApi } from "~/composables/api/useDeliveriesApi";
+import { useSystemApi } from "~/composables/api/useSystemApi";
 import { formatDateKey } from "~/composables/useAdminFormat";
 import { countOf } from "~/composables/useRomanianCount";
 
@@ -152,6 +155,7 @@ definePageMeta({
 });
 
 const deliveriesApi = useDeliveriesApi();
+const systemApi = useSystemApi();
 
 const loading = ref(true);
 const loadError = ref("");
@@ -198,7 +202,21 @@ const load = async () => {
   }
 };
 
-onMounted(load);
+/** Mail switched off on the server, on purpose: why so much here waits. */
+const heldNote = ref("");
+
+onMounted(async () => {
+  void load();
+  try {
+    const { mail } = await systemApi.fetchSystemStatus();
+    if (!mail.sending)
+      heldNote.value = "Trimiterea emailurilor e oprită, deci toate așteaptă aici.";
+    else if (!mail.families)
+      heldNote.value = "Pleacă doar emailurile către birou. Cele către părinți așteaptă aici.";
+  } catch {
+    // The list is the screen; without the answer it says nothing about sending.
+  }
+});
 
 /** Clicking the same card again clears the filter — the count stays a count, not a mode. */
 const toggleStatus = (state: DeliveryStatus) => {

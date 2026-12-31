@@ -147,7 +147,7 @@ Pagina: `apps/web/app/pages/admin/calendar/index.vue`
 
 | Cerere | Răspunde | Serviciile |
 | --- | --- | --- |
-| `DELETE /class-sessions/non-teaching/:id` | `ClassSessionController.removeNonTeachingPeriod` în `apps/api/src/modules/class-session/class-session.controller.ts` | `NonTeachingPeriodService.remove` în `apps/api/src/modules/class-session/non-teaching-period.service.ts` |
+| `DELETE /class-sessions/non-teaching/:id` | `ClassSessionController.removeNonTeachingPeriod` în `apps/api/src/modules/class-session/class-session.controller.ts` | `ClassSessionService.removeNonTeachingPeriod` în `apps/api/src/modules/class-session/class-session.service.ts` |
 | `GET /class-sessions/non-teaching` | `ClassSessionController.nonTeachingPeriods` în `apps/api/src/modules/class-session/class-session.controller.ts` | `NonTeachingPeriodService.findAll` în `apps/api/src/modules/class-session/non-teaching-period.service.ts` |
 | `GET /class-sessions/non-teaching/impact` | `ClassSessionController.nonTeachingImpact` în `apps/api/src/modules/class-session/class-session.controller.ts` | `NonTeachingPeriodService.impactOf` în `apps/api/src/modules/class-session/non-teaching-period.service.ts` |
 | `GET /locations` | `LocationController.getLocations` în `apps/api/src/modules/location/location.controller.ts` | `LocationService.findLocations` în `apps/api/src/modules/location/location.service.ts` |
@@ -277,7 +277,6 @@ Pagina: `apps/web/app/pages/admin/groups/index.vue`
 | --- | --- | --- |
 | `GET /groups` | `GroupController.getGroups` în `apps/api/src/modules/group/group.controller.ts` | `GroupService.getGroups` în `apps/api/src/modules/group/group.service.ts` |
 | `GET /reports/occupancy` | `ReportsController.occupancyReport` în `apps/api/src/modules/dashboard/reports.controller.ts` | `OccupancyReportService.build` în `apps/api/src/modules/dashboard/occupancy-report.service.ts` |
-| `POST /class-sessions/generate` | `ClassSessionController.generateSessions` în `apps/api/src/modules/class-session/class-session.controller.ts` | `ClassSessionService.generateSessions` în `apps/api/src/modules/class-session/class-session.service.ts` |
 
 ### `/admin/groups/:groupId/children` — Grupa
 
@@ -317,7 +316,6 @@ Pagina: `apps/web/app/pages/admin/groups/new.vue`
 | `GET /locations` | `LocationController.getLocations` în `apps/api/src/modules/location/location.controller.ts` | `LocationService.findLocations` în `apps/api/src/modules/location/location.service.ts` |
 | `GET /rooms` | `RoomController.getRooms` în `apps/api/src/modules/room/room.controller.ts` | `RoomService.findRooms` în `apps/api/src/modules/room/room.service.ts` |
 | `GET /users` | `UserController.list` în `apps/api/src/modules/user/user.controller.ts` | `UserService.list` în `apps/api/src/modules/user/user.service.ts` |
-| `POST /class-sessions/generate` | `ClassSessionController.generateSessions` în `apps/api/src/modules/class-session/class-session.controller.ts` | `ClassSessionService.generateSessions` în `apps/api/src/modules/class-session/class-session.service.ts` |
 | `POST /groups` | `GroupController.createGroup` în `apps/api/src/modules/group/group.controller.ts` | `GroupService.createGroup` în `apps/api/src/modules/group/group.service.ts` |
 
 ### `/admin/invoices` — Facturi
@@ -396,6 +394,7 @@ Pagina: `apps/web/app/pages/admin/livrari/index.vue`
 | --- | --- | --- |
 | `GET /deliveries` | `DeliveryLogController.list` în `apps/api/src/modules/mail/delivery-log.controller.ts` | `DeliveryLogService.list` în `apps/api/src/modules/mail/delivery-log.service.ts` |
 | `GET /deliveries/summary` | `DeliveryLogController.summary` în `apps/api/src/modules/mail/delivery-log.controller.ts` | `DeliveryLogService.summary` în `apps/api/src/modules/mail/delivery-log.service.ts` |
+| `GET /system/status` | `SystemStatusController.status` în `apps/api/src/modules/health/system-status.controller.ts` | `SystemStatusService.read` în `apps/api/src/modules/health/system-status.service.ts` |
 
 ### `/admin/locations` — Locații și săli
 

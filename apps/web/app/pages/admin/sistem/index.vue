@@ -171,7 +171,7 @@ const rows = computed(() => {
       value: !mail.sending
         ? "oprite — se citesc în Livrări"
         : mail.providerConfigured
-          ? `pleacă, de la ${mail.from}`
+          ? `pleacă${mail.families ? "" : " doar către birou"}, de la ${mail.from}`
           : "se scriu, dar nu pleacă: lipsește cheia",
       mono: false,
     },

@@ -10,6 +10,7 @@ import { S3Service } from 'src/modules/storage/s3.service';
 import { PdfService } from 'src/modules/invoice/pdf.service';
 import { teachingMonthRange } from 'src/modules/invoice/billing-period.rules';
 import { addDays, parseIsoDate, toIsoDate } from 'src/modules/class-session/class-session.dates';
+import { ClassSessionService } from 'src/modules/class-session/class-session.service';
 import { Role } from 'src/enum/role.enum';
 import { Profile } from 'src/entities/profile.entity';
 import { User } from 'src/entities/user.entity';
@@ -22,7 +23,7 @@ import { JSON_BODY_LIMIT } from 'src/config/bootstrap-options';
  * Boots the real application, with guards, routing and Postgres — only S3 and PDF generation are
  * replaced, because they leave the process and have nothing to verify here.
  */
-export async function createTestApp(options: { realStorage?: boolean; throttling?: boolean; parked?: boolean } = {}): Promise<{
+export async function createTestApp(options: { realStorage?: boolean; throttling?: boolean; parked?: boolean; writesTimetable?: boolean } = {}): Promise<{
     app: INestApplication<App>;
     dataSource: DataSource;
 }> {
@@ -81,6 +82,10 @@ export async function createTestApp(options: { realStorage?: boolean; throttling
     app.useLogger(app.get(RecordingLogger));
     await app.init();
     await app.listen(0);
+
+    // A new group writes its own eight weeks, from the machine's today. The suites say themselves
+    // which classes exist, on days of their own, so only the one about the writing keeps it.
+    if (!options.writesTimetable) jest.spyOn(app.get(ClassSessionService), 'writeAhead').mockResolvedValue([]);
 
     const dataSource = app.get(DataSource);
     return { app, dataSource };

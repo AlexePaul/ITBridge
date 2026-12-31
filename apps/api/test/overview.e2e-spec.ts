@@ -153,6 +153,15 @@ describe('Overview (e2e)', () => {
     });
 
     describe('the queues that go stale', () => {
+        // Only a backend that writes to families can fail to: held back on purpose, the tile counts nothing.
+        beforeAll(() => {
+            process.env.MAIL_OUTBOX_ENABLED = 'true';
+        });
+
+        afterAll(() => {
+            process.env.MAIL_OUTBOX_ENABLED = 'false';
+        });
+
         it('counts messages that had nowhere to go', async () => {
             // A family with no address: the message is written down with nowhere to go (E17/S5).
             const silent = await createFamily(app, 'fara.adresa.ansamblu', { email: undefined });

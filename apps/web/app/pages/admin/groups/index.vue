@@ -29,34 +29,14 @@
           />
         </div>
       </section>
-
-      <AdminAdvanced hint="Orarul se scrie singur în fiecare noapte">
-        <div class="flex flex-wrap items-center gap-4">
-          <p class="min-w-48 flex-1 text-sm text-muted">
-            Scrie acum următoarele 8 săptămâni de ore pentru grupele active. Orele care există deja
-            rămân cum sunt.
-          </p>
-          <UButton
-            variant="soft"
-            class="min-h-11"
-            :loading="isGeneratingSchedule"
-            @click="handleGenerateSchedule"
-          >
-            Scrie orarul acum
-          </UButton>
-        </div>
-      </AdminAdvanced>
     </template>
   </AdminPage>
 </template>
 <script setup lang="ts">
 import { WEEKDAYS_IN_ORDER, WEEKDAY_LABELS } from "~/types/group.types";
-import { useClassSessionsApi } from "~/composables/api/useClassSessionsApi";
 import { useGroupsApi } from "~/composables/api/useGroupsApi";
 import { useReportsApi } from "~/composables/api/useReportsApi";
 import { apiErrorMessage } from "~/composables/useApiError";
-import { generatedScheduleMessage } from "~/composables/useClassSessionSchedule";
-import { useNotifications } from "~/composables/useNotifications";
 import { byMainLocation, mainLocationId } from "~/composables/useMainLocation";
 import { useLocationStore } from "~/stores/locationStore";
 import type { Group } from "~/types/group.types";
@@ -90,9 +70,6 @@ const occupancyByGroup = ref(
   new Map<number, { taken: number; free: number; capacity: number; waiting: number }>()
 );
 const locationStore = useLocationStore();
-const classSessionsApi = useClassSessionsApi();
-const { success, error } = useNotifications();
-const isGeneratingSchedule = ref(false);
 
 /**
  * The list, and the failure it used to have no answer for.
@@ -147,24 +124,4 @@ const noteFor = (group: Group) =>
   group.room && group.room.location.id !== mainLocationId(groups.value)
     ? group.room.location.name
     : undefined;
-
-/**
- * Eight weeks of timetable for every active group, with the API's own defaults: no `groupId`, no
- * `from`, no `weeks`.
- *
- * Deliberately not narrowed to the selected location, and the copy above says so. Filtering it
- * would make the button quietly leave half the school without a timetable, and the operation is
- * idempotent anyway, so there is nothing to be gained by doing less of it.
- */
-const handleGenerateSchedule = async () => {
-  isGeneratingSchedule.value = true;
-  try {
-    const result = await classSessionsApi.generateSessions();
-    success(generatedScheduleMessage(result));
-  } catch (err: unknown) {
-    error(apiErrorMessage(err, "Nu am putut genera orarul."));
-  } finally {
-    isGeneratingSchedule.value = false;
-  }
-};
 </script>

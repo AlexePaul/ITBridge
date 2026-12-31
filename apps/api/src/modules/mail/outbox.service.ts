@@ -5,7 +5,9 @@ import { OutboxAttachment, OutboxMessage } from 'src/entities/outbox-message.ent
 import { OutboxStatus } from 'src/enum/outbox-status.enum';
 import { DeliveryFailureReason } from 'src/enum/delivery-failure-reason.enum';
 import { S3Service } from 'src/modules/storage/s3.service';
+import { mailAudience } from './mail-audience';
 import { MailAttachment, MailNotConfiguredError, MailSendError, MailService, MAX_ATTACHMENT_BYTES } from './mail.service';
+import { officeAddress } from './office-address';
 import { withUnsubscribeHtml, withUnsubscribeText } from './unsubscribe-footer';
 
 /**
@@ -315,7 +317,7 @@ export class OutboxService {
      */
     private async claim(now: Date, batchSize: number): Promise<OutboxMessage[]> {
         return this.dataSource.transaction(async (manager) => {
-            const due = await manager
+            const query = manager
                 .createQueryBuilder(OutboxMessage, 'outbox')
                 .setLock('pessimistic_write')
                 .setOnLocked('skip_locked')
@@ -324,8 +326,13 @@ export class OutboxService {
                 .andWhere('outbox.status = :status', { status: OutboxStatus.PENDING })
                 .andWhere('outbox.nextAttemptAt <= :now', { now })
                 .orderBy('outbox.nextAttemptAt', 'ASC')
-                .limit(batchSize)
-                .getMany();
+                .limit(batchSize);
+            // The one gate every message leaves through, so `office` is held here and not at each sender:
+            // it names who may be written to, and whatever is not that mailbox waits, however it was queued.
+            if (mailAudience() === 'office') {
+                query.andWhere('LOWER(outbox.to) = :office', { office: officeAddress().toLowerCase() }).andWhere('outbox.profile IS NULL');
+            }
+            const due = await query.getMany();
 
             for (const message of due) {
                 message.attempts += 1;
