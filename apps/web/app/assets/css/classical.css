@@ -649,6 +649,19 @@ a[href^="tel:"] {
   margin-top: var(--space-2);
 }
 
+/* A finger needs 44px, a pointer does not; the label grows with the button. */
+@media (pointer: coarse) {
+  .btn {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .btn-icon {
+    width: 44px;
+    height: 44px;
+  }
+}
+
 /* — forms — */
 .field > label {
   display: block;
