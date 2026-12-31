@@ -188,16 +188,16 @@
 }
 
 /* The public site: white tiles on a pale warm beige, and a warm grey in the dark — never the
-   blue-white of a clinic, never pure black. The gold is a yellow one, not a brown one. It is a
+   blue-white of a clinic, never pure black. The gold is a metal one: neither brown nor orange. It is a
    fill and a decoration; as text, an outline or a focus ring it is too light on the beige, and
    the ink beside it does that. */
 html.site {
   --color-bg: #f5f4ed;
   --color-surface: #ffffff;
   --color-text: #1f1e1d;
-  --color-accent: #d6a429;
-  --color-accent-ink: #7d5c00;
-  --color-accent-ink-hover: #5e4500;
+  --color-accent: #c9a227;
+  --color-accent-ink: #7a6312;
+  --color-accent-ink-hover: #5c4a08;
   --color-text-2: color-mix(in srgb, var(--color-text) 76%, transparent);
   --color-divider: color-mix(in srgb, var(--color-text) 13%, transparent);
 
@@ -211,9 +211,9 @@ html.site.dark {
   --color-bg: #262624;
   --color-surface: #30302e;
   --color-text: #faf9f5;
-  --color-accent: #e3b341;
-  --color-accent-ink: #f0c965;
-  --color-accent-ink-hover: #f8dc94;
+  --color-accent: #d4af37;
+  --color-accent-ink: #dcbc55;
+  --color-accent-ink-hover: #ecd98f;
   --color-divider: color-mix(in srgb, var(--color-text) 20%, transparent);
   --color-control-border: color-mix(in srgb, var(--color-text) 42%, transparent);
 }
