@@ -3,9 +3,9 @@
     <h2 class="font-semibold">Factură de probă</h2>
     <p class="text-muted">
       Doar pe o familie de test{{
-        familyMail.emailed
-          ? ": primește emailul facturii, ca una adevărată."
-          : ". Nu pleacă niciun email: cele către părinți sunt oprite."
+        familyMail.off
+          ? ". Nu pleacă niciun email: cele către părinți sunt oprite."
+          : ": primește emailul facturii, ca una adevărată."
       }}
       În SmartBill ajunge cel mult o ciornă. Apare la decembrie 2026, de unde o și ștergi.
     </p>
@@ -39,7 +39,7 @@
     >
       <template #body>
         <p>
-          Familia {{ familyMail.emailed ? "primește emailul facturii și apare" : "apare" }} la De
+          Familia {{ familyMail.off ? "apare" : "primește emailul facturii și apare" }} la De
           încasat până o ștergi. Continuă doar dacă e familia ta de test.
         </p>
       </template>

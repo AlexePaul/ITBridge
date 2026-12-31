@@ -18,7 +18,10 @@ describe("whether a family is emailed", () => {
   beforeEach(() => setActivePinia(createPinia()));
 
   it("promises nothing until the server has answered", () => {
-    expect(useFamilyMailStore().emailed).toBe(false);
+    const store = useFamilyMailStore();
+    expect(store.emailed).toBe(false);
+    // Nor does it claim that mail is off, which it does not know either.
+    expect(store.off).toBe(false);
   });
 
   it.each([
@@ -29,10 +32,11 @@ describe("whether a family is emailed", () => {
     const store = useFamilyMailStore();
     store.setFrom(mail(over));
     expect(store.emailed).toBe(expected);
+    expect(store.off).toBe(!expected);
   });
 
   /** The sentence that made the office believe a parent had heard (31 December 2026). */
-  it("no screen says a family gets an email without asking first", () => {
+  it("no screen says a family gets an email in a file that never asks", () => {
     const app = join(__dirname, "..", "app");
     const promise =
       /(primesc|primește) (un |confirmarea pe )?email|îi trimitem un email|primește emailul/i;
@@ -45,9 +49,7 @@ describe("whether a family is emailed", () => {
             .split("\n")
             .some(
               (line) =>
-                promise.test(line) &&
-                !/\bnu\b/i.test(line) &&
-                !source.includes("familyMail.emailed")
+                promise.test(line) && !/\bnu\b/i.test(line) && !source.includes("familyMail.")
             );
         })
     );

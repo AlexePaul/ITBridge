@@ -117,8 +117,8 @@
     >
       <template #body>
         <p class="text-sm">
-          Încasarea dispare din evidență, iar factura se recalculează fără ea. Chitanța deja trimisă
-          familiei nu se retrage.
+          Încasarea dispare din evidență, iar factura se recalculează fără ea. Dacă familia a primit
+          deja confirmarea, aceea nu se retrage.
         </p>
       </template>
     </AdminConfirmModal>
@@ -185,8 +185,12 @@
     >
       <template #body>
         <p class="text-sm">
-          Plata rămâne în registru ca eșuată, iar factura rămâne de plată — mementourile către
-          familie se reiau de la următoarea zi din calendarul lor.
+          Plata rămâne în registru ca eșuată, iar factura rămâne de plată.
+          {{
+            familyMail.emailed
+              ? "Mementourile către familie se reiau de la următoarea zi din calendarul lor."
+              : "Familia nu primește memento pe email: scrie-i pe WhatsApp, din Restanțe."
+          }}
         </p>
       </template>
     </AdminConfirmModal>

@@ -208,14 +208,22 @@ if (staff) {
   const attendanceApi = useAttendanceApi();
   const errorsApi = useErrorsApi();
   const systemApi = useSystemApi();
-  onMounted(async () => {
-    // Whether families are emailed at all: what a screen says after moving a child depends on it.
-    void systemApi
+  // Whether families are emailed at all: what a screen says after moving a child depends on it. Asked
+  // again when the app comes back to the front, because the installed one stays open for days.
+  const readFamilyMail = () =>
+    systemApi
       .fetchSystemStatus()
       .then(({ mail }) => familyMail.setFrom(mail))
       .catch(() => {
-        // The screens then ask the office to write on WhatsApp, which is never wrong.
+        // The screens then ask the office to write on WhatsApp, which costs a family nothing.
       });
+  const readFamilyMailWhenVisible = () => {
+    if (document.visibilityState === "visible") void readFamilyMail();
+  };
+  onUnmounted(() => document.removeEventListener("visibilitychange", readFamilyMailWhenVisible));
+  onMounted(async () => {
+    void readFamilyMail();
+    document.addEventListener("visibilitychange", readFamilyMailWhenVisible);
 
     // E12/S4. The same argument as the projects figure below: the office's Monday list is only a
     // list if somebody opens it, and the child who falls through is the one nobody was reminded of.

@@ -236,8 +236,9 @@
           <p class="text-muted">
             Copilul se întoarce pe lista de mutat, iar absența rămâne. Familia
             <strong>nu</strong> primește niciun email — dacă fusese anunțată, sun-o tu. Dacă vrei
-            doar altă oră, alege „Altă oră" în loc:
-            {{ familyMail.emailed ? "mesajul nou spune unde" : "apoi anunț-o pe WhatsApp" }}.
+            doar altă oră, alege „Altă oră" în loc{{
+              familyMail.emailed ? ": mesajul nou spune unde." : ", apoi anunț-o pe WhatsApp."
+            }}
           </p>
         </div>
       </template>
