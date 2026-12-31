@@ -37,7 +37,7 @@
           alt="Doi elevi lucrează în Scratch, cu proiectul afișat pe tabla din sala de curs"
           width="1200"
           height="1113"
-          sizes="sm:100vw md:100vw lg:1024px"
+          sizes="xs:66vw sm:90vw md:100vw lg:1024px"
           preload
           loading="eager"
         />
