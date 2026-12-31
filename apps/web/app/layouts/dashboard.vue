@@ -11,7 +11,7 @@
     storage="local"
     class="pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]"
   >
-    <UDashboardSidebar id="admin" collapsible class="border-r">
+    <UDashboardSidebar id="admin" collapsible class="border-r bg-transparent">
       <template #header="{ collapsed }">
         <NuxtLink to="/admin/dashboard" class="font-bold text-lg text-highlighted">
           {{ collapsed ? "IT" : "IT Bridge School" }}
@@ -27,49 +27,53 @@
         />
       </template>
       <template #footer="{ collapsed }">
-        <AdminInstallApp v-if="staff && !collapsed" />
+        <div class="flex w-full flex-col gap-1">
+          <AdminInstallApp v-if="staff && !collapsed" />
+          <!-- With the menu, not in every screen's header: it is pressed once a week at most. -->
+          <UButton
+            icon="i-lucide-log-out"
+            :label="collapsed ? undefined : 'Ieșire'"
+            aria-label="Ieșire"
+            color="neutral"
+            variant="ghost"
+            class="min-h-11"
+            :class="collapsed && 'justify-center'"
+            @click="handleLogout"
+          />
+        </div>
       </template>
     </UDashboardSidebar>
     <UDashboardPanel :ui="{ root: 'min-h-0' }">
       <template #header>
-        <!-- The section's screens, where a title used to repeat the heading right under it. -->
+        <!-- The section's screens. A section of one screen has no bar at all: its name is the heading
+             right under it, and saying it twice took a fifth of a phone. -->
         <header
-          class="flex min-h-(--ui-header-height) shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-default px-4 py-1"
+          v-if="section.tabs.length > 0 || showLocations"
+          class="flex min-h-14 shrink-0 items-stretch justify-between gap-3 border-b border-default px-2 sm:px-6 lg:min-h-(--ui-header-height)"
         >
           <nav
             v-if="section.tabs.length > 0"
             :aria-label="section.label"
-            class="-mx-1 flex min-w-0 gap-1 overflow-x-auto"
+            class="flex min-w-0 overflow-x-auto [scrollbar-width:none]"
           >
             <NuxtLink
               v-for="tab in section.tabs"
               :key="tab.to"
               :to="tab.to"
-              class="inline-flex min-h-11 shrink-0 items-center rounded-md px-3 text-sm font-medium transition-colors"
+              class="inline-flex min-h-11 shrink-0 items-center border-b-2 px-3 text-base transition-colors"
               :class="
                 tab.to === activeTab
-                  ? 'bg-elevated text-highlighted'
-                  : 'text-muted hover:text-default'
+                  ? 'border-primary font-semibold text-highlighted'
+                  : 'border-transparent text-muted hover:text-default'
               "
               :aria-current="tab.to === activeTab ? 'page' : undefined"
             >
               {{ tab.label }}
             </NuxtLink>
           </nav>
-          <p v-else class="font-semibold text-highlighted">{{ section.label }}</p>
-          <div class="ml-auto flex min-w-0 items-center gap-2">
-            <!-- Only where it filters something, and only when there are two addresses to choose
-                 from. -->
-            <LocationSwitcher v-if="showLocations" class="min-w-0 shrink" />
-            <UButton
-              label="Ieșire"
-              color="neutral"
-              variant="ghost"
-              class="min-h-11 shrink-0"
-              :class="section.key === 'mai-multe' ? '' : 'max-lg:hidden'"
-              @click="handleLogout"
-            />
-          </div>
+          <!-- Only where it filters something, and only when there are two addresses to choose
+               from. -->
+          <LocationSwitcher v-if="showLocations" class="ml-auto shrink-0 self-center" />
         </header>
       </template>
       <template #body>
@@ -88,15 +92,16 @@
             v-for="item in menuItems"
             :key="item.to"
             :to="item.to"
-            class="relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium"
-            :class="item.active ? 'text-primary' : 'text-muted'"
+            class="relative flex min-h-15 flex-col items-center justify-center gap-1 text-xs"
+            :class="item.active ? 'font-semibold text-primary' : 'font-medium text-muted'"
             :aria-current="item.active ? 'page' : undefined"
           >
             <UIcon :name="item.icon" class="size-6" aria-hidden="true" />
             {{ item.label }}
             <span
               v-if="item.badge"
-              class="absolute right-1/2 top-1 translate-x-5 rounded-full bg-elevated px-1.5 text-[0.65rem] tabular-nums text-highlighted"
+              class="absolute left-1/2 top-1 ml-1.5 min-w-5 rounded-full px-1.5 text-center text-xs font-semibold leading-5 tabular-nums text-inverted"
+              :class="item.badge.color === 'warning' ? 'bg-warning' : 'bg-inverted'"
               >{{ item.badge.label }}</span
             >
           </NuxtLink>
@@ -123,6 +128,8 @@ import { computed } from "vue";
 import { useRoute, useSeoMeta } from "#imports";
 
 useAppViewport();
+// The office's own look: see `assets/css/office.css`.
+useHead({ htmlAttrs: { class: "office" } });
 
 const { handleLogout } = useLogout();
 

@@ -39,7 +39,7 @@
         <div
           v-for="row in visible"
           :key="row.invoiceId"
-          class="flex items-center justify-between gap-3 border border-muted rounded-lg p-4"
+          class="flex items-center justify-between gap-3 border border-muted rounded-lg p-4 bg-default"
         >
           <div class="min-w-0">
             <p class="font-medium">{{ row.parentName }}</p>

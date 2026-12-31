@@ -5,7 +5,14 @@
     subtitle="Bani, locuri ocupate, cereri și semnale, lună de lună."
     width="xl"
   >
-    <UTabs v-model="tab" :items="tabs" :content="false" color="neutral" class="w-full sm:w-auto" />
+    <UTabs
+      v-model="tab"
+      :items="tabs"
+      :content="false"
+      color="neutral"
+      class="w-full sm:w-auto"
+      :ui="{ list: 'overflow-x-auto', trigger: 'shrink-0 grow min-h-10' }"
+    />
 
     <!-- ============================== BANI ============================== -->
     <section v-if="tab === 'bani'" class="space-y-6">
@@ -59,7 +66,7 @@
 
         <section class="space-y-3">
           <div class="flex items-baseline justify-between gap-3">
-            <h2 class="text-sm font-semibold text-muted uppercase tracking-wide">Restanțe acum</h2>
+            <h2 class="text-sm font-semibold text-muted">Restanțe acum</h2>
             <UButton
               to="/admin/restante"
               color="neutral"
@@ -127,16 +134,16 @@
         </div>
 
         <section class="space-y-3">
-          <h2 class="text-sm font-semibold text-muted uppercase tracking-wide">Pe locație</h2>
+          <h2 class="text-sm font-semibold text-muted">Pe locație</h2>
           <div class="grid sm:grid-cols-2 gap-3">
             <div
               v-for="loc in occupancy.locations"
               :key="loc.locationId"
-              class="border border-muted rounded-lg p-4 space-y-1"
+              class="border border-muted rounded-lg p-4 space-y-1 bg-default"
             >
               <div class="flex items-center justify-between gap-3">
                 <p class="font-medium">{{ loc.name }}</p>
-                <UBadge :color="fillColor(loc.fillRate)" variant="subtle" size="sm">
+                <UBadge :color="fillColor(loc.fillRate)" variant="subtle">
                   {{ formatPercent(loc.fillRate) }}
                 </UBadge>
               </div>
@@ -158,9 +165,7 @@
 
         <section class="space-y-3">
           <div class="flex items-baseline justify-between gap-3">
-            <h2 class="text-sm font-semibold text-muted uppercase tracking-wide">
-              Grupe, cele mai goale primele
-            </h2>
+            <h2 class="text-sm font-semibold text-muted">Grupe, cele mai goale primele</h2>
             <p class="text-sm text-muted">
               Sub {{ formatPercent(occupancy.threshold) }} = sub prag
             </p>
@@ -175,9 +180,7 @@
         </section>
 
         <section class="space-y-3">
-          <h2 class="text-sm font-semibold text-muted uppercase tracking-wide">
-            Sălile și orele moarte
-          </h2>
+          <h2 class="text-sm font-semibold text-muted">Sălile și orele moarte</h2>
           <p class="text-sm text-muted">
             O oră e „moartă” într-o sală când în altă sală se ține curs la ora aia. Orarul școlii nu
             are grilă fixă, deci asta e singura măsură onestă a unei ore în care sala
@@ -187,7 +190,7 @@
             <div
               v-for="room in occupancy.rooms"
               :key="room.roomId"
-              class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border border-muted rounded-lg p-4"
+              class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border border-muted rounded-lg p-4 bg-default"
             >
               <div class="min-w-0">
                 <p class="font-medium">
@@ -204,20 +207,14 @@
                 </p>
               </div>
               <div class="flex flex-wrap gap-1.5 sm:justify-end sm:max-w-md">
-                <UBadge
-                  v-if="room.deadSlots.length === 0"
-                  color="success"
-                  variant="subtle"
-                  size="sm"
-                >
+                <UBadge v-if="room.deadSlots.length === 0" color="success" variant="subtle">
                   Folosită în toate orele școlii
                 </UBadge>
                 <UBadge
                   v-for="slot in room.deadSlots"
                   :key="slotKey(slot)"
                   color="neutral"
-                  variant="outline"
-                  size="sm"
+                  variant="soft"
                 >
                   {{ slotLabel(slot) }}
                 </UBadge>
@@ -279,9 +276,7 @@
         />
 
         <section v-if="signals.children.length > 0" class="space-y-3">
-          <h2 class="text-sm font-semibold text-muted uppercase tracking-wide">
-            Copii care nu mai vin
-          </h2>
+          <h2 class="text-sm font-semibold text-muted">Copii care nu mai vin</h2>
           <p class="text-sm text-muted">
             Ultimele marcaje ale copilului sunt absențe, iar ultimul e recent. O absență anunțată e
             o altă discuție — de aceea se numără separat.
@@ -295,9 +290,7 @@
         </section>
 
         <section v-if="signals.groups.length > 0" class="space-y-3">
-          <h2 class="text-sm font-semibold text-muted uppercase tracking-wide">
-            Grupe cu prezența în scădere
-          </h2>
+          <h2 class="text-sm font-semibold text-muted">Grupe cu prezența în scădere</h2>
           <AdminTable
             :rows="signals.groups"
             :columns="groupSignalColumns"
@@ -307,9 +300,7 @@
         </section>
 
         <section v-if="signals.families.length > 0" class="space-y-3">
-          <h2 class="text-sm font-semibold text-muted uppercase tracking-wide">
-            Familii cu restanțe repetate
-          </h2>
+          <h2 class="text-sm font-semibold text-muted">Familii cu restanțe repetate</h2>
           <AdminTable
             :rows="signals.families"
             :columns="familyColumns"
@@ -319,9 +310,7 @@
         </section>
 
         <section v-if="signals.underfilled.length > 0" class="space-y-3">
-          <h2 class="text-sm font-semibold text-muted uppercase tracking-wide">
-            Grupe sub pragul de ocupare
-          </h2>
+          <h2 class="text-sm font-semibold text-muted">Grupe sub pragul de ocupare</h2>
           <AdminTable
             :rows="signals.underfilled"
             :columns="underfilledColumns"
@@ -678,7 +667,6 @@ const monthColumns: AdminTableColumn<FinanceMonth>[] = [
   {
     key: "month",
     label: "Luna",
-    icon: "i-lucide-calendar",
     accessor: (row) => formatMonth(row.month),
   },
   {
@@ -767,7 +755,7 @@ const slotLabel = (slot: TimetableSlot) =>
 const slotKey = (slot: TimetableSlot) => `${slot.weekday}-${slot.startTime}-${slot.endTime}`;
 
 const groupColumns: AdminTableColumn<OccupancyGroup>[] = [
-  { key: "name", label: "Grupa", icon: "i-lucide-users-round" },
+  { key: "name", label: "Grupa" },
   { key: "where", label: "Unde", accessor: (row) => `${row.locationName} · ${row.roomName}` },
   { key: "when", label: "Când", accessor: (row) => slotLabel(row) },
   {
@@ -823,7 +811,7 @@ const loadSignals = async (force = false) => {
 const signalTilesView = computed(() => (signals.value ? signalTiles(signals.value) : []));
 
 const childColumns: AdminTableColumn<ChildAbsenceSignal>[] = [
-  { key: "childName", label: "Copilul", icon: "i-lucide-user-round" },
+  { key: "childName", label: "Copilul" },
   { key: "groupName", label: "Grupa" },
   { key: "streak", label: "Absențe", accessor: (row) => streakSentence(row) },
   { key: "lastMarkOn", label: "Ultimul marcaj", accessor: (row) => formatDateKey(row.lastMarkOn) },
@@ -838,7 +826,7 @@ const childColumns: AdminTableColumn<ChildAbsenceSignal>[] = [
 ];
 
 const groupSignalColumns: AdminTableColumn<GroupAttendanceSignal>[] = [
-  { key: "groupName", label: "Grupa", icon: "i-lucide-users-round" },
+  { key: "groupName", label: "Grupa" },
   { key: "locationName", label: "Unde" },
   {
     key: "drop",
@@ -853,7 +841,7 @@ const groupSignalColumns: AdminTableColumn<GroupAttendanceSignal>[] = [
 ];
 
 const familyColumns: AdminTableColumn<FamilyArrearsSignal>[] = [
-  { key: "parentName", label: "Familia", icon: "i-lucide-users" },
+  { key: "parentName", label: "Familia" },
   { key: "invoices", label: "Restanțe", accessor: (row) => arrearsSentence(row) },
   {
     key: "contact",
@@ -863,7 +851,7 @@ const familyColumns: AdminTableColumn<FamilyArrearsSignal>[] = [
 ];
 
 const underfilledColumns: AdminTableColumn<UnderfilledGroupSignal>[] = [
-  { key: "groupName", label: "Grupa", icon: "i-lucide-users-round" },
+  { key: "groupName", label: "Grupa" },
   { key: "locationName", label: "Unde" },
   {
     key: "seats",

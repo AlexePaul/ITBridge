@@ -10,7 +10,7 @@
       <div v-if="row" class="space-y-4">
         <!-- What is being paid, spelled out. The admin arrived here from a list of twenty rows and
              the only way to be sure this is the right family is to read it back. -->
-        <div class="border border-muted rounded-lg p-3">
+        <div class="border border-muted rounded-lg p-3 bg-default">
           <p class="font-medium">{{ row.parentName }}</p>
           <p class="text-sm text-muted tabular-nums">
             Factura pe {{ formatMonth(row.monthIssued) }}, {{ formatLei(row.amount) }}

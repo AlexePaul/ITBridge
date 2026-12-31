@@ -31,7 +31,7 @@
             <span class="font-semibold text-lg">
               {{ row.child.firstName }} {{ row.child.lastName }}
             </span>
-            <UBadge v-if="row.group" color="neutral" variant="subtle" size="sm">
+            <UBadge v-if="row.group" color="neutral" variant="subtle">
               {{ row.group.name }}
             </UBadge>
           </div>

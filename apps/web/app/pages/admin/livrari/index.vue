@@ -50,7 +50,11 @@
         Se văd cele mai noi {{ countOf(DELIVERY_PAGE, "mesaj", "mesaje") }}; pot fi mai multe.
         Restrânge filtrul — o stare, o adresă sau un interval de zile — ca să le vezi pe celelalte.
       </p>
-      <div v-for="record in records" :key="record.id" class="border border-muted rounded-lg p-4">
+      <div
+        v-for="record in records"
+        :key="record.id"
+        class="border border-muted rounded-lg p-4 bg-default"
+      >
         <div class="flex items-start justify-between gap-4">
           <div class="min-w-0">
             <p class="font-medium">{{ record.subject }}</p>
@@ -73,12 +77,7 @@
               >
             </p>
           </div>
-          <UBadge
-            :color="DELIVERY_STATUS_COLORS[record.status]"
-            variant="subtle"
-            size="sm"
-            class="shrink-0"
-          >
+          <UBadge :color="DELIVERY_STATUS_COLORS[record.status]" variant="subtle" class="shrink-0">
             {{ DELIVERY_STATUS_LABELS[record.status] }}
           </UBadge>
         </div>

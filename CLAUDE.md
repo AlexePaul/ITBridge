@@ -977,6 +977,15 @@ eroarea unui buton din modală apărea sub fundalul ei întunecat. Și dispărea
 când ajungea mouse-ul pe ea — tocmai când cineva voia să copieze codul erorii. Toaster-ul e teleportat,
 se oprește cât e ținut mouse-ul pe el și are buton de închidere; o eroare stă 15 secunde.
 
+**Aplicația biroului are înfățișarea ei, în `assets/css/office.css`** (31 decembrie 2026), pusă de layout-ul
+`dashboard` prin clasa `office` de pe `<html>` — pe rădăcină, fiindcă ferestrele Nuxt UI se teleportează
+în `<body>`. Redefinește aceleași variabile ca `classical.css`, deci site-ul public, autentificarea și pagina
+facturii nu văd nimic din ea. Regulile: fontul e al dispozitivului (San Francisco pe iPhone și Mac); foi albe
+pe fond gri cald; **o culoare, un sens** — auriu e ce se apasă, verde e făcut, portocaliu așteaptă pe cineva,
+roșu e greșit sau nu se mai întoarce, albastru e doar de știut. Un rând de listă e `AdminListRow` sau are
+clasa `sheet-row`: vecinii se lipesc singuri într-o singură foaie, nu se pune `space-y` între ei și nici un card
+în jur. Înapoi e săgeata din fața titlului (`back-to`), iar acțiunea principală a ecranului e singurul buton plin.
+
 **Meniul de admin are cinci intrări și rămâne la cinci** (28 decembrie 2026; `useAdminNav.ts`,
 ținut de `adminNav.spec.ts`): Azi, Grupe, Clienți (părinții și copiii), Facturi, Mai multe. Avusese treizeci, iar biroul se
 pierdea în el. Un ecran nou intră ca filă a unei secțiuni sau pe „Mai multe", iar ce se deschide de

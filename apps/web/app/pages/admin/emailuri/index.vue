@@ -19,7 +19,7 @@
           @click="openTemplate(template.key)"
         >
           <template #badges>
-            <UBadge v-if="template.customized" color="info" variant="subtle" size="sm">
+            <UBadge v-if="template.customized" color="info" variant="subtle">
               Personalizat · v{{ template.version }}
             </UBadge>
           </template>
@@ -81,9 +81,7 @@
           <!-- The preview: always of what is typed, never of what was saved. -->
           <div class="space-y-3">
             <div class="flex items-center justify-between">
-              <p class="text-sm font-semibold text-muted uppercase tracking-wide">
-                Previzualizare cu date de test
-              </p>
+              <p class="text-sm font-semibold text-muted">Previzualizare cu date de test</p>
               <UIcon
                 v-if="previewLoading"
                 name="i-lucide-loader-circle"

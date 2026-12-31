@@ -28,11 +28,7 @@
         <div class="flex-1 space-y-1 min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
             <span class="font-semibold text-lg">{{ row.firstName }} {{ row.lastName }}</span>
-            <UBadge
-              :color="daysWaiting(row) >= 30 ? 'error' : 'neutral'"
-              variant="subtle"
-              size="sm"
-            >
+            <UBadge :color="daysWaiting(row) >= 30 ? 'error' : 'neutral'" variant="subtle">
               {{ daysWaitedLabel(daysWaiting(row)) }}
             </UBadge>
           </div>

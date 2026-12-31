@@ -3,15 +3,27 @@
     title="Vacanțe"
     subtitle="Vacanțele școlare și zilele libere. Orarul se potrivește singur după ele."
   >
-    <UCard>
+    <template v-if="!formOpen" #actions>
+      <UButton icon="i-lucide-plus" class="min-h-11" @click="formOpen = true">
+        Vacanță nouă
+      </UButton>
+    </template>
+
+    <!-- Behind its button: the list is what this screen is opened for, eleven times in twelve. -->
+    <UCard v-if="formOpen">
       <template #header>
-        <h2 class="text-xl font-semibold">Adaugă o vacanță</h2>
+        <h2 class="text-lg font-semibold">Adaugă o vacanță</h2>
       </template>
 
       <form class="space-y-4" @submit.prevent="handleSubmit">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <UFormField label="Denumire" required>
-            <UInput v-model="draft.name" placeholder="Vacanța de iarnă" class="w-full" />
+            <UInput
+              v-model="draft.name"
+              placeholder="Vacanța de iarnă"
+              :autofocus="periods.length > 0"
+              class="w-full"
+            />
           </UFormField>
           <UFormField v-if="locationStore.locations.length > 1" label="Unde">
             <USelect v-model="draft.locationId" :items="locationItems" class="w-full" />
@@ -43,7 +55,7 @@
 
         <div
           v-else-if="rangeChosen && !optional"
-          class="border border-muted rounded-lg p-4 space-y-3"
+          class="border border-muted rounded-lg p-4 space-y-3 bg-default"
           :class="impact?.affected.length ? 'bg-warning/5' : ''"
         >
           <div class="flex items-center gap-2">
@@ -64,9 +76,17 @@
           </ul>
         </div>
 
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3">
           <UButton type="submit" color="primary" :loading="saving" :disabled="!canSubmit">
             Adaugă
+          </UButton>
+          <UButton
+            v-if="periods.length > 0"
+            color="neutral"
+            variant="ghost"
+            @click="formOpen = false"
+          >
+            Închide
           </UButton>
           <p v-if="!optional && impact?.affected.length" class="text-sm text-muted">
             Părinții nu primesc email despre vacanțe.
@@ -95,8 +115,8 @@
 
     <div v-else class="space-y-6">
       <section v-for="year in years" :key="year.label" class="space-y-3">
-        <h2 class="text-sm font-semibold text-muted uppercase tracking-wide">{{ year.label }}</h2>
-        <div class="space-y-2">
+        <h2 class="text-lg font-semibold">{{ year.label }}</h2>
+        <div>
           <AdminListRow
             v-for="period in year.periods"
             :key="period.id"
@@ -105,19 +125,17 @@
             :dimmed="isPast(period)"
           >
             <template #badges>
-              <UBadge v-if="period.location" color="neutral" variant="soft" size="sm">
+              <UBadge v-if="period.location" color="neutral" variant="soft">
                 {{ period.location.name }}
               </UBadge>
-              <UBadge v-if="period.classesOptional" color="info" variant="subtle" size="sm">
+              <UBadge v-if="period.classesOptional" color="info" variant="subtle">
                 Ore opționale
               </UBadge>
-              <UBadge v-if="isPast(period)" color="neutral" variant="subtle" size="sm">
-                Trecut
-              </UBadge>
+              <UBadge v-if="isPast(period)" color="neutral" variant="subtle"> Trecut </UBadge>
             </template>
             <template #actions>
               <UButton
-                color="error"
+                color="neutral"
                 variant="ghost"
                 size="sm"
                 icon="i-lucide-trash-2"
@@ -175,6 +193,8 @@ const periods = ref<NonTeachingPeriod[]>([]);
 const loading = ref(true);
 const loadError = ref<string | null>(null);
 const saving = ref(false);
+/** Open by itself while there is nothing to list; after that, for whoever asks. */
+const formOpen = ref(false);
 
 const draft = reactive({
   name: "",
@@ -267,6 +287,7 @@ const load = async () => {
   loadError.value = null;
   try {
     periods.value = await classSessionsApi.fetchNonTeachingPeriods();
+    if (periods.value.length === 0) formOpen.value = true;
   } catch (err: unknown) {
     loadError.value = apiErrorMessage(err, "Nu am putut încărca calendarul.");
   } finally {

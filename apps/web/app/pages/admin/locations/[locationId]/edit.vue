@@ -4,7 +4,7 @@
     subtitle="Adresa se schimbă aici, într-un singur loc."
     back-to="/admin/locations"
   >
-    <UCard v-if="location" class="hover:shadow-lg transition-shadow">
+    <UCard v-if="location">
       <LocationForm
         :initial="location"
         submit-label="Salvează"

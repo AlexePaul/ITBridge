@@ -135,7 +135,7 @@
               <div
                 v-for="child in consents.children"
                 :key="child.childId"
-                class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-default rounded-lg p-3"
+                class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-default rounded-lg p-3 bg-default"
               >
                 <div>
                   <p class="font-medium">{{ child.firstName }} {{ child.lastName }}</p>

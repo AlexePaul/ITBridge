@@ -1,10 +1,10 @@
 <template>
   <AdminPage title="Mai multe">
-    <ul class="grid gap-3 sm:grid-cols-2">
-      <li v-for="link in moreLinks" :key="link.to">
+    <ul>
+      <li v-for="link in moreLinks" :key="link.to" class="sheet-row overflow-hidden">
         <NuxtLink
           :to="link.to"
-          class="flex h-full items-center gap-4 rounded-lg border border-default p-4 transition-colors hover:bg-elevated"
+          class="flex min-h-16 items-center gap-4 px-4 py-3 transition-colors hover:bg-elevated"
         >
           <UIcon :name="link.icon!" class="size-6 shrink-0 text-primary" />
           <span class="min-w-0 flex-1">
@@ -17,6 +17,7 @@
           >
             {{ pendingProjects.total }}
           </UBadge>
+          <UIcon name="i-lucide-chevron-right" class="size-5 shrink-0 text-muted" />
         </NuxtLink>
       </li>
     </ul>
@@ -52,6 +53,17 @@
         </section>
       </div>
     </AdminAdvanced>
+
+    <!-- A desk has it under the menu. -->
+    <UButton
+      icon="i-lucide-log-out"
+      color="neutral"
+      variant="ghost"
+      class="min-h-11 lg:hidden"
+      @click="handleLogout"
+    >
+      Ieșire
+    </UButton>
   </AdminPage>
 </template>
 
@@ -59,6 +71,7 @@
 import { ADVANCED_LINKS, MORE_LINKS } from "~/composables/useAdminNav";
 import { useErrorReportsStore } from "~/stores/errorReportsStore";
 import { usePendingProjectsStore } from "~/stores/pendingProjectsStore";
+import { useLogout } from "~/composables/useLogout";
 import { isAdmin } from "~/composables/useTeachers";
 import { useUserStore } from "~/stores/userStore";
 
@@ -72,6 +85,7 @@ definePageMeta({
 /** Remembered while the app is open: coming back from a screen in here finds the list still open. */
 const advancedOpen = useState("more-advanced-open", () => false);
 
+const { handleLogout } = useLogout();
 const userStore = useUserStore();
 const moreLinks = computed(() =>
   MORE_LINKS.filter((link) => !link.adminOnly || isAdmin(userStore.user?.role))

@@ -323,7 +323,6 @@ const columns: AdminTableColumn<Payment>[] = [
   {
     key: "name",
     label: "Nume",
-    icon: "i-lucide-user",
     accessor: (payment) =>
       `${payment.invoice?.parent?.firstName ?? ""} ${payment.invoice?.parent?.lastName ?? ""}`.trim(),
   },
@@ -331,14 +330,12 @@ const columns: AdminTableColumn<Payment>[] = [
     key: "monthIssued",
     wideOnly: true,
     label: "Luna",
-    icon: "i-lucide-calendar",
     accessor: (payment) => payment.invoice?.monthIssued,
   },
   {
     key: "method",
     wideOnly: true,
     label: "Metodă",
-    icon: "i-lucide-wallet-minimal",
     type: "badge",
     accessor: (payment) => PAYMENT_METHOD_LABELS[payment.method],
     badgeColor: (payment) => (payment.method === "cash" ? "secondary" : "primary"),
@@ -352,7 +349,7 @@ const columns: AdminTableColumn<Payment>[] = [
   },
   // The day the money moved — the screen is a month of them, and a row without its day could not
   // be matched against the bank's statement (QA of 26 September 2026).
-  { key: "date", wideOnly: true, label: "Data", icon: "i-lucide-calendar-days", type: "date" },
+  { key: "date", wideOnly: true, label: "Data", type: "date" },
   // The payment's own figure, not the invoice total — since E16/S1 the two can differ, and the
   // difference (an instalment) is exactly what this column exists to show.
   { key: "amount", label: "Sumă", type: "money" },
