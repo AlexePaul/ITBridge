@@ -119,6 +119,8 @@ import { useProjectsApi } from "~/composables/api/useProjectsApi";
 import { usePendingProjectsStore } from "~/stores/pendingProjectsStore";
 import { useUnplacedAbsencesStore } from "~/stores/unplacedAbsencesStore";
 import { useErrorReportsStore } from "~/stores/errorReportsStore";
+import { useFamilyMailStore } from "~/stores/familyMailStore";
+import { useSystemApi } from "~/composables/api/useSystemApi";
 import { useErrorsApi } from "~/composables/api/useErrorsApi";
 import { useAttendanceApi } from "~/composables/api/useAttendanceApi";
 import { ADMIN_SECTIONS, activeTabOf, sectionOf } from "~/composables/useAdminNav";
@@ -195,6 +197,7 @@ onMounted(() => {
 const pendingProjects = usePendingProjectsStore();
 const unplacedAbsences = useUnplacedAbsencesStore();
 const errorReports = useErrorReportsStore();
+const familyMail = useFamilyMailStore();
 
 // Loaded once, here, rather than in each admin page: the switcher lives in this layout and the
 // pages that filter on the selection need the list before their first render.
@@ -204,7 +207,16 @@ if (staff) {
   const projectsApi = useProjectsApi();
   const attendanceApi = useAttendanceApi();
   const errorsApi = useErrorsApi();
+  const systemApi = useSystemApi();
   onMounted(async () => {
+    // Whether families are emailed at all: what a screen says after moving a child depends on it.
+    void systemApi
+      .fetchSystemStatus()
+      .then(({ mail }) => familyMail.setFrom(mail))
+      .catch(() => {
+        // The screens then ask the office to write on WhatsApp, which is never wrong.
+      });
+
     // E12/S4. The same argument as the projects figure below: the office's Monday list is only a
     // list if somebody opens it, and the child who falls through is the one nobody was reminded of.
     //

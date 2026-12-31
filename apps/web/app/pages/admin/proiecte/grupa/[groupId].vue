@@ -166,7 +166,8 @@
         <div class="space-y-3 text-sm">
           <p v-if="report?.queued.length">
             {{ countOf(report.queued.length, "părinte primește", "părinți primesc") }} documentele
-            copiilor.
+            copiilor{{ familyMail.emailed ? "." : " când pornești emailurile către părinți." }}
+            <template v-if="!familyMail.emailed">Acum sunt oprite, deci n-a plecat nimic.</template>
           </p>
           <!--
             Undeliverable recipients are listed, never counted and dropped. A parent who does not
@@ -200,6 +201,7 @@
 </template>
 
 <script setup lang="ts">
+import { useFamilyMailStore } from "~/stores/familyMailStore";
 import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { useProjectsApi } from "~/composables/api/useProjectsApi";
@@ -233,6 +235,8 @@ definePageMeta({
   middleware: "admin-check" as any,
   title: "Proiectele grupei",
 });
+
+const familyMail = useFamilyMailStore();
 
 const route = useRoute();
 const groupId = Number(route.params.groupId);

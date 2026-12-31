@@ -158,7 +158,12 @@
         <p class="text-sm">
           Transferul de {{ arrivalTarget ? formatLei(arrivalTarget.amount) : "" }} de la
           {{ arrivalTarget ? familyOf(arrivalTarget) : "" }} devine încasat: factura îl numără de
-          acum, iar familia primește confirmarea pe email.
+          acum.
+          {{
+            familyMail.emailed
+              ? "Familia primește confirmarea pe email."
+              : "Familia nu primește confirmare pe email: scrie-i pe WhatsApp dacă o așteaptă."
+          }}
         </p>
         <UFormField label="Ziua în care au intrat banii" class="mt-4" required>
           <AdminDateField
@@ -212,6 +217,7 @@
 </template>
 
 <script setup lang="ts">
+import { useFamilyMailStore } from "~/stores/familyMailStore";
 import type { DropdownMenuItem } from "@nuxt/ui";
 import type { AdminTableColumn } from "~/types/admin-ui.types";
 import { apiErrorMessage } from "~/composables/useApiError";
@@ -243,6 +249,8 @@ definePageMeta({
   middleware: "admin-check" as any,
   title: "Gestionarea Plăților",
 });
+
+const familyMail = useFamilyMailStore();
 
 /** The month on screen, `YYYY-MM`, by the school's calendar; the current one first. */
 const currentMonth = todayKey().slice(0, 7);

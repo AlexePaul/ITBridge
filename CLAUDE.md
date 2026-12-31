@@ -2079,6 +2079,8 @@ mementourile interne pleacă, iar familiile rămân pe WhatsApp. Poarta e una si
 **are voie** — adresa biroului, pe un rând fără familie —, deci un expeditor nou e oprit fără să știe de ea.
 Ce e oprit dinadins, cu `office` sau cu `false`, nu se numără pe „Azi": acolo stau lucruri de reparat, nu
 decizii. O spune ecranul emailurilor. Când pornește pentru toți, pleacă și ce s-a adunat pentru familii.
+Un ecran nu promite „familia primește un email" fără să întrebe `familyMailStore`, care ține setarea
+de pe server: altfel biroul crede că părintele a aflat.
 
 Tile-ul scria „Mesaje nelivrate" și număra doar al doilea fel, deci un mesaj refuzat de furnizor
 arăta zero, iar o coadă **oprită de tot** arăta tot zero — exact defecțiunea pe care epicul o

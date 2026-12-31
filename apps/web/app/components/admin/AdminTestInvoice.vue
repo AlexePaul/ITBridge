@@ -2,8 +2,12 @@
   <section v-if="available" class="space-y-3 py-6">
     <h2 class="font-semibold">Factură de probă</h2>
     <p class="text-muted">
-      Doar pe o familie de test: primește emailul facturii, ca una adevărată. În SmartBill ajunge
-      cel mult o ciornă. Apare la decembrie 2026, de unde o și ștergi.
+      Doar pe o familie de test{{
+        familyMail.emailed
+          ? ": primește emailul facturii, ca una adevărată."
+          : ". Nu pleacă niciun email: cele către părinți sunt oprite."
+      }}
+      În SmartBill ajunge cel mult o ciornă. Apare la decembrie 2026, de unde o și ștergi.
     </p>
     <div class="flex flex-wrap items-end gap-3">
       <UFormField name="testAmount" label="Suma, în lei">
@@ -35,8 +39,8 @@
     >
       <template #body>
         <p>
-          Familia primește emailul facturii și apare la De încasat până o ștergi. Continuă doar dacă
-          e familia ta de test.
+          Familia {{ familyMail.emailed ? "primește emailul facturii și apare" : "apare" }} la De
+          încasat până o ștergi. Continuă doar dacă e familia ta de test.
         </p>
       </template>
     </AdminConfirmModal>
@@ -44,9 +48,12 @@
 </template>
 
 <script setup lang="ts">
+import { useFamilyMailStore } from "~/stores/familyMailStore";
 import { useInvoiceApi } from "~/composables/api/useInvoiceApi";
 import { apiErrorMessage } from "~/composables/useApiError";
 import { useNotifications } from "~/composables/useNotifications";
+
+const familyMail = useFamilyMailStore();
 
 /** Only while SmartBill is off or takes drafts: once it issues for real there is no such thing. */
 const props = defineProps<{ parentId: number }>();

@@ -331,7 +331,7 @@
       @confirm="cancelClass"
     >
       <template #body>
-        <UFormField label="Motivul" help="Îl citesc părinții, în email. Ora nu se facturează.">
+        <UFormField label="Motivul" help="Îl citesc părinții, în mesaj. Ora nu se facturează.">
           <UInput v-model="cancelReason" maxlength="500" class="w-full" />
         </UFormField>
       </template>
