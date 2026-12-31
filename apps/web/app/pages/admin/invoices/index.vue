@@ -62,13 +62,12 @@ const months = computed(() =>
 );
 
 const columns: AdminTableColumn<FinanceMonth>[] = [
-  { key: "month", label: "Luna", icon: "i-lucide-calendar", accessor: (m) => formatMonth(m.month) },
-  { key: "families", wideOnly: true, label: "Familii", icon: "i-lucide-users" },
+  { key: "month", label: "Luna", accessor: (m) => formatMonth(m.month) },
+  { key: "families", wideOnly: true, label: "Familii" },
   {
     key: "invoices",
     wideOnly: true,
     label: "Facturi",
-    icon: "i-lucide-receipt",
     // `waived` rows are months settled at zero. They are real answers — a family with no invoice
     // for October looks like a month somebody forgot — so they are shown, and shown apart, because
     // adding them to a count of invoices with money in them would overstate the billing.

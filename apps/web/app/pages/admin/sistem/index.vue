@@ -69,7 +69,7 @@
 
       <section aria-labelledby="sistem-configuratie" class="space-y-3">
         <h2 id="sistem-configuratie" class="text-lg font-semibold">Configurația</h2>
-        <dl class="divide-y divide-default border border-default rounded-lg">
+        <dl class="divide-y divide-default border border-default rounded-lg bg-default">
           <div
             v-for="row in rows"
             :key="row.label"

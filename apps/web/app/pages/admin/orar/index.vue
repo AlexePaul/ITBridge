@@ -44,7 +44,9 @@
     <div v-else class="space-y-6">
       <section v-for="day in days" :key="day.date" class="space-y-2">
         <h2 class="font-semibold first-letter:uppercase">{{ dayLabel(day.date) }}</h2>
-        <ul class="divide-y divide-default overflow-hidden rounded-lg border border-default">
+        <ul
+          class="divide-y divide-default overflow-hidden rounded-lg border border-default bg-default"
+        >
           <li v-for="session in day.sessions" :key="session.id">
             <button
               type="button"

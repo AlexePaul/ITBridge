@@ -40,7 +40,11 @@
     />
 
     <div v-else class="space-y-2">
-      <div v-for="report in reports" :key="report.id" class="border border-muted rounded-lg p-4">
+      <div
+        v-for="report in reports"
+        :key="report.id"
+        class="border border-muted rounded-lg p-4 bg-default"
+      >
         <div class="flex items-start justify-between gap-4">
           <div class="min-w-0">
             <p class="font-mono text-sm break-all">{{ report.origin }}</p>
@@ -60,7 +64,7 @@
             </p>
           </div>
           <div class="flex flex-col items-end gap-1 shrink-0">
-            <UBadge :color="SOURCE_COLORS[report.source]" variant="subtle" size="sm">
+            <UBadge :color="SOURCE_COLORS[report.source]" variant="subtle">
               {{ ERROR_SOURCE_LABELS[report.source] }}
             </UBadge>
             <span v-if="report.statusCode || report.code" class="text-xs text-muted font-mono">

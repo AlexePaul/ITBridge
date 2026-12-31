@@ -18,8 +18,8 @@
 
       <!-- Only the days with something on them: seven headings for four busy days is scrolling. -->
       <section v-for="day in busyDays" :key="day.id" class="space-y-3">
-        <h2 class="font-semibold">{{ day.label }}</h2>
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <h2 class="text-lg font-semibold">{{ day.label }}</h2>
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
           <GroupCard
             v-for="group in groupsByDay(day.id)"
             :key="group.id"

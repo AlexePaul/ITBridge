@@ -1,0 +1,130 @@
+/*
+ * The office's app — every screen under `/admin`, and nothing else.
+ *
+ * `html.office` is put on by the dashboard layout, on the root element rather than on a wrapper
+ * because Nuxt UI teleports its dialogs, menus and messages to the body. It re-points the same
+ * tokens `classical.css` declares, so no component learns a second vocabulary, and the public site,
+ * the sign-in and a family's invoice page never see any of it.
+ *
+ * What it is for: screens read in a hurry, on a phone, standing in a classroom.
+ *  - The device's own typeface: San Francisco on an iPhone or a Mac. A book serif is for reading.
+ *  - A warm grey ground with white sheets on it, so what belongs together is seen before it is read.
+ *  - One meaning a colour: gold is what can be pressed; green is done, orange is waiting for
+ *    somebody, red is gone wrong or cannot be undone, blue is only worth knowing.
+ */
+html.office {
+  --font-body:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    sans-serif;
+  --font-heading: var(--font-body);
+  --font-heading-weight: 650;
+
+  --office-ground: #f3f1ed;
+  --office-press: #d9a452;
+  --office-press-strong: #cb923b;
+  --color-bg: #ffffff;
+  --color-surface: #f8f7f4;
+  --color-text: #1f1e1b;
+  --color-divider: #e2ded7;
+
+  --ui-radius: 5px;
+  --ui-bg: var(--color-bg);
+  --ui-bg-muted: var(--color-surface);
+  --ui-bg-elevated: #f0ede8;
+  --ui-bg-accented: #e4e0d9;
+  --ui-border: var(--color-divider);
+  --ui-border-muted: var(--color-divider);
+  /* The edge of a field: 3:1 on white, WCAG 1.4.11. */
+  --ui-border-accented: #918c84;
+  --ui-text: var(--color-text);
+  --ui-text-highlighted: #141311;
+  --ui-text-toned: #44413c;
+  --ui-text-muted: #625e57;
+  --ui-text-dimmed: #706c65;
+  --ui-primary: #85580c;
+  --ui-secondary: var(--ui-primary);
+  --ui-success: #17652f;
+  --ui-warning: #a03a00;
+  --ui-error: #b0201a;
+  --ui-info: #154a85;
+}
+
+html.office.dark {
+  --office-ground: #191816;
+  --color-bg: #262421;
+  --color-surface: #2c2a27;
+  --color-text: #f1efeb;
+  --color-divider: #3d3a36;
+
+  --ui-bg-elevated: #34312d;
+  --ui-bg-accented: #45413c;
+  --ui-border-accented: #857f77;
+  --ui-text-highlighted: #ffffff;
+  --ui-text-toned: #d3cfc8;
+  --ui-text-muted: #b3aea6;
+  --ui-text-dimmed: #a39e96;
+  --ui-primary: #f0bd74;
+  --ui-success: #7dd598;
+  --ui-warning: #ffa36b;
+  --ui-error: #ff9a91;
+  --ui-info: #93c2f7;
+}
+
+/* What to press next is the school's own gold with ink on it; the darker gold is for words, where the
+   bright one is too pale to read. */
+html.office :is(a, button).bg-primary {
+  background-color: var(--office-press);
+  color: #1c1407;
+}
+
+html.office :is(a, button).bg-primary:not(:disabled):is(:hover, :active) {
+  background-color: var(--office-press-strong);
+}
+
+/* A label is a tint; an outline round it as well makes it look like one more button. */
+html.office span.ring-inset {
+  --tw-ring-color: transparent;
+}
+
+html.office body {
+  background: var(--office-ground);
+}
+
+html.office :is(h1, h2, h3, h4) {
+  line-height: 1.25;
+  letter-spacing: -0.012em;
+}
+
+/*
+ * A list of rows is one sheet with hairlines, not a stack of boxes: neighbours close up, and only
+ * the first and the last keep their corners. It is written on the neighbours, not on a wrapper, so
+ * a row alone, a filtered list and a list a component draws in pieces all come out right.
+ */
+@layer components {
+  /* In a layer, so a row that can be pressed still answers with `hover:bg-…`; the neighbour rules
+     below are outside it, because they have to win over `space-y-*`. */
+  .sheet-row {
+    background: var(--ui-bg);
+    border: 1px solid var(--ui-border);
+    border-radius: calc(var(--ui-radius) * 2);
+  }
+}
+
+/* What fills its box to the edge shows its focus inside it: outside, the box cuts it off. */
+html.office
+  :is(.sheet-row > a, .overflow-hidden > button, .overflow-hidden > li > a, nav a):focus-visible {
+  outline-offset: -2px;
+}
+
+.sheet-row:has(+ .sheet-row) {
+  margin-block-end: 0;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.sheet-row + .sheet-row {
+  margin-block-start: 0;
+  border-block-start-width: 0;
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}

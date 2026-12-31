@@ -1,36 +1,36 @@
 <template>
   <div class="w-full max-w-lg mx-auto space-y-6 sm:px-4 sm:py-2">
     <div class="flex items-start justify-between gap-3">
-      <div class="min-w-0">
-        <h1 class="text-2xl font-bold">
-          {{ selectedSessionId && register ? register.session.groupName : "Prezența" }}
-        </h1>
-        <p class="text-muted text-sm tabular-nums">
-          {{ dayText
-          }}<template v-if="selectedSessionId && register"
-            >, {{ register.session.startTime.slice(0, 5) }}–{{
-              register.session.endTime.slice(0, 5)
-            }}</template
-          >
-        </p>
+      <div class="flex min-w-0 items-start gap-1">
+        <UButton
+          to="/admin/dashboard"
+          icon="i-lucide-chevron-left"
+          variant="ghost"
+          aria-label="Înapoi la Azi"
+          class="-my-1.5 -ml-3 min-h-11 min-w-11 shrink-0 justify-center"
+          :ui="{ leadingIcon: 'size-6' }"
+        />
+        <div class="min-w-0">
+          <h1 class="text-2xl font-bold">
+            {{ selectedSessionId && register ? register.session.groupName : "Prezența" }}
+          </h1>
+          <p class="text-muted tabular-nums">
+            {{ dayText
+            }}<template v-if="selectedSessionId && register"
+              >, {{ register.session.startTime.slice(0, 5) }}–{{
+                register.session.endTime.slice(0, 5)
+              }}</template
+            >
+          </p>
+        </div>
       </div>
       <UButton
         v-if="selectedSessionId"
-        color="neutral"
-        variant="outline"
-        class="min-h-11 shrink-0"
+        variant="ghost"
+        class="-mr-2 -my-1.5 min-h-11 shrink-0"
         @click="pickAnother"
       >
         Altă oră
-      </UButton>
-      <UButton
-        v-else
-        to="/admin/dashboard"
-        color="neutral"
-        variant="outline"
-        class="min-h-11 shrink-0"
-      >
-        Înapoi
       </UButton>
     </div>
     <!-- Any day up to today, not today only (review of 26 September 2026): this is the one screen
@@ -103,7 +103,7 @@
     <template v-else-if="!selectedSessionId">
       <div
         v-if="daySessions.length === 0"
-        class="text-center py-12 border border-dashed border-muted rounded-lg space-y-2"
+        class="text-center py-12 border border-default bg-default rounded-lg space-y-2"
       >
         <UIcon name="i-lucide-calendar-off" class="text-4xl text-muted" />
         <template v-if="isToday">
@@ -117,12 +117,12 @@
       </div>
 
       <!-- More than one class that day: pick. One tap, targets sized for a thumb. -->
-      <div v-else class="space-y-3">
+      <div v-else>
         <button
           v-for="session in daySessions"
           :key="session.id"
           type="button"
-          class="w-full flex items-center justify-between gap-4 p-4 border border-muted rounded-lg hover:bg-muted transition-colors text-left"
+          class="sheet-row flex min-h-16 w-full items-center justify-between gap-4 px-4 py-3 text-left transition-colors hover:bg-elevated"
           @click="choose(session.id)"
         >
           <div>
@@ -151,7 +151,7 @@
           <UButton
             v-if="unmarkedPresent.length > 0"
             icon="i-lucide-check-check"
-            variant="soft"
+            :variant="markedCount === 0 ? 'solid' : 'soft'"
             class="min-h-11"
             @click="markAllPresent"
           >
@@ -179,46 +179,68 @@
           Niciun copil în grupă la ora asta.
         </p>
 
-        <div class="space-y-2">
+        <div>
           <div
             v-for="entry in register.entries"
             :key="entry.childId"
-            class="border border-muted rounded-lg p-3 space-y-2"
+            class="sheet-row border-muted space-y-2 px-3 py-2.5"
           >
-            <div class="flex items-center justify-between gap-2">
-              <p class="font-medium text-lg min-w-0 truncate">
-                {{ entry.firstName }} {{ entry.lastName }}
-              </p>
-              <div class="flex items-center gap-2 shrink-0">
-                <UBadge
-                  v-if="entry.announcedAbsence"
-                  :color="entry.announcedAbsence.inTime ? 'warning' : 'neutral'"
-                  variant="subtle"
-                  size="sm"
-                >
-                  Anunțat
-                </UBadge>
-                <!-- E11/S4, as the desktop register already draws it: a trial sits there and is
-                     marked like anyone else, but the teacher should know who is deciding. -->
-                <UBadge v-if="entry.trial" color="info" variant="subtle" size="sm">Probă</UBadge>
-                <UBadge v-if="entry.type === 'make-up'" color="info" variant="subtle" size="sm">
-                  Recuperare
-                </UBadge>
+            <!-- One line a child, name and both answers, so that a whole class fits a phone. -->
+            <div class="flex items-center gap-3">
+              <div class="min-w-0 flex-1">
+                <p class="text-lg font-medium leading-snug">
+                  {{ entry.firstName }} {{ entry.lastName }}
+                </p>
+                <div class="flex flex-wrap items-center gap-1.5 empty:hidden">
+                  <UBadge
+                    v-if="entry.announcedAbsence"
+                    :color="entry.announcedAbsence.inTime ? 'warning' : 'neutral'"
+                    variant="subtle"
+                  >
+                    Anunțat
+                  </UBadge>
+                  <!-- E11/S4, as the desktop register already draws it: a trial sits there and is
+                       marked like anyone else, but the teacher should know who is deciding. -->
+                  <UBadge v-if="entry.trial" color="info" variant="subtle">Probă</UBadge>
+                  <UBadge v-if="entry.type === 'make-up'" color="info" variant="subtle">
+                    Recuperare
+                  </UBadge>
+                </div>
+              </div>
+              <!-- Saving and waiting are said; saved is the button's own colour. -->
+              <!-- The room is kept, so a name does not wrap and unwrap under the thumb. -->
+              <span class="-mx-1.5 size-4 shrink-0">
                 <UIcon
                   v-if="rowState[entry.childId] === 'saving'"
                   name="i-lucide-loader-circle"
-                  class="animate-spin text-muted"
+                  class="block size-4 animate-spin text-muted"
                 />
                 <UIcon
                   v-else-if="rowState[entry.childId] === 'queued'"
                   name="i-lucide-cloud-off"
-                  class="text-warning"
+                  class="block size-4 text-warning"
                 />
-                <UIcon
-                  v-else-if="entry.present !== null"
-                  name="i-lucide-check"
-                  class="text-success"
-                />
+              </span>
+              <!-- The whole job: two targets a thumb cannot miss. -->
+              <div class="grid shrink-0 grid-cols-2 gap-1.5">
+                <UButton
+                  class="min-h-12 justify-center px-3 text-base"
+                  :color="entry.present === true ? 'success' : 'neutral'"
+                  :variant="entry.present === true ? 'solid' : 'soft'"
+                  :aria-pressed="entry.present === true"
+                  @click="mark(entry, true)"
+                >
+                  Prezent
+                </UButton>
+                <UButton
+                  class="min-h-12 justify-center px-3 text-base"
+                  :color="entry.present === false ? 'error' : 'neutral'"
+                  :variant="entry.present === false ? 'solid' : 'soft'"
+                  :aria-pressed="entry.present === false"
+                  @click="mark(entry, false)"
+                >
+                  Absent
+                </UButton>
               </div>
             </div>
 
@@ -233,28 +255,6 @@
             <p v-if="entry.visitingFrom" class="text-sm text-muted">
               Vine de la grupa {{ entry.visitingFrom }}, doar săptămâna asta.
             </p>
-
-            <!-- The whole job: two targets a thumb cannot miss. -->
-            <div class="grid grid-cols-2 gap-2">
-              <UButton
-                size="xl"
-                class="justify-center min-h-12"
-                :color="entry.present === true ? 'success' : 'neutral'"
-                :variant="entry.present === true ? 'solid' : 'subtle'"
-                @click="mark(entry, true)"
-              >
-                Prezent
-              </UButton>
-              <UButton
-                size="xl"
-                class="justify-center min-h-12"
-                :color="entry.present === false ? 'error' : 'neutral'"
-                :variant="entry.present === false ? 'solid' : 'subtle'"
-                @click="mark(entry, false)"
-              >
-                Absent
-              </UButton>
-            </div>
 
             <!-- An **unannounced** absence is one tap from a call — the S7 detail. A family that
                  announced has already answered the question the call would ask. Today only: the

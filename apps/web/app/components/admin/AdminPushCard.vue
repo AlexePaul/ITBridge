@@ -1,5 +1,8 @@
 <template>
-  <div v-if="visible" class="flex flex-wrap items-center gap-3 rounded-lg border border-muted p-4">
+  <div
+    v-if="visible"
+    class="flex flex-wrap items-center gap-3 rounded-lg border border-muted p-4 bg-default"
+  >
     <UIcon
       :name="state === 'on' ? 'i-lucide-bell-ring' : 'i-lucide-bell'"
       class="size-6 shrink-0 text-primary"

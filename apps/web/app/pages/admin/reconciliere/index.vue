@@ -32,7 +32,11 @@
         the sum that is owed, is recorded at import; the rest waits here, with its proposal.
       -->
       <section aria-label="Încasările din extras" class="flex flex-col gap-4 mb-8">
-        <div v-if="lastImport" class="rounded-lg border border-default p-4 text-sm" role="status">
+        <div
+          v-if="lastImport"
+          class="rounded-lg border border-default p-4 text-sm bg-default"
+          role="status"
+        >
           <p class="text-base font-medium">
             {{ importHeadline(lastImport, linesPage?.counts.waiting ?? 0) }}
           </p>
@@ -62,7 +66,7 @@
 
         <div
           v-if="linesPage && linesPage.sureCount > 0 && state === 'waiting'"
-          class="flex flex-col gap-3 rounded-lg border border-default p-4 sm:flex-row sm:items-center sm:justify-between"
+          class="flex flex-col gap-3 rounded-lg border border-default p-4 sm:flex-row sm:items-center sm:justify-between bg-default"
         >
           <p class="text-sm">
             {{
@@ -94,7 +98,7 @@
             <li
               v-for="line in visible"
               :key="line.id"
-              class="flex flex-col gap-3 rounded-lg border border-muted p-4 sm:flex-row sm:items-center sm:justify-between"
+              class="flex flex-col gap-3 rounded-lg border border-muted p-4 sm:flex-row sm:items-center sm:justify-between bg-default"
             >
               <div class="min-w-0">
                 <p class="flex flex-wrap items-baseline gap-x-2">
@@ -108,7 +112,7 @@
 
                 <p v-if="line.state === 'matched' && line.payment" class="mt-1 text-sm">
                   {{ line.payment.familyName }} · {{ formatMonth(line.payment.monthIssued) }}
-                  <UBadge v-if="line.automatic" color="success" variant="subtle" size="sm">
+                  <UBadge v-if="line.automatic" color="success" variant="subtle">
                     înregistrată singură
                   </UBadge>
                 </p>
@@ -764,12 +768,11 @@ const divergenceColumns: AdminTableColumn<FiscalDivergenceRow>[] = [
   {
     key: "invoice",
     label: "Factura",
-    icon: "i-lucide-file-text",
     accessor: (row) =>
       `${row.fiscalSeries ?? ""} ${row.fiscalNumber ?? ""}`.trim() +
       ` · ${formatMonth(row.monthIssued)}`,
   },
-  { key: "familyName", label: "Familia", icon: "i-lucide-user" },
+  { key: "familyName", label: "Familia" },
   {
     key: "platform",
     label: "Platforma",

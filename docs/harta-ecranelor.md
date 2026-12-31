@@ -632,6 +632,7 @@ Pagina: `apps/web/app/pages/admin/setari/index.vue`
 | Cerere | Răspunde | Serviciile |
 | --- | --- | --- |
 | `GET /push/key` | `PushController.key` în `apps/api/src/modules/push/push.controller.ts` | `PushService.publicKey` în `apps/api/src/modules/push/push.service.ts` |
+| `POST /auth/logout` | `AuthController.logout` în `apps/api/src/modules/auth/auth.controller.ts` | `AuthService.logout` în `apps/api/src/modules/auth/auth.service.ts` |
 | `POST /push/subscribe` | `PushController.subscribe` în `apps/api/src/modules/push/push.controller.ts` | `PushService.subscribe` în `apps/api/src/modules/push/push.service.ts` |
 | `POST /push/unsubscribe` | `PushController.unsubscribe` în `apps/api/src/modules/push/push.controller.ts` | `PushService.unsubscribe` în `apps/api/src/modules/push/push.service.ts` |
 

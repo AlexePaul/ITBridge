@@ -6,13 +6,7 @@
     width="xl"
   >
     <template #actions>
-      <UButton
-        color="secondary"
-        variant="subtle"
-        icon="i-lucide-plus"
-        class="min-h-11"
-        to="/admin/locations/new"
-      >
+      <UButton icon="i-lucide-plus" class="min-h-11" to="/admin/locations/new">
         Adaugă locație
       </UButton>
     </template>
@@ -40,9 +34,7 @@
             <div>
               <div class="flex items-center gap-2">
                 <h2 class="text-xl font-semibold">{{ location.name }}</h2>
-                <UBadge v-if="!location.isActive" color="warning" variant="soft" size="sm">
-                  Inactivă
-                </UBadge>
+                <UBadge v-if="!location.isActive" color="warning" variant="soft"> Inactivă </UBadge>
               </div>
               <p class="text-muted text-sm mt-1">{{ formatAddress(location) }}</p>
               <p class="text-muted text-xs mt-1">/{{ location.slug }}</p>
@@ -70,7 +62,7 @@
 
         <!-- Rooms -->
         <div class="space-y-3">
-          <h3 class="text-sm font-semibold text-muted uppercase tracking-wide">Săli</h3>
+          <h3 class="text-sm font-semibold text-muted">Săli</h3>
 
           <p v-if="roomsOf(location.id).length === 0" class="text-muted text-sm">
             Nicio sală. O grupă nu poate fi creată la această locație până nu există una.
@@ -80,7 +72,7 @@
             <div
               v-for="room in roomsOf(location.id)"
               :key="room.id"
-              class="border border-muted rounded-lg p-3"
+              class="border border-muted rounded-lg p-3 bg-default"
               :class="!room.isActive && 'opacity-60'"
             >
               <!-- Edit mode -->
@@ -133,9 +125,7 @@
                 <div>
                   <div class="flex items-center gap-2">
                     <p class="font-medium">{{ room.name }}</p>
-                    <UBadge v-if="!room.isActive" color="warning" variant="soft" size="sm">
-                      Inactivă
-                    </UBadge>
+                    <UBadge v-if="!room.isActive" color="warning" variant="soft"> Inactivă </UBadge>
                   </div>
                   <p class="text-sm text-muted">
                     {{ countOf(room.capacity, "loc", "locuri") }} ·

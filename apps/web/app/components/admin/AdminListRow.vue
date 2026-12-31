@@ -1,25 +1,27 @@
 <template>
   <div
-    class="flex items-center justify-between gap-4 p-4 border border-muted rounded-lg"
-    :class="[
-      clickable && 'hover:bg-muted transition-colors cursor-pointer',
-      dimmed && 'opacity-60',
-    ]"
+    class="sheet-row flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
+    :class="[clickable && 'hover:bg-muted transition-colors cursor-pointer', dimmed && 'bg-muted']"
     v-bind="clickable ? { role: 'button', tabindex: 0 } : {}"
     @click="clickable && emit('click')"
     @keydown.enter.self="clickable && emit('click')"
     @keydown.space.self.prevent="clickable && emit('click')"
   >
-    <div class="min-w-0">
+    <!-- Beside its buttons while there is room for a line of text, above them when there is not. -->
+    <div class="min-w-0 flex-1 basis-52">
       <div class="flex items-center gap-2 flex-wrap">
         <UBadge v-if="id !== undefined" variant="subtle" color="primary">#{{ id }}</UBadge>
-        <span class="font-medium">{{ title }}</span>
+        <span class="font-medium" :class="dimmed && 'text-muted'">{{ title }}</span>
         <slot name="badges" />
       </div>
       <p v-if="subtitle" class="text-muted text-sm mt-0.5">{{ subtitle }}</p>
       <slot />
     </div>
-    <div v-if="$slots.actions" class="flex items-center gap-2 shrink-0" @click.stop>
+    <div
+      v-if="$slots.actions"
+      class="ml-auto flex flex-wrap items-center justify-end gap-2"
+      @click.stop
+    >
       <slot name="actions" />
     </div>
   </div>
