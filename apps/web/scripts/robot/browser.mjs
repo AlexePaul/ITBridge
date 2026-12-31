@@ -18,8 +18,16 @@ export const DEVICES = {
   desktop: { label: "Calculator", options: { viewport: { width: 1280, height: 800 } } },
 };
 
-/** WebKit's words for a request the robot itself cut short by opening the next screen. */
+/** WebKit's words for a file of the site the robot itself cut short by opening the next screen. */
 const CUT_SHORT = /_nuxt\/\S+ due to access control checks|NUXT_E5002/;
+
+/**
+ * The same words for a request to the API: "/127.0.0.1:3000/rooms due to access control checks." The
+ * menu's figures are asked for only once the locations have answered, so one can leave just as the
+ * robot does. WebKit says exactly this of an answer the browser truly refused, too; what tells them
+ * apart is that a request cut short was cancelled first, under the same address.
+ */
+const REFUSED = /^\/(\S+) due to access control checks/;
 
 /** `ROBOT_WEBKIT_WS` is a WebKit served from elsewhere, for a machine that cannot install one. */
 export async function launch(device) {
@@ -86,21 +94,32 @@ export async function openContext(browser, { device, stack }) {
   });
 
   context.on("page", (page) => {
+    const cancelled = new Set();
+    const cutShort = (text) =>
+      CUT_SHORT.test(text) || cancelled.has(REFUSED.exec(text)?.[1] ?? null);
     page.on("console", (message) => {
       // A failed request is reported from the answer itself, with its status and address.
       if (message.type() !== "error" || /^Failed to load resource/.test(message.text())) return;
-      if (CUT_SHORT.test(message.text())) return;
+      if (cutShort(message.text())) return;
       note(page, `Eroare în browser: ${message.text().slice(0, 300)}`);
     });
     page.on(
       "pageerror",
-      (error) => !CUT_SHORT.test(error.message) && note(page, `Eroare în browser: ${error.message}`)
+      (error) => !cutShort(error.message) && note(page, `Eroare în browser: ${error.message}`)
     );
     const busy = new Set();
     inFlight.set(page, busy);
-    page.on("request", (request) => busy.add(request));
+    page.on("request", (request) => {
+      busy.add(request);
+      // Asked again, it has to be cancelled again to be excused.
+      cancelled.delete(request.url().replace(/^https?:\/\//, ""));
+    });
     page.on("requestfinished", (request) => busy.delete(request));
-    page.on("requestfailed", (request) => busy.delete(request));
+    page.on("requestfailed", (request) => {
+      busy.delete(request);
+      const address = request.url().replace(/^https?:\/\//, "");
+      if (/cancelled/i.test(request.failure()?.errorText ?? "")) cancelled.add(address);
+    });
     page.on("response", (response) => {
       const url = response.url();
       // A quarter-hour token that ran out, renewed by the very next request: every day has some.
