@@ -21,9 +21,6 @@ const fromUtc = (time: number) => {
   });
 };
 
-export const addDaysToDay = (key: string, days: number): string =>
-  fromUtc(toUtc(key) + days * DAY_MS);
-
 /** The Monday that opens the two-week block a day falls in: 21 Dec – 3 Jan, 4 – 17 Jan, and so on. */
 export const timetableStart = (key: string): string => {
   const blocks = Math.floor((toUtc(key) - FIRST_MONDAY) / (TIMETABLE_DAYS * DAY_MS));

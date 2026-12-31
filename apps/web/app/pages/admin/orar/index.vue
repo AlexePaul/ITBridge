@@ -370,7 +370,8 @@ import { registerLink } from "~/composables/useToday";
 import { useNotifications } from "~/composables/useNotifications";
 import { formatDateKey } from "~/composables/useAdminFormat";
 import { todayKey } from "~/composables/useAttendanceCalendar";
-import { TIMETABLE_DAYS, addDaysToDay, timetableStart } from "~/composables/useTimetableWeeks";
+import { addDaysToKey } from "~/composables/useAbsenceOffice";
+import { TIMETABLE_DAYS, timetableStart } from "~/composables/useTimetableWeeks";
 import {
   NO_WINDOWS_SENTENCE,
   dayLabel,
@@ -420,14 +421,14 @@ const people = ref<User[]>([]);
 const query = useRoute().query;
 const askedDay = typeof query.zi === "string" && /^\d{4}-\d{2}-\d{2}$/.test(query.zi);
 const dateFrom = ref(timetableStart(askedDay ? String(query.zi) : todayKey()));
-const dateTo = computed(() => addDaysToDay(dateFrom.value, TIMETABLE_DAYS - 1));
+const dateTo = computed(() => addDaysToKey(dateFrom.value, TIMETABLE_DAYS - 1));
 const rangeText = computed(() => {
   const short = (key: string) =>
     new Date(`${key}T12:00:00`).toLocaleDateString("ro-RO", { day: "numeric", month: "short" });
   return `${short(dateFrom.value)} – ${short(dateTo.value)}`;
 });
 const shift = (direction: 1 | -1) => {
-  dateFrom.value = addDaysToDay(dateFrom.value, direction * TIMETABLE_DAYS);
+  dateFrom.value = addDaysToKey(dateFrom.value, direction * TIMETABLE_DAYS);
 };
 const groupId = ref<number | "all">("all");
 

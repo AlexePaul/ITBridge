@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { TIMETABLE_DAYS, addDaysToDay, timetableStart } from "../app/composables/useTimetableWeeks";
+import { addDaysToKey } from "../app/composables/useAbsenceOffice";
+import { TIMETABLE_DAYS, timetableStart } from "../app/composables/useTimetableWeeks";
 
 describe("timetable weeks", () => {
   it("opens on the Monday of the two-week block", () => {
@@ -15,10 +16,10 @@ describe("timetable weeks", () => {
     let start = timetableStart("2026-10-01");
     for (let i = 0; i < 30; i++) {
       expect(new Date(`${start}T12:00:00Z`).getUTCDay()).toBe(1);
-      const end = addDaysToDay(start, TIMETABLE_DAYS - 1);
+      const end = addDaysToKey(start, TIMETABLE_DAYS - 1);
       expect(new Date(`${end}T12:00:00Z`).getUTCDay()).toBe(0);
       expect(timetableStart(end)).toBe(start);
-      start = addDaysToDay(start, TIMETABLE_DAYS);
+      start = addDaysToKey(start, TIMETABLE_DAYS);
       expect(timetableStart(start)).toBe(start);
     }
   });
