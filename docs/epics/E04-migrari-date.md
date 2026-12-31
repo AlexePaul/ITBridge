@@ -197,8 +197,10 @@ fișierului, iar `backup.sh` pune acolo doar data și ora.
 [runbook](../runbook.md) 3.13), în fiecare dimineață după backup, nu o dată la șase luni. Judecă ce e în
 bucket, nu codul de ieșire al lui `backup.sh`, care sare peste un dump gol fără eroare.
 
-**Rămâne de văzut retenția de 30 de zile**: pe 29 decembrie în bucket era încă un dump din septembrie,
-deci regula de lifecycle ori lipsește, ori nu acoperă `backups/`.
+**Retenția de 30 de zile merge**, văzută pe 31 decembrie 2026: dump-ul din septembrie, care pe 29 era
+încă în bucket, a dispărut prin regula de lifecycle de pe `backups/`. Verificarea de dimineață scrie câte
+dump-uri au trecut de 30 de zile. Dacă bucket-ul are versionare n-a putut citi, probabil fiindcă rolul
+instanței n-are dreptul, iar cu ea pornită un dump expirat ar fi doar ascuns; implicit e oprită.
 
 **Forma e însă decisă (septembrie 2026): `pg_dump` zilnic, urcat în același bucket S3** în care stau
 facturile și proiectele. Nu snapshot-uri de volum, nu un serviciu gestionat, nu replicare — o
@@ -356,13 +358,13 @@ Prima factură emisă cap-coadă din istoria proiectului, de altfel.
 
 ## Ce rămâne
 
-| Story                     | Stare            | Blocat de              |
-| ------------------------- | ---------------- | ---------------------- |
-| S1 · Migrarea de bază     | ✅ livrat        | —                      |
-| S2 · Migrările în deploy  | ✅ livrat        | —                      |
-| S3 · Seed                 | ✅ livrat        | —                      |
-| S4 · Backup și restaurare | ~ proba a trecut | retenția de 30 de zile |
-| S5 · Retenție             | ✅ livrat        | —                      |
+| Story                     | Stare     | Blocat de |
+| ------------------------- | --------- | --------- |
+| S1 · Migrarea de bază     | ✅ livrat | —         |
+| S2 · Migrările în deploy  | ✅ livrat | —         |
+| S3 · Seed                 | ✅ livrat | —         |
+| S4 · Backup și restaurare | ✅ livrat | —         |
+| S5 · Retenție             | ✅ livrat | —         |
 
 **S2 e închis.** Ce ținea de repo era livrat de mult: comenzile, `migrationsRun: false` ca ele să
 fie rulate explicit, și garda de CI care prinde entitățile divergente. Pasul de `migration:run` între

@@ -18,8 +18,16 @@ export const DEVICES = {
   desktop: { label: "Calculator", options: { viewport: { width: 1280, height: 800 } } },
 };
 
-/** WebKit's words for a request the robot itself cut short by opening the next screen. */
+/** WebKit's words for a file of the site the robot itself cut short by opening the next screen. */
 const CUT_SHORT = /_nuxt\/\S+ due to access control checks|NUXT_E5002/;
+
+/**
+ * The same words for a request to the API: "/127.0.0.1:3000/rooms due to access control checks." The
+ * menu's figures are asked for only once the locations have answered, so one can leave just as the
+ * robot does. WebKit says this of an answer it truly refused, too, but then the request is still
+ * open; one cut short is cancelled by now, or left too late for Playwright to have seen it at all.
+ */
+const REFUSED = /^\/(\S+) due to access control checks/;
 
 /** `ROBOT_WEBKIT_WS` is a WebKit served from elsewhere, for a machine that cannot install one. */
 export async function launch(device) {
@@ -86,18 +94,23 @@ export async function openContext(browser, { device, stack }) {
   });
 
   context.on("page", (page) => {
+    const busy = new Set();
+    inFlight.set(page, busy);
+    const cutShort = (text) => {
+      if (CUT_SHORT.test(text)) return true;
+      const address = REFUSED.exec(text)?.[1];
+      return !!address && ![...busy].some((request) => request.url().endsWith(`/${address}`));
+    };
     page.on("console", (message) => {
       // A failed request is reported from the answer itself, with its status and address.
       if (message.type() !== "error" || /^Failed to load resource/.test(message.text())) return;
-      if (CUT_SHORT.test(message.text())) return;
+      if (cutShort(message.text())) return;
       note(page, `Eroare în browser: ${message.text().slice(0, 300)}`);
     });
     page.on(
       "pageerror",
-      (error) => !CUT_SHORT.test(error.message) && note(page, `Eroare în browser: ${error.message}`)
+      (error) => !cutShort(error.message) && note(page, `Eroare în browser: ${error.message}`)
     );
-    const busy = new Set();
-    inFlight.set(page, busy);
     page.on("request", (request) => busy.add(request));
     page.on("requestfinished", (request) => busy.delete(request));
     page.on("requestfailed", (request) => busy.delete(request));

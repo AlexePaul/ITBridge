@@ -119,9 +119,8 @@ Lista, ca să se poată bifa:
    noapte familiile retrase de peste 12 luni se șterg prin ștergerea din E07 S4 — mai puțin cele care
    datorează bani, care rămân până la achitare. Tot atunci pleacă cererile de probă fără înscriere,
    copiile mesajelor și linkurile expirate. Numerele rămân propuneri până le confirmă școala.
-5. **E01 S4 pentru producție** — livrat pe 28 decembrie 2026, în aceeași regiune; se mai confirmă
-   backup-ul zilnic, plus rotația logurilor și retenția de 30 de zile a
-   backup-urilor (E04 S4).
+5. **E01 S4 pentru producție** — livrat pe 28 decembrie 2026, în aceeași regiune; backup-ul
+   zilnic și retenția lui de 30 de zile sunt confirmate (E04 S4). Se mai confirmă rotația logurilor.
 6. **E07 S7** — acordurile de prelucrare cu furnizorii din tabelul §5.2.
 7. ~~**`DELETE /profiles/:id` e azi în `PARENT_WRITABLE` și șterge fizic, în cascadă** — copiii,
    prezența, lucrările **și facturile**.~~ **Rezolvat.** Ruta refuză o familie cu facturi
