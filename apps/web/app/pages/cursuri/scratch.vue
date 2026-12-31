@@ -133,7 +133,7 @@ useReveal();
 const subject = findSubject("scratch")!;
 const levelsLine = subjectLevelsLine(subject);
 
-// The one photograph on the site with Scratch in it, from the home slideshow.
+// The one photograph on the site with Scratch in it, from the home page's photo strip.
 const image = "/images/clasa-04.jpg";
 const imageAlt =
   "Doi elevi lucrează în Scratch la laptopuri, cu proiectul afișat pe tablă și axele x și y " +

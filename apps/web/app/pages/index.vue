@@ -82,8 +82,8 @@
       </p>
     </section>
 
-    <section class="section split split-even" data-reveal>
-      <div>
+    <section class="section" data-reveal>
+      <div class="strip-intro">
         <h2 class="kicker">Momentele noastre</h2>
         <h3 class="section-title">Ore în care se construiește ceva, la propriu</h3>
         <p class="body-text measure">
@@ -98,9 +98,7 @@
           <NuxtLink to="/despre-noi" class="link">Cunoaște echipa și locațiile</NuxtLink>
         </p>
       </div>
-      <div class="plate-xl self-end">
-        <PhotoSlideshow :photos="photos" label="Momente de la orele IT Bridge School" />
-      </div>
+      <PhotoStrip :photos="photos" label="Momente de la orele IT Bridge School" />
     </section>
 
     <section class="section-close" data-reveal>
@@ -151,20 +149,32 @@ const photos = [
   {
     src: "/images/paul-ana.jpg",
     alt: "Alexe Vasile Paul și Alexe Ana Iulia, profesorii IT Bridge School",
+    caption: "Paul și Ana, cei doi profesori",
   },
-  { src: "/images/clasa-01.jpg", alt: "Oră la sala din Drumul Taberei, elevi la laptopuri" },
-  { src: "/images/clasa-02.jpg", alt: "Recapitulare cu rebus, la sala din Drumul Taberei" },
+  {
+    src: "/images/clasa-01.jpg",
+    alt: "Oră la sala din Drumul Taberei, elevi la laptopuri",
+    caption: "La lucru, în Drumul Taberei",
+  },
+  {
+    src: "/images/clasa-02.jpg",
+    alt: "Recapitulare cu rebus, la sala din Drumul Taberei",
+    caption: "Recapitulare cu rebus",
+  },
   {
     src: "/images/straulesti-01.jpg",
     alt: "Oră la sala din Străulești, cu profesorul lângă un elev",
+    caption: "La lucru, în Străulești",
   },
   {
     src: "/images/clasa-03.jpg",
     alt: "Oră despre istoria calculatoarelor, la sala din Drumul Taberei",
+    caption: "Istoria calculatoarelor",
   },
   {
     src: "/images/straulesti-02.jpg",
     alt: "Oră despre combinațiile de taste, la sala din Străulești",
+    caption: "Combinații de taste",
   },
 ];
 

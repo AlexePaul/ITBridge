@@ -20,14 +20,16 @@ useHead({
   meta: [
     {
       key: "theme-light",
+      "data-hid": "theme-light",
       name: "theme-color",
-      content: "#f5f5f7",
+      content: "#f5f4ed",
       media: "(prefers-color-scheme: light)",
     },
     {
       key: "theme-dark",
+      "data-hid": "theme-dark",
       name: "theme-color",
-      content: "#000000",
+      content: "#262624",
       media: "(prefers-color-scheme: dark)",
     },
   ],

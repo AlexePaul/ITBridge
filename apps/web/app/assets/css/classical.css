@@ -72,9 +72,9 @@
   --color-text: #201f1d;
   --color-accent: #b68235;
   --color-divider: color-mix(in srgb, var(--color-text) 16%, transparent);
-  /* Rules and card edges are decoration and stay a hairline. A form field and a
-     slideshow dot are UI components under WCAG 1.4.11, and their boundary is
-     the only thing that says where they are: that needs 3:1, which the divider
+  /* Rules and card edges are decoration and stay a hairline. A form field is a
+     UI component under WCAG 1.4.11, and its boundary is the only thing that
+     says where it is: that needs 3:1, which the divider
      (1.37:1 light, 1.72:1 dark) does not clear. 50% gets to 3.15:1. */
   --color-control-border: color-mix(in srgb, var(--color-text) 50%, transparent);
 
@@ -187,24 +187,33 @@
   --shadow-lg: 0 12px 32px color-mix(in srgb, #000 55%, transparent);
 }
 
-/* The public site. */
+/* The public site: white tiles on a pale warm beige, and a warm grey in the dark — never the
+   blue-white of a clinic, never pure black. The gold is a yellow one, not a brown one. It is a
+   fill and a decoration; as text, an outline or a focus ring it is too light on the beige, and
+   the ink beside it does that. */
 html.site {
-  --color-bg: #f5f5f7;
+  --color-bg: #f5f4ed;
   --color-surface: #ffffff;
-  --color-text: #1d1d1f;
+  --color-text: #1f1e1d;
+  --color-accent: #d6a429;
+  --color-accent-ink: #7d5c00;
+  --color-accent-ink-hover: #5e4500;
   --color-text-2: color-mix(in srgb, var(--color-text) 76%, transparent);
   --color-divider: color-mix(in srgb, var(--color-text) 13%, transparent);
 
   --radius-tile: 22px;
   --card-bg: var(--color-surface);
-  --card-border: transparent;
+  --card-border: color-mix(in srgb, var(--color-text) 7%, transparent);
   --card-radius: var(--radius-tile);
 }
 
 html.site.dark {
-  --color-bg: #000000;
-  --color-surface: #1c1c1e;
-  --color-text: #f5f5f7;
+  --color-bg: #262624;
+  --color-surface: #30302e;
+  --color-text: #faf9f5;
+  --color-accent: #e3b341;
+  --color-accent-ink: #f0c965;
+  --color-accent-ink-hover: #f8dc94;
   --color-divider: color-mix(in srgb, var(--color-text) 20%, transparent);
   --color-control-border: color-mix(in srgb, var(--color-text) 42%, transparent);
 }
@@ -239,7 +248,7 @@ h6 {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-accent-ink);
   outline-offset: 2px;
 }
 
@@ -450,19 +459,6 @@ h2.kicker:not(:has(+ .section-title)) {
 .display,
 .page-title,
 .section-title,
-.block-title,
-.item-title,
-.sub-title,
-.stat-num {
-  font-size: clamp(34px, 4vw, 48px);
-  line-height: 1.1;
-  letter-spacing: -0.025em;
-  font-feature-settings: "tnum" 1;
-}
-
-.display,
-.page-title,
-.section-title,
 .stat-num {
   font-weight: 700;
 }
@@ -568,8 +564,9 @@ h2.kicker:not(:has(+ .section-title)) {
 }
 
 .stat-num {
-  font-size: clamp(36px, 3.6vw, 52px);
-  line-height: 56px;
+  font-size: clamp(34px, 4vw, 48px);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
   font-feature-settings: "tnum" 1;
   margin-left: -0.042em;
 }
@@ -704,8 +701,8 @@ a[href^="tel:"] {
 }
 
 .btn-primary {
-  /* The deep ink of the light theme in both themes: on the gold it reads 4.9:1 in
-     light and 8.2:1 in dark, where near-white would be 3:1 and 2:1. */
+  /* The deep ink of the light theme in both themes: on the gold it reads better
+     than 7:1 in either, where near-white would be about 2:1. */
   color: var(--color-neutral-950);
   background: var(--color-accent);
   border-color: var(--color-accent);
@@ -751,7 +748,7 @@ a[href^="tel:"] {
   width: 40px;
   height: 40px;
   padding: 0;
-  /* The menu and the slideshow arrows: controls of the page, not what it asks for. */
+  /* The menu and the photo arrows: controls of the page, not what it asks for. */
   color: var(--color-text);
   background: color-mix(in srgb, var(--color-text) 8%, transparent);
 }
@@ -815,7 +812,7 @@ html.app-screen body {
 }
 
 .input:focus-visible {
-  border-color: var(--color-accent);
+  border-color: var(--color-accent-ink);
   outline-offset: 0;
 }
 
@@ -1048,8 +1045,6 @@ textarea.input {
   .nav-open .nav-link::after {
     display: none;
   }
-
-  /* The ghost button's optical inset would break the stacked left edge. */
 }
 
 .nav-brand {
@@ -1113,25 +1108,11 @@ textarea.input {
 }
 
 /* `<NuxtPicture>` renders `<picture><source…><img></picture>` and puts the class
-   on the *wrapper*, not on the image. So everything that used to lay out the
-   photograph now lays out the picture, and two things follow.
-
-   First, the wrapper is an inline box by default, which contributes a baseline
+   on the *wrapper*, not on the image. The wrapper is an inline box by default, which contributes a baseline
    gap under it that a block-level `<img>` never did — a few stray pixels
    at the bottom of every plate. */
 .plate picture {
   display: block;
-}
-
-/* Second, the slide's own `object-fit` is inert on a `<picture>`: the element it
-   has to describe is the image inside. The wrapper keeps the positioning and the
-   transitions; the image just fills it. */
-.slideshow .slide img {
-  width: 100%;
-  height: 100%;
-  display: block;
-  object-fit: cover;
-  object-position: center top;
 }
 
 .portrait img {
@@ -1374,8 +1355,7 @@ textarea.input {
   .card,
   .nav-link::after,
   .footer-link::after,
-  .social,
-  .dot {
+  .social {
     transition: none;
   }
 
@@ -1722,10 +1702,6 @@ article > .section {
   width: min(420px, 100%);
 }
 
-.plate-xl {
-  width: min(520px, 100%);
-}
-
 .self-end {
   justify-self: end;
 }
@@ -1800,91 +1776,80 @@ article > .section {
   margin-bottom: var(--rhythm-3);
 }
 
-/* — the slideshow: photographs crossfading inside one plate — */
-/* A square frame, filled. The class photographs are nearly square already; the one portrait
-   keeps its top, where the faces and the laptops are. */
-.slideshow {
-  position: relative;
-  aspect-ratio: 1 / 1;
-  overflow: hidden;
-  background: var(--color-surface);
-}
-
-/* The photographs dissolve through the ground rather than through each other: a straight
-   crossfade would show two classes at once. */
-.slideshow .slide {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  /* Held a little large while it waits, so the one that comes up is still
-     settling for a beat after it has finished appearing. */
-  transform: scale(1.04);
-  transition:
-    opacity 0.35s ease,
-    transform 0.6s var(--ease-out);
-}
-
-.slideshow .slide.is-current {
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity 0.45s ease 0.35s,
-    transform 2.4s var(--ease-line) 0.35s;
-}
-
-.slideshow-controls {
+/* — the photographs: one row that runs off the edge of the screen — */
+/* The row is as wide as the window and starts on the text column's edge, so the photograph cut
+   off on the right says there are more. */
+.strip {
+  --strip-edge: max(clamp(20px, 5vw, 48px), calc(50vw - 560px + 48px));
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
+  gap: 16px;
+  margin-inline: calc(50% - 50vw);
+  padding-inline: var(--strip-edge);
+  scroll-padding-inline: var(--strip-edge);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
 }
 
-.dots {
-  display: flex;
-  gap: 14px;
+.strip::-webkit-scrollbar {
+  display: none;
 }
 
-.dot {
-  position: relative;
-  width: 9px;
-  height: 9px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid var(--color-control-border);
-  background: transparent;
-  cursor: pointer;
-  transition:
-    transform var(--dur-fast) var(--ease-out),
-    background var(--dur-fast) var(--ease-out),
-    border-color var(--dur-fast) var(--ease-out);
+.strip:focus-visible {
+  outline-offset: -2px;
 }
 
-/* The dot stays small; what a finger can hit around it does not. */
-.dot::before {
-  content: "";
-  position: absolute;
-  inset: -14px -7px;
+.strip-intro {
+  margin-bottom: clamp(24px, 3vw, 36px);
 }
 
-.dot:hover {
-  transform: scale(1.35);
-  border-color: var(--color-accent);
-}
-
-.dot[aria-current="true"] {
-  transform: scale(1.25);
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .slideshow .slide {
-    transform: none;
-    transition: none;
+@media (max-width: 360px) {
+  .site .card .btn {
+    padding-inline: 14px;
   }
+}
+
+.strip-item {
+  flex: none;
+  width: min(80vw, 380px);
+  margin: 0;
+  scroll-snap-align: start;
+}
+
+.strip-item picture {
+  display: block;
+}
+
+/* Square: the class photographs nearly are; the portrait keeps its top, where the faces are. */
+.strip-item img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  object-position: center top;
+  border-radius: var(--radius-tile);
+}
+
+.strip-item figcaption {
+  margin-top: 12px;
+}
+
+.strip-controls {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.strip-controls .btn[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* `100vw` counts the scrollbar where there is one; the row must not widen the page by it. */
+.site main {
+  overflow-x: clip;
 }
 
 /* — figures that count up — */
@@ -1969,7 +1934,7 @@ article > .section {
 @media (max-width: 640px) {
   .footer-grid-6 {
     /* The left column holds the email address, which should not break. */
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
     gap: 28px 12px;
   }
 

@@ -138,7 +138,7 @@ useReveal();
 const subject = findSubject("office")!;
 const levelsLine = subjectLevelsLine(subject);
 
-// From the home slideshow: an Office lesson, with a table on the laptops and
+// From the home page's photo strip: an Office lesson, with a table on the laptops and
 // the teacher's PowerPoint window projected on the board.
 const image = "/images/clasa-01.jpg";
 const imageAlt =

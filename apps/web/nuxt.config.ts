@@ -97,15 +97,19 @@ export default defineNuxtConfig({
       // has to as well — a single value paints a pale bar over a dark page.
       // `site.webmanifest` cannot express a media query; its light value still
       // applies to the PWA splash, which is correct.
+      // `data-hid` is how the browser finds the tag the server wrote: unhead adds it from `key` on
+      // links, not on metas, and without it each layout leaves a second pair behind.
       meta: [
         {
           key: "theme-light",
+          "data-hid": "theme-light",
           name: "theme-color",
           content: "#f3f2f2",
           media: "(prefers-color-scheme: light)",
         },
         {
           key: "theme-dark",
+          "data-hid": "theme-dark",
           name: "theme-color",
           content: "#201f1d",
           media: "(prefers-color-scheme: dark)",
