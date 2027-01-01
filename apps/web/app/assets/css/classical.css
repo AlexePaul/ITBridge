@@ -188,7 +188,7 @@
 }
 
 /* The public site: text straight on the pale grey it always had, with a beige band where a page
-   ends; in the dark, one warm grey, never pure black. The gold is satin and muted, never a bright yellow. It is a
+   ends; in the dark, one warm grey, never pure black. The gold is flat and muted, never a bright yellow. It is a
    fill and a decoration; as text, an outline or a focus ring it is too light on either, and
    the ink beside it does that. */
 html.site {
@@ -197,7 +197,6 @@ html.site {
   --color-surface: #ffffff;
   --color-text: #1f1e1d;
   --color-accent: #c6a55c;
-  --accent-sheen: linear-gradient(180deg, #d2b46e 0%, #bf9d52 100%);
   --color-accent-ink: #765a20;
   --color-accent-ink-hover: #57410f;
   --color-text-2: color-mix(in srgb, var(--color-text) 76%, transparent);
@@ -727,21 +726,27 @@ a[href^="tel:"] {
   background: color-mix(in srgb, var(--color-accent) 70%, white);
 }
 
-/* The primary button is satin: one quiet step from light to deep, with no reflection, edge or
-   shadow. Links, outlines and accents stay flat in the same family. The sheen runs under the
-   border too, or the edge would repeat it as a hard line. */
+/* On the public site a button is one flat colour: a gradient reads as a glossy button from
+   twenty years ago. Hover fades in over the whole button instead of sweeping across it. */
+/* `:where` leaves the icon and header buttons their own padding. */
+:where(.site) .btn {
+  padding: 12px 22px;
+  font-weight: 500;
+}
+
+.site .btn::before {
+  transform: none;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.site .btn:not(:disabled):hover::before,
+.site .btn:not(:disabled):focus-visible::before {
+  opacity: 1;
+}
+
 .site .btn-primary {
   color: #241b06;
-  background: var(--accent-sheen) border-box;
-  border-color: transparent;
-}
-
-.site .btn-primary::before {
-  background: rgb(255 255 255 / 0.22);
-}
-
-.site .btn-primary:active::before {
-  background: rgb(255 255 255 / 0.34);
 }
 
 .btn-secondary {

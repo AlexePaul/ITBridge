@@ -149,7 +149,7 @@ const photos = [
   {
     src: "/images/paul-ana.jpg",
     alt: "Alexe Vasile Paul și Alexe Ana Iulia, profesorii IT Bridge School",
-    caption: "Paul și Ana, cei doi profesori",
+    caption: "Ana și Paul, cei doi profesori",
   },
   {
     src: "/images/clasa-01.jpg",

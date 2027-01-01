@@ -14,7 +14,7 @@
           București. Nu sunt singurele răspunsuri bune, iar acolo unde alte școli fac altfel, spunem
           și asta.
         </p>
-        <p class="note">Paul și Ana, profesorii IT Bridge School · {{ updated }}</p>
+        <p class="note">Ana și Paul, profesorii IT Bridge School · {{ updated }}</p>
       </div>
       <figure class="plate portrait plate-md">
         <NuxtPicture
