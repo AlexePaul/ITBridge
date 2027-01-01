@@ -16,7 +16,7 @@ ne trebuie acordul tău înainte să le punem; pentru prima, nu.
 
 Site-ul `itbridgeschool.com` și portalul de părinte pun **numai cookie-uri necesare**, toate ale
 noastre. Singurul lucru de la un terț e harta Google de pe paginile celor două locații, care se
-încarcă odată cu pagina și poate pune cookie-uri ale Google.
+încarcă când ajungi cu pagina lângă ea și poate pune cookie-uri ale Google.
 
 ## 2. Cookie-urile noastre
 

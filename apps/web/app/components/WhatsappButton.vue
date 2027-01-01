@@ -11,9 +11,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
 import whatsappSvg from "~/assets/icons/whatsapp.svg?raw";
-import { SCHOOL_WHATSAPP_HREF, schoolWhatsapp } from "#shared/school";
 
 /**
  * The chat with the school, in the header because the header is on every page and covers nothing:
@@ -22,9 +20,5 @@ import { SCHOOL_WHATSAPP_HREF, schoolWhatsapp } from "#shared/school";
  */
 const icon = whatsappSvg.replace("<svg", '<svg fill="currentColor" width="18" height="18"');
 
-// A family reading an invoice is not asking about the courses, so there the message stays empty.
-const route = useRoute();
-const href = computed(() =>
-  route.path.startsWith("/invoices/") ? schoolWhatsapp() : SCHOOL_WHATSAPP_HREF
-);
+const href = useWhatsappSchool();
 </script>

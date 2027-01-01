@@ -1019,7 +1019,7 @@ textarea.input {
 }
 
 /* In the bar the button is a control of the header, so it takes the header's size. */
-@media (min-width: 901px) {
+@media (min-width: 901px) and (pointer: fine) {
   .nav .btn {
     min-height: 0;
     padding: 6px 15px;
@@ -1087,13 +1087,15 @@ textarea.input {
   background: color-mix(in srgb, var(--color-accent) 24%, transparent);
 }
 
-@media (min-width: 901px) {
+@media (min-width: 901px) and (pointer: fine) {
   .nav .nav-whatsapp {
     width: 35px;
     height: 35px;
     padding: 0;
   }
+}
 
+@media (min-width: 901px) {
   .nav .nav-whatsapp-bar {
     display: none;
   }

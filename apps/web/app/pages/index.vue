@@ -30,7 +30,8 @@
         <!-- Moves to `/proba` (E20/S2) when the booking form opens; see `shared/parked-pages.ts`. -->
         <NuxtLink to="/contact" class="btn btn-ghost">Programează o discuție</NuxtLink>
       </div>
-      <figure class="plate hero-shot">
+      <!-- Born revealed: it can start low on the first screen, and would blink out and back. -->
+      <figure class="plate hero-shot is-revealed reveal-instant">
         <NuxtPicture
           format="webp"
           src="/images/clasa-04.jpg"
