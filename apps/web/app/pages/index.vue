@@ -109,6 +109,21 @@
       </figure>
     </section>
 
+    <section class="section" data-reveal>
+      <h2 class="kicker">Recenzii pe Google</h2>
+      <div class="cols-2" data-reveal-children>
+        <figure v-for="review in GOOGLE_REVIEWS" :key="review.source">
+          <blockquote class="quote">„{{ review.quote }}”</blockquote>
+          <figcaption class="quote-source">{{ review.source }}</figcaption>
+        </figure>
+      </div>
+      <p class="body-text">
+        <a :href="GOOGLE_REVIEWS_HREF" class="link" target="_blank" rel="noopener"
+          >Vezi toate recenziile pe Google</a
+        >
+      </p>
+    </section>
+
     <section class="section-close" data-reveal>
       <h2 class="block-title">Vezi ce locuri sunt libere</h2>
       <p class="body-text measure-wide">
@@ -129,7 +144,7 @@ import { useSeo } from "~/composables/useSeo";
 import { useJsonLd } from "~/composables/useJsonLd";
 import { SCHOOL_PHONE, SCHOOL_PHONE_HREF } from "#shared/school";
 import { pageSeo } from "#shared/seo";
-import { TESTIMONIALS } from "#shared/testimonials";
+import { GOOGLE_REVIEWS, GOOGLE_REVIEWS_HREF, TESTIMONIALS } from "#shared/testimonials";
 import { schoolGraph, webPageNode } from "#shared/structured-data";
 import { useRuntimeConfig } from "#imports";
 
@@ -149,7 +164,7 @@ useJsonLd([...schoolGraph(site), webPageNode(site, seo)]);
 const photos = [
   {
     src: "/images/paul-ana.jpg",
-    alt: "Alexe Vasile Paul și Alexe Ana Iulia, profesorii IT Bridge School",
+    alt: "Alexe Ana Iulia și Alexe Vasile Paul, profesorii IT Bridge School",
     caption: "Ana și Paul, cei doi profesori",
   },
   {
