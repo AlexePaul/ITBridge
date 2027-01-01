@@ -79,6 +79,9 @@
       <p class="colophon tnum">
         © {{ new Date().getFullYear() }} IT Bridge School. Toate drepturile rezervate. &nbsp;·&nbsp;
         {{ locationLine }}
+        <NuxtLink to="/confidentialitate-si-cookies" class="colophon-link"
+          >Confidențialitate și cookie-uri</NuxtLink
+        >
       </p>
     </div>
   </footer>

@@ -1,5 +1,3 @@
-import { SCHOOL_LOCATIONS } from "./school";
-
 export interface Testimonial {
   quote: string;
   /** How the parent is credited. No names — these are children's parents. */
@@ -72,5 +70,9 @@ export const GOOGLE_REVIEWS: Testimonial[] = [
   },
 ];
 
-/** The main address's Google listing, where nearly all the reviews are. */
-export const GOOGLE_REVIEWS_HREF = SCHOOL_LOCATIONS[0]?.googleBusinessProfile;
+/**
+ * The reviews of the main address, where nearly all of them are. By place id, because the listing's
+ * own share link opens the map with the reviews a scroll away.
+ */
+export const GOOGLE_REVIEWS_HREF =
+  "https://search.google.com/local/reviews?placeid=ChIJu6h9NSUDskARtObzz9WhqNQ";
