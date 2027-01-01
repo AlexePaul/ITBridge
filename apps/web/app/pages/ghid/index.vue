@@ -20,7 +20,7 @@
         <NuxtPicture
           format="webp"
           src="/images/paul-ana.jpg"
-          alt="Alexe Vasile Paul și Alexe Ana Iulia, profesorii IT Bridge School"
+          alt="Alexe Ana Iulia și Alexe Vasile Paul, profesorii IT Bridge School"
           width="800"
           height="1200"
           sizes="sm:100vw md:50vw lg:400px"

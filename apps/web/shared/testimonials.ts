@@ -1,3 +1,5 @@
+import { SCHOOL_LOCATIONS } from "./school";
+
 export interface Testimonial {
   quote: string;
   /** How the parent is credited. No names — these are children's parents. */
@@ -49,3 +51,26 @@ export const TESTIMONIALS = {
     source: "Mama unui absolvent de clasa a XII-a",
   },
 } satisfies Record<string, Testimonial | Testimonial[]>;
+
+/**
+ * Two reviews families left on Google, chosen by the school. Word for word apart from typos, with
+ * at most a first name. Plain text for the reason above: no Review markup, and no star count that
+ * would go stale.
+ */
+export const GOOGLE_REVIEWS: Testimonial[] = [
+  {
+    quote:
+      "Copiii participă de un an la cursurile de IT și suntem foarte mulțumiți. Profesorii sunt " +
+      "răbdători, implicați și atenți cu copiii. Recomandăm cu tot dragul IT Bridge School!",
+    source: "Andra, mama unor gemeni din clasa I",
+  },
+  {
+    quote:
+      "Recomand cursurile organizate de echipa IT Bridge School. Fetița le urmează de un an și " +
+      "este foarte entuziasmată la fiecare ședință!",
+    source: "Mama unei eleve care vine la noi de un an",
+  },
+];
+
+/** The main address's Google listing, where nearly all the reviews are. */
+export const GOOGLE_REVIEWS_HREF = SCHOOL_LOCATIONS[0]?.googleBusinessProfile;
