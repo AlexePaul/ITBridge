@@ -81,6 +81,13 @@ export const SCHOOL_WHATSAPP_HREF = schoolWhatsapp(
 );
 export const SCHOOL_EMAIL = "office@itbridgeschool.com";
 
+/** The company behind the school, which answers for the data left on the site. */
+export const SCHOOL_COMPANY = {
+  name: "IT DIGITAL ACADEMY SRL",
+  taxId: "54333136",
+  seat: "Șoseaua București-Târgoviște 19A, Sector 1, București",
+} as const;
+
 export const SCHOOL_SOCIAL = {
   instagram: "https://www.instagram.com/bridgeschool.cursurideit/",
   facebook: "https://www.facebook.com/profile.php?id=61583759176265",
