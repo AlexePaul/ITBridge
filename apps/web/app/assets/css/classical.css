@@ -196,9 +196,9 @@ html.site {
   --color-band: #ece8dc;
   --color-surface: #ffffff;
   --color-text: #1f1e1d;
-  --color-accent: #c6a55c;
-  --color-accent-ink: #765a20;
-  --color-accent-ink-hover: #57410f;
+  --color-accent: #dfca73;
+  --color-accent-ink: #715819;
+  --color-accent-ink-hover: #523f0e;
   --color-text-2: color-mix(in srgb, var(--color-text) 76%, transparent);
   --color-divider: color-mix(in srgb, var(--color-text) 13%, transparent);
 
@@ -213,9 +213,9 @@ html.site.dark {
   --color-band: transparent;
   --color-surface: #30302e;
   --color-text: #faf9f5;
-  --color-accent: #d2b46e;
-  --color-accent-ink: #d9c081;
-  --color-accent-ink-hover: #ebdbb0;
+  --color-accent: #dfca73;
+  --color-accent-ink: #e3d08a;
+  --color-accent-ink-hover: #f0e4b4;
   --color-divider: color-mix(in srgb, var(--color-text) 20%, transparent);
   --color-control-border: color-mix(in srgb, var(--color-text) 42%, transparent);
 }
