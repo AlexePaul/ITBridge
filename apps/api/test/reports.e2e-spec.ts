@@ -242,7 +242,7 @@ describe('Reports (e2e)', () => {
 
         it('rolls up by address and names the hours a room stands empty while another teaches', async () => {
             // A second address with a room and a Tuesday group; the first room then has Tuesday dead.
-            const roomB = await createRoom(app, admin, { slug: 'militari', name: 'Militari', roomName: 'Sala Mare', capacity: 12 });
+            const roomB = await createRoom(app, admin, { slug: 'militari', name: 'Militari', roomName: 'Sala Mare', computers: 12 });
             const tuesday = await http()
                 .post('/groups')
                 .set('Authorization', admin.auth)
@@ -252,7 +252,7 @@ describe('Reports (e2e)', () => {
             // And a third room at the first address with nothing in it at all.
             const location = await http().get('/locations').set('Authorization', admin.auth).expect(200);
             const drumul = location.body.find((row: { slug: string }) => row.slug === 'drumul-taberei').id as number;
-            await http().post('/rooms').set('Authorization', admin.auth).send({ name: 'Sala 2', locationId: drumul, capacity: 8 }).expect(201);
+            await http().post('/rooms').set('Authorization', admin.auth).send({ name: 'Sala 2', locationId: drumul, computers: 8 }).expect(201);
 
             const report = await http().get('/reports/occupancy').set('Authorization', admin.auth).expect(200);
 
@@ -278,7 +278,7 @@ describe('Reports (e2e)', () => {
             const locations = report.body.locations as { name: string; rooms: number; groups: number; taken: number; free: number }[];
             expect(locations.map((row) => row.name)).toEqual(['Drumul Taberei', 'Militari']);
             expect(locations[0]).toMatchObject({ rooms: 2, groups: 1, taken: 3, free: 7 });
-            expect(locations[1]).toMatchObject({ rooms: 1, groups: 1, taken: 0, free: 10 });
+            expect(locations[1]).toMatchObject({ rooms: 1, groups: 1, taken: 0, free: 12 });
 
             // Least full first: the empty Tuesday group before the Monday one.
             expect(report.body.groups.map((row: { groupId: number }) => row.groupId)).toEqual([tuesdayId, groupId]);

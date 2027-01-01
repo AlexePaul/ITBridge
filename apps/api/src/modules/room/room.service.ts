@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { MoreThan, Not, Repository } from 'typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, Not, Repository } from 'typeorm';
 import { ClassSession } from 'src/entities/class-session.entity';
 import { Group } from 'src/entities/group.entity';
 import { Location } from 'src/entities/location.entity';
@@ -9,7 +9,7 @@ import { CreateRoomDto } from './dto/createRoom.dto';
 import { FilterRoomDto } from './dto/filterRoom.dto';
 import { UpdateRoomDto } from './dto/updateRoom.dto';
 import { applyDefined } from 'src/common/apply-defined';
-import { countOf } from 'src/common/romanian-count';
+import { EnrollmentService } from 'src/modules/enrollment/enrollment.service';
 
 @Injectable()
 export class RoomService {
@@ -18,6 +18,8 @@ export class RoomService {
         @InjectRepository(Location) private readonly locationRepository: Repository<Location>,
         @InjectRepository(Group) private readonly groupRepository: Repository<Group>,
         @InjectRepository(ClassSession) private readonly classSessionRepository: Repository<ClassSession>,
+        @InjectDataSource() private readonly dataSource: DataSource,
+        private readonly enrollments: EnrollmentService,
     ) {}
 
     async createRoom(dto: CreateRoomDto): Promise<Room> {
@@ -60,22 +62,25 @@ export class RoomService {
             await this.assertNameIsFree(dto.name ?? room.name, targetLocationId, id);
         }
 
-        // A room made smaller than a group that meets in it — the review of 25 September 2026. The
-        // group check (`assertFitsInRoom`) ran only when a group was created or moved, so lowering the
-        // room afterwards left a group of ten in a room of six, and every count went on offering ten.
-        if (dto.capacity !== undefined && dto.capacity < room.capacity) {
-            const tooBig = await this.groupRepository.find({ where: { room: { id }, capacity: MoreThan(dto.capacity) }, order: { capacity: 'DESC' } });
-            if (tooBig.length > 0) {
-                throw new ConflictException({
-                    message: `Grupa „${tooBig[0].name}" are ${countOf(tooBig[0].capacity, 'loc', 'locuri')} în sala asta. Micșorează grupa întâi, sau mut-o în altă sală.`,
-                    error: 'ROOM_SMALLER_THAN_GROUP',
-                });
-            }
-        }
-
         const { locationId: _locationId, ...fields } = dto;
+        const computersBefore = room.computers;
         applyDefined(room, fields);
-        return this.roomRepository.save(room);
+        if (room.computers === computersBefore) return this.roomRepository.save(room);
+
+        // The computers are the seats of every group here, so this is a change to each of them: the
+        // groups are locked first, lowest id first, as every seat-touching transaction does, and a
+        // seat gained is offered to whoever waits. Fewer computers than children is not refused — a
+        // computer that broke is a fact — it leaves the group full until somebody moves.
+        return this.dataSource.transaction(async (manager) => {
+            const groups = await manager.getRepository(Group).find({ where: { room: { id } }, select: { id: true }, order: { id: 'ASC' } });
+            for (const group of groups) await this.enrollments.lockGroup(manager, group.id);
+            const saved = await manager.save(Room, room);
+            await this.enrollments.offerFreeSeatsIn(
+                groups.map((group) => group.id),
+                manager,
+            );
+            return saved;
+        });
     }
 
     async deleteRoom(id: number): Promise<void> {

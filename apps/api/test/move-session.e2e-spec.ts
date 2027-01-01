@@ -144,8 +144,8 @@ describe('Moving a class session (e2e)', () => {
                 .expect(201);
         }
         const [{ locationId }] = await dataSource.query<{ locationId: number }[]>('SELECT "location_id" AS "locationId" FROM "rooms" LIMIT 1');
-        const room = async (name: string, capacity: number) =>
-            (await request(app.getHttpServer()).post('/rooms').set('Authorization', admin.auth).send({ name, locationId, capacity }).expect(201)).body
+        const room = async (name: string, computers: number) =>
+            (await request(app.getHttpServer()).post('/rooms').set('Authorization', admin.auth).send({ name, locationId, computers }).expect(201)).body
                 .id as number;
 
         const refused = await move({ roomId: await room('Sala mică', 2) }).expect(409);

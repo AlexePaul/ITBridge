@@ -57,7 +57,7 @@ describe('EnrollmentService', () => {
     const group = (overrides: Record<string, unknown> = {}) => ({
         id: 2,
         name: 'Scratch Începători',
-        capacity: 10,
+        room: { id: 3, computers: 10 },
         isActive: true,
         minAge: 7,
         maxAge: 12,
@@ -198,8 +198,8 @@ describe('EnrollmentService', () => {
         it('refuses the last seat of the group when one of its coming classes is already full', async () => {
             enrollmentRepo.count!.mockResolvedValue(9);
             manager.query!.mockResolvedValue([
-                { date: '2026-10-01', roomCapacity: 10, visitors: 1 },
-                { date: '2026-10-08', roomCapacity: 10, visitors: 0 },
+                { date: '2026-10-01', computers: 10, visitors: 1 },
+                { date: '2026-10-08', computers: 10, visitors: 0 },
             ]);
 
             const error = await service.enrol({ childId: 1, groupId: 2 }, { userId: 42, username: 'admin' }).catch((e: unknown) => e);
@@ -212,7 +212,7 @@ describe('EnrollmentService', () => {
 
         it('counts a class moved into a smaller room by that room', async () => {
             enrollmentRepo.count!.mockResolvedValue(6);
-            manager.query!.mockResolvedValue([{ date: '2026-10-01', roomCapacity: 6, visitors: 0 }]);
+            manager.query!.mockResolvedValue([{ date: '2026-10-01', computers: 6, visitors: 0 }]);
 
             const error = await service.enrol({ childId: 1, groupId: 2 }, { userId: 42, username: 'admin' }).catch((e: unknown) => e);
 
@@ -227,7 +227,7 @@ describe('EnrollmentService', () => {
 
         it('enrols when every coming class has room for one more', async () => {
             enrollmentRepo.count!.mockResolvedValue(8);
-            manager.query!.mockResolvedValue([{ date: '2026-10-01', roomCapacity: 10, visitors: 1 }]);
+            manager.query!.mockResolvedValue([{ date: '2026-10-01', computers: 10, visitors: 1 }]);
 
             await service.enrol({ childId: 1, groupId: 2 }, { userId: 42, username: 'admin' });
 
@@ -265,7 +265,7 @@ describe('EnrollmentService', () => {
 
         it('names the class in the note when a class, not the group, had no seat left', async () => {
             enrollmentRepo.count!.mockResolvedValue(1);
-            manager.query!.mockResolvedValue([{ date: '2026-10-01', roomCapacity: 2, visitors: 1 }]);
+            manager.query!.mockResolvedValue([{ date: '2026-10-01', computers: 2, visitors: 1 }]);
 
             await service.enrol({ childId: 1, groupId: 2, allowOverCapacity: true }, { userId: 42, username: 'admin' });
 
@@ -1259,7 +1259,7 @@ describe('EnrollmentService', () => {
         it('is a warning, not a block — unlike capacity', async () => {
             const sevenYearOld = { ...child, birthDate: `${new Date().getFullYear() - 7}-01-01` };
             childRepo.findOne!.mockResolvedValue(sevenYearOld);
-            groupRepo.findOne!.mockResolvedValue(group({ minAge: 11, maxAge: 14, capacity: 10 }));
+            groupRepo.findOne!.mockResolvedValue(group({ minAge: 11, maxAge: 14 }));
             enrollmentRepo.count!.mockResolvedValue(10);
 
             // Capacity is checked first and refuses outright: acknowledging warnings must not be a

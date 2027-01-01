@@ -25,7 +25,7 @@
         </UFormField>
 
         <!-- Room -->
-        <UFormField name="roomId">
+        <UFormField name="roomId" help="Încap atâția copii câte calculatoare are sala.">
           <template #label>Sala<span class="text-error">*</span></template>
           <USelect v-model="state.roomId" :items="roomOptions" class="w-full" />
         </UFormField>
@@ -47,12 +47,6 @@
             <UInput type="time" v-model="state.endTime" class="w-full" />
           </UFormField>
         </div>
-
-        <!-- Capacity -->
-        <UFormField name="capacity" help="Nu poate depăși numărul de locuri din sală.">
-          <template #label>Număr maxim de copii<span class="text-error">*</span></template>
-          <UInput type="number" v-model.number="state.capacity" class="w-full" />
-        </UFormField>
 
         <!-- Age Range -->
         <div class="grid grid-cols-2 gap-6">
@@ -128,7 +122,6 @@ const schema = z.object({
   weekday: z.number().min(1, "Ziua săptămânii este obligatorie"),
   startTime: z.string().min(1, "Scrie ora de început"),
   endTime: z.string().min(1, "Scrie ora de sfârșit"),
-  capacity: z.number({ error: "Scrie câți copii încap" }).min(1, "Scrie câți copii încap"),
   minAge: z.number({ error: "Scrie vârsta minimă" }).min(1, "Scrie vârsta minimă"),
   maxAge: z.number({ error: "Scrie vârsta maximă" }).min(1, "Scrie vârsta maximă"),
 });
@@ -142,7 +135,6 @@ const state = reactive<Partial<Schema>>({
   weekday: 1,
   startTime: "",
   endTime: "",
-  capacity: undefined,
   minAge: undefined,
   maxAge: undefined,
 });
@@ -177,21 +169,8 @@ onMounted(async () => {
     locationStore.usableRooms.find((room) => room.id === roomOptions.value[0]?.value);
   if (preferred) {
     state.roomId = preferred.id;
-    state.capacity = preferred.capacity;
   }
 });
-
-// The API refuses a group larger than its room, so follow the room rather than let the admin
-// submit a number that is going to be rejected.
-watch(
-  () => state.roomId,
-  (roomId) => {
-    const room = locationStore.rooms.find((item) => item.id === roomId);
-    if (room && (state.capacity === undefined || state.capacity > room.capacity)) {
-      state.capacity = room.capacity;
-    }
-  }
-);
 
 // A class is an hour and a half; the end follows the start until somebody types another one.
 let filledEnd = "";
@@ -217,7 +196,6 @@ async function handleSubmit(event: FormSubmitEvent<Schema>) {
       weekday: event.data.weekday,
       startTime: event.data.startTime,
       endTime: event.data.endTime,
-      capacity: event.data.capacity,
       minAge: event.data.minAge,
       maxAge: event.data.maxAge,
     };

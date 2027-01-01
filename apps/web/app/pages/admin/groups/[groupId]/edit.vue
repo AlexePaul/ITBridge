@@ -15,7 +15,7 @@
         </UFormField>
 
         <!-- Room -->
-        <UFormField name="roomId" help="Locația rezultă din sală.">
+        <UFormField name="roomId" help="Încap atâția copii câte calculatoare are sala.">
           <template #label>Sala<span class="text-error">*</span></template>
           <USelect v-model="state.roomId" :items="roomOptions" class="w-full" />
         </UFormField>
@@ -37,12 +37,6 @@
             <UInput type="time" v-model="state.endTime" class="w-full" />
           </UFormField>
         </div>
-
-        <!-- Capacity -->
-        <UFormField name="capacity" help="Nu poate depăși numărul de locuri din sală.">
-          <template #label>Număr maxim de copii<span class="text-error">*</span></template>
-          <UInput type="number" v-model.number="state.capacity" class="w-full" />
-        </UFormField>
 
         <!-- Age Range -->
         <div class="grid grid-cols-2 gap-6">
@@ -135,7 +129,6 @@ const schema = z.object({
   weekday: z.number().min(1, "Ziua săptămânii este obligatorie"),
   startTime: z.string().min(1, "Ora de început este obligatorie"),
   endTime: z.string().min(1, "Ora de sfârșit este obligatorie"),
-  capacity: z.number().min(1, "Numărul maxim de copii este obligatoriu"),
   minAge: z.number().min(1, "Vârsta minimă este obligatorie"),
   maxAge: z.number().min(1, "Vârsta maximă este obligatorie"),
   isActive: z.boolean(),
@@ -150,7 +143,6 @@ const state = reactive<Partial<Schema>>({
   weekday: 1,
   startTime: "",
   endTime: "",
-  capacity: undefined,
   minAge: undefined,
   maxAge: undefined,
   isActive: true,
@@ -168,7 +160,7 @@ const roomOptions = computed(() => {
   const rooms = locationStore.usableRooms.filter((room) => room.id !== current?.id);
   return [...(current ? [current] : []), ...rooms].map((room) => ({
     value: room.id,
-    label: `${room.location.name} · ${room.name} (${countOf(room.capacity, "loc", "locuri")})${
+    label: `${room.location.name} · ${room.name} (${countOf(room.computers, "calculator", "calculatoare")})${
       locationStore.isUsable(room) ? "" : " — inactivă"
     }`,
   }));
@@ -207,7 +199,6 @@ onMounted(async () => {
     state.weekday = group.value.weekday;
     state.startTime = formatTime(group.value.startTime);
     state.endTime = formatTime(group.value.endTime);
-    state.capacity = Number(group.value.capacity);
     state.minAge = Number(group.value.minAge);
     state.maxAge = Number(group.value.maxAge);
     state.isActive = group.value.isActive ?? true;
@@ -229,7 +220,6 @@ async function handleSubmit(event: FormSubmitEvent<Schema>) {
       weekday: Number(event.data.weekday),
       startTime: event.data.startTime,
       endTime: event.data.endTime,
-      capacity: Number(event.data.capacity),
       minAge: Number(event.data.minAge),
       maxAge: Number(event.data.maxAge),
       isActive: event.data.isActive,

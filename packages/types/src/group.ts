@@ -16,8 +16,6 @@ export interface Group {
      * alone — two locations can and do teach at the same hour.
      */
     room: Room;
-    /** Maximum enrolment. Enforcement and waiting lists arrive with E11. */
-    capacity: number;
     minAge: number;
     maxAge: number;
     isActive: boolean;

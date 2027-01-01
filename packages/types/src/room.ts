@@ -4,7 +4,7 @@ import type { Location } from './location';
 export interface Room {
     id: number;
     name: string;
-    capacity: number;
+    /** How many children fit, here and in every group that meets here: one at each computer. */
     computers: number;
     hasProjector: boolean;
     hasWhiteboard: boolean;

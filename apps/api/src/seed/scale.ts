@@ -71,14 +71,14 @@ async function load(dataSource: DataSource, shape: ScaleShape): Promise<void> {
     );
 
     await q(
-        `INSERT INTO rooms (name, location_id, capacity, "isActive")
+        `INSERT INTO rooms (name, location_id, computers, "isActive")
          SELECT 'Sala ' || g, ((g - 1) % 2) + 1, 10, true FROM generate_series(1, $1) g`,
         [shape.rooms],
     );
 
     await q(
-        `INSERT INTO groups (name, weekday, "startTime", "endTime", "minAge", "maxAge", "isActive", room_id, capacity)
-         SELECT 'Grupa ' || r.rn, ((r.rn - 1) % 6) + 1, '16:00:00', '17:30:00', 7, 14, true, r.id, 10
+        `INSERT INTO groups (name, weekday, "startTime", "endTime", "minAge", "maxAge", "isActive", room_id)
+         SELECT 'Grupa ' || r.rn, ((r.rn - 1) % 6) + 1, '16:00:00', '17:30:00', 7, 14, true, r.id
          FROM (SELECT id, row_number() OVER (ORDER BY id) rn FROM rooms) r`,
     );
 
