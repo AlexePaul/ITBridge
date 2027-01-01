@@ -187,12 +187,13 @@
   --shadow-lg: 0 12px 32px color-mix(in srgb, #000 55%, transparent);
 }
 
-/* The public site: white tiles on a pale warm beige, and a warm grey in the dark — never the
-   blue-white of a clinic, never pure black. The gold is satin and muted, never a bright yellow. It is a
-   fill and a decoration; as text, an outline or a focus ring it is too light on the beige, and
+/* The public site: text straight on the pale grey it always had, with a beige band where a page
+   ends; in the dark, one warm grey, never pure black. The gold is satin and muted, never a bright yellow. It is a
+   fill and a decoration; as text, an outline or a focus ring it is too light on either, and
    the ink beside it does that. */
 html.site {
-  --color-bg: #f5f4ed;
+  --color-bg: #f3f2f2;
+  --color-band: #ece8dc;
   --color-surface: #ffffff;
   --color-text: #1f1e1d;
   --color-accent: #c6a55c;
@@ -210,6 +211,7 @@ html.site {
 
 html.site.dark {
   --color-bg: #262624;
+  --color-band: transparent;
   --color-surface: #30302e;
   --color-text: #faf9f5;
   --color-accent: #d2b46e;
@@ -317,13 +319,24 @@ h6 {
   padding-block: clamp(32px, 5vw, 60px);
 }
 
-/* The section that ends a page with something to press is a tile of its own. */
+/* The section that ends a page with something to press stands alone. In the light it is a beige
+   band from edge to edge, which the footer continues; the shadow carries the colour past the column. */
 .section-close:has(> .actions) {
-  margin-block: clamp(24px, 4vw, 48px) clamp(48px, 7vw, 88px);
-  padding-inline: clamp(20px, 5vw, 56px);
-  background: var(--color-surface);
-  border-radius: 28px;
+  margin-top: clamp(24px, 4vw, 48px);
+  padding-block: clamp(48px, 7vw, 88px);
+  border-top: 1px solid var(--color-divider);
+  background: var(--color-band);
   text-align: center;
+}
+
+html.site:not(.dark) .section-close:has(> .actions) {
+  border-top: 0;
+  box-shadow: 0 0 0 100vmax var(--color-band);
+  clip-path: inset(0 -100vmax);
+}
+
+.site footer {
+  background: var(--color-band);
 }
 
 .section-hero > .lede,
@@ -363,7 +376,7 @@ h6 {
 .cols-2:has(> .card),
 .cols-3:has(> .card),
 .cols-tiles {
-  gap: 16px;
+  gap: clamp(24px, 3vw, 40px);
 }
 
 .cols-3 {
@@ -374,10 +387,18 @@ h6 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+/* One of a few things side by side. A line above it and no box: text in a rounded white tile, three
+   in a row, is how every generated page looks. Boxes are for photos, controls and messages. */
+.entry,
 .cols-tiles > * {
-  padding: 28px;
-  background: var(--color-surface);
-  border-radius: var(--radius-tile);
+  padding-top: 20px;
+  border-top: 1px solid var(--color-divider);
+}
+
+.entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
 .split {
@@ -1607,12 +1628,7 @@ article > .section {
   margin-top: 14px;
 }
 
-/* — the course ledger: one tile, a row per level, a line between rows — */
-.ledger {
-  background: var(--color-surface);
-  border-radius: var(--radius-tile);
-  padding-inline: clamp(20px, 3vw, 32px);
-}
+/* — the course ledger: a row per level, a line above each — */
 
 .course-row {
   display: grid;
@@ -1622,7 +1638,7 @@ article > .section {
   padding-block: 28px;
 }
 
-.ledger > * + * > .course-row {
+.ledger > * > .course-row {
   border-top: 1px solid var(--color-divider);
 }
 
@@ -1663,9 +1679,8 @@ article > .section {
   justify-content: space-between;
   gap: var(--rhythm-3) var(--rhythm-2);
   align-items: start;
-  padding: clamp(24px, 3vw, 32px);
-  background: var(--color-surface);
-  border-radius: var(--radius-tile);
+  padding-block: clamp(20px, 2.6vw, 28px);
+  border-block: 1px solid var(--color-divider);
 }
 
 @media (max-width: 900px) {

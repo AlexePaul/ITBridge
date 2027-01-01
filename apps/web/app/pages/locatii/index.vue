@@ -13,7 +13,7 @@
 
     <section class="section">
       <div class="cols-2" data-reveal-children>
-        <div v-for="location in SCHOOL_LOCATIONS" :key="location.slug" class="card card-lg">
+        <div v-for="location in SCHOOL_LOCATIONS" :key="location.slug" class="entry">
           <h2 class="sub-title">{{ location.neighbourhood }}</h2>
           <p class="body-text">
             {{ location.street }}<br />

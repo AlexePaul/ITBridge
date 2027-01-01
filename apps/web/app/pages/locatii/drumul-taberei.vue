@@ -93,7 +93,7 @@
     <section class="section" data-reveal>
       <h2 class="kicker">Unde ne găsești</h2>
       <div class="cols-2">
-        <div class="card card-lg">
+        <div class="entry">
           <h3 class="sub-title">{{ SCHOOL_NAME }}, {{ location.neighbourhood }}</h3>
           <p class="body-text">
             {{ location.street }}<br />
@@ -106,7 +106,7 @@
           </p>
           <p v-for="hours in SCHOOL_HOURS" :key="hours" class="note tnum">{{ hours }}</p>
         </div>
-        <div class="card card-lg">
+        <div class="entry">
           <h3 class="sub-title">Cât costă</h3>
           <p class="body-text">
             {{ PRICE_ONE_CHILD }} lei pe lună pentru un copil. {{ PRICE_TWO_CHILDREN }} lei pe lună

@@ -22,7 +22,7 @@ useHead({
       key: "theme-light",
       "data-hid": "theme-light",
       name: "theme-color",
-      content: "#f5f4ed",
+      content: "#f3f2f2",
       media: "(prefers-color-scheme: light)",
     },
     {

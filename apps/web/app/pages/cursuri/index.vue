@@ -57,7 +57,7 @@
         Fiecare are pagina ei: ce face copilul acolo și la ce vârstă.
       </p>
       <div class="cols-3" data-reveal-children>
-        <div v-for="subject in SUBJECTS" :key="subject.slug" class="card card-lg">
+        <div v-for="subject in SUBJECTS" :key="subject.slug" class="entry">
           <h3 class="sub-title">{{ subject.name }}</h3>
           <p class="label-sub">{{ subjectAges(subject) }}</p>
           <p class="body-text">{{ cards[subject.slug]?.blurb }}</p>
