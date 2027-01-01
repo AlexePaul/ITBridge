@@ -104,8 +104,9 @@ describe('LeadFunnelService', () => {
     it('counts the families nobody could seat, by address and age band', async () => {
         const titan = { id: 1, name: 'Titan' } as Lead['location'];
         leadRepo.find?.mockResolvedValue([
+            // The same day for both: ages are read today, so two birthdays part ways once a year.
             lead({ id: 1, noSeats: true, location: titan, childBirthDate: '2018-01-01' }),
-            lead({ id: 2, noSeats: true, location: titan, childBirthDate: '2018-06-01' }),
+            lead({ id: 2, noSeats: true, location: titan, childBirthDate: '2018-01-01' }),
             lead({ id: 3, noSeats: false, location: titan }),
         ]);
 

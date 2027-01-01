@@ -1691,7 +1691,6 @@ export const DATA_INVENTORY: Record<string, EntityInventory> = {
         columns: {
             id: { personal: false, why: 'identifier' },
             name: { personal: false, why: 'config' },
-            capacity: { personal: false, why: 'schedule' },
             computers: { personal: false, why: 'schedule' },
             hasProjector: { personal: false, why: 'schedule' },
             hasWhiteboard: { personal: false, why: 'schedule' },
@@ -1710,7 +1709,6 @@ export const DATA_INVENTORY: Record<string, EntityInventory> = {
             weekday: { personal: false, why: 'schedule' },
             startTime: { personal: false, why: 'schedule' },
             endTime: { personal: false, why: 'schedule' },
-            capacity: { personal: false, why: 'schedule' },
             minAge: { personal: false, why: 'schedule', note: 'Banda de vârstă a grupei, nu vârsta cuiva.' },
             maxAge: { personal: false, why: 'schedule' },
             isActive: { personal: false, why: 'config' },

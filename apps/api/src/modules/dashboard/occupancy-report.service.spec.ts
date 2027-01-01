@@ -21,11 +21,11 @@ describe('OccupancyReportService', () => {
 
     const drumul = { id: 1, name: 'Drumul Taberei' };
     const militari = { id: 2, name: 'Militari' };
-    const room1 = { id: 11, name: 'Sala 1', capacity: 10, isActive: true, location: drumul };
-    const room2 = { id: 21, name: 'Sala 1', capacity: 12, isActive: true, location: militari };
+    const room1 = { id: 11, name: 'Sala 1', computers: 10, isActive: true, location: drumul };
+    const room2 = { id: 21, name: 'Sala 1', computers: 12, isActive: true, location: militari };
 
     const group = (id: number, name: string, room: typeof room1, weekday: number, startTime: string, endTime: string) =>
-        ({ id, name, weekday, startTime, endTime, room, capacity: 10, isActive: true }) as unknown as Group;
+        ({ id, name, weekday, startTime, endTime, room, isActive: true }) as unknown as Group;
 
     beforeEach(async () => {
         groupRepo = createMockRepository();
@@ -97,8 +97,8 @@ describe('OccupancyReportService', () => {
         const report = await service.build();
 
         expect(report.rooms).toHaveLength(2);
-        expect(report.rooms.find((room) => room.roomId === 11)).toMatchObject({ groups: 1, capacity: 10, taken: 10, free: 0, fillRate: 1, roomCapacity: 10 });
-        expect(report.rooms.find((room) => room.roomId === 21)).toMatchObject({ groups: 1, taken: 2, free: 8, fillRate: 0.2, roomCapacity: 12 });
+        expect(report.rooms.find((room) => room.roomId === 11)).toMatchObject({ groups: 1, capacity: 10, taken: 10, free: 0, fillRate: 1, computers: 10 });
+        expect(report.rooms.find((room) => room.roomId === 21)).toMatchObject({ groups: 1, taken: 2, free: 8, fillRate: 0.2, computers: 12 });
 
         expect(report.locations.map((row) => row.name)).toEqual(['Drumul Taberei', 'Militari']);
         expect(report.locations[0]).toMatchObject({ rooms: 1, groups: 1, taken: 10, free: 0, waiting: 3, fillRate: 1, lostRevenueMonthly: 0 });

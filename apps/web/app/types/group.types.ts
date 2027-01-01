@@ -14,7 +14,6 @@ export interface GroupPayload {
   weekday: Weekday | number;
   startTime: string;
   endTime: string;
-  capacity: number;
   minAge: number;
   maxAge: number;
   isActive: boolean;

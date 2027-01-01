@@ -275,7 +275,6 @@ export async function liveTheMonth(browser, { device, stack, out }) {
     await choose(page, "Ziua săptămânii", day);
     await write(page.getByLabel("Ora de început"), from);
     await write(page.getByLabel("Ora de sfârșit"), to);
-    await write(page.getByLabel("Număr maxim de copii"), "8");
     await write(page.getByLabel("Vârsta minimă"), "7");
     await write(page.getByLabel("Vârsta maximă"), "14");
     await send("Salvează grupa");

@@ -2,7 +2,18 @@ import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { createAdmin, createClassSession, createFamily, createRoom, createTestApp, groupBody, TestFamily, TestUser, truncateAll } from './helpers';
+import {
+    createAdmin,
+    createClassSession,
+    createFamily,
+    createRoom,
+    createRoomBeside,
+    createTestApp,
+    groupBody,
+    TestFamily,
+    TestUser,
+    truncateAll,
+} from './helpers';
 
 /**
  * Enrolment as a period, and the capacity rule — E11/S1 and S3, over HTTP and against Postgres.
@@ -31,8 +42,10 @@ describe('Enrolments and capacity (e2e)', () => {
         return res.body.id as number;
     };
 
-    const makeGroup = async (overrides: Record<string, unknown> = {}): Promise<number> => {
-        const res = await request(app.getHttpServer()).post('/groups').set('Authorization', admin.auth).send(groupBody(roomId, overrides)).expect(201);
+    /** A group; with `computers`, in a room of its own that has that many. */
+    const makeGroup = async ({ computers, ...overrides }: Record<string, unknown> & { computers?: number } = {}): Promise<number> => {
+        const room = computers === undefined ? roomId : await createRoomBeside(app, admin, roomId, computers);
+        const res = await request(app.getHttpServer()).post('/groups').set('Authorization', admin.auth).send(groupBody(room, overrides)).expect(201);
         return res.body.id as number;
     };
 
@@ -201,7 +214,7 @@ describe('Enrolments and capacity (e2e)', () => {
 
     describe('capacity (D7)', () => {
         it('refuses the eleventh child in a room of ten', async () => {
-            const groupId = await makeGroup({ capacity: 2 });
+            const groupId = await makeGroup({ computers: 2 });
             for (let i = 0; i < 2; i++) {
                 await request(app.getHttpServer())
                     .post('/enrollments')
@@ -219,7 +232,7 @@ describe('Enrolments and capacity (e2e)', () => {
         });
 
         it('counts a trial as a seat, so a group of two with one trial refuses a second child', async () => {
-            const groupId = await makeGroup({ capacity: 2 });
+            const groupId = await makeGroup({ computers: 2 });
             await request(app.getHttpServer())
                 .post('/enrollments')
                 .set('Authorization', admin.auth)
@@ -242,7 +255,7 @@ describe('Enrolments and capacity (e2e)', () => {
         });
 
         it('reports occupancy including trials', async () => {
-            const groupId = await makeGroup({ capacity: 10 });
+            const groupId = await makeGroup({ computers: 10 });
             await request(app.getHttpServer())
                 .post('/enrollments')
                 .set('Authorization', admin.auth)
@@ -259,7 +272,7 @@ describe('Enrolments and capacity (e2e)', () => {
         });
 
         it('lets an admin past the limit only when they ask explicitly', async () => {
-            const groupId = await makeGroup({ capacity: 1 });
+            const groupId = await makeGroup({ computers: 1 });
             await request(app.getHttpServer())
                 .post('/enrollments')
                 .set('Authorization', admin.auth)
@@ -282,7 +295,7 @@ describe('Enrolments and capacity (e2e)', () => {
         it('leaves the override in the audit log, answerable by group', async () => {
             // S3's acceptance, end to end: "who put a second child in a room with one chair, and
             // when". Asked of the group, because the exception is about the room.
-            const groupId = await makeGroup({ capacity: 1 });
+            const groupId = await makeGroup({ computers: 1 });
             await request(app.getHttpServer())
                 .post('/enrollments')
                 .set('Authorization', admin.auth)
@@ -309,7 +322,7 @@ describe('Enrolments and capacity (e2e)', () => {
         });
 
         it('writes nothing to the trail for an enrolment that fits', async () => {
-            const groupId = await makeGroup({ capacity: 2 });
+            const groupId = await makeGroup({ computers: 2 });
             await request(app.getHttpServer())
                 .post('/enrollments')
                 .set('Authorization', admin.auth)
@@ -328,7 +341,7 @@ describe('Enrolments and capacity (e2e)', () => {
          * visitor, and the room had eleven that Thursday.
          */
         it('refuses the last seat of the group while one of its coming classes holds a visitor', async () => {
-            const groupId = await makeGroup({ capacity: 2 });
+            const groupId = await makeGroup({ computers: 2 });
             await request(app.getHttpServer())
                 .post('/enrollments')
                 .set('Authorization', admin.auth)
@@ -371,7 +384,7 @@ describe('Enrolments and capacity (e2e)', () => {
         /** The child moved into a class of the group for the week, and now joining it, takes one chair there, not two. */
         it('does not count the child being moved in as a visitor to the classes they join', async () => {
             const own = await makeGroup({ name: 'Python', startTime: '18:00', endTime: '19:30' });
-            const target = await makeGroup({ capacity: 2 });
+            const target = await makeGroup({ computers: 2 });
             await request(app.getHttpServer())
                 .post('/enrollments')
                 .set('Authorization', admin.auth)
@@ -397,7 +410,7 @@ describe('Enrolments and capacity (e2e)', () => {
 
         /** The review of 25 September 2026: a close dated ahead freed the seat at once, with the child still in it. */
         it('refuses to close on a day ahead, and leaves the child in the group', async () => {
-            const groupId = await makeGroup({ capacity: 1 });
+            const groupId = await makeGroup({ computers: 1 });
             const childId = await makeChild();
             const opened = await request(app.getHttpServer()).post('/enrollments').set('Authorization', admin.auth).send({ childId, groupId }).expect(201);
 
@@ -412,7 +425,7 @@ describe('Enrolments and capacity (e2e)', () => {
         });
 
         it('frees the seat when an enrolment closes', async () => {
-            const groupId = await makeGroup({ capacity: 1 });
+            const groupId = await makeGroup({ computers: 1 });
             const childId = await makeChild();
             const opened = await request(app.getHttpServer()).post('/enrollments').set('Authorization', admin.auth).send({ childId, groupId }).expect(201);
 
@@ -432,7 +445,7 @@ describe('Enrolments and capacity (e2e)', () => {
 
     describe('the waiting list', () => {
         it('offers a freed seat to the first family in the queue, and mails them', async () => {
-            const groupId = await makeGroup({ capacity: 1 });
+            const groupId = await makeGroup({ computers: 1 });
             const enrolled = await makeChild();
             const waitingFirst = await makeChild();
             const waitingSecond = await makeChild();
@@ -474,7 +487,7 @@ describe('Enrolments and capacity (e2e)', () => {
         });
 
         it('hands the seat to the next family when the first declines', async () => {
-            const groupId = await makeGroup({ capacity: 1 });
+            const groupId = await makeGroup({ computers: 1 });
             const enrolled = await makeChild();
             const first = await makeChild();
             const second = await makeChild();
@@ -504,7 +517,7 @@ describe('Enrolments and capacity (e2e)', () => {
         });
 
         it('refuses a second open request for the same child and group', async () => {
-            const groupId = await makeGroup({ capacity: 1 });
+            const groupId = await makeGroup({ computers: 1 });
             const childId = await makeChild();
             await request(app.getHttpServer()).post('/enrollments/waitlist').set('Authorization', admin.auth).send({ childId, groupId }).expect(201);
 
@@ -517,7 +530,7 @@ describe('Enrolments and capacity (e2e)', () => {
         });
 
         it('settles the request when the family is enrolled', async () => {
-            const groupId = await makeGroup({ capacity: 5 });
+            const groupId = await makeGroup({ computers: 5 });
             const childId = await makeChild();
             await request(app.getHttpServer()).post('/enrollments/waitlist').set('Authorization', admin.auth).send({ childId, groupId }).expect(201);
 
@@ -537,7 +550,7 @@ describe('Enrolments and capacity (e2e)', () => {
     describe('seats offered to the list', () => {
         /** A group of one, full, with `waiting` children queued behind it. Returns the enrolment. */
         const fullGroupWithQueue = async (waiting: number, overrides: Record<string, unknown> = {}) => {
-            const groupId = await makeGroup({ capacity: 1, ...overrides });
+            const groupId = await makeGroup({ computers: 1, ...overrides });
             const opened = await request(app.getHttpServer())
                 .post('/enrollments')
                 .set('Authorization', admin.auth)
@@ -607,12 +620,53 @@ describe('Enrolments and capacity (e2e)', () => {
             expect(await statuses(groupId)).toEqual(['OFFERED', 'WAITING']);
         });
 
-        it('offers every seat a capacity raise frees, one family each', async () => {
+        it('offers every seat that computers added to the room free, one family each', async () => {
             const { groupId } = await fullGroupWithQueue(3);
+            const [{ room_id: room }] = await dataSource.query<{ room_id: number }[]>('SELECT room_id FROM groups WHERE id = $1', [groupId]);
 
-            await request(app.getHttpServer()).put(`/groups/${groupId}`).set('Authorization', admin.auth).send({ capacity: 3 }).expect(200);
+            await request(app.getHttpServer()).put(`/rooms/${room}`).set('Authorization', admin.auth).send({ computers: 3 }).expect(200);
 
             expect(await statuses(groupId)).toEqual(['OFFERED', 'OFFERED', 'WAITING']);
+        });
+
+        it('offers the seats a move to a bigger room frees', async () => {
+            const { groupId } = await fullGroupWithQueue(2);
+
+            const bigger = await createRoomBeside(app, admin, roomId, 2);
+            await request(app.getHttpServer()).put(`/groups/${groupId}`).set('Authorization', admin.auth).send({ roomId: bigger }).expect(200);
+
+            expect(await statuses(groupId)).toEqual(['OFFERED', 'WAITING']);
+        });
+
+        it('refuses a move to a room with fewer computers than the group has children', async () => {
+            const groupId = await makeGroup({ computers: 3 });
+            for (let i = 0; i < 2; i++) {
+                await request(app.getHttpServer())
+                    .post('/enrollments')
+                    .set('Authorization', admin.auth)
+                    .send({ childId: await makeChild(), groupId })
+                    .expect(201);
+            }
+            const move = async (computers: number) =>
+                request(app.getHttpServer())
+                    .put(`/groups/${groupId}`)
+                    .set('Authorization', admin.auth)
+                    .send({ roomId: await createRoomBeside(app, admin, roomId, computers) });
+
+            const refused = await move(1);
+            expect(refused.status).toBe(409);
+            expect(refused.body.code).toBe('ROOM_TOO_SMALL');
+            expect((await move(2)).status).toBe(200);
+        });
+
+        it('counts the seats offered to the list when a group moves to a smaller room', async () => {
+            const { groupId, enrollmentId } = await fullGroupWithQueue(2, { computers: 2 });
+            await close(enrollmentId).expect(200);
+            expect(await statuses(groupId)).toEqual(['OFFERED', 'OFFERED']);
+
+            const smaller = await createRoomBeside(app, admin, roomId, 1);
+            const res = await request(app.getHttpServer()).put(`/groups/${groupId}`).set('Authorization', admin.auth).send({ roomId: smaller }).expect(409);
+            expect(res.body.code).toBe('ROOM_TOO_SMALL');
         });
 
         /** Accepting would meet `GROUP_INACTIVE` — an offer that is a door closed in the family's face. */
@@ -627,7 +681,7 @@ describe('Enrolments and capacity (e2e)', () => {
 
         /** A cascade frees the seat without asking anybody; the delete asks for it. */
         it('hands the seat of a deleted child to the list', async () => {
-            const groupId = await makeGroup({ capacity: 1 });
+            const groupId = await makeGroup({ computers: 1 });
             const childId = await makeChild();
             await request(app.getHttpServer()).post('/enrollments').set('Authorization', admin.auth).send({ childId, groupId }).expect(201);
             await request(app.getHttpServer())
@@ -649,7 +703,7 @@ describe('Enrolments and capacity (e2e)', () => {
          * log looked exactly like a family that had been told.
          */
         it('records an offer that had nowhere to go, rather than logging it', async () => {
-            const groupId = await makeGroup({ capacity: 1 });
+            const groupId = await makeGroup({ computers: 1 });
             const opened = await request(app.getHttpServer())
                 .post('/enrollments')
                 .set('Authorization', admin.auth)
@@ -729,7 +783,7 @@ describe('Enrolments and capacity (e2e)', () => {
         });
 
         it('applies the capacity rule to the old route as well', async () => {
-            const groupId = await makeGroup({ capacity: 1 });
+            const groupId = await makeGroup({ computers: 1 });
             await request(app.getHttpServer())
                 .post(`/children/${await makeChild()}/groups/${groupId}`)
                 .set('Authorization', admin.auth)
@@ -769,8 +823,8 @@ describe('Enrolments and capacity (e2e)', () => {
 
         it('frees the old seat and fills the new one, in one step', async () => {
             const childId = await makeChild();
-            const from = await makeGroup({ name: 'Scratch', startTime: '16:00', endTime: '17:30', capacity: 1 });
-            const to = await makeGroup({ name: 'Python', startTime: '18:00', endTime: '19:30', capacity: 1 });
+            const from = await makeGroup({ name: 'Scratch', startTime: '16:00', endTime: '17:30', computers: 1 });
+            const to = await makeGroup({ name: 'Python', startTime: '18:00', endTime: '19:30', computers: 1 });
             await request(app.getHttpServer()).post('/enrollments').set('Authorization', admin.auth).send({ childId, groupId: from }).expect(201);
 
             await request(app.getHttpServer()).post('/enrollments/transfer').set('Authorization', admin.auth).send({ childId, toGroupId: to }).expect(201);
@@ -788,7 +842,7 @@ describe('Enrolments and capacity (e2e)', () => {
          */
         it('hands the vacated seat to the old group’s waiting list', async () => {
             const childId = await makeChild();
-            const from = await makeGroup({ name: 'Scratch', startTime: '16:00', endTime: '17:30', capacity: 1 });
+            const from = await makeGroup({ name: 'Scratch', startTime: '16:00', endTime: '17:30', computers: 1 });
             const to = await makeGroup({ name: 'Python', startTime: '18:00', endTime: '19:30' });
             await request(app.getHttpServer()).post('/enrollments').set('Authorization', admin.auth).send({ childId, groupId: from }).expect(201);
             await request(app.getHttpServer())
@@ -812,7 +866,7 @@ describe('Enrolments and capacity (e2e)', () => {
         it('takes the seat offered to the child, and settles the offer', async () => {
             const childId = await makeChild();
             const from = await makeGroup({ name: 'Scratch', startTime: '16:00', endTime: '17:30' });
-            const to = await makeGroup({ name: 'Python', startTime: '18:00', endTime: '19:30', capacity: 1 });
+            const to = await makeGroup({ name: 'Python', startTime: '18:00', endTime: '19:30', computers: 1 });
             await request(app.getHttpServer()).post('/enrollments').set('Authorization', admin.auth).send({ childId, groupId: from }).expect(201);
             const sitting = await request(app.getHttpServer())
                 .post('/enrollments')
@@ -846,7 +900,7 @@ describe('Enrolments and capacity (e2e)', () => {
 
     describe('trials (S4)', () => {
         it('takes a seat while it runs and gives it back when it closes', async () => {
-            const groupId = await makeGroup({ capacity: 1 });
+            const groupId = await makeGroup({ computers: 1 });
             const childId = await makeChild();
             const trial = await request(app.getHttpServer())
                 .post('/enrollments')
@@ -977,7 +1031,7 @@ describe('Enrolments and capacity (e2e)', () => {
         });
 
         it('does not let acknowledging warnings past a full group', async () => {
-            const groupId = await makeGroup({ capacity: 1, minAge: 11, maxAge: 14 });
+            const groupId = await makeGroup({ computers: 1, minAge: 11, maxAge: 14 });
             await request(app.getHttpServer())
                 .post('/enrollments')
                 .set('Authorization', admin.auth)
@@ -995,7 +1049,7 @@ describe('Enrolments and capacity (e2e)', () => {
 
     describe('unmet demand (S7)', () => {
         it('buckets unplaced children by age band', async () => {
-            const groupId = await makeGroup({ capacity: 1 });
+            const groupId = await makeGroup({ computers: 1 });
             await makeChild();
             await makeChild();
 
@@ -1020,7 +1074,7 @@ describe('Enrolments and capacity (e2e)', () => {
         });
 
         it('counts a child on a waiting list against the location they asked for, once', async () => {
-            const groupId = await makeGroup({ capacity: 1 });
+            const groupId = await makeGroup({ computers: 1 });
             const childId = await makeChild();
             await request(app.getHttpServer()).post('/enrollments/waitlist').set('Authorization', admin.auth).send({ childId, groupId }).expect(201);
 

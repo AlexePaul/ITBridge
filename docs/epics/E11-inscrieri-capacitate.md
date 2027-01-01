@@ -707,6 +707,9 @@ consemnează ca decizie, nu ca schimbare: 10 e valoarea reală, nu o presupunere
 sală în plus sau o capacitate mai mare sunt operațiuni de configurare. Capacitatea grupei nu poate
 depăși capacitatea sălii — `GROUP_OVER_ROOM_CAPACITY`.
 
+**Schimbat la 1 ianuarie 2027:** grupa nu mai are capacitate proprie. Locurile ei sunt calculatoarele
+sălii (`Room.computers`), iar `Group.capacity` și `GROUP_OVER_ROOM_CAPACITY` nu mai există.
+
 Proba: o lecție de probă ocupă unul dintre cele 10 locuri, cât ține. Deci o grupă plină nu primește
 un copil la probă, iar orice loc liber afișat undeva în platformă e calculat ca `capacity` minus
 înscrierile active minus probele programate. Nu există un plafon separat de probe — a se vedea

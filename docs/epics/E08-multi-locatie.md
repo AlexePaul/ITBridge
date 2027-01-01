@@ -113,6 +113,10 @@ un criteriu independent.
 `minAge`/`maxAge` sunt `int`. Capacitatea grupei nu poate depăși capacitatea sălii —
 `GROUP_OVER_ROOM_CAPACITY`.
 
+**Schimbat la 1 ianuarie 2027:** grupa nu mai are maxim propriu, iar sala nu mai are „locuri". Limita e
+numărul de calculatoare al sălii (`Room.computers`); `GROUP_OVER_ROOM_CAPACITY` și `capacity` de pe
+`Room` și `Group`, pomenite mai jos, nu mai există.
+
 **Rămân nivelul și profesorul principal**, fiindcă vin din [E10](E10-curriculum-module.md) și
 [E09](E09-personal-roluri.md), amândouă neîncepute. Vârstele au rămas câmpuri, nu au fost înlocuite
 de nivel: la momentul livrării, legarea lor de catalog ar fi însemnat să blocheze E08 de un epic

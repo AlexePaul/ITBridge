@@ -47,7 +47,6 @@ describe('TrialBookingService', () => {
             minAge: 8,
             maxAge: 10,
             isActive: true,
-            capacity: 10,
             room: { id: 2, location },
             ...overrides,
         }) as unknown as Group;
@@ -209,11 +208,11 @@ describe('TrialBookingService', () => {
 
         it('counts a class by the room it is in, which a move can make smaller than the group', async () => {
             groupRepo.find?.mockResolvedValue([group()]);
-            sessionRepo.find?.mockResolvedValue([session({ room: { id: 3, capacity: 2 } })]);
+            sessionRepo.find?.mockResolvedValue([session({ room: { id: 3, computers: 2 } })]);
 
             await service.slots({ birthDate: '2017-05-05' }, now);
 
-            expect(enrollments.freeSeatsAtSessions).toHaveBeenCalledWith([expect.objectContaining({ id: 42, room: { id: 3, capacity: 2 } })]);
+            expect(enrollments.freeSeatsAtSessions).toHaveBeenCalledWith([expect.objectContaining({ id: 42, room: { id: 3, computers: 2 } })]);
             expect(sessionRepo.find).toHaveBeenCalledWith(expect.objectContaining({ relations: { group: true, room: { location: true } } }));
         });
 
@@ -228,7 +227,7 @@ describe('TrialBookingService', () => {
             sessionRepo.find?.mockResolvedValue([
                 session({ id: 42 }),
                 session({ id: 43, date: '2026-03-24', startTime: '18:30:00' }),
-                session({ id: 44, date: '2026-03-31', room: { id: 7, capacity: 10, location: elsewhere } }),
+                session({ id: 44, date: '2026-03-31', room: { id: 7, computers: 10, location: elsewhere } }),
                 session({ id: 45, date: '2026-03-19' }),
             ]);
             enrollments.freeSeatsAtSessions.mockResolvedValue(
@@ -379,12 +378,11 @@ describe('TrialBookingService', () => {
         });
 
         it('counts the seats against the group and the room as they stand behind the lock', async () => {
-            enrollments.lockGroup.mockResolvedValue({ id: 5, capacity: 6 });
-            sessionRepo.findOne?.mockResolvedValueOnce(session()).mockResolvedValue(session({ room: { id: 3, capacity: 2 } }));
+            sessionRepo.findOne?.mockResolvedValueOnce(session()).mockResolvedValue(session({ room: { id: 3, computers: 2 } }));
 
             await service.book(booking, now);
 
-            expect(enrollments.freeSeatsAt).toHaveBeenCalledWith({ id: 42, group: { id: 5, capacity: 6 }, room: { id: 3, capacity: 2 } }, manager);
+            expect(enrollments.freeSeatsAt).toHaveBeenCalledWith({ id: 42, group: expect.objectContaining({ id: 5 }), room: { id: 3, computers: 2 } }, manager);
         });
 
         it('answers a second press of the same form with the first booking, not a second child', async () => {

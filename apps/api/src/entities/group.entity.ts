@@ -13,7 +13,6 @@ import { Weekday } from '../enum/weekday.enum';
 // Declared here as well as in the migration, so `check:schema` sees entity and database agree.
 // The TypeScript enum stops a bad literal at a call site; this stops one arriving any other way.
 @Check('CHK_groups_weekday_iso', '"weekday" BETWEEN 1 AND 7')
-@Check('CHK_groups_capacity_positive', '"capacity" > 0')
 @Index('IDX_groups_teacher_id', ['teacher'])
 export class Group {
     @PrimaryGeneratedColumn('increment')
@@ -40,14 +39,10 @@ export class Group {
     endTime: string;
 
     // Not nullable: a group happens somewhere, and the room is how it knows which location it
-    // belongs to. RESTRICT for the same reason rooms restrict their location.
+    // belongs to, and how many children it takes (`Room.computers`). RESTRICT for the same reason rooms restrict their location.
     @ManyToOne(() => Room, (room) => room.groups, { nullable: false, onDelete: 'RESTRICT' })
     @JoinColumn({ name: 'room_id' })
     room: Room;
-
-    /** How many children may be enrolled. Waiting lists and the enforcement live in E11. */
-    @Column({ type: 'int' })
-    capacity: number;
 
     // Ages were `decimal`, which is a strange thing for a child's age to be and forced a
     // transformer to keep the driver from returning "11". Nobody has ever needed half a year of

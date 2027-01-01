@@ -65,16 +65,17 @@ export interface CompatibilityWarning {
  * The least a class has to say about itself for its seats to be counted.
  *
  * `room` is the room the class is actually in, which a move can change for one class without
- * changing the group's (E12/S5). Its seats bound the class as surely as the group's capacity does.
+ * changing the group's (E12/S5). Its computers are the class's seats.
  */
 export interface SeatedSession {
     id: number;
-    group: { id: number; capacity: number };
-    room?: { capacity: number } | null;
+    group: { id: number };
+    room: { computers: number };
 }
 
 export interface GroupOccupancy {
     groupId: number;
+    /** The computers in the group's room: a group has no number of its own. */
     capacity: number;
     /** Enrolments in force — active plus trials booked. Never just the first. */
     taken: number;
@@ -158,19 +159,24 @@ export class EnrollmentService {
      * trial from a promise; `free` is what is left after both.
      */
     async occupancyOf(groupId: number, manager?: EntityManager): Promise<GroupOccupancy> {
-        const repository = manager ? manager.getRepository(Group) : this.groupRepository;
-        const group = await repository.findOne({ where: { id: groupId } });
-        if (!group) {
-            throw new NotFoundException('Group not found');
-        }
-
+        const capacity = await this.seatsOf(groupId, manager);
         const taken = await this.countInForce(groupId, manager);
         const held = await this.countHeld(groupId, manager);
         const waiting = await (manager ? manager.getRepository(WaitlistEntry) : this.waitlistRepository).count({
             where: { group: { id: groupId }, status: In([WaitlistStatus.WAITING, WaitlistStatus.OFFERED]) },
         });
 
-        return { groupId, capacity: group.capacity, taken, held, free: Math.max(0, group.capacity - taken - held), waiting };
+        return { groupId, capacity, taken, held, free: Math.max(0, capacity - taken - held), waiting };
+    }
+
+    /** How many children a group takes: the computers in its room. */
+    private async seatsOf(groupId: number, manager?: EntityManager): Promise<number> {
+        const repository = manager ? manager.getRepository(Group) : this.groupRepository;
+        const group = await repository.findOne({ where: { id: groupId }, relations: { room: true } });
+        if (!group) {
+            throw new NotFoundException('Group not found');
+        }
+        return group.room.computers;
     }
 
     /**
@@ -234,11 +240,10 @@ export class EnrollmentService {
 
         for (const session of sessions) {
             const taken = (enrolled.get(session.group.id) ?? 0) + (held.get(session.group.id) ?? 0) + (visiting.get(session.id) ?? 0);
-            // The smaller of the group's seats and the room's — the review of 25 September 2026. A
-            // class moved into a room of two kept counting the group's ten, so the form sold a trial
-            // into a room that was already full.
-            const seats = Math.min(session.group.capacity, session.room?.capacity ?? session.group.capacity);
-            free.set(session.id, Math.max(0, seats - taken));
+            // The room the class is in, not the group's — the review of 25 September 2026. A class
+            // moved into a room of two kept counting the group's ten, so the form sold a trial into
+            // a room that was already full.
+            free.set(session.id, Math.max(0, session.room.computers - taken));
         }
         return free;
     }
@@ -257,6 +262,26 @@ export class EnrollmentService {
         const noticeRepository = manager ? manager.getRepository(AbsenceNotice) : this.absenceNoticeRepository;
         const visiting = await noticeRepository.count({ where: { replacementSession: { id: session.id } } });
         return (await this.countInForce(session.group.id, manager)) + visiting;
+    }
+
+    /**
+     * The most children any coming class of a group has to seat in one room: its enrolments in force,
+     * plus the most the office moved into a single class there. For a group changing rooms, which
+     * brings all of them along — and the seats offered to its list too, unlike `expectedAt`: the
+     * move is for good, and a family that says yes must find the seat it was promised.
+     */
+    async mostExpectedIn(groupId: number, roomId: number, manager: EntityManager): Promise<number> {
+        const [row] = await manager.query<{ visitors: number | null }[]>(
+            `SELECT MAX(c.visitors)::int AS visitors FROM (
+                SELECT COUNT(*) AS visitors
+                FROM absence_notices n
+                JOIN class_sessions s ON s.id = n.replacement_session_id
+                WHERE s.group_id = $1 AND s.room_id = $2 AND s."date" >= $3 AND s.status = $4
+                GROUP BY s.id
+             ) c`,
+            [groupId, roomId, today(), ClassSessionStatus.SCHEDULED],
+        );
+        return (await this.countInForce(groupId, manager)) + (await this.countHeld(groupId, manager)) + (row?.visitors ?? 0);
     }
 
     private async countInForce(groupId: number, manager?: EntityManager): Promise<number> {
@@ -1027,7 +1052,7 @@ export class EnrollmentService {
      * Called from inside the transaction that freed the seat, so the offer and the release commit
      * together. **Every free seat, not one per call.** It used to offer exactly one, on the theory
      * that two seats freed would mean two calls — but half the doors that free a seat never called
-     * at all (a transfer out, a child deleted, a family erased, a capacity raised), so free seats
+     * at all (a transfer out, a child deleted, a family erased, computers added to a room), so free seats
      * piled up beside a list nobody told, and the next release offered one of them. The count is
      * safe to act on in full because it is taken under the group's lock and already leaves out the
      * seats offered before (`held`): each offer made here is a seat nobody else can be promised.
@@ -1150,22 +1175,24 @@ export class EnrollmentService {
         const held = await this.countHeld(group.id, manager, childId);
         const enrolled = await this.countInForce(group.id, manager);
         const taken = enrolled + held;
+        // Read behind the group's lock, which a change of the room's computers takes too.
+        const seatsInGroup = await this.seatsOf(group.id, manager);
         // The group's seats are not the whole question: a class of it can be tighter — moved into a
         // smaller room, or holding children the office moved in for a week — and this child sits in
         // that class too. The review of 25 September 2026 enrolled the tenth child of ten while
         // Thursday's class held a visitor: eleven in the room that Thursday.
-        const tightest = await this.tightestClassFrom(group, from, childId, manager);
-        const limit = tightest ? Math.min(group.capacity, tightest.room - tightest.visitors) : group.capacity;
+        const tightest = await this.tightestClassFrom(group.id, from, childId, manager);
+        const limit = tightest ? Math.min(seatsInGroup, tightest.room - tightest.visitors) : seatsInGroup;
         if (taken < limit) {
             return;
         }
         // The group has a seat and one of its classes does not: that class is what the refusal, or
         // the override, is about.
-        const fullClass = taken < group.capacity ? tightest : null;
+        const fullClass = taken < seatsInGroup ? tightest : null;
 
         if (allowOverCapacity) {
             this.logger.warn(
-                `${actor ? `User ${actor.userId}` : 'The public trial form'} enrolled over capacity in group ${group.id}: ${enrolled + 1} children and ${held} offered seat(s) in ${group.capacity} seats` +
+                `${actor ? `User ${actor.userId}` : 'The public trial form'} enrolled over capacity in group ${group.id}: ${enrolled + 1} children and ${held} offered seat(s) in ${seatsInGroup} seats` +
                     `${fullClass ? `, with the class of ${fullClass.date} holding ${fullClass.visitors} visitor(s) in ${fullClass.room} seats` : ''}.`,
             );
             // "într-un loc", not "în 1 locuri": an admin reads this, and a sentence that cannot
@@ -1184,7 +1211,7 @@ export class EnrollmentService {
                     note:
                         (fullClass
                             ? `Înscriere peste locurile orei din ${fullClass.date}: ${children(taken + fullClass.visitors + 1)} ${seats(fullClass.room)}`
-                            : `Înscriere peste capacitate: ${children(enrolled + 1)} ${seats(group.capacity)}` +
+                            : `Înscriere peste capacitate: ${children(enrolled + 1)} ${seats(seatsInGroup)}` +
                               `${held === 0 ? '' : held === 1 ? ', plus un loc oferit listei de așteptare' : `, plus ${held} locuri oferite listei de așteptare`}`) +
                         `${actor ? '' : ', din formularul public'}.`,
                 },
@@ -1207,7 +1234,7 @@ export class EnrollmentService {
         }
         throw new ConflictException({
             message:
-                `Grupa este plină: ${taken} din ${countOf(group.capacity, 'loc', 'locuri')}, inclusiv probele programate` +
+                `Grupa este plină: ${taken} din ${countOf(seatsInGroup, 'loc', 'locuri')}, inclusiv probele programate` +
                 `${held === 0 ? '' : held === 1 ? ' și un loc oferit listei de așteptare' : ` și ${held} locuri oferite listei de așteptare`}.` +
                 ' Poți pune copilul pe lista de așteptare.',
             error: 'GROUP_FULL',
@@ -1216,30 +1243,30 @@ export class EnrollmentService {
 
     /**
      * The class of this group, from `from` on, with the least room left for one more child: the
-     * seats in the room it is actually in (never more than the group's), less the children moved in
+     * computers in the room it is actually in, less the children moved in
      * for that week. `null` when no scheduled class is ahead.
      *
      * The child being enrolled is not one of the visitors: moved into a class of this group for the
      * week and now joining it, they sit in one chair, not two.
      */
     private async tightestClassFrom(
-        group: Group,
+        groupId: number,
         from: string,
         childId: number,
         manager: EntityManager,
     ): Promise<{ date: string; room: number; visitors: number } | null> {
-        const rows = await manager.query<{ date: string; roomCapacity: number; visitors: number }[]>(
-            `SELECT s."date"::text AS "date", r.capacity AS "roomCapacity", COUNT(n.id)::int AS visitors
+        const rows = await manager.query<{ date: string; computers: number; visitors: number }[]>(
+            `SELECT s."date"::text AS "date", r.computers, COUNT(n.id)::int AS visitors
              FROM class_sessions s
              JOIN rooms r ON r.id = s.room_id
              LEFT JOIN absence_notices n ON n.replacement_session_id = s.id AND n.child_id <> $4
              WHERE s.group_id = $1 AND s."date" >= $2 AND s.status = $3
-             GROUP BY s.id, s."date", r.capacity`,
-            [group.id, from, ClassSessionStatus.SCHEDULED, childId],
+             GROUP BY s.id, s."date", r.computers`,
+            [groupId, from, ClassSessionStatus.SCHEDULED, childId],
         );
         let tightest: { date: string; room: number; visitors: number } | null = null;
         for (const row of rows) {
-            const room = Math.min(group.capacity, Number(row.roomCapacity));
+            const room = Number(row.computers);
             const visitors = Number(row.visitors);
             if (!tightest || room - visitors < tightest.room - tightest.visitors) tightest = { date: row.date, room, visitors };
         }

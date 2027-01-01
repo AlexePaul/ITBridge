@@ -46,8 +46,8 @@ describe("the main location", () => {
 
   it("puts its rooms first too", () => {
     const rooms = [
-      { id: 1, name: "Sala 1", capacity: 8, location: OTHER },
-      { id: 2, name: "Sala 1", capacity: 10, location: MAIN },
+      { id: 1, name: "Sala 1", computers: 8, location: OTHER },
+      { id: 2, name: "Sala 1", computers: 10, location: MAIN },
     ] as unknown as Room[];
     expect(roomItems(rooms, MAIN.id).map((item) => item.value)).toEqual([2, 1]);
   });

@@ -282,9 +282,9 @@ export class RescheduleService {
             if (targetRoom.id !== usualRoom.id) {
                 await this.enrollments.lockGroup(manager, group.id);
                 const expected = await this.expectedAt(group, source, manager);
-                if (expected > targetRoom.capacity) {
+                if (expected > targetRoom.computers) {
                     throw new ConflictException({
-                        message: roomTooSmallMessage(targetRoom.name, targetRoom.capacity, expected),
+                        message: roomTooSmallMessage(targetRoom.name, targetRoom.computers, expected),
                         error: 'ROOM_TOO_SMALL',
                     });
                 }
@@ -383,7 +383,7 @@ export class RescheduleService {
                   });
         // Only rooms the class fits in — the review of 25 September 2026. The group's own room stays
         // first whatever its size: the class is already there.
-        const others = rooms.filter((room) => room.id !== group.room.id && room.capacity >= expected);
+        const others = rooms.filter((room) => room.id !== group.room.id && room.computers >= expected);
         const locationName = group.room.location?.name ?? '';
         return [group.room, ...others].map((room) => ({ id: room.id, name: room.name, locationName: room.location?.name ?? locationName }));
     }
