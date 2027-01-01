@@ -138,6 +138,22 @@ async function mapProblems(context, base, path) {
     if (!(await page.locator(".map-off").isVisible())) {
       problems.push('nothing stands in the map\'s place after "Doar esențiale"');
     }
+
+    // The answer has to be as easy to take back as it was to give, in both directions.
+    for (const [button, expected] of [
+      ["Pornește harta", true],
+      ["Oprește harta", false],
+    ]) {
+      await page.goto(`${base}/confidentialitate-si-cookies`, { waitUntil: "load" });
+      await untilHydrated(page);
+      await page.getByRole("button", { name: button }).click();
+      mapRequests = 0;
+      await page.goto(`${base}${path}`, { waitUntil: "load" });
+      await scrollThrough(page);
+      if (mapRequests > 0 !== expected) {
+        problems.push(`the map ${expected ? "was not" : "was still"} asked for after "${button}"`);
+      }
+    }
     return problems;
   } finally {
     await page.close();

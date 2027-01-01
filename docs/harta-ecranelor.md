@@ -686,6 +686,12 @@ Pagina: `apps/web/app/pages/confidentialitate.vue`
 
 Nu face nicio cerere către API.
 
+### `/confidentialitate-si-cookies` — Confidențialitate și cookie-uri
+
+Pagina: `apps/web/app/pages/confidentialitate-si-cookies.vue`
+
+Nu face nicio cerere către API.
+
 ### `/contact` — Contact
 
 Pagina: `apps/web/app/pages/contact.vue`

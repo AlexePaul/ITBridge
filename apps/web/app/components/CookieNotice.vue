@@ -11,12 +11,7 @@
       >
         <p>
           Cookie-uri Google Maps.
-          <a
-            href="https://policies.google.com/technologies/cookies?hl=ro"
-            target="_blank"
-            rel="noopener"
-            >Detalii</a
-          >
+          <NuxtLink to="/confidentialitate-si-cookies">Detalii</NuxtLink>
         </p>
         <div class="cookie-notice-actions">
           <button type="button" class="btn btn-ghost" @click="choose('essential')">
@@ -33,8 +28,7 @@
 /**
  * The cookie line, shown where there is a cookie to speak of: today, the pages with the Google map.
  *
- * "Detalii" leads to Google's own page, since they are Google's cookies. When the school publishes
- * its cookie policy (`/cookies` in `shared/parked-pages.ts`), the link belongs there.
+ * "Detalii" leads to our own short page, where the answer can also be changed later (`MapChoice`).
  */
 const { choice, known, read, choose } = useCookieChoice();
 

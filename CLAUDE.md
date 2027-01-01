@@ -2827,7 +2827,9 @@ verificării autentificate, deci cele două comenzi nu se puteau rula împreună
   (`CookieNotice`, pus de `MapEmbed`). După „Doar esențiale" nu mai pleacă nicio cerere, iar garda
   verifică. Harta și rândul apar împreună, abia când cititorul ajunge lângă hartă: la deschiderea paginii,
   pe telefon, rândul acoperea butonul principal. Harta nu așteaptă răspunsul; **o unealtă de analiză sau de reclame da**: pornește numai pe
-  `choice === "all"` din `useCookieChoice`.
+  `choice === "all"` din `useCookieChoice`. Alegerea se schimbă oricând din
+  `/confidentialitate-si-cookies` (`MapChoice`), pagina scurtă despre datele de pe site: fiecare propoziție
+  de acolo descrie ce face codul azi, deci un terț, un cookie sau un formular nou se scrie și acolo.
 - **Google e înlocuit cu o pagină goală în toate verificările** (`stubGoogleMap` din
   `preview-site.mjs`), altfel axe ar judeca harta lor.
 
