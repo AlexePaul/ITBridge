@@ -97,9 +97,23 @@ export default defineNuxtConfig({
       // has to as well — a single value paints a pale bar over a dark page.
       // `site.webmanifest` cannot express a media query; its light value still
       // applies to the PWA splash, which is correct.
+      // `data-hid` is how the browser finds the tag the server wrote: unhead adds it from `key` on
+      // links, not on metas, and without it each layout leaves a second pair behind.
       meta: [
-        { name: "theme-color", content: "#f3f2f2", media: "(prefers-color-scheme: light)" },
-        { name: "theme-color", content: "#201f1d", media: "(prefers-color-scheme: dark)" },
+        {
+          key: "theme-light",
+          "data-hid": "theme-light",
+          name: "theme-color",
+          content: "#f3f2f2",
+          media: "(prefers-color-scheme: light)",
+        },
+        {
+          key: "theme-dark",
+          "data-hid": "theme-dark",
+          name: "theme-color",
+          content: "#201f1d",
+          media: "(prefers-color-scheme: dark)",
+        },
       ],
     },
   },
@@ -135,19 +149,8 @@ export default defineNuxtConfig({
     screens: { xs: 380, sm: 520, md: 760, lg: 1024, xl: 1280 },
   },
 
-  // Cormorant Garamond and Lora are self-hosted by @nuxt/fonts (pulled in by
-  // @nuxt/ui). Every face carries a `unicode-range`, and @nuxt/fonts skips
-  // preload for those by default, so the woff2 was only discovered after the
-  // render-blocking stylesheet parsed and the headings swapped a round trip
-  // late. `latin-ext` is not optional here: ș and ț live in it.
-  fonts: {
-    defaults: {
-      preload: true,
-      subsets: ["latin", "latin-ext"],
-      styles: ["normal"],
-      weights: [400, 600],
-    },
-  },
+  // No font is downloaded: both the site and the app use the device's own (`classical.css`).
+  fonts: { providers: { google: false, bunny: false, fontshare: false, fontsource: false } },
   // The superseded versions of the legal texts, served by `/api/legal/:doc/:version` (terms
   // §4.7), bundled into the function like the documents in force. Empty until the first published
   // text is replaced; `legal-versions.spec.ts` keeps it complete after that.

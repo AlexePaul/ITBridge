@@ -2808,7 +2808,7 @@ tastatura. Trei lucruri de știut:
   măcar `:focus`, iar inelul îl desenează browserul, în afara stilurilor paginii.
 
 **A doua gardă rulează în același browser: nicio pagină publică nu iese din origine și nu pune
-niciun cookie.** `pnpm test:privacy` (`apps/web/scripts/check-third-party.mjs`, E07 S5) încarcă
+niciun cookie, în afară de harta Google.** `pnpm test:privacy` (`apps/web/scripts/check-third-party.mjs`, E07 S5) încarcă
 fiecare pagină din sitemap, **o derulează până jos** și pică la prima cerere către alt domeniu sau
 la primul cookie. Serverul de probă, citirea sitemap-ului și pornirea lui Chromium sunt împărțite cu
 verificarea de accesibilitate, în `scripts/preview-site.mjs` — de asta variabilele de mediu îi spun
@@ -2817,17 +2817,19 @@ ci atârnă. Portul propriu e `THIRD_PARTY_PORT`, implicit **3126** — a fost 3
 verificării autentificate, deci cele două comenzi nu se puteau rula împreună. Patru lucruri de
 știut:
 
-- **Derularea e tot rostul rulării.** Bug-ul pentru care există garda era `loading="lazy"` pe
-  `<iframe>`-ul hărții: se citește ca reținere și se declanșează când cititorul derulează până la
-  el. Fără derulare, iframe-ul de sub linia de plutire nu intră niciodată în vizor și verificarea
-  raportează verde pe o pagină care ar chema Google la prima mișcare a cititorului.
-- **Cookie-urile se numără de la zero, nu „doar cele neesențiale".** Pe site-ul public numărul
-  onest e zero — cele patru cookie-uri pe care le are platforma sunt toate după autentificare —,
-  iar politica de cookie-uri promite exact asta cititorului. O linie mai strictă și mult mai ușor
-  de verificat.
-- **Nu apasă butonul.** Cine cere harta primește Google, cu consecințele scrise lângă buton; garda
-  e despre cine nu cere. Dacă adaugi ceva care iese din domeniu, poarta e `consentStore` plus un
-  `v-if` — `v-show` sau un `src` schimbat sunt cereri care au plecat deja.
+- **Derularea e tot rostul rulării.** Ce e `loading="lazy"` sub linia de plutire pleacă abia când
+  cititorul ajunge acolo; fără derulare, verificarea ar raporta verde pe o pagină care cheamă un terț
+  la prima mișcare.
+- **Cookie-urile se numără de la zero.** Site-ul public nu pune niciunul: și alegerea de pe rândul
+  despre cookie-uri stă în `localStorage`.
+- **Harta Google se încarcă singură** (Paul, 31 decembrie 2026; până atunci stătea în spatele unui
+  buton), numai pe paginile celor două locații, cu un rând „Accept" / „Doar esențiale"
+  (`CookieNotice`, pus de `MapEmbed`). După „Doar esențiale" nu mai pleacă nicio cerere, iar garda
+  verifică. Harta și rândul apar împreună, abia când cititorul ajunge lângă hartă: la deschiderea paginii,
+  pe telefon, rândul acoperea butonul principal. Harta nu așteaptă răspunsul; **o unealtă de analiză sau de reclame da**: pornește numai pe
+  `choice === "all"` din `useCookieChoice`.
+- **Google e înlocuit cu o pagină goală în toate verificările** (`stubGoogleMap` din
+  `preview-site.mjs`), altfel axe ar judeca harta lor.
 
 **A treia gardă, pe aceeași listă de pagini: fiecare link intern răspunde 200.** `pnpm test:links`
 (`apps/web/scripts/check-links.mjs`, E19 S9) citește linkurile **din pagina randată**, nu din sursă,

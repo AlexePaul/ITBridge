@@ -19,8 +19,6 @@
       </div>
     </section>
 
-    <hr class="rule" />
-
     <section class="section" data-reveal>
       <h2 class="kicker">Cum arată o ședință</h2>
       <div class="cols-2">
@@ -44,8 +42,6 @@
       </div>
     </section>
 
-    <hr class="rule" />
-
     <section class="section" data-reveal>
       <h2 class="kicker">Cine predă</h2>
       <p class="body-text measure-wide">
@@ -57,9 +53,7 @@
       </p>
     </section>
 
-    <hr class="rule" />
-
-    <section aria-labelledby="niveluri">
+    <section class="section" aria-labelledby="niveluri">
       <h2 class="kicker" id="niveluri">La ce nivel se predă</h2>
       <SubjectLevels :subject="subject" />
     </section>
@@ -67,22 +61,20 @@
     <section class="section" data-reveal>
       <h2 class="kicker">Unde</h2>
       <div class="cols-2" data-reveal-children>
-        <div v-for="location in SCHOOL_LOCATIONS" :key="location.slug" class="card card-lg">
+        <div v-for="location in SCHOOL_LOCATIONS" :key="location.slug" class="entry">
           <h3 class="sub-title">{{ location.neighbourhood }}</h3>
           <p class="body-text">
             {{ location.street }}<br />
             {{ location.district }}, {{ location.postalCode }} {{ location.city }}
           </p>
           <p class="body-text">
-            <NuxtLink :to="`/locatii/${location.slug}`" class="link">
-              Cum ajungi, programul și întrebările părinților de acolo →
-            </NuxtLink>
+            <NuxtLink :to="`/locatii/${location.slug}`" class="link"
+              >Cum ajungi, programul și întrebările părinților de acolo</NuxtLink
+            >
           </p>
         </div>
       </div>
     </section>
-
-    <hr class="rule" />
 
     <section class="section" data-reveal>
       <h2 class="kicker">Ce ne întreabă părinții despre BAC</h2>
@@ -93,8 +85,6 @@
         </div>
       </div>
     </section>
-
-    <hr class="rule" />
 
     <section class="section-close" data-reveal>
       <h2 class="block-title">Spune-ne în ce clasă e și când dă examenul</h2>

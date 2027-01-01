@@ -36,6 +36,9 @@
           <p class="kicker">Contact</p>
           <div class="footer-links">
             <a :href="SCHOOL_PHONE_HREF" class="footer-link tnum">{{ SCHOOL_PHONE }}</a>
+            <a :href="whatsappHref" class="footer-link" target="_blank" rel="noopener"
+              >Scrie-ne pe WhatsApp</a
+            >
             <a :href="`mailto:${SCHOOL_EMAIL}`" class="footer-link">{{ SCHOOL_EMAIL }}</a>
             <span v-for="hours in SCHOOL_HOURS" :key="hours" class="footer-link tnum">
               {{ hours }}
@@ -122,6 +125,8 @@ const socialNetworks = [
     icon: svgWithCurrentColor(tiktokSvg),
   },
 ];
+
+const whatsappHref = useWhatsappSchool();
 
 const locationLine = computed(() =>
   SCHOOL_LOCATIONS.map((location) => `${location.name}, ${location.street}`).join(" · ")

@@ -19,23 +19,31 @@
         <span><span>Copiii nu doar folosesc tehnologia. </span></span>
         <span><span>La noi învață să o creeze</span></span>
       </p>
-      <p class="lede lede-loose">
+      <p class="lede">
         IT Bridge School este o școală de informatică pentru copii și elevi de 6–19 ani, cu două
         locații în București:
         <NuxtLink to="/locatii/drumul-taberei" class="link">Drumul Taberei</NuxtLink> și
-        <NuxtLink to="/locatii/straulesti" class="link">Străulești</NuxtLink>. De la primii pași pe
-        calculator până la C++, olimpiade și
-        <NuxtLink to="/cursuri/bac-informatica" class="link">pregătirea pentru Bacalaureat</NuxtLink
-        >, în grupe mici, cu proiecte practice la fiecare ședință.
+        <NuxtLink to="/locatii/straulesti" class="link">Străulești</NuxtLink>.
       </p>
       <div class="actions">
         <NuxtLink to="/cursuri" class="btn btn-primary">Vezi cursurile</NuxtLink>
         <!-- Moves to `/proba` (E20/S2) when the booking form opens; see `shared/parked-pages.ts`. -->
         <NuxtLink to="/contact" class="btn btn-ghost">Programează o discuție</NuxtLink>
       </div>
+      <!-- Born revealed: it can start low on the first screen, and would blink out and back. -->
+      <figure class="plate hero-shot is-revealed reveal-instant">
+        <NuxtPicture
+          format="webp"
+          src="/images/clasa-04.jpg"
+          alt="Doi elevi lucrează în Scratch, cu proiectul afișat pe tabla din sala de curs"
+          width="1200"
+          height="1113"
+          sizes="xs:66vw sm:90vw md:100vw lg:1024px"
+          preload
+          loading="eager"
+        />
+      </figure>
     </section>
-
-    <hr class="rule" />
 
     <section class="section" aria-label="IT Bridge School, în cifre">
       <div class="stats-grid" data-reveal-children>
@@ -48,14 +56,17 @@
       </div>
     </section>
 
-    <hr class="rule" />
-
     <section class="section" data-reveal>
-      <h2 class="kicker tnum">Ce învață copiii</h2>
-      <div class="cols-3 cols-ruled" data-reveal-children>
+      <h2 class="kicker">Ce învață copiii</h2>
+      <p class="body-text measure-wide">
+        De la primii pași pe calculator până la C++, olimpiade și
+        <NuxtLink to="/cursuri/bac-informatica" class="link">pregătirea pentru Bacalaureat</NuxtLink
+        >, în grupe mici, cu proiecte practice la fiecare ședință.
+      </p>
+      <div class="cols-3 cols-tiles" data-reveal-children>
         <div v-for="subject in subjects" :key="subject.title">
           <h3 class="block-title">{{ subject.title }}</h3>
-          <p class="body-text justified">{{ subject.body }}</p>
+          <p class="body-text">{{ subject.body }}</p>
         </div>
       </div>
       <!--
@@ -67,16 +78,16 @@
       -->
       <p class="body-text">
         <NuxtLink to="/cursuri" class="link"
-          >Toate cursurile de programare pentru copii, 6–19 ani →</NuxtLink
+          >Toate cursurile de programare pentru copii, 6–19 ani</NuxtLink
         >
       </p>
     </section>
 
-    <section class="section split split-even" data-reveal>
-      <div>
+    <section class="section" data-reveal>
+      <div class="strip-intro">
         <h2 class="kicker">Momentele noastre</h2>
         <h3 class="section-title">Ore în care se construiește ceva, la propriu</h3>
-        <p class="body-text justified measure">
+        <p class="body-text measure">
           Fiecare ședință de 1,5 ore se termină cu ceva lucrat de copil: un desen digital la
           nivelurile mici, un joc în
           <NuxtLink to="/cursuri/scratch" class="link">Scratch</NuxtLink> la mijloc, o pagină web
@@ -85,12 +96,10 @@
           la cei care ridică mâna.
         </p>
         <p class="body-text">
-          <NuxtLink to="/despre-noi" class="link">Cunoaște echipa și locațiile →</NuxtLink>
+          <NuxtLink to="/despre-noi" class="link">Cunoaște echipa și locațiile</NuxtLink>
         </p>
       </div>
-      <div class="plate-xl self-end">
-        <PhotoSlideshow :photos="photos" label="Momente de la orele IT Bridge School" />
-      </div>
+      <PhotoStrip :photos="photos" label="Momente de la orele IT Bridge School" />
     </section>
 
     <section class="section-close" data-reveal>
@@ -99,8 +108,6 @@
         <figcaption class="pull-quote-source">{{ TESTIMONIALS.home.source }}</figcaption>
       </figure>
     </section>
-
-    <hr class="rule" />
 
     <section class="section-close" data-reveal>
       <h2 class="block-title">Vezi ce locuri sunt libere</h2>
@@ -143,24 +150,32 @@ const photos = [
   {
     src: "/images/paul-ana.jpg",
     alt: "Alexe Vasile Paul și Alexe Ana Iulia, profesorii IT Bridge School",
+    caption: "Ana și Paul, cei doi profesori",
   },
-  { src: "/images/clasa-01.jpg", alt: "Oră la sala din Drumul Taberei, elevi la laptopuri" },
-  { src: "/images/clasa-02.jpg", alt: "Recapitulare cu rebus, la sala din Drumul Taberei" },
+  {
+    src: "/images/clasa-01.jpg",
+    alt: "Oră la sala din Drumul Taberei, elevi la laptopuri",
+    caption: "La lucru, în Drumul Taberei",
+  },
+  {
+    src: "/images/clasa-02.jpg",
+    alt: "Recapitulare cu rebus, la sala din Drumul Taberei",
+    caption: "Recapitulare cu rebus",
+  },
   {
     src: "/images/straulesti-01.jpg",
     alt: "Oră la sala din Străulești, cu profesorul lângă un elev",
+    caption: "La lucru, în Străulești",
   },
   {
     src: "/images/clasa-03.jpg",
     alt: "Oră despre istoria calculatoarelor, la sala din Drumul Taberei",
-  },
-  {
-    src: "/images/clasa-04.jpg",
-    alt: "Doi elevi lucrează în Scratch, cu proiectul afișat pe tabla din sala de curs",
+    caption: "Istoria calculatoarelor",
   },
   {
     src: "/images/straulesti-02.jpg",
     alt: "Oră despre combinațiile de taste, la sala din Străulești",
+    caption: "Combinații de taste",
   },
 ];
 

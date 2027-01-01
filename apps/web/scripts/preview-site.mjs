@@ -111,3 +111,23 @@ export function launchChromium() {
     ...(NO_SANDBOX ? { args: ["--no-sandbox", "--disable-dev-shm-usage"] } : {}),
   });
 }
+
+/** The Google map's own request, and nothing else of Google's: an analytics script is not a map. */
+export const isMapRequest = (url) => {
+  const { hostname, pathname } = new URL(url);
+  return /^(www|maps)\.google\.com$/.test(hostname) && pathname.startsWith("/maps");
+};
+
+/**
+ * Answers the map on the location pages from here. The checks are about our pages: with the real
+ * one in the frame they would judge Google's markup, and go red on a day Google is slow.
+ */
+export const stubGoogleMap = (context) =>
+  context.route(
+    (url) => isMapRequest(url.href),
+    (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: '<!doctype html><html lang="ro"><title>Harta</title><body></body></html>',
+      })
+  );

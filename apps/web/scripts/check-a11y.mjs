@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { keyboardProblemsOn } from "./keyboard.mjs";
-import { launchChromium, publicPaths, startPreviewServer } from "./preview-site.mjs";
+import { launchChromium, publicPaths, startPreviewServer, stubGoogleMap } from "./preview-site.mjs";
 
 /**
  * The automated half of E18/S6 — accessibility, checked rather than remembered.
@@ -57,6 +57,11 @@ async function violationsOn(context, base, path, { keyboard = false } = {}) {
     if (!response || !response.ok()) {
       throw new Error(`${path} answered ${response ? response.status() : "nothing"}`);
     }
+    // The map and its cookie line only appear once the reader comes near.
+    if (await page.locator(".map-plate").count()) {
+      await page.locator(".map-plate").scrollIntoViewIfNeeded();
+      await page.locator(".cookie-notice").waitFor({ timeout: 10_000 });
+    }
     await page.addScriptTag({ content: AXE_SOURCE });
     // Serialised out of the page: axe's result carries DOM nodes, and only the readable parts
     // survive the boundary anyway.
@@ -100,6 +105,7 @@ async function main() {
         // and it is the only way the result is the same twice.
         reducedMotion: "reduce",
       });
+      await stubGoogleMap(context);
       for (const path of paths) {
         // The keyboard once, in the light pass: Tab order and focus do not change with the palette.
         const violations = await violationsOn(context, base, path, {

@@ -33,7 +33,7 @@ aplicare a lui și, pentru cookie-uri și mesajele comerciale, Legea nr. 506/200
 - **Despre copil ținem numele, data nașterii, grupa, prezența, absențele anunțate și lucrările
   făcute la curs.** Nu cerem CNP, nu fotografiem copiii și nu cerem date despre sănătate.
 - **Datele stau în Uniunea Europeană**, pe servere din Suedia (Stockholm). Emailurile pleacă printr-un
-  furnizor de trimitere; harta de pe site vine de la Google doar dacă accepți.
+  furnizor de trimitere; harta de pe paginile locațiilor vine de la Google.
 - **Mesaje de marketing primești numai dacă bifezi tu.** Factura, ora anulată sau lucrarea
   copilului nu sunt marketing și vin oricum.
 - **La [[PROPUNERE: 12 luni]] de la retragerea din școală ștergem** contul, copiii și tot ce ține
@@ -53,12 +53,12 @@ server, adresa IP, tipul browserului și pagina cerută, și le ține în loguri
 funcționare și securitate. Fonturile și imaginile sunt servite de pe domeniul nostru; nu folosim
 unelte de analiză a traficului, pixeli de urmărire sau reclame.
 
-Pe paginile celor două locații e o hartă Google. Ea se încarcă de la Google **numai după ce
-accepți**, iar atunci Google primește adresa ta IP și poate pune cookie-urile lui — detaliile sunt
-în politica de cookie-uri.
+Pe paginile celor două locații e o hartă Google. Ea se încarcă singură, când derulezi
+până la ea, iar atunci Google primește adresa ta IP și poate pune cookie-urile lui; o oprești
+cu „Doar esențiale", iar detaliile sunt în politica de cookie-uri.
 
-_Temei:_ interesul nostru legitim de a avea un site care funcționează și e sigur (art. 6 alin. 1
-lit. f); pentru hartă, acordul tău (art. 6 alin. 1 lit. a).
+_Temei:_ interesul nostru legitim de a avea un site care funcționează și e sigur și, pentru hartă, de
+a-ți arăta unde suntem (art. 6 alin. 1 lit. f).
 
 ### 3.2 Când ne scrii prin formularul de contact
 
@@ -264,7 +264,7 @@ calculatoarele din săli; [[DE CONFIRMAT: procedura de acces la ele]].
 | Vercel Inc.                               | găzduiește site-ul public și formularul de contact                                  | rețea globală, sediul în SUA; certificat în Cadrul UE–SUA de protecție a datelor                                                                 |
 | Resend, Inc.                              | trimite emailurile — de serviciu, de marketing și pe cele din formularul de contact | SUA; certificat în Cadrul UE–SUA, cu clauze contractuale standard în acordul de prelucrare. Datele de cont și jurnalele de trimitere stau în SUA |
 | SmartBill — Intelligent IT S.R.L., Sibiu  | emite și păstrează facturile fiscale și le transmite în e-Factura, unde legea cere  | România (UE)                                                                                                                                     |
-| Google Ireland Ltd., cu Google LLC în SUA | harta de pe paginile locațiilor, numai după acordul tău                             | Irlanda; transferul spre SUA pe certificarea Google LLC în Cadrul UE–SUA                                                                         |
+| Google Ireland Ltd., cu Google LLC în SUA | harta de pe paginile locațiilor                                                     | Irlanda; transferul spre SUA pe certificarea Google LLC în Cadrul UE–SUA                                                                         |
 | [[CABINETUL DE CONTABILITATE]]            | contabilitatea școlii                                                               | România (UE)                                                                                                                                     |
 
 Cu fiecare avem sau vom avea un acord de prelucrare a datelor, conform art. 28 GDPR
@@ -329,7 +329,7 @@ Ai dreptul:
 - **să primești datele** pe care ni le-ai dat într-un format care se poate citi de un program, sau
   să le trimitem altui operator;
 - **să te opui** prelucrărilor bazate pe interesul nostru legitim (§3.1, 3.3, 3.9, 3.10);
-- **să retragi consimțământul** pentru marketing sau pentru hartă, oricând, fără ca retragerea să
+- **să retragi consimțământul** pentru marketing, oricând, fără ca retragerea să
   afecteze ce s-a făcut înainte.
 
 **Cum:** scrii la [[EMAIL DEDICAT]] sau la office@itbridgeschool.com, de pe adresa din cont, ori
