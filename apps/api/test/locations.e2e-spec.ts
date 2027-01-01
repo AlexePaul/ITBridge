@@ -62,8 +62,8 @@ describe('Locations, rooms and the timetable (e2e)', () => {
     async function seedBothLocations(): Promise<{ dtRoom: number; strRoom: number }> {
         const dt = await createLocation(drumulTaberei).expect(201);
         const str = await createLocation(straulesti).expect(201);
-        const dtRoom = await createRoom({ name: 'Sala 1', locationId: dt.body.id, capacity: 10 }).expect(201);
-        const strRoom = await createRoom({ name: 'Sala 1', locationId: str.body.id, capacity: 10 }).expect(201);
+        const dtRoom = await createRoom({ name: 'Sala 1', locationId: dt.body.id, computers: 10 }).expect(201);
+        const strRoom = await createRoom({ name: 'Sala 1', locationId: str.body.id, computers: 10 }).expect(201);
         return { dtRoom: dtRoom.body.id as number, strRoom: strRoom.body.id as number };
     }
 
@@ -130,8 +130,8 @@ describe('Locations, rooms and the timetable (e2e)', () => {
 
         it('refuses a duplicate room name within one location', async () => {
             const dt = await createLocation(drumulTaberei).expect(201);
-            await createRoom({ name: 'Sala 1', locationId: dt.body.id, capacity: 10 }).expect(201);
-            const res = await createRoom({ name: 'Sala 1', locationId: dt.body.id, capacity: 8 }).expect(409);
+            await createRoom({ name: 'Sala 1', locationId: dt.body.id, computers: 10 }).expect(201);
+            const res = await createRoom({ name: 'Sala 1', locationId: dt.body.id, computers: 8 }).expect(409);
             expect(res.body.code).toBe('ROOM_NAME_TAKEN');
         });
 
@@ -149,36 +149,27 @@ describe('Locations, rooms and the timetable (e2e)', () => {
             expect(res.body[0].location.slug).toBe('straulesti');
         });
 
-        // The room's capacity is a number nobody can be sure of up front: 10 is the school's
-        // standard room and what the migration writes, and this is how it gets corrected — from
-        // the interface, not from a migration.
-        it('lets an admin change a room capacity, and the new limit takes effect immediately', async () => {
+        // The computers are the seats of every group in the room, so correcting the number here is
+        // all there is to correct.
+        it('gives every group in a room the seats its computers make, as soon as they change', async () => {
             const { dtRoom } = await seedBothLocations();
-            await createGroup(groupBody(dtRoom, { capacity: 11 })).expect(409);
+            const group = await createGroup(groupBody(dtRoom)).expect(201);
+            const seats = async () =>
+                (await request(app.getHttpServer()).get(`/enrollments/group/${group.body.id}/occupancy`).set('Authorization', admin.auth).expect(200)).body
+                    .capacity as number;
+            expect(await seats()).toBe(10);
 
-            await request(app.getHttpServer()).put(`/rooms/${dtRoom}`).set('Authorization', admin.auth).send({ capacity: 12 }).expect(200);
+            await request(app.getHttpServer()).put(`/rooms/${dtRoom}`).set('Authorization', admin.auth).send({ computers: 12 }).expect(200);
+            expect(await seats()).toBe(12);
 
-            await createGroup(groupBody(dtRoom, { capacity: 11 })).expect(201);
+            // Fewer is a fact too: a computer breaks.
+            await request(app.getHttpServer()).put(`/rooms/${dtRoom}`).set('Authorization', admin.auth).send({ computers: 9 }).expect(200);
+            expect(await seats()).toBe(9);
         });
 
-        /**
-         * The review of 25 September 2026. The group check ran only when a group was created or
-         * moved, so lowering the room afterwards left a group of ten in a room of six, and every
-         * count went on offering ten.
-         */
-        it('refuses to make a room smaller than a group that meets in it, and allows down to it', async () => {
+        it('refuses a room with no computers', async () => {
             const { dtRoom } = await seedBothLocations();
-            await createGroup(groupBody(dtRoom, { capacity: 8 })).expect(201);
-
-            const res = await request(app.getHttpServer()).put(`/rooms/${dtRoom}`).set('Authorization', admin.auth).send({ capacity: 6 }).expect(409);
-            expect(res.body.code).toBe('ROOM_SMALLER_THAN_GROUP');
-
-            await request(app.getHttpServer()).put(`/rooms/${dtRoom}`).set('Authorization', admin.auth).send({ capacity: 8 }).expect(200);
-        });
-
-        it('refuses a capacity below one', async () => {
-            const { dtRoom } = await seedBothLocations();
-            await request(app.getHttpServer()).put(`/rooms/${dtRoom}`).set('Authorization', admin.auth).send({ capacity: 0 }).expect(400);
+            await request(app.getHttpServer()).put(`/rooms/${dtRoom}`).set('Authorization', admin.auth).send({ computers: 0 }).expect(400);
         });
 
         it('refuses to delete a room that still hosts groups', async () => {
@@ -329,10 +320,9 @@ describe('Locations, rooms and the timetable (e2e)', () => {
             expect(res.body[0].room.location.slug).toBe('straulesti');
         });
 
-        it('refuses a group that would admit more children than the room holds', async () => {
+        it('takes no seat count on a group: the room has it', async () => {
             const { dtRoom } = await seedBothLocations();
-            const res = await createGroup(groupBody(dtRoom, { capacity: 11 })).expect(409);
-            expect(res.body.code).toBe('GROUP_OVER_ROOM_CAPACITY');
+            await createGroup(groupBody(dtRoom, { capacity: 8 })).expect(400);
         });
 
         it('refuses a group in a room that does not exist', async () => {

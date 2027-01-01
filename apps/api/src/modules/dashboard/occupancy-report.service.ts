@@ -39,8 +39,8 @@ export interface OccupancyRoom {
     roomName: string;
     locationId: number;
     locationName: string;
-    /** Chairs in the room. Groups may be capped lower; this is the ceiling. */
-    roomCapacity: number;
+    /** Computers in the room: the seats of each group that meets in it. */
+    computers: number;
     groups: number;
     /** Summed over the room's groups: seats offered, taken and free across the week. */
     capacity: number;
@@ -163,7 +163,7 @@ export class OccupancyReportService {
                     roomName: room.name,
                     locationId: room.location.id,
                     locationName: room.location.name,
-                    roomCapacity: room.capacity,
+                    computers: room.computers,
                     groups: own.length,
                     capacity,
                     taken,

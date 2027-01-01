@@ -34,7 +34,6 @@ export class GroupService {
     async createGroup(createGroupDto: createGroupDto): Promise<Group> {
         const room = await this.findRoomOrFail(createGroupDto.roomId);
         this.assertRoomIsUsable(room);
-        this.assertFitsInRoom(createGroupDto.capacity, room);
         assertEndsAfterStart(createGroupDto.startTime, createGroupDto.endTime);
         await this.assertSlotIsFree(room.id, createGroupDto.weekday, createGroupDto.startTime, createGroupDto.endTime);
 
@@ -103,9 +102,7 @@ export class GroupService {
         // so comparing them raw reports a move every time the caller resends the current time.
         const startTime = normalizeTime(updateGroupDto.startTime ?? group.startTime);
         const endTime = normalizeTime(updateGroupDto.endTime ?? group.endTime);
-        const capacity = updateGroupDto.capacity ?? group.capacity;
 
-        this.assertFitsInRoom(capacity, room);
         assertEndsAfterStart(startTime, endTime);
         if (
             room.id !== group.room.id ||
@@ -130,6 +127,8 @@ export class GroupService {
             normalizeTime(group.endTime) !== normalizeTime(before.endTime) ||
             group.room.id !== before.room.id;
         await this.dataSource.transaction(async (manager) => {
+            // First, as every seat-touching transaction takes it: the children counted below stay counted.
+            if (room.id !== before.room.id) await this.enrollments.lockGroup(manager, id);
             // A class another group was moved into for one week holds the room at that hour too:
             // following the group there would put two classes in one room (QA of 26 September 2026).
             if (slotMoved) {
@@ -141,9 +140,12 @@ export class GroupService {
             // hear once — see `followGroup`. Without it the edit left the old day's classes standing
             // and the next generation wrote the new day's beside them.
             if (slotMoved) await this.classSessions.followGroup(group, before, manager);
+            // A room with fewer computers has to seat the children the group already has. Asked only of
+            // a smaller room: a group over its seats by exception may still change to one just as big.
+            if (room.computers < before.room.computers) await this.classSessions.assertRoomHoldsGroup(id, room, manager);
             // The nightly pass skips an inactive group, so one made active again has no classes ahead.
             if (group.isActive && !wasActive) await this.classSessions.writeAhead(group, manager);
-            // A capacity raised, or a group made active again, is seats a waiting family can have.
+            // A room with more computers, or a group made active again, is seats a waiting family can have.
             // Asked in the same transaction, the way every release is; a no-op when nothing is free
             // or nobody waits.
             await this.enrollments.offerFreeSeatsIn([id], manager);
@@ -276,16 +278,6 @@ export class GroupService {
         if (!room.isActive || !room.location.isActive) {
             const what = room.isActive ? `location ${room.location.name} is` : `room ${room.name} is`;
             throw new ConflictException({ message: `Cannot schedule a group here: the ${what} inactive`, error: 'ROOM_INACTIVE' });
-        }
-    }
-
-    /** A group cannot admit more children than the room holds. */
-    private assertFitsInRoom(capacity: number, room: Room): void {
-        if (capacity > room.capacity) {
-            throw new ConflictException({
-                message: `Group capacity ${capacity} exceeds the capacity of room ${room.name} (${room.capacity})`,
-                error: 'GROUP_OVER_ROOM_CAPACITY',
-            });
         }
     }
 

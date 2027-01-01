@@ -237,11 +237,10 @@ export class TrialBookingService {
                 // read the last seat and only then queued up to insert. The lock has to be in front
                 // of the number it protects; re-locking inside `enrol` is a no-op in the same
                 // transaction.
-                const group = await this.enrollments.lockGroup(manager, session.group.id);
+                await this.enrollments.lockGroup(manager, session.group.id);
 
                 // Read again behind the lock: the class, because it may have been cancelled or moved
-                // since the read above, and the group — `lockGroup` hands back the row as it stands
-                // now — because its capacity may have changed. Counting against the copies read
+                // since the read above, and the room, because its computers may have changed. Counting against the copies read
                 // before the lock is counting against a photograph. The class row is share-locked
                 // first, because a cancellation takes no group lock: one still in flight waits for
                 // this booking, or this booking waits for it and reads what it wrote.
@@ -254,7 +253,7 @@ export class TrialBookingService {
                 // On the **class** rather than the group: the list the parent saw is a photograph,
                 // and between it and this line the office may have moved a child onto exactly this
                 // hour. `enrol` still checks the group, which is the other half of D7.
-                const seats = await this.enrollments.freeSeatsAt({ id: session.id, group, room: current.room }, manager);
+                const seats = await this.enrollments.freeSeatsAt({ id: session.id, group: session.group, room: current.room }, manager);
                 if (seats <= 0) {
                     throw new ConflictException({ message: 'Ora aleasă tocmai s-a ocupat', error: 'GROUP_FULL' });
                 }

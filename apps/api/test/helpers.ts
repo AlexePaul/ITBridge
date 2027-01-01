@@ -168,7 +168,7 @@ export async function linkSmartBillClient(app: INestApplication<App>, admin: Tes
 export async function createRoom(
     app: INestApplication<App>,
     admin: TestUser,
-    overrides: { slug?: string; name?: string; roomName?: string; capacity?: number } = {},
+    overrides: { slug?: string; name?: string; roomName?: string; computers?: number } = {},
 ): Promise<number> {
     const slug = overrides.slug ?? 'drumul-taberei';
     const location = await request(app.getHttpServer())
@@ -187,9 +187,21 @@ export async function createRoom(
     const room = await request(app.getHttpServer())
         .post('/rooms')
         .set('Authorization', admin.auth)
-        .send({ name: overrides.roomName ?? 'Sala 1', locationId: location.body.id as number, capacity: overrides.capacity ?? 10 })
+        .send({ name: overrides.roomName ?? 'Sala 1', locationId: location.body.id as number, computers: overrides.computers ?? 10 })
         .expect(201);
 
+    return room.body.id as number;
+}
+
+/** Another room at the same address, with this many computers — which is how a group gets its seats. */
+export async function createRoomBeside(app: INestApplication<App>, admin: TestUser, roomId: number, computers: number): Promise<number> {
+    const rooms = await request(app.getHttpServer()).get('/rooms').set('Authorization', admin.auth).expect(200);
+    const beside = (rooms.body as { id: number; location: { id: number } }[]).find((room) => room.id === roomId);
+    const room = await request(app.getHttpServer())
+        .post('/rooms')
+        .set('Authorization', admin.auth)
+        .send({ name: `Sala ${rooms.body.length + 1}`, locationId: beside?.location.id, computers })
+        .expect(201);
     return room.body.id as number;
 }
 
@@ -316,5 +328,5 @@ export function groupBody(roomId: number, overrides: Record<string, unknown> = {
     // for confirmation, which is right — but almost no suite is about ages, and a narrow default
     // made a dozen unrelated tests fail on a rule they never mention. Suites that *are* about the
     // band pass their own `minAge` / `maxAge`.
-    return { name: 'Scratch Începători', weekday: 1, startTime: '16:00', endTime: '17:30', roomId, capacity: 10, minAge: 5, maxAge: 18, ...overrides };
+    return { name: 'Scratch Începători', weekday: 1, startTime: '16:00', endTime: '17:30', roomId, minAge: 5, maxAge: 18, ...overrides };
 }

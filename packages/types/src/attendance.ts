@@ -142,7 +142,7 @@ export interface ReplacementOption {
     groupId: number;
     groupName: string;
     locationName: string | null;
-    /** Seats free at that hour: the group's capacity less enrolments and visitors already moved in. */
+    /** Seats free at that hour: the computers in its room less enrolments and visitors already moved in. */
     free: number;
 }
 

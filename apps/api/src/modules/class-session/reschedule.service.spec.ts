@@ -44,8 +44,8 @@ describe('RescheduleService', () => {
     let enrollments: { expectedAt: jest.Mock; occupancyOf: jest.Mock; lockGroup: jest.Mock };
 
     const location = { id: 1, name: 'Drumul Taberei' };
-    const room = { id: 1, name: 'Sala 1', capacity: 10, location };
-    const otherRoom = { id: 2, name: 'Sala 2', capacity: 10, location };
+    const room = { id: 1, name: 'Sala 1', computers: 10, location };
+    const otherRoom = { id: 2, name: 'Sala 2', computers: 10, location };
     const group = {
         id: 7,
         name: 'Scratch Începători',
@@ -177,7 +177,7 @@ describe('RescheduleService', () => {
         /** The review of 25 September 2026: a recovery could be offered a room the class does not fit in. */
         it('offers only the rooms the children coming fit in, and the group’s own whatever its size', async () => {
             timetable(scheduled());
-            roomRepo.find!.mockResolvedValue([room, { ...otherRoom, capacity: 3 }]);
+            roomRepo.find!.mockResolvedValue([room, { ...otherRoom, computers: 3 }]);
             enrollments.expectedAt.mockResolvedValue(5);
 
             const result = await service.windowsFor({ groupId: 7, date: MONDAY }, now);
@@ -189,7 +189,7 @@ describe('RescheduleService', () => {
 
         it('counts the group’s enrolments for a class that was never written', async () => {
             timetable(null);
-            roomRepo.find!.mockResolvedValue([room, { ...otherRoom, capacity: 3 }]);
+            roomRepo.find!.mockResolvedValue([room, { ...otherRoom, computers: 3 }]);
             enrollments.occupancyOf.mockResolvedValue({ taken: 3 });
 
             const result = await service.windowsFor({ groupId: 7, date: MONDAY }, now);
@@ -372,7 +372,7 @@ describe('RescheduleService', () => {
 
         it('refuses a room too small for the children coming to the class', async () => {
             timetable(scheduled());
-            roomRepo.findOne!.mockResolvedValue({ ...otherRoom, capacity: 3 });
+            roomRepo.findOne!.mockResolvedValue({ ...otherRoom, computers: 3 });
             enrollments.expectedAt.mockResolvedValue(5);
 
             expect(await codeOf(recover({ roomId: 2 }))).toMatchObject({ error: 'ROOM_TOO_SMALL' });

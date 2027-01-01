@@ -14,7 +14,7 @@ const location = (id: number, slug: string, name: string, isActive = true): Loca
   ({ id, slug, name, street: "Strada Test 1", city: "București", isActive }) as Location;
 
 const room = (id: number, at: Location, isActive = true): Room =>
-  ({ id, name: "Sala 1", capacity: 10, location: at, isActive }) as Room;
+  ({ id, name: "Sala 1", computers: 10, location: at, isActive }) as Room;
 
 const drumulTaberei = location(1, "drumul-taberei", "Drumul Taberei");
 const straulesti = location(2, "straulesti", "Străulești");

@@ -84,24 +84,14 @@
                 <UFormField label="Nume" size="xs">
                   <UInput v-model="editing[room.id]!.name" size="sm" />
                 </UFormField>
-                <div class="grid grid-cols-2 gap-2">
-                  <UFormField label="Locuri" size="xs">
-                    <UInput
-                      v-model.number="editing[room.id]!.capacity"
-                      type="number"
-                      min="1"
-                      size="sm"
-                    />
-                  </UFormField>
-                  <UFormField label="Calculatoare" size="xs">
-                    <UInput
-                      v-model.number="editing[room.id]!.computers"
-                      type="number"
-                      min="0"
-                      size="sm"
-                    />
-                  </UFormField>
-                </div>
+                <UFormField label="Calculatoare" size="xs">
+                  <UInput
+                    v-model.number="editing[room.id]!.computers"
+                    type="number"
+                    min="1"
+                    size="sm"
+                  />
+                </UFormField>
                 <UFormField label="Stare" size="xs">
                   <USelect
                     v-model="editing[room.id]!.isActive"
@@ -128,7 +118,6 @@
                     <UBadge v-if="!room.isActive" color="warning" variant="soft"> Inactivă </UBadge>
                   </div>
                   <p class="text-sm text-muted">
-                    {{ countOf(room.capacity, "loc", "locuri") }} ·
                     {{ countOf(room.computers, "calculator", "calculatoare") }}
                   </p>
                 </div>
@@ -169,11 +158,8 @@
             <UFormField label="Nume sală" class="w-40">
               <UInput v-model="newRoom[location.id]!.name" placeholder="Sala 1" />
             </UFormField>
-            <UFormField label="Locuri" class="w-28">
-              <UInput v-model.number="newRoom[location.id]!.capacity" type="number" min="1" />
-            </UFormField>
             <UFormField label="Calculatoare" class="w-32">
-              <UInput v-model.number="newRoom[location.id]!.computers" type="number" min="0" />
+              <UInput v-model.number="newRoom[location.id]!.computers" type="number" min="1" />
             </UFormField>
             <UButton type="submit" color="primary" variant="subtle" size="md">Adaugă sală</UButton>
           </form>
@@ -221,7 +207,6 @@ const roomsApi = useRoomsApi();
 
 interface RoomDraft {
   name: string;
-  capacity: number;
   computers: number;
 }
 
@@ -236,11 +221,11 @@ const newRoom = reactive<Record<number, RoomDraft>>({});
 // once is fine, and cancelling one does not discard the other.
 const editing = reactive<Record<number, RoomEdit | undefined>>({});
 
-// Ten seats is the school's standard room, and the default the migration writes. It is a starting
+// Ten computers is the school's standard room. It is a starting
 // point, not a rule: this form is what makes it configurable per room.
-const DEFAULT_CAPACITY = 10;
+const DEFAULT_COMPUTERS = 10;
 
-const blankRoom = (): RoomDraft => ({ name: "", capacity: DEFAULT_CAPACITY, computers: 0 });
+const blankRoom = (): RoomDraft => ({ name: "", computers: DEFAULT_COMPUTERS });
 
 const ensureDrafts = () => {
   for (const location of locationStore.locations) {
@@ -276,7 +261,6 @@ const formatAddress = (location: Location) =>
 const startEditing = (room: Room) => {
   editing[room.id] = {
     name: room.name,
-    capacity: room.capacity,
     computers: room.computers,
     isActive: room.isActive,
   };
@@ -298,7 +282,7 @@ async function handleSaveRoom(roomId: number) {
     stopEditing(roomId);
     success("Sală actualizată");
   } catch (err: unknown) {
-    // Left in edit mode on purpose: a duplicate name or a capacity the API rejects is something
+    // Left in edit mode on purpose: a duplicate name or a number the API rejects is something
     // to correct in the form, not to retype from scratch.
     error(apiErrorMessage(err, "Eroare la actualizarea sălii"));
   }
@@ -314,9 +298,8 @@ async function handleAddRoom(locationId: number) {
     await roomsApi.createRoom({
       name: draft.name.trim(),
       locationId,
-      capacity: draft.capacity,
-      ...(draft.computers ? { computers: draft.computers } : {}),
-    } as { name: string; locationId: number; capacity: number });
+      computers: draft.computers,
+    });
     newRoom[locationId] = blankRoom();
     success("Sală adăugată");
   } catch (err: unknown) {

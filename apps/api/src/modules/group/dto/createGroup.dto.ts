@@ -26,14 +26,9 @@ export class createGroupDto {
     @Matches(/^([0-1][0-9]|2[0-3]):[0-5][0-9]$/, { message: 'endTime must be in HH:MM format' })
     endTime: string;
 
-    @ApiProperty({ example: 1, description: 'Id of the room the group meets in; the location follows from it' })
+    @ApiProperty({ example: 1, description: 'Id of the room the group meets in; the location and the number of seats follow from it' })
     @IsInt()
     roomId: number;
-
-    @ApiProperty({ example: 10, description: 'Maximum enrolment; may not exceed the room capacity' })
-    @IsInt()
-    @Min(1)
-    capacity: number;
 
     // Whole years. The bounds are wide on purpose — the school teaches from preschool up to
     // Bacalaureat — and only exist to catch a birth year typed into an age field.

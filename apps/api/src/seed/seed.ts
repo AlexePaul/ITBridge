@@ -137,16 +137,16 @@ const LOCATIONS = [
 /**
  * Two rooms in Drumul Taberei, one in Străulești — enough for the timetable below to be plausible.
  *
- * Ten seats everywhere: that is the school's standard room, and the same number the migration
- * writes for a database built from scratch. It is a default, not a rule — a room's capacity is
+ * Ten computers everywhere: that is the school's standard room, and the same number the migration
+ * writes for a database built from scratch. It is a default, not a rule — a room's number is
  * edited from `/admin/locations`.
  */
-const ROOM_CAPACITY = 10;
+const ROOM_COMPUTERS = 10;
 
-const ROOMS: { name: string; locationSlug: string; capacity: number; computers: number }[] = [
-    { name: 'Sala 1', locationSlug: 'drumul-taberei', capacity: ROOM_CAPACITY, computers: ROOM_CAPACITY },
-    { name: 'Sala 2', locationSlug: 'drumul-taberei', capacity: ROOM_CAPACITY, computers: ROOM_CAPACITY },
-    { name: 'Sala 1', locationSlug: 'straulesti', capacity: ROOM_CAPACITY, computers: ROOM_CAPACITY },
+const ROOMS: { name: string; locationSlug: string; computers: number }[] = [
+    { name: 'Sala 1', locationSlug: 'drumul-taberei', computers: ROOM_COMPUTERS },
+    { name: 'Sala 2', locationSlug: 'drumul-taberei', computers: ROOM_COMPUTERS },
+    { name: 'Sala 1', locationSlug: 'straulesti', computers: ROOM_COMPUTERS },
 ];
 
 /**
@@ -239,7 +239,7 @@ export async function seed(dataSource: DataSource): Promise<void> {
         GROUP_SLOTS.map(({ room, ...slot }) => {
             const target = roomByKey.get(room);
             if (!target) throw new Error(`Seed timetable references a room that is not seeded: ${room}`);
-            return dataSource.getRepository(Group).create({ ...slot, room: target, capacity: target.capacity, isActive: true });
+            return dataSource.getRepository(Group).create({ ...slot, room: target, isActive: true });
         }),
     );
 

@@ -26,8 +26,8 @@ describe('GroupService', () => {
     let groupRepo: MockRepository;
     let roomRepo: MockRepository;
     let manager: MockEntityManager;
-    let enrollments: { offerFreeSeatsIn: jest.Mock };
-    let classSessions: { followGroup: jest.Mock; writeAhead: jest.Mock };
+    let enrollments: { lockGroup: jest.Mock; offerFreeSeatsIn: jest.Mock };
+    let classSessions: { assertRoomHoldsGroup: jest.Mock; followGroup: jest.Mock; writeAhead: jest.Mock };
 
     /**
      * The group an edit starts from. `findOne` answers two questions in this service — "load the
@@ -39,15 +39,19 @@ describe('GroupService', () => {
             Promise.resolve(where.weekday === undefined && where.id === group.id ? { endTime: '18:30:00', ...group } : null),
         );
 
-    const room = { id: 1, name: 'Sala 1', capacity: 10, isActive: true, location: { id: 1, name: 'Drumul Taberei', isActive: true } };
-    const dto = { name: 'Scratch Începători', weekday: 2 as const, startTime: '17:00', endTime: '18:30', roomId: 1, capacity: 10, minAge: 7, maxAge: 10 };
+    const room = { id: 1, name: 'Sala 1', computers: 10, isActive: true, location: { id: 1, name: 'Drumul Taberei', isActive: true } };
+    const dto = { name: 'Scratch Începători', weekday: 2 as const, startTime: '17:00', endTime: '18:30', roomId: 1, minAge: 7, maxAge: 10 };
 
     beforeEach(async () => {
         groupRepo = createMockRepository();
         roomRepo = createMockRepository();
         manager = createMockEntityManager();
-        enrollments = { offerFreeSeatsIn: jest.fn().mockResolvedValue(undefined) };
-        classSessions = { followGroup: jest.fn().mockResolvedValue({ moved: 0, kept: 0, created: 0 }), writeAhead: jest.fn().mockResolvedValue([]) };
+        enrollments = { lockGroup: jest.fn().mockResolvedValue({}), offerFreeSeatsIn: jest.fn().mockResolvedValue(undefined) };
+        classSessions = {
+            assertRoomHoldsGroup: jest.fn().mockResolvedValue(undefined),
+            followGroup: jest.fn().mockResolvedValue({ moved: 0, kept: 0, created: 0 }),
+            writeAhead: jest.fn().mockResolvedValue([]),
+        };
         const module: TestingModule = await Test.createTestingModule({
             providers: [
                 GroupService,
@@ -85,14 +89,14 @@ describe('GroupService', () => {
     });
 
     it('writes the coming classes of a group made active again, and only then', async () => {
-        editing({ id: 1, weekday: 2, startTime: '17:00:00', endTime: '18:30:00', capacity: 10, room, isActive: false });
+        editing({ id: 1, weekday: 2, startTime: '17:00:00', endTime: '18:30:00', room, isActive: false });
         await service.updateGroup(1, { name: 'Scratch' });
         expect(classSessions.writeAhead).not.toHaveBeenCalled();
 
         await service.updateGroup(1, { isActive: true });
         expect(classSessions.writeAhead).toHaveBeenCalledTimes(1);
 
-        editing({ id: 1, weekday: 2, startTime: '17:00:00', endTime: '18:30:00', capacity: 10, room, isActive: true });
+        editing({ id: 1, weekday: 2, startTime: '17:00:00', endTime: '18:30:00', room, isActive: true });
         await service.updateGroup(1, { isActive: true });
         expect(classSessions.writeAhead).toHaveBeenCalledTimes(1);
     });
@@ -100,11 +104,6 @@ describe('GroupService', () => {
     it('rejects a room that does not exist', async () => {
         roomRepo.findOne!.mockResolvedValue(null);
         await expect(service.createGroup(dto)).rejects.toThrow(NotFoundException);
-        expect(groupRepo.save).not.toHaveBeenCalled();
-    });
-
-    it('rejects a group that would admit more children than the room holds', async () => {
-        await expect(service.createGroup({ ...dto, capacity: 11 })).rejects.toThrow(ConflictException);
         expect(groupRepo.save).not.toHaveBeenCalled();
     });
 
@@ -118,7 +117,7 @@ describe('GroupService', () => {
     // The point of E08/S2. The old constraint was on weekday plus start time alone, so this was
     // rejected school-wide — which is impossible for a school teaching at two addresses.
     it('allows the same weekday and time in a different room', async () => {
-        const otherRoom = { id: 2, name: 'Sala 1', capacity: 10, isActive: true, location: { id: 2, name: 'Străulești', isActive: true } };
+        const otherRoom = { id: 2, name: 'Sala 1', computers: 10, isActive: true, location: { id: 2, name: 'Străulești', isActive: true } };
         roomRepo.findOne!.mockResolvedValue(otherRoom);
 
         const created = await service.createGroup({ ...dto, roomId: 2, name: 'Roblox Începători' });
@@ -178,7 +177,7 @@ describe('GroupService', () => {
     });
 
     it('updateGroup leaves the slot check alone when nothing about the slot changed', async () => {
-        editing({ id: 1, weekday: 2, startTime: '17:00:00', capacity: 10, room });
+        editing({ id: 1, weekday: 2, startTime: '17:00:00', room });
 
         await service.updateGroup(1, { name: 'Scratch Avansați' });
 
@@ -186,7 +185,7 @@ describe('GroupService', () => {
     });
 
     it('updateGroup checks the slot it is moving into, not the one it is leaving', async () => {
-        editing({ id: 1, weekday: 2, startTime: '17:00:00', capacity: 10, room });
+        editing({ id: 1, weekday: 2, startTime: '17:00:00', room });
 
         await service.updateGroup(1, { weekday: 3 });
 
@@ -199,7 +198,7 @@ describe('GroupService', () => {
      * members are not loaded for an edit, and not handed to `save`.
      */
     it('updateGroup neither loads the members nor saves them', async () => {
-        editing({ id: 1, weekday: 2, startTime: '17:00:00', capacity: 10, room });
+        editing({ id: 1, weekday: 2, startTime: '17:00:00', room });
 
         await service.updateGroup(1, { name: 'Scratch Avansați' });
 
@@ -213,7 +212,7 @@ describe('GroupService', () => {
      * Before, the old day's classes stayed and the next generation wrote the new day's beside them.
      */
     it('updateGroup takes the coming classes along when the day, hour or room moves', async () => {
-        editing({ id: 1, weekday: 2, startTime: '17:00:00', endTime: '18:30:00', capacity: 10, room });
+        editing({ id: 1, weekday: 2, startTime: '17:00:00', endTime: '18:30:00', room });
 
         await service.updateGroup(1, { weekday: 4 });
 
@@ -225,34 +224,50 @@ describe('GroupService', () => {
     });
 
     it('updateGroup leaves the classes alone when the slot did not move', async () => {
-        editing({ id: 1, weekday: 2, startTime: '17:00:00', endTime: '18:30:00', capacity: 10, room });
+        editing({ id: 1, weekday: 2, startTime: '17:00:00', endTime: '18:30:00', room });
 
         await service.updateGroup(1, { name: 'Scratch Avansați', startTime: '17:00', endTime: '18:30' });
 
         expect(classSessions.followGroup).not.toHaveBeenCalled();
     });
 
-    /** A capacity raised is seats a waiting family can have, asked in the same transaction. */
+    /** A bigger room, or a group made active again, is seats a waiting family can have, asked in the same transaction. */
     it('updateGroup hands whatever seats it freed to the waiting list', async () => {
-        editing({ id: 1, weekday: 2, startTime: '17:00:00', capacity: 8, room });
+        editing({ id: 1, weekday: 2, startTime: '17:00:00', room });
 
-        await service.updateGroup(1, { capacity: 10 });
+        await service.updateGroup(1, { isActive: true });
 
         expect(enrollments.offerFreeSeatsIn).toHaveBeenCalledWith([1], manager);
+    });
+
+    /** A group brings its children along, so a room with fewer computers has to seat them; a bigger one needs no asking. */
+    it('asks whether a smaller room holds the group, and only then', async () => {
+        editing({ id: 1, weekday: 2, startTime: '17:00:00', room });
+        const smaller = { ...room, id: 2, computers: 6 };
+        roomRepo.findOne!.mockResolvedValue(smaller);
+        await service.updateGroup(1, { roomId: 2 });
+        expect(enrollments.lockGroup).toHaveBeenCalledWith(manager, 1);
+        expect(classSessions.assertRoomHoldsGroup).toHaveBeenCalledWith(1, smaller, manager);
+
+        classSessions.assertRoomHoldsGroup.mockClear();
+        editing({ id: 1, weekday: 2, startTime: '17:00:00', room });
+        roomRepo.findOne!.mockResolvedValue({ ...room, id: 3, computers: 12 });
+        await service.updateGroup(1, { roomId: 3 });
+        expect(classSessions.assertRoomHoldsGroup).not.toHaveBeenCalled();
     });
 
     // A room closed after the fact must not freeze the groups already in it: renaming one, or
     // moving it out, is exactly what an admin does next.
     it('still allows editing a group that sits in a room which has since closed', async () => {
         const closed = { ...room, isActive: false };
-        editing({ id: 1, weekday: 2, startTime: '17:00:00', capacity: 10, room: closed });
+        editing({ id: 1, weekday: 2, startTime: '17:00:00', room: closed });
 
         await expect(service.updateGroup(1, { name: 'Scratch Avansați' })).resolves.toBeDefined();
     });
 
     it('refuses to move a group into a closed room', async () => {
-        editing({ id: 1, weekday: 2, startTime: '17:00:00', capacity: 10, room });
-        roomRepo.findOne!.mockResolvedValue({ id: 2, name: 'Sala 2', capacity: 10, isActive: false, location: room.location });
+        editing({ id: 1, weekday: 2, startTime: '17:00:00', room });
+        roomRepo.findOne!.mockResolvedValue({ id: 2, name: 'Sala 2', computers: 10, isActive: false, location: room.location });
 
         await expect(service.updateGroup(1, { roomId: 2 })).rejects.toThrow(ConflictException);
         expect(manager.save).not.toHaveBeenCalled();

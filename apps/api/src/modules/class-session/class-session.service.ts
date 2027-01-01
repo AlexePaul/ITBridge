@@ -762,9 +762,23 @@ export class ClassSessionService {
      */
     async assertRoomHolds(session: { id: number; group: { id: number } }, room: Room, manager?: EntityManager): Promise<void> {
         const expected = await this.enrollments.expectedAt(session, manager);
-        if (expected > room.capacity) {
+        if (expected > room.computers) {
             throw new ConflictException({
-                message: roomTooSmallMessage(room.name, room.capacity, expected),
+                message: roomTooSmallMessage(room.name, room.computers, expected),
+                error: 'ROOM_TOO_SMALL',
+            });
+        }
+    }
+
+    /**
+     * The same question for a whole group changing rooms, asked once its classes have followed it:
+     * the children it has, the seats offered to its list, and the most the office moved into one of its coming classes there.
+     */
+    async assertRoomHoldsGroup(groupId: number, room: Room, manager: EntityManager): Promise<void> {
+        const expected = await this.enrollments.mostExpectedIn(groupId, room.id, manager);
+        if (expected > room.computers) {
+            throw new ConflictException({
+                message: roomTooSmallMessage(room.name, room.computers, expected, 'în grupa asta, cu tot cu locurile oferite,'),
                 error: 'ROOM_TOO_SMALL',
             });
         }

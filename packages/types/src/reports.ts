@@ -109,7 +109,7 @@ export interface OccupancyRoom {
     roomName: string;
     locationId: number;
     locationName: string;
-    roomCapacity: number;
+    computers: number;
     groups: number;
     capacity: number;
     taken: number;

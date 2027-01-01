@@ -40,7 +40,7 @@ export interface ScaleShape {
 /** Children per family. Not every family has two, and the seed's own mix is roughly this. */
 export const CHILDREN_PER_FAMILY = 1.2;
 
-/** A group is one room, once a week. Ten is `Room.capacity`'s default and the school's own number. */
+/** A group is one room, once a week. Ten computers is the school's own number. */
 export const CHILDREN_PER_GROUP = 10;
 
 /** Weeks a school actually teaches in a year — 52 less the holidays the calendar already models. */

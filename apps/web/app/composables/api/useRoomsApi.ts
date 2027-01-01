@@ -21,7 +21,7 @@ export const useRoomsApi = () => {
     return data;
   };
 
-  const createRoom = async (payload: { name: string; locationId: number; capacity: number }) => {
+  const createRoom = async (payload: { name: string; locationId: number; computers: number }) => {
     const created = await api<Room>("/rooms", {
       method: "POST",
       headers: authHeaders(),
