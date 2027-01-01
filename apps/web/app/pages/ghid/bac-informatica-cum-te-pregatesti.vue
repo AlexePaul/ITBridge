@@ -20,8 +20,6 @@
         <p class="note">IT Bridge School · {{ updated }}</p>
       </section>
 
-      <hr class="rule" />
-
       <section class="section" data-reveal>
         <h2 class="block-title">Cine dă proba de informatică</h2>
         <p class="body-text measure-wide">
@@ -38,8 +36,6 @@
         </p>
       </section>
 
-      <hr class="rule" />
-
       <section class="section" data-reveal>
         <h2 class="block-title">Ce cer cele trei subiecte</h2>
         <p class="body-text measure-wide">
@@ -54,8 +50,6 @@
         </p>
       </section>
 
-      <hr class="rule" />
-
       <section class="section" data-reveal>
         <h2 class="block-title">În ce limbaj se scrie</h2>
         <p class="body-text measure-wide">
@@ -64,8 +58,6 @@
           de <NuxtLink to="/cursuri/cpp" class="link">C++</NuxtLink>.
         </p>
       </section>
-
-      <hr class="rule" />
 
       <section class="section" data-reveal>
         <h2 class="block-title">Când începe pregătirea</h2>
@@ -77,8 +69,6 @@
           două luni.
         </p>
       </section>
-
-      <hr class="rule" />
 
       <section class="section" data-reveal>
         <h2 class="block-title">Cum arată o pregătire care ține</h2>
@@ -94,8 +84,6 @@
         </p>
       </section>
 
-      <hr class="rule" />
-
       <section class="section" data-reveal>
         <h2 class="block-title">Cum facem noi</h2>
         <p class="body-text measure-wide">
@@ -108,8 +96,6 @@
         </p>
       </section>
 
-      <hr class="rule" />
-
       <section class="section" data-reveal>
         <h2 class="kicker">Pe scurt</h2>
         <div class="cols-2">
@@ -121,14 +107,10 @@
       </section>
     </article>
 
-    <hr class="rule" />
-
     <section class="section" data-reveal>
       <h2 class="kicker">Alte ghiduri</h2>
       <GuideList :except="guide.slug" />
     </section>
-
-    <hr class="rule" />
 
     <section class="section-close" data-reveal>
       <h2 class="block-title">Spune-ne în ce clasă e și când dă examenul</h2>

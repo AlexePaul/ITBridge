@@ -13,13 +13,11 @@
       <p class="note">Actualizat: {{ CONTENT_UPDATED }}</p>
     </section>
 
-    <hr class="rule" />
-
     <section class="section split split-start" data-reveal>
       <div>
         <h2 class="block-title">Formular de contact</h2>
 
-        <div v-if="sent" class="card card-lg card-accent" role="status">
+        <div v-if="sent" class="card card-lg card-notice" role="status">
           <p class="body-text">
             Mesajul a plecat. Îți răspundem în cel mult 24 de ore, la datele pe care ni le-ai lăsat.
           </p>
@@ -33,7 +31,7 @@
             When the message could not leave, the two ways that always work, as links a phone can
             tap — it named the address as plain text and no number at all (QA of 27 September 2026).
           -->
-          <div v-if="failure || errorMessage" class="card card-lg card-accent" role="alert">
+          <div v-if="failure || errorMessage" class="card card-lg card-notice" role="alert">
             <p v-if="failure === 'offline'" class="body-text">
               Nu am putut trimite mesajul — verifică-ți conexiunea și încearcă din nou. Ne găsești
               și la <a :href="SCHOOL_PHONE_HREF" class="link tnum">{{ SCHOOL_PHONE }}</a> sau la
@@ -161,6 +159,14 @@
             </div>
           </div>
           <div class="marked">
+            <UIcon name="i-lucide-message-circle" class="marker size-4.5" />
+            <div>
+              <a :href="SCHOOL_WHATSAPP_HREF" class="link" target="_blank" rel="noopener"
+                >Scrie-ne pe WhatsApp</a
+              >
+            </div>
+          </div>
+          <div class="marked">
             <UIcon name="i-lucide-mail" class="marker size-4.5" />
             <div>
               <a :href="`mailto:${SCHOOL_EMAIL}`" class="link">{{ SCHOOL_EMAIL }}</a>
@@ -176,8 +182,6 @@
         </div>
       </div>
     </section>
-
-    <hr class="rule" />
 
     <section class="section-close" aria-label="Locații" data-reveal>
       <h2 class="kicker">Locațiile noastre</h2>
@@ -210,6 +214,7 @@ import {
   SCHOOL_LOCATIONS,
   SCHOOL_PHONE,
   SCHOOL_PHONE_HREF,
+  SCHOOL_WHATSAPP_HREF,
 } from "#shared/school";
 import {
   CONTACT_SUBJECTS,

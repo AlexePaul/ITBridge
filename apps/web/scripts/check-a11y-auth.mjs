@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { keyboardProblemsOn } from "./keyboard.mjs";
-import { launchChromium, publicPaths, startPreviewServer } from "./preview-site.mjs";
+import { launchChromium, publicPaths, startPreviewServer, stubGoogleMap } from "./preview-site.mjs";
 
 /**
  * The other half of E18/S6 — the same check, behind the login.
@@ -681,6 +681,7 @@ async function main() {
 
     for (const colorScheme of ["light", "dark"]) {
       const context = await browser.newContext({ colorScheme, reducedMotion: "reduce" });
+      await stubGoogleMap(context);
       const cancelledSoFar = noteLostScripts(context);
       // The keyboard is checked once, in the light pass: what it reaches and in what order does
       // not change with the palette, and a walk of every screen is the slowest thing here.

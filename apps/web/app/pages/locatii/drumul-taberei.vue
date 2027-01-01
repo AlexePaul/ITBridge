@@ -18,8 +18,6 @@
       </div>
     </section>
 
-    <hr class="rule" />
-
     <section class="section" data-reveal>
       <h2 class="kicker">Cum ajungi în Valea Oltului</h2>
       <div class="cols-2">
@@ -42,8 +40,6 @@
       </div>
     </section>
 
-    <hr class="rule" />
-
     <section class="section" data-reveal>
       <h2 class="kicker">Din ce zone vin copiii aici</h2>
       <p class="body-text measure-wide">
@@ -54,8 +50,6 @@
         aceleași cursuri și aceleași prețuri.
       </p>
     </section>
-
-    <hr class="rule" />
 
     <section class="section split split-even split-start" data-reveal>
       <div>
@@ -80,7 +74,7 @@
           formează și la ce ore.
         </p>
         <p class="body-text">
-          <NuxtLink to="/cursuri" class="link">Vezi cele șase niveluri și prețurile →</NuxtLink>
+          <NuxtLink to="/cursuri" class="link">Vezi cele șase niveluri și prețurile</NuxtLink>
         </p>
       </div>
       <figure class="plate">
@@ -96,12 +90,10 @@
       </figure>
     </section>
 
-    <hr class="rule" />
-
     <section class="section" data-reveal>
       <h2 class="kicker">Unde ne găsești</h2>
       <div class="cols-2">
-        <div class="card card-lg">
+        <div class="entry">
           <h3 class="sub-title">{{ SCHOOL_NAME }}, {{ location.neighbourhood }}</h3>
           <p class="body-text">
             {{ location.street }}<br />
@@ -114,7 +106,7 @@
           </p>
           <p v-for="hours in SCHOOL_HOURS" :key="hours" class="note tnum">{{ hours }}</p>
         </div>
-        <div class="card card-lg">
+        <div class="entry">
           <h3 class="sub-title">Cât costă</h3>
           <p class="body-text">
             {{ PRICE_ONE_CHILD }} lei pe lună pentru un copil. {{ PRICE_TWO_CHILDREN }} lei pe lună
@@ -127,8 +119,6 @@
       <MapEmbed :location="location" />
     </section>
 
-    <hr class="rule" />
-
     <section class="section" data-reveal>
       <h2 class="kicker">Ce ne întreabă părinții din Drumul Taberei</h2>
       <div class="cols-2">
@@ -138,8 +128,6 @@
         </div>
       </div>
     </section>
-
-    <hr class="rule" />
 
     <section class="section-close" data-reveal>
       <h2 class="block-title">Vino să vezi sala</h2>

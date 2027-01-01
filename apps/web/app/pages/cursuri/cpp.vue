@@ -17,8 +17,6 @@
       </div>
     </section>
 
-    <hr class="rule" />
-
     <section class="section" data-reveal>
       <h2 class="kicker">Ce probleme rezolvă</h2>
       <div class="cols-2">
@@ -48,8 +46,6 @@
       </p>
     </section>
 
-    <hr class="rule" />
-
     <section class="section" data-reveal>
       <h2 class="kicker">De ce C++</h2>
       <div class="cols-2">
@@ -76,9 +72,7 @@
       </div>
     </section>
 
-    <hr class="rule" />
-
-    <section aria-labelledby="niveluri">
+    <section class="section" aria-labelledby="niveluri">
       <h2 class="kicker" id="niveluri">La ce nivel se predă</h2>
       <SubjectLevels :subject="subject" />
     </section>
@@ -91,8 +85,6 @@
       </p>
     </section>
 
-    <hr class="rule" />
-
     <section class="section" data-reveal>
       <h2 class="kicker">Ce ne întreabă părinții despre C++</h2>
       <div class="cols-2">
@@ -102,8 +94,6 @@
         </div>
       </div>
     </section>
-
-    <hr class="rule" />
 
     <section class="section-close" data-reveal>
       <h2 class="block-title">Spune-ne în ce clasă e</h2>

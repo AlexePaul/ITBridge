@@ -37,7 +37,8 @@ trebuie pentru reparat — vezi [runbook.md](runbook.md), „Un bug". O captură
       desktop și pe telefon. → Fiecare pagină se încarcă, meniul merge pe telefon, niciun link nu duce
       la o pagină de eroare, prețurile și adresele sunt aceleași peste tot.
 - [ ] **V2 · Fără cookie-uri** — prima vizită, în fereastră privată: DevTools → Application →
-      Cookies. → Niciun cookie. Harta Google apare doar după „Încarcă harta" (pe paginile locațiilor).
+      Cookies. → Niciun cookie al site-ului. Pe paginile locațiilor harta Google apare singură, cu un rând
+      jos: „Accept" o lasă, „Doar esențiale" o scoate, iar rândul nu mai revine.
 - [ ] **V3 · Programare la probă** — `/proba`: vârsta copilului, o oră din listă, datele, trimite. →
       „Ne vedem atunci", cu ora și adresa. În admin, cererea apare la **Cereri și probe**, cu ora; iar
       confirmarea stă în Livrări.

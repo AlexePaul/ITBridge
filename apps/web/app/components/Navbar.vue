@@ -1,7 +1,9 @@
 <template>
-  <header class="nav" :class="{ 'is-stuck': isStuck }">
+  <header class="nav">
     <div class="page nav-inner" :class="{ 'nav-open': isOpen }">
       <NuxtLink to="/" class="nav-brand" @click="isOpen = false">IT Bridge School</NuxtLink>
+
+      <WhatsappButton class="nav-whatsapp-bar" />
 
       <button
         type="button"
@@ -27,6 +29,7 @@
       </nav>
 
       <div class="nav-actions">
+        <WhatsappButton class="nav-whatsapp-wide" />
         <!--
             Leads to the contact page while the booking form of E20/S2 is parked
             (`shared/parked-pages.ts`); when `/proba` opens, this is the link that moves there.
@@ -39,47 +42,18 @@
 
     <!-- Decoration, and duplicated by the scrollbar the browser already draws,
          so it stays out of the accessibility tree. -->
-    <div class="nav-progress" aria-hidden="true" :style="{ '--progress': progress }"></div>
+    <div class="nav-progress" aria-hidden="true"></div>
   </header>
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { ref } from "vue";
 
 const isOpen = ref(false);
 
-// The bar is sticky: it takes an edge once the page has moved under it, and
-// carries how far down that page the reader is. Both are read on one rAF per
-// scroll burst rather than on every event, and neither exists on the server —
-// the header renders flat and gains the state on mount.
-const isStuck = ref(false);
-const progress = ref(0);
-let frame = 0;
-
-const measure = () => {
-  frame = 0;
-  const top = window.scrollY;
-  const scrollable = document.documentElement.scrollHeight - window.innerHeight;
-  isStuck.value = top > 8;
-  progress.value = scrollable > 0 ? Math.min(top / scrollable, 1) : 0;
-};
-
-const onScroll = () => {
-  if (!frame) frame = requestAnimationFrame(measure);
-};
-
-onMounted(() => {
-  measure();
-  window.addEventListener("scroll", onScroll, { passive: true });
-  window.addEventListener("resize", onScroll, { passive: true });
-});
-
-onBeforeUnmount(() => {
-  window.removeEventListener("scroll", onScroll);
-  window.removeEventListener("resize", onScroll);
-  cancelAnimationFrame(frame);
-});
-
+// Nothing here listens to the scroll. The bar used to shrink once the page moved under it, and
+// being in the flow it took the page with it: every crossing of the top jerked. It keeps one
+// height now, and the reading line below it is drawn by CSS (`.nav-progress`).
 const navigationItems = [
   { label: "Acasă", to: "/" },
   { label: "Cursuri", to: "/cursuri" },

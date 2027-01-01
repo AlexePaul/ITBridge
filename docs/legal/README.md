@@ -5,7 +5,7 @@ plus al patrulea, pe care îl acceptă doar cine vrea:
 
 | Fișier                                                               | Cine îl citește                              | Când                                                                               |
 | -------------------------------------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------- |
-| [politica-de-cookies.md](politica-de-cookies.md)                     | orice vizitator al site-ului                 | din footer; și de sub butonul care încarcă harta (E07 S5)                          |
+| [politica-de-cookies.md](politica-de-cookies.md)                     | orice vizitator al site-ului                 | din footer                                                                         |
 | [politica-de-confidentialitate.md](politica-de-confidentialitate.md) | vizitator, familie la probă, părinte cu cont | din footer, de pe `/proba`, la înregistrare                                        |
 | [termeni-si-conditii.md](termeni-si-conditii.md)                     | părintele care își face cont                 | acceptat la înregistrare; versiunea acceptată se reține (E22 S4)                   |
 | [acord-lucrari.md](acord-lucrari.md)                                 | părintele, pentru fiecare copil în parte     | din „Profil", lângă bifa care îl dă; versiunea se reține pe fiecare acord (E07 S2) |
@@ -41,7 +41,7 @@ ce se stochează sau ce se întâmplă are o sursă; când sursa se schimbă, se
 | listele interne care nu declanșează nimic                                                                    | `early-signals.service.ts`, `signals.rules.ts`, E21 S7                                                                                                                                          |
 | cookie-urile și ce e în `localStorage`                                                                       | `tokenStore.ts`, `locationStore.ts`, `useChildSelection.ts`, `useAttendanceQueue.ts`                                                                                                            |
 | harta Google, singurul terț de pe site                                                                       | `mapEmbedUrl` în `shared/school.ts`, paginile din `pages/locatii/`                                                                                                                              |
-| harta se încarcă doar după ce cititorul apasă, iar alegerea nu se scrie nicăieri                             | `MapEmbed.vue`, `consentStore.ts`, `check-third-party.mjs` — E07 S5, livrat                                                                                                                     |
+| harta se încarcă singură, cu „Accept" și „Doar esențiale"                                                    | `MapEmbed.vue`, `CookieNotice.vue`, `check-third-party.mjs` — E07 S5                                                                                                                            |
 | regiunea: Stockholm (`eu-north-1`), pentru server, bază, fișiere și backup                                   | E01 S4, E04 S4; `.env.example` și `ci.yml` spun `eu-central-1` doar pentru dezvoltare și CI. Producția rulează pe aceeași instanță, din 28 decembrie 2026                                       |
 | fără CNP, fără fotografii ale copiilor, fără date de sănătate                                                | E16 „Decizii luate", E07 „Decizii luate"; niciun câmp în entități                                                                                                                               |
 | versiunea acceptată la înregistrare e cea din capul fișierului                                               | `LEGAL_DOCUMENT_VERSIONS` în `apps/api/src/modules/auth/legal-documents.ts`, ținută egală cu prima linie boldată a fiecărui document de `legal-documents.spec.ts`                               |
@@ -103,10 +103,10 @@ Lista, ca să se poată bifa:
 
 1. **Avocatul.** Epicul e explicit: scris aici fiindcă aici se știe ce face sistemul; validitatea e
    a altcuiva. Lista de mai jos e ce i-am cere să verifice în mod special.
-2. ~~**E07 S5** — harta de pe paginile locațiilor se încarcă azi fără acord.~~ **Livrat.** Harta
-   stă în spatele unui buton, alegerea ține cât ține vizita și nu se scrie nicăieri, iar
-   `pnpm test:privacy` pică în CI dacă vreo pagină publică mai cere ceva din afara domeniului sau
-   pune vreun cookie. Politica de cookie-uri descrie de acum starea din cod.
+2. **E07 S5** — harta Google de pe paginile locațiilor se încarcă singură până când cititorul alege
+   „Doar esențiale", prin decizia școlii din 31 decembrie 2026. De verificat cu avocatul: pentru
+   cookie-urile neesențiale ale unui terț, Legea 506/2004 cere acord înainte, nu refuz după.
+   `pnpm test:privacy` pică în CI dacă o pagină publică mai cere altceva din afara domeniului.
 3. ~~**E22 S4, a doua jumătate** — re-acceptarea la versiune nouă, la prima autentificare de
    după.~~ **Livrat.** `GET /auth/me` spune ce documente n-au fost acceptate în versiunea în
    vigoare, portalul duce familia la `/user/termeni-noi` și `POST /auth/accept-documents` scrie
@@ -187,7 +187,7 @@ ce face sistemul. Ce **nu** acoperă e scris la final.
 | art. 13 alin. 2 e — ce e obligatoriu și ce se întâmplă dacă nu                                                              | §3.11                      | **adăugat** la verificare                                                                                                                                                            |
 | art. 13 alin. 3 — informare înainte de un scop nou                                                                          | §10                        | **adăugat**                                                                                                                                                                          |
 | art. 14 — date primite de la altcineva: persoana de urgență, copilul                                                        | §3.4, §3.5                 | ✓, sursa e numită; informarea persoanei de urgență trece prin părinte                                                                                                                |
-| art. 6 — un temei pentru fiecare situație                                                                                   | §3                         | ✓; contractul pentru copil, consimțământ doar pentru marketing, hartă și folosirea lucrărilor în materialele școlii (E07 S2)                                                         |
+| art. 6 — un temei pentru fiecare situație                                                                                   | §3                         | ✓; contractul pentru copil, consimțământ doar pentru marketing și folosirea lucrărilor în materialele școlii (E07 S2)                                                                |
 | art. 7 alin. 3 — retragerea la fel de ușoară ca acordarea                                                                   | §3.8, termeni §13          | ✓ — comutatorul din portal, plus un link în fiecare mesaj care nu cere autentificare (E17 S4); acordul pentru lucrări se retrage din aceeași bifă din „Profil” care l-a dat (E07 S2) |
 | art. 8 — copii sub 16 ani                                                                                                   | §4                         | ✓, contul e al părintelui                                                                                                                                                            |
 | art. 9 — date de sănătate                                                                                                   | §3.5                       | **întărit**: biroul nu scrie diagnostice; sarcină pentru indicația de pe câmp                                                                                                        |

@@ -13,8 +13,6 @@
         <p class="note">IT Bridge School · {{ updated }}</p>
       </section>
 
-      <hr class="rule" />
-
       <section class="section" data-reveal>
         <h2 class="block-title">Ce este fiecare</h2>
         <p class="body-text measure-wide">
@@ -36,8 +34,6 @@
         </p>
       </section>
 
-      <hr class="rule" />
-
       <section class="section" data-reveal>
         <h2 class="block-title">Sub 12–13 ani: Scratch</h2>
         <p class="body-text measure-wide">
@@ -51,8 +47,6 @@
           un joc cu scor a folosit deja o variabilă, chiar dacă nu i-a spus nimeni așa.
         </p>
       </section>
-
-      <hr class="rule" />
 
       <section class="section" data-reveal>
         <h2 class="block-title">De la 13 ani: C++ sau Python?</h2>
@@ -69,8 +63,6 @@
         </p>
       </section>
 
-      <hr class="rule" />
-
       <section class="section" data-reveal>
         <h2 class="block-title">Dar Python nu e mai ușor?</h2>
         <p class="body-text measure-wide">
@@ -80,8 +72,6 @@
           cu ea, lucruri pe care Python le face singur, fără să le arate.
         </p>
       </section>
-
-      <hr class="rule" />
 
       <section class="section" data-reveal>
         <h2 class="block-title">Cum facem noi</h2>
@@ -102,8 +92,6 @@
         </p>
       </section>
 
-      <hr class="rule" />
-
       <section class="section" data-reveal>
         <h2 class="kicker">Pe scurt</h2>
         <div class="cols-2">
@@ -115,14 +103,10 @@
       </section>
     </article>
 
-    <hr class="rule" />
-
     <section class="section" data-reveal>
       <h2 class="kicker">Alte ghiduri</h2>
       <GuideList :except="guide.slug" />
     </section>
-
-    <hr class="rule" />
 
     <section class="section-close" data-reveal>
       <h2 class="block-title">Nu știi cu ce să înceapă?</h2>
