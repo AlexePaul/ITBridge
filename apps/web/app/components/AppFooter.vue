@@ -36,6 +36,9 @@
           <p class="kicker">Contact</p>
           <div class="footer-links">
             <a :href="SCHOOL_PHONE_HREF" class="footer-link tnum">{{ SCHOOL_PHONE }}</a>
+            <a :href="SCHOOL_WHATSAPP_HREF" class="footer-link" target="_blank" rel="noopener"
+              >Scrie-ne pe WhatsApp</a
+            >
             <a :href="`mailto:${SCHOOL_EMAIL}`" class="footer-link">{{ SCHOOL_EMAIL }}</a>
             <span v-for="hours in SCHOOL_HOURS" :key="hours" class="footer-link tnum">
               {{ hours }}
@@ -93,6 +96,7 @@ import {
   SCHOOL_PHONE,
   SCHOOL_PHONE_HREF,
   SCHOOL_SOCIAL,
+  SCHOOL_WHATSAPP_HREF,
 } from "#shared/school";
 import { SUBJECTS } from "#shared/subjects";
 

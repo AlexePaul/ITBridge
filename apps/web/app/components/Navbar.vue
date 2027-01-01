@@ -3,6 +3,8 @@
     <div class="page nav-inner" :class="{ 'nav-open': isOpen }">
       <NuxtLink to="/" class="nav-brand" @click="isOpen = false">IT Bridge School</NuxtLink>
 
+      <WhatsappButton class="nav-whatsapp-bar" />
+
       <button
         type="button"
         class="btn btn-secondary btn-icon nav-toggle"
@@ -27,6 +29,7 @@
       </nav>
 
       <div class="nav-actions">
+        <WhatsappButton class="nav-whatsapp-wide" />
         <!--
             Leads to the contact page while the booking form of E20/S2 is parked
             (`shared/parked-pages.ts`); when `/proba` opens, this is the link that moves there.

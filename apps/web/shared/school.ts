@@ -70,6 +70,15 @@ export const SCHOOL_AREA_SERVED = [
 export const SCHOOL_PHONE = "+40 732 273 347";
 export const SCHOOL_PHONE_E164 = "+40732273347";
 export const SCHOOL_PHONE_HREF = `tel:${SCHOOL_PHONE_E164}`;
+
+/** A WhatsApp chat with the school's number, with `text` already typed when there is one. */
+export function schoolWhatsapp(text?: string): string {
+  const chat = `https://wa.me/${SCHOOL_PHONE_E164.slice(1)}`;
+  return text ? `${chat}?text=${encodeURIComponent(text)}` : chat;
+}
+export const SCHOOL_WHATSAPP_HREF = schoolWhatsapp(
+  "Bună ziua! Aș dori informații despre cursurile pentru copii."
+);
 export const SCHOOL_EMAIL = "office@itbridgeschool.com";
 
 export const SCHOOL_SOCIAL = {
