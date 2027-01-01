@@ -62,13 +62,13 @@ export const GOOGLE_REVIEWS: Testimonial[] = [
     quote:
       "Copiii participă de un an la cursurile de IT și suntem foarte mulțumiți. Profesorii sunt " +
       "răbdători, implicați și atenți cu copiii. Recomandăm cu tot dragul IT Bridge School!",
-    source: "Andra, mama unor gemeni",
+    source: "Andra, mama unor gemeni din clasa I",
   },
   {
     quote:
       "Recomand cursurile organizate de echipa IT Bridge School. Fetița le urmează de un an și " +
       "este foarte entuziasmată la fiecare ședință!",
-    source: "Mama unei eleve din clasa I",
+    source: "Mama unei eleve care vine la noi de un an",
   },
 ];
 
