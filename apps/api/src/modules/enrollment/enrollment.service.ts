@@ -267,7 +267,8 @@ export class EnrollmentService {
     /**
      * The most children any coming class of a group has to seat in one room: its enrolments in force,
      * plus the most the office moved into a single class there. For a group changing rooms, which
-     * brings all of them along.
+     * brings all of them along — and the seats offered to its list too, unlike `expectedAt`: the
+     * move is for good, and a family that says yes must find the seat it was promised.
      */
     async mostExpectedIn(groupId: number, roomId: number, manager: EntityManager): Promise<number> {
         const [row] = await manager.query<{ visitors: number | null }[]>(
@@ -280,7 +281,7 @@ export class EnrollmentService {
              ) c`,
             [groupId, roomId, today(), ClassSessionStatus.SCHEDULED],
         );
-        return (await this.countInForce(groupId, manager)) + (row?.visitors ?? 0);
+        return (await this.countInForce(groupId, manager)) + (await this.countHeld(groupId, manager)) + (row?.visitors ?? 0);
     }
 
     private async countInForce(groupId: number, manager?: EntityManager): Promise<number> {

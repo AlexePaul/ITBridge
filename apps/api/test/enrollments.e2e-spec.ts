@@ -659,6 +659,16 @@ describe('Enrolments and capacity (e2e)', () => {
             expect((await move(2)).status).toBe(200);
         });
 
+        it('counts the seats offered to the list when a group moves to a smaller room', async () => {
+            const { groupId, enrollmentId } = await fullGroupWithQueue(2, { computers: 2 });
+            await close(enrollmentId).expect(200);
+            expect(await statuses(groupId)).toEqual(['OFFERED', 'OFFERED']);
+
+            const smaller = await createRoomBeside(app, admin, roomId, 1);
+            const res = await request(app.getHttpServer()).put(`/groups/${groupId}`).set('Authorization', admin.auth).send({ roomId: smaller }).expect(409);
+            expect(res.body.code).toBe('ROOM_TOO_SMALL');
+        });
+
         /** Accepting would meet `GROUP_INACTIVE` — an offer that is a door closed in the family's face. */
         it('offers nothing in a group that takes no enrolments', async () => {
             const { groupId, enrollmentId } = await fullGroupWithQueue(1);
