@@ -203,7 +203,7 @@
                       formatPercent(room.fillRate)
                     }})</template
                   >
-                  · {{ room.roomCapacity }} scaune în sală
+                  · {{ countOf(room.computers, "calculator", "calculatoare") }}
                 </p>
               </div>
               <div class="flex flex-wrap gap-1.5 sm:justify-end sm:max-w-md">

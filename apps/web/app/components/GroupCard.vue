@@ -41,7 +41,7 @@
         <span v-if="occupancy.free === 0" class="font-medium text-default">plină</span>
         <template v-if="occupancy.waiting > 0"> · {{ occupancy.waiting }} pe listă</template>
       </template>
-      <template v-else>{{ countOf(group.capacity, "loc", "locuri") }}</template>
+      <template v-else>{{ countOf(group.room.computers, "loc", "locuri") }}</template>
     </p>
     <div v-if="locationNote || !group.isActive" class="flex gap-2 pt-1">
       <UBadge v-if="locationNote" color="neutral" variant="subtle">
@@ -76,7 +76,7 @@ import type { Group } from "~/types/group.types";
  * anywhere. And it could not know about the waiting list at all, which is half of what "is this
  * group full" means to the person asking.
  *
- * With no `occupancy` prop the card names the capacity and says nothing about how full it is —
+ * With no `occupancy` prop the card names the room's seats and says nothing about how full it is —
  * deliberately: a seat count nobody can source is worse than none, because it gets believed.
  */
 defineProps<{

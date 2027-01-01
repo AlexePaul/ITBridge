@@ -9,8 +9,7 @@ import { Group } from './group.entity';
 @Entity('rooms')
 @Unique('UQ_rooms_location_name', ['location', 'name'])
 // Declared on the entity as well as in the migration, so `check:schema` sees the two agree.
-@Check('CHK_rooms_capacity_positive', '"capacity" > 0')
-@Check('CHK_rooms_computers_non_negative', '"computers" >= 0')
+@Check('CHK_rooms_computers_positive', '"computers" > 0')
 export class Room {
     @PrimaryGeneratedColumn('increment')
     id: number;
@@ -25,12 +24,8 @@ export class Room {
     @JoinColumn({ name: 'location_id' })
     location: Location;
 
-    /** How many children fit. The group's own capacity may be lower, never higher. */
+    /** How many children fit, here and in every group that meets here: one at each computer. */
     @Column({ type: 'int' })
-    capacity: number;
-
-    /** Equipment, in the only detail that has come up so far: how many children can sit at a machine. */
-    @Column({ type: 'int', default: 0 })
     computers: number;
 
     @Column({ type: 'boolean', default: false })

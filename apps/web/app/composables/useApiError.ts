@@ -138,7 +138,6 @@ const MESSAGES: Record<string, string> = {
   // an admin who has just double-booked a room needs to know that is what happened.
   GROUP_SLOT_TAKEN: "Sala este deja ocupată în acest interval de altă grupă.",
   GROUP_ENDS_BEFORE_IT_STARTS: "Ora de final trebuie să fie după ora de început.",
-  GROUP_OVER_ROOM_CAPACITY: "Grupa are mai multe locuri decât încap în sală.",
   LOCATION_SLUG_TAKEN: "Există deja o locație cu acest identificator (slug).",
   LOCATION_HAS_ROOMS: "Locația are săli. Șterge sau mută întâi sălile.",
   ROOM_NAME_TAKEN: "Există deja o sală cu acest nume la această locație.",
@@ -228,8 +227,8 @@ const MESSAGES: Record<string, string> = {
   // E12/S5. The timetable screen can hit these when two admins act on the same class, or when the
   // list is stale; each is a different thing to do next.
   CLASS_SESSION_ALREADY_CANCELLED: "Ora e deja anulată.",
-  // `ROOM_TOO_SMALL` and `ROOM_SMALLER_THAN_GROUP` are absent on purpose, like `GROUP_FULL`: both
-  // arrive with the room and the numbers in their own sentence.
+  // `ROOM_TOO_SMALL` is absent on purpose, like `GROUP_FULL`: it arrives with the room and the
+  // numbers in its own sentence.
   // E12/S8 and E15/S9. The vacation tick and the session-count override are billing facts, and
   // both freeze with the invoice.
   MONTH_ALREADY_INVOICED: "Luna e deja facturată — ce a intrat pe factură nu se mai poate schimba.",

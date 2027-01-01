@@ -38,8 +38,11 @@ describe('Trial booking, public (e2e)', () => {
     });
 
     /** A location, a room, a group that fits a ten-year-old, and one class in it next week. */
-    const schoolWithAClass = async (overrides: Record<string, unknown> = {}): Promise<{ groupId: number; sessionId: number }> => {
-        const roomId = await createRoom(app, admin, { slug: `titan-${Date.now()}`, name: 'Titan' });
+    const schoolWithAClass = async ({ computers, ...overrides }: Record<string, unknown> & { computers?: number } = {}): Promise<{
+        groupId: number;
+        sessionId: number;
+    }> => {
+        const roomId = await createRoom(app, admin, { slug: `titan-${Date.now()}`, name: 'Titan', computers });
         const group = await request(app.getHttpServer())
             .post('/groups')
             .set('Authorization', admin.auth)
@@ -140,7 +143,7 @@ describe('Trial booking, public (e2e)', () => {
             const room = await request(app.getHttpServer())
                 .post('/rooms')
                 .set('Authorization', admin.auth)
-                .send({ name: 'Sala mare', locationId: elsewhere.body.id as number, capacity: 10 })
+                .send({ name: 'Sala mare', locationId: elsewhere.body.id as number, computers: 10 })
                 .expect(201);
             await request(app.getHttpServer())
                 .put(`/class-sessions/${sessionId}/move`)
@@ -204,7 +207,7 @@ describe('Trial booking, public (e2e)', () => {
             // writes a no-seats lead — under a `bookingKey` the winning press has just committed —
             // so before the catch was reordered this pair ended in a duplicate-key 500, which is a
             // worse answer than the 409 it was meant to replace.
-            const { sessionId } = await schoolWithAClass({ capacity: 1 });
+            const { sessionId } = await schoolWithAClass({ computers: 1 });
             const body = bookingBody({ classSessionId: sessionId });
 
             const [first, second] = await Promise.all([
@@ -226,7 +229,7 @@ describe('Trial booking, public (e2e)', () => {
 
     describe('the seat is a real seat', () => {
         it("takes one of the room's places, so the group has one fewer to offer", async () => {
-            const { groupId, sessionId } = await schoolWithAClass({ capacity: 2 });
+            const { groupId, sessionId } = await schoolWithAClass({ computers: 2 });
 
             const before = await request(app.getHttpServer()).get(`/enrollments/group/${groupId}/occupancy`).set('Authorization', admin.auth).expect(200);
             await request(app.getHttpServer())
@@ -253,7 +256,7 @@ describe('Trial booking, public (e2e)', () => {
         });
 
         it('does not offer a full group, and keeps the family that asked anyway', async () => {
-            const { groupId, sessionId } = await schoolWithAClass({ capacity: 1 });
+            const { groupId, sessionId } = await schoolWithAClass({ computers: 1 });
 
             // Fill the single seat with an ordinary enrolment.
             const parent = await createFamily(app, 'parinte.plin');
@@ -288,7 +291,7 @@ describe('Trial booking, public (e2e)', () => {
             // The sharpest version of D7, and the reason seats are counted per class rather than per
             // group: a child the office moved here for the week occupies a chair for that hour
             // without being enrolled in anything. A group with one place left has none on that date.
-            const { groupId } = await schoolWithAClass({ capacity: 1 });
+            const { groupId } = await schoolWithAClass({ computers: 1 });
             const nextWeek = (() => {
                 const date = new Date();
                 date.setDate(date.getDate() + 14);
@@ -325,7 +328,7 @@ describe('Trial booking, public (e2e)', () => {
          * full group.
          */
         it('does not sell a seat that is offered to the waiting list', async () => {
-            const { groupId } = await schoolWithAClass({ capacity: 1 });
+            const { groupId } = await schoolWithAClass({ computers: 1 });
             const parent = await createFamily(app, 'parinte.lista');
             const profileId = parent.profileId;
             const child = async (firstName: string) =>
@@ -614,7 +617,7 @@ describe('Trial booking, public (e2e)', () => {
             const small = await request(app.getHttpServer())
                 .post('/rooms')
                 .set('Authorization', admin.auth)
-                .send({ name: 'Sala mică', locationId, capacity: 1 })
+                .send({ name: 'Sala mică', locationId, computers: 1 })
                 .expect(201);
             await request(app.getHttpServer())
                 .put(`/class-sessions/${sessionId}/move`)
@@ -644,7 +647,7 @@ describe('Trial booking, public (e2e)', () => {
          * rather than offering a date the booking then answers with "no seats".
          */
         it('offers no class that a later one has no room for, because the trial sits in both', async () => {
-            const { groupId, sessionId } = await schoolWithAClass({ capacity: 1 });
+            const { groupId, sessionId } = await schoolWithAClass({ computers: 1 });
             const weekAfter = (() => {
                 const date = new Date();
                 date.setDate(date.getDate() + 14);

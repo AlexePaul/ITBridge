@@ -11,16 +11,10 @@ export class CreateRoomDto {
     @IsInt()
     locationId: number;
 
-    @ApiProperty({ example: 10, description: 'How many children fit' })
-    @IsInt()
-    @Min(1)
-    capacity: number;
-
-    @ApiProperty({ required: false, example: 10, description: 'Number of computers in the room' })
-    @IsOptional()
-    @IsInt()
-    @Min(0)
-    computers?: number;
+    @ApiProperty({ example: 10, description: 'Computers in the room, which is how many children fit in each of its groups' })
+    @IsInt({ message: 'Scrie câte calculatoare are sala.' })
+    @Min(1, { message: 'Sala are nevoie de cel puțin un calculator.' })
+    computers: number;
 
     @ApiProperty({ required: false, example: true })
     @IsOptional()

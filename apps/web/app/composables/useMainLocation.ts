@@ -52,6 +52,6 @@ export function roomItems(rooms: readonly Room[], main: number | null) {
     .sort((a, b) => rank(a) - rank(b) || a.id - b.id)
     .map((room) => ({
       value: room.id,
-      label: `${room.location.name} · ${room.name} (${countOf(room.capacity, "loc", "locuri")})`,
+      label: `${room.location.name} · ${room.name} (${countOf(room.computers, "calculator", "calculatoare")})`,
     }));
 }

@@ -226,7 +226,7 @@ describe('Recovering a class that cannot be held (e2e)', () => {
         const second = await request(app.getHttpServer())
             .post('/rooms')
             .set('Authorization', admin.auth)
-            .send({ name: 'Sala 2', locationId, capacity: 10 })
+            .send({ name: 'Sala 2', locationId, computers: 10 })
             .expect(201);
         const python = await request(app.getHttpServer())
             .post('/groups')
@@ -264,7 +264,7 @@ describe('Recovering a class that cannot be held (e2e)', () => {
         const small = await request(app.getHttpServer())
             .post('/rooms')
             .set('Authorization', admin.auth)
-            .send({ name: 'Sala mică', locationId, capacity: 1 })
+            .send({ name: 'Sala mică', locationId, computers: 1 })
             .expect(201);
 
         const res = await windows().expect(200);

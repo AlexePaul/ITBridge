@@ -357,7 +357,8 @@ describe('Privacy erasure (e2e)', () => {
          * showed the seat free beside them.
          */
         it('hands the seats the erased children held to the waiting list', async () => {
-            await request(app.getHttpServer()).put(`/groups/${groupId}`).set('Authorization', admin.auth).send({ capacity: 2 }).expect(200);
+            const [{ room_id: room }] = await dataSource.query<{ room_id: number }[]>('SELECT room_id FROM groups WHERE id = $1', [groupId]);
+            await request(app.getHttpServer()).put(`/rooms/${room}`).set('Authorization', admin.auth).send({ computers: 2 }).expect(200);
             const waiting = await request(app.getHttpServer())
                 .post('/children')
                 .set('Authorization', admin.auth)

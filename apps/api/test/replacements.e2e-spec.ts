@@ -353,7 +353,7 @@ describe('Temporary group moves (e2e)', () => {
             const small = await request(app.getHttpServer())
                 .post('/groups')
                 .set('Authorization', admin.auth)
-                .send(groupBody(await createRoom(app, admin, { slug: 'mic-loc', name: 'Mic' }), { name: 'Micuț', weekday: 4, capacity: 1 }))
+                .send(groupBody(await createRoom(app, admin, { slug: 'mic-loc', name: 'Mic', computers: 1 }), { name: 'Micuț', weekday: 4 }))
                 .expect(201);
             const tightSession = await createClassSession(dataSource, small.body.id as number, { date: iso(4) });
 

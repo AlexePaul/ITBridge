@@ -457,7 +457,7 @@ describe('ClassSessionService', () => {
         /** The review of 25 September 2026: the move checked that the room was free, and nothing about its size. */
         it('refuses a room too small for the children coming to the class, and tells nobody', async () => {
             clearRunway();
-            roomRepo.findOne!.mockResolvedValue({ id: 2, name: 'Sala mică', capacity: 2, location: { id: 1 } });
+            roomRepo.findOne!.mockResolvedValue({ id: 2, name: 'Sala mică', computers: 2, location: { id: 1 } });
             enrollments.expectedAt.mockResolvedValue(5);
 
             const error = await service.moveSession(3, { roomId: 2, reason: 'Sala 1 în lucrări' }).catch((e: unknown) => e);
@@ -471,7 +471,7 @@ describe('ClassSessionService', () => {
 
         it('moves into a smaller room that still holds everybody coming', async () => {
             clearRunway();
-            roomRepo.findOne!.mockResolvedValue({ id: 2, name: 'Sala mică', capacity: 5, location: { id: 1 } });
+            roomRepo.findOne!.mockResolvedValue({ id: 2, name: 'Sala mică', computers: 5, location: { id: 1 } });
             enrollments.expectedAt.mockResolvedValue(5);
 
             const moved = await service.moveSession(3, { roomId: 2, reason: 'Sala 1 în lucrări' });

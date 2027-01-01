@@ -274,16 +274,23 @@ e ce rămâne după `taken` și `held`; `freeSeatsAtSessions` și verificarea de
 **Singura excepție e copilul care ține oferta**: oferta lui e scaunul în care se așază, nu un scaun
 din calea lui. `taken` rămâne înscrierile, ca un ecran să poată deosebi o probă de o promisiune.
 
-**Și locurile unei ore sunt ale sălii în care e ora** (aceeași revizuire). O oră mutată într-o sală
-mai mică are locurile sălii, nu ale grupei: `freeSeatsAtSessions` numără cel mai mic dintre cele
-două, iar ședința îi dă sala ei (`SeatedSession.room`). Iar un copil înscris azi stă în fiecare oră
+**Câte calculatoare are sala, atâția copii încap în grupă** (Paul, 1 ianuarie 2027). Grupa nu mai are un
+maxim al ei, iar sala nu mai are „locuri" separat de calculatoare: erau trei numere pentru aceeași
+limită. `Room.computers` e singurul, iar `capacity` din `occupancyOf` și din rapoarte e citit de acolo.
+Schimbat, se schimbă pentru toate grupele sălii, cu lacătele lor luate întâi, iar locurile apărute se
+oferă listei. **Mai puține calculatoare decât copii nu e un refuz**: un calculator se strică, iar grupa
+rămâne plină până pleacă cineva. O grupă mutată într-o sală cu mai puține trebuie însă să încapă în ea
+(`ROOM_TOO_SMALL`), cu tot cu copiii mutați pe o săptămână în orele ei.
+
+**Și locurile unei ore sunt ale sălii în care e ora** (aceeași revizuire). O oră mutată într-o altă sală
+are calculatoarele sălii aceleia, nu ale grupei (`SeatedSession.room`). Iar un copil înscris azi stă în fiecare oră
 de acum încolo, deci `enrol` și `transfer` întreabă și de ora cea mai strâmtă (`tightestClassFrom`):
 una cu un copil mutat acolo pe o săptămână are un scaun mai puțin, iar al zecelea copil din zece
 intra în grupă cât joia avea un vizitator — unsprezece în sală în joia aia. Copilul care se înscrie
 nu e vizitator în orele în care intră, chiar dacă biroul îl mutase deja acolo pe o săptămână: stă pe
 un scaun, nu pe două. Refuzul e tot `GROUP_FULL`, dar numește ora, fiindcă grupa arată un loc liber;
 iar peste el, `allowOverCapacity` lasă în jurnal ora pe care a supraumplut-o, nu „peste capacitate".
-De partea sălii: nu mai scade sub o grupă care se ține în ea (`ROOM_SMALLER_THAN_GROUP`), iar o oră
+De partea sălii: o oră
 nu se mută și nu se recuperează într-o sală în care nu încap copiii care vin (`ROOM_TOO_SMALL`) —
 numărați **sub lacătul grupei, în tranzacția mutării**, ca o probă programată între timp să fie
 văzută.
@@ -536,7 +543,7 @@ anunțul care a provocat-o: `AbsenceNotice.replacementSession`, scrisă de `Repl
   n-au mișcat nimic.
 - **Fiecare loc liber se oferă, nu unul pe apel.** `offerFreeSeats` oferea exact un loc, pe teoria
   că două locuri eliberate înseamnă două apeluri — dar jumătate din ușile care eliberează un loc nu
-  chemau deloc: transferul, un copil șters, o familie ștearsă, o capacitate mărită. Acum dă câte un
+  chemau deloc: transferul, un copil șters, o familie ștearsă, un calculator în plus. Acum dă câte un
   loc fiecărei familii din capul listei, cât sunt locuri libere, iar numărul e sigur de folosit
   întreg fiindcă e luat sub lacăt și scade deja ofertele date (`held`). Ștergerile trec prin
   `lockSeatsHeldBy` înainte de `DELETE` și prin `offerFreeSeatsIn` după el, fiindcă o cascadă nu
@@ -1143,8 +1150,7 @@ despre cod și despre git, nu despre proza de proiect.
   16:30–18:00 lângă 16:00–17:30 trecea), o grupă care se termină înainte să înceapă
   (`GROUP_ENDS_BEFORE_IT_STARTS`) și o grupă mutată peste o oră a altei grupe mutate acolo pe o
   săptămână (`ROOM_BUSY_AT_THAT_TIME`): orele ei viitoare ar urma-o, iar sala ar ține două.
-- `Room.capacity` implicit e 10, dar e configurabil din `/admin/locations`; nu-l hardcoda nicăieri.
-  Nu coboară sub capacitatea unei grupe care se ține în sală (`ROOM_SMALLER_THAN_GROUP`).
+- `Room.computers` e de obicei 10, dar e configurabil din `/admin/locations`; nu-l hardcoda nicăieri.
 - `isActive` pe `Location` și `Room` blochează **grupe noi**, nu editarea celor existente.
 
 ## Capcane
