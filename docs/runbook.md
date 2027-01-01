@@ -336,14 +336,14 @@ e a lui. Pe instanță: `aws s3 ls s3://<bucket> --region <regiunea>` trebuie s�
 `/admin/livrari` spune ce s-a întâmplat cu fiecare mesaj, iar tabloul de bord numără trei feluri de
 „n-a ajuns":
 
-- **blocat** (coada nu s-a mișcat de 15 minute) — cheia de trimitere lipsește sau dispecerul e oprit.
-  `/admin/sistem` spune care. Cu `MAIL_OUTBOX_ENABLED=false`, cum a pornit producția la lansare, e
-  dinadins și nu pleacă nimic; altfel se verifică `MAIL_RESEND_API_KEY` și `MAIL_FROM` în Parameter
-  Store. **Când emailurile pornesc, coada pleacă întreagă, oricât de veche**: citește întâi
+- **blocat** (coada nu s-a mișcat de 15 minute) — cheia de trimitere lipsește sau procesul nu mai
+  trimite; `/admin/sistem` spune care. Cu `MAIL_OUTBOX_ENABLED=false`, cum a pornit producția la
+  lansare, nu pleacă nimic dinadins, iar cu `MAIL_OUTBOX_ENABLED=office` pleacă numai cele către birou; ce e
+  oprit așa nu se numără ca blocat; altfel se verifică `MAIL_RESEND_API_KEY` și `MAIL_FROM` în Parameter
+  Store. **Când emailurile pornesc pentru toți, coada pleacă întreagă, oricât de veche**: citește întâi
   `/admin/livrari`, fiindcă pleacă și anunțuri despre ore trecute, și linkuri expirate între timp. Din
   ecran nu se poate opri un mesaj: dacă în coadă e ceva ce nu trebuie să plece, nu porni emailurile
-  până nu e scos. Tot înainte se repară linkurile din emailurile către birou
-  ([lansare-platforma.md](lansare-platforma.md), pasul 10);
+  până nu e scos;
 - **eșuat** — furnizorul a refuzat; motivul e pe rând;
 - **nelivrabil** — familia n-are adresă sau n-a confirmat-o. Se completează adresa în fișa familiei;
   rândul numește familia.
@@ -489,18 +489,18 @@ golește și tabela lor —, deci te autentifici din nou.
 și ce vine odată cu ea: urma în jurnal, mesajul către familie, locul eliberat oferit listei de
 așteptare, starea facturii recalculată.
 
-| Ce e greșit                                                | Unde se corectează                                                                                                       |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Datele de contact ale unei familii                         | Profiluri → familia → „Editează" (sau meniul rândului din listă → Editează)                                              |
-| Un copil trecut la familia greșită (frați pe două familii) | Copii → copilul → Editează → „Mută în altă familie"                                                                      |
-| Grupa unui copil                                           | transferul: pagina copilului; scoaterea din grupă: Grupe → grupa → Copii → „Scoate din grupă"; proba: Formarea grupelor  |
-| O oră anulată, mutată sau lipsă din orar                   | Orarul: anulează, mută, reactivează, recuperează; o grupă fără ore: Grupe, sau „Generează orarul grupei" din prezența ei |
-| Un marcaj de prezență greșit                               | Prezența de azi → `?zi=` ziua orei, pe telefon; sau catalogul grupei                                                     |
-| Numărul de ședințe facturat unui copil                     | Emitere facturi → corectura pe copil, cât timp luna nu e emisă                                                           |
-| O factură emisă cu o sumă greșită                          | Facturi → luna → factura (în modul `off`); una emisă în SmartBill se stornează acolo                                     |
-| O plată trecută greșit                                     | Plăți → editează sau stornează; una înregistrată în SmartBill se stornează aici și se șterge acolo                       |
-| O reducere uitată sau în plus                              | Reduceri, cât timp luna nu e facturată                                                                                   |
-| Un mesaj care n-a plecat                                   | Livrări spune de ce; adresa se completează în fișa familiei                                                              |
+| Ce e greșit                                                | Unde se corectează                                                                                                                                                   |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Datele de contact ale unei familii                         | Profiluri → familia → „Editează" (sau meniul rândului din listă → Editează)                                                                                          |
+| Un copil trecut la familia greșită (frați pe două familii) | Copii → copilul → Editează → „Mută în altă familie"                                                                                                                  |
+| Grupa unui copil                                           | transferul: pagina copilului; scoaterea din grupă: Grupe → grupa → Copii → „Scoate din grupă"; proba: Formarea grupelor                                              |
+| O oră anulată, mutată sau lipsă din orar                   | Orarul: anulează, mută, reactivează, recuperează; orele viitoare se scriu singure, iar cele de dinainte să fie trecută grupa: „Adaugă orele trecute" din prezența ei |
+| Un marcaj de prezență greșit                               | Prezența de azi → `?zi=` ziua orei, pe telefon; sau catalogul grupei                                                                                                 |
+| Numărul de ședințe facturat unui copil                     | Emitere facturi → corectura pe copil, cât timp luna nu e emisă                                                                                                       |
+| O factură emisă cu o sumă greșită                          | Facturi → luna → factura (în modul `off`); una emisă în SmartBill se stornează acolo                                                                                 |
+| O plată trecută greșit                                     | Plăți → editează sau stornează; una înregistrată în SmartBill se stornează aici și se șterge acolo                                                                   |
+| O reducere uitată sau în plus                              | Reduceri, cât timp luna nu e facturată                                                                                                                               |
+| Un mesaj care n-a plecat                                   | Livrări spune de ce; adresa se completează în fișa familiei                                                                                                          |
 
 **SQL doar la urmă**, când nu există ecran. Ce ocolește: jurnalul (nu rămâne nicio urmă a cine a
 schimbat), mesajele către familii, recalcularea stării facturii, oferirea locului eliberat și

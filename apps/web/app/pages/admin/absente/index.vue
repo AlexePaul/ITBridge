@@ -155,8 +155,7 @@
               Alege întâi copilul — orele sunt ale grupei lui.
             </p>
             <p v-else-if="sessionItems.length === 0" class="text-sm text-muted">
-              Grupa nu are nicio oră în orar în următoarele patru săptămâni. Generează orarul din
-              ecranul grupei, apoi revino.
+              Grupa nu are nicio oră în următoarele patru săptămâni: e vacanță sau grupa e inactivă.
             </p>
             <USelect v-else v-model="announceSessionId" :items="sessionItems" class="w-full" />
           </UFormField>
@@ -184,7 +183,12 @@
             {{ classLabel(target.classSession) }} — {{ target.classSession.group.name }}.
           </p>
           <p v-if="target.replacementSession" class="text-sm">
-            Acum: {{ moveSentence(target) }} Dacă alegi altă oră, familia primește un email nou.
+            Acum: {{ moveSentence(target) }} Dacă alegi altă oră,
+            {{
+              familyMail.emailed
+                ? "familia primește un email nou"
+                : "anunță din nou familia pe WhatsApp"
+            }}.
           </p>
 
           <AdminLoading v-if="optionsLoading" label="Se caută orele săptămânii…" />
@@ -212,7 +216,7 @@
             </div>
           </template>
 
-          <p class="text-sm text-muted">Familia primește un email cu grupa, ziua, ora și adresa.</p>
+          <p class="text-sm text-muted">{{ afterMove }}</p>
         </div>
       </template>
     </AdminConfirmModal>
@@ -232,7 +236,9 @@
           <p class="text-muted">
             Copilul se întoarce pe lista de mutat, iar absența rămâne. Familia
             <strong>nu</strong> primește niciun email — dacă fusese anunțată, sun-o tu. Dacă vrei
-            doar altă oră, alege „Altă oră" în loc: mesajul nou spune unde.
+            doar altă oră, alege „Altă oră" în loc{{
+              familyMail.emailed ? ": mesajul nou spune unde." : ", apoi anunț-o pe WhatsApp."
+            }}
           </p>
         </div>
       </template>
@@ -264,6 +270,7 @@
 </template>
 
 <script setup lang="ts">
+import { useFamilyMailStore } from "~/stores/familyMailStore";
 import { apiErrorMessage } from "~/composables/useApiError";
 import { useAttendanceApi } from "~/composables/api/useAttendanceApi";
 import { useChildrenApi } from "~/composables/api/useChildrenApi";
@@ -314,6 +321,8 @@ definePageMeta({
   middleware: "admin-check" as any,
   title: "Absențe anunțate",
 });
+
+const familyMail = useFamilyMailStore();
 
 const attendanceApi = useAttendanceApi();
 const childrenApi = useChildrenApi();
@@ -512,7 +521,7 @@ const confirmMove = async () => {
   saving.value = true;
   try {
     await attendanceApi.placeReplacement(notice.id, selectedSessionId.value);
-    success("Copilul a fost mutat", "Familia primește un email cu grupa, ziua, ora și adresa.");
+    success("Copilul a fost mutat", afterMove.value);
     moving.value = false;
     await load(true);
   } catch (err: unknown) {
@@ -524,6 +533,13 @@ const confirmMove = async () => {
     saving.value = false;
   }
 };
+
+/** Who tells the family where the child goes: the platform's email, or the office on WhatsApp. */
+const afterMove = computed(() =>
+  familyMail.emailed
+    ? "Familia primește un email cu grupa, ziua, ora și adresa."
+    : "Familia nu primește email. Scrie-i pe WhatsApp grupa, ziua, ora și adresa."
+);
 
 // Clearing
 const clearing = ref(false);

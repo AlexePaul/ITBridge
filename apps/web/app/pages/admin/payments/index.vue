@@ -117,8 +117,8 @@
     >
       <template #body>
         <p class="text-sm">
-          Încasarea dispare din evidență, iar factura se recalculează fără ea. Chitanța deja trimisă
-          familiei nu se retrage.
+          Încasarea dispare din evidență, iar factura se recalculează fără ea. Dacă familia a primit
+          deja confirmarea, aceea nu se retrage.
         </p>
       </template>
     </AdminConfirmModal>
@@ -158,7 +158,12 @@
         <p class="text-sm">
           Transferul de {{ arrivalTarget ? formatLei(arrivalTarget.amount) : "" }} de la
           {{ arrivalTarget ? familyOf(arrivalTarget) : "" }} devine încasat: factura îl numără de
-          acum, iar familia primește confirmarea pe email.
+          acum.
+          {{
+            familyMail.emailed
+              ? "Familia primește confirmarea pe email."
+              : "Familia nu primește confirmare pe email: scrie-i pe WhatsApp dacă o așteaptă."
+          }}
         </p>
         <UFormField label="Ziua în care au intrat banii" class="mt-4" required>
           <AdminDateField
@@ -180,8 +185,12 @@
     >
       <template #body>
         <p class="text-sm">
-          Plata rămâne în registru ca eșuată, iar factura rămâne de plată — mementourile către
-          familie se reiau de la următoarea zi din calendarul lor.
+          Plata rămâne în registru ca eșuată, iar factura rămâne de plată.
+          {{
+            familyMail.emailed
+              ? "Mementourile către familie se reiau de la următoarea zi din calendarul lor."
+              : "Familia nu primește memento pe email: scrie-i pe WhatsApp, din Restanțe."
+          }}
         </p>
       </template>
     </AdminConfirmModal>
@@ -212,6 +221,7 @@
 </template>
 
 <script setup lang="ts">
+import { useFamilyMailStore } from "~/stores/familyMailStore";
 import type { DropdownMenuItem } from "@nuxt/ui";
 import type { AdminTableColumn } from "~/types/admin-ui.types";
 import { apiErrorMessage } from "~/composables/useApiError";
@@ -243,6 +253,8 @@ definePageMeta({
   middleware: "admin-check" as any,
   title: "Gestionarea Plăților",
 });
+
+const familyMail = useFamilyMailStore();
 
 /** The month on screen, `YYYY-MM`, by the school's calendar; the current one first. */
 const currentMonth = todayKey().slice(0, 7);

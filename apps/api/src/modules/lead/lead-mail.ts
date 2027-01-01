@@ -1,3 +1,4 @@
+import { appBase } from 'src/modules/auth/portal-urls';
 import { htmlFrame, paragraph, SIGNATURE } from 'src/modules/mail/mail-frame';
 import { escapeHtml } from 'src/modules/mail/template-render';
 
@@ -161,7 +162,7 @@ export function composeOfficeDigest(digest: OfficeDigest): ComposedMessage {
         lines.push('');
     }
 
-    lines.push('Lista completă: /admin/leads');
+    lines.push(`Lista completă: ${appBase()}/admin/leads`);
 
     return compose('Cereri care așteaptă un răspuns', lines);
 }

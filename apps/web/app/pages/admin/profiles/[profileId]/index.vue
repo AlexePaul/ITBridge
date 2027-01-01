@@ -395,14 +395,22 @@
           <p v-if="consentAction === 'grant'">
             Consemnezi că familia a acceptat ca lucrările făcute de
             <strong>{{ consentChild?.firstName }}</strong> să apară în materialele școlii. Fă asta
-            doar cu formularul semnat în mână: familia primește un email care spune că acordul a
-            fost consemnat de birou.
+            doar cu formularul semnat în mână.
+            {{
+              familyMail.emailed
+                ? "Familia primește un email care spune că acordul a fost consemnat de birou."
+                : "Familia nu primește email: spune-i pe WhatsApp că l-ai consemnat."
+            }}
           </p>
           <p v-else>
             Retragi acordul pentru lucrările făcute de
             <strong>{{ consentChild?.firstName }}</strong
-            >. Familia primește confirmarea, iar tu scoți lucrările copilului de pe site, din
-            rețelele sociale și din prezentări.
+            >. Scoate lucrările copilului de pe site, din rețelele sociale și din prezentări.
+            {{
+              familyMail.emailed
+                ? "Familia primește confirmarea pe email."
+                : "Familia nu primește email: confirmă-i pe WhatsApp."
+            }}
           </p>
         </template>
       </AdminConfirmModal>
@@ -412,6 +420,7 @@
   </AdminPage>
 </template>
 <script setup lang="ts">
+import { useFamilyMailStore } from "~/stores/familyMailStore";
 import { useSmartBillClientsApi } from "~/composables/api/useSmartBillClientsApi";
 import { countOf } from "~/composables/useRomanianCount";
 import { useDiscountsApi } from "~/composables/api/useDiscountsApi";
@@ -437,6 +446,7 @@ import { consentFor, consentSummary } from "~/composables/useConsent";
 import { PURPOSE_LABELS } from "~/types/consent.types";
 import type { ChildConsents, FamilyConsents } from "~/types/consent.types";
 
+const familyMail = useFamilyMailStore();
 const route = useRoute();
 const profileApi = useProfileApi();
 const discountsApi = useDiscountsApi();
@@ -706,7 +716,9 @@ const confirmConsent = async () => {
     success(
       action === "grant" ? "Acordul a fost consemnat." : "Acordul a fost retras.",
       action === "grant"
-        ? "Familia primește confirmarea pe email."
+        ? familyMail.emailed
+          ? "Familia primește confirmarea pe email."
+          : "Spune-i familiei pe WhatsApp."
         : "Scoate lucrările copilului de pe site și din rețelele sociale."
     );
   } catch (err: unknown) {

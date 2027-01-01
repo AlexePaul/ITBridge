@@ -111,8 +111,8 @@ Familia vede două lucruri: mesajele și pagina facturii.
 - [ ] **B3.6 · Contractul** — Contracte nesemnate: „Semnat la" pe un rând. → Dispare din listă. O
       probă nu apare deloc aici: e gratuită și n-are contract.
 - [ ] **B3.7 · Grupă nouă** — Locații și săli → locație, sală, apoi Grupe → grupă nouă. → Ora se
-      suprapune cu altă grupă în aceeași sală: refuz. Orarul nu se scrie odată cu grupa: „Generează
-      orarul" din Grupe îl scrie pe opt săptămâni, sărind vacanțele (sau jobul de la 04:30).
+      suprapune cu altă grupă în aceeași sală: refuz. Orele grupei sunt în orar imediat după salvare, pe
+      opt săptămâni, fără cele din vacanțe.
 - [ ] **B3.8 · Grupa își schimbă ziua** — editează ziua sau ora unei grupe. → Orele viitoare se mută
       în săptămâna lor, familiile primesc **un** mesaj.
 - [ ] **B3.9 · Formarea grupelor** — cererea neacoperită pe vârste și locații, plus probele fără

@@ -8,7 +8,7 @@ import { siteBase } from 'src/modules/auth/portal-urls';
 import { transferDetails } from 'src/modules/invoice/school-identity';
 import { missingMailConfiguration } from 'src/modules/mail/mail.service';
 import { officeAddress } from 'src/modules/mail/office-address';
-import { dispatcherEnabled } from 'src/modules/mail/outbox.dispatcher';
+import { mailAudience } from 'src/modules/mail/mail-audience';
 import { smartBillMode, type SmartBillMode } from 'src/modules/smartbill/smartbill.config';
 import { S3Service } from 'src/modules/storage/s3.service';
 import { configurationNotes, type SystemNote } from './system-status.rules';
@@ -25,7 +25,7 @@ export interface SystemStatus {
     build: { commit: string | null; committedAt: string | null; startedAt: Date };
     siteUrl: string;
     siteUrlConfigured: boolean;
-    mail: { sending: boolean; providerConfigured: boolean; from: string | null; officeAddress: string };
+    mail: { sending: boolean; families: boolean; providerConfigured: boolean; from: string | null; officeAddress: string };
     smartBillMode: SmartBillMode;
     transferDetails: boolean;
     storage: { bucket: string | null; reachable: boolean };
@@ -58,7 +58,8 @@ export class SystemStatusService implements OnModuleInit {
         const environment = process.env.NODE_ENV?.trim() || 'development';
         const siteUrlConfigured = !!process.env.SITE_URL?.trim();
         const siteUrl = siteBase();
-        const sending = dispatcherEnabled();
+        const audience = mailAudience();
+        const sending = audience !== 'none';
         const providerConfigured = missingMailConfiguration().length === 0;
         const mode = smartBillMode();
         const transfer = transferDetails() !== null;
@@ -74,7 +75,13 @@ export class SystemStatusService implements OnModuleInit {
             build: { ...runningVersion(), startedAt: new Date(now.getTime() - Math.round(process.uptime() * 1000)) },
             siteUrl,
             siteUrlConfigured,
-            mail: { sending, providerConfigured, from: process.env.MAIL_FROM?.trim() || null, officeAddress: officeAddress() },
+            mail: {
+                sending,
+                families: audience === 'everyone',
+                providerConfigured,
+                from: process.env.MAIL_FROM?.trim() || null,
+                officeAddress: officeAddress(),
+            },
             smartBillMode: mode,
             transferDetails: transfer,
             storage: { bucket, reachable },
@@ -85,6 +92,7 @@ export class SystemStatusService implements OnModuleInit {
                 siteUrlConfigured,
                 siteUrl,
                 mailSending: sending,
+                mailToFamilies: audience === 'everyone',
                 mailProviderConfigured: providerConfigured,
                 transferDetails: transfer,
                 storageReachable: reachable,

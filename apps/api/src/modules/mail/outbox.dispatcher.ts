@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
+import { mailAudience } from './mail-audience';
 import { OutboxService } from './outbox.service';
 
 /**
@@ -31,11 +32,11 @@ import { OutboxService } from './outbox.service';
 export const POLL_INTERVAL_MS = 30_000;
 
 /**
- * Whether this backend sends: `MAIL_OUTBOX_ENABLED` is anything but `false`. One reading, for the
+ * Whether this backend sends to anybody at all: `MAIL_OUTBOX_ENABLED` is anything but `false`. One reading, for the
  * dispatcher and for `/admin/sistem`, so the page cannot say "sending" about a timer that is off.
  */
 export function dispatcherEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-    return env.MAIL_OUTBOX_ENABLED !== 'false';
+    return mailAudience(env) !== 'none';
 }
 
 @Injectable()

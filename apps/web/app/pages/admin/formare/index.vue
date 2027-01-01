@@ -67,6 +67,11 @@
         <p class="text-sm text-muted">
           Scrie de ce nu continuă {{ closing?.child?.firstName ?? "copilul" }}. Locul se eliberează
           și se oferă listei de așteptare, iar motivul rămâne pe cerere și în raportul pâlniei.
+          {{
+            familyMail.emailed
+              ? ""
+              : "Dacă așteaptă cineva, scrie-i pe WhatsApp: familia nu primește email."
+          }}
         </p>
         <UFormField label="Motiv" required :error="closeError" class="mt-3">
           <UInput
@@ -129,6 +134,7 @@
 </template>
 
 <script setup lang="ts">
+import { useFamilyMailStore } from "~/stores/familyMailStore";
 import { countOf } from "~/composables/useRomanianCount";
 import { onMounted, ref, watch } from "vue";
 import { useEnrollmentsApi } from "~/composables/api/useEnrollmentsApi";
@@ -148,6 +154,8 @@ definePageMeta({
   middleware: "admin-check" as any,
   title: "Formarea grupelor",
 });
+
+const familyMail = useFamilyMailStore();
 
 const { fetchDemand, fetchUnresolvedTrials, resolveTrial } = useEnrollmentsApi();
 const { success, error: notifyError } = useNotifications();
@@ -218,7 +226,7 @@ const confirmClose = async () => {
   try {
     await resolveTrial(closing.value.id, { accepted: false, reason });
     closeOpen.value = false;
-    success("Proba a fost închisă, locul e liber");
+    success("Proba a fost închisă");
     await load();
   } catch (err) {
     closeError.value = apiErrorMessage(err, "Nu am putut închide proba.");

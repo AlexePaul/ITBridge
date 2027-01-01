@@ -18,6 +18,7 @@ export type SystemNoteCode =
     | 'PRODUCTION_WITHOUT_MAIL'
     | 'MAIL_KEY_MISSING'
     | 'MAIL_OFF'
+    | 'MAIL_OFFICE_ONLY'
     | 'TRANSFER_DETAILS_MISSING'
     | 'STORAGE_UNREACHABLE'
     | 'MIGRATIONS_PENDING'
@@ -53,6 +54,8 @@ export interface SystemStatus {
     mail: {
         /** The dispatcher is on: `MAIL_OUTBOX_ENABLED` is not `false`. */
         sending: boolean;
+        /** Families are written to as well; `false` with `sending` is mail to the office alone. */
+        families: boolean;
         /** `MAIL_RESEND_API_KEY` and `MAIL_FROM` are both set. Their values never leave the server. */
         providerConfigured: boolean;
         from: string | null;

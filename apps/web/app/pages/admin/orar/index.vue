@@ -266,7 +266,12 @@
       <template #body>
         <p v-if="target" class="text-sm">
           {{ target.group.name }} · {{ formatDateKey(target.date) }},
-          {{ target.startTime.slice(0, 5) }}. Familiile grupei primesc un email că ora se ține.
+          {{ target.startTime.slice(0, 5) }}.
+          {{
+            familyMail.emailed
+              ? "Familiile grupei primesc un email că ora se ține."
+              : "Familiile nu primesc email: le scrii tu pe WhatsApp, din ecranul următor."
+          }}
         </p>
       </template>
     </AdminConfirmModal>
@@ -362,6 +367,7 @@
 </template>
 
 <script setup lang="ts">
+import { useFamilyMailStore } from "~/stores/familyMailStore";
 import { apiErrorMessage } from "~/composables/useApiError";
 import { useClassSessionsApi } from "~/composables/api/useClassSessionsApi";
 import { useGroupsApi } from "~/composables/api/useGroupsApi";
@@ -403,6 +409,8 @@ definePageMeta({
   title: "Orarul",
 });
 
+const familyMail = useFamilyMailStore();
+
 const sessionsApi = useClassSessionsApi();
 const groupsApi = useGroupsApi();
 const roomsApi = useRoomsApi();
@@ -417,8 +425,7 @@ const rooms = ref<Room[]>([]);
 const people = ref<User[]>([]);
 
 /**
- * `?zi=…&muta=<ora>`, from the register: the weeks around it, with the move already open. `?zi=…&grupa=<id>`,
- * from the notification about a closed day: the same, for a class that may have no row.
+ * `?zi=…&muta=<ora>`, from the register: the weeks around it, with the move already open.
  */
 const query = useRoute().query;
 const askedDay = typeof query.zi === "string" && /^\d{4}-\d{2}-\d{2}$/.test(query.zi);
@@ -595,7 +602,7 @@ const askReinstate = (session: ClassSessionWithAttendance) => {
 
 const confirmCancel = async () => {
   if (!target.value || reason.value.trim().length < 3) {
-    error("Scrie un motiv", "Părintele primește motivul în email, deci nu poate lipsi.");
+    error("Scrie un motiv", "Părintele primește motivul în mesaj, deci nu poate lipsi.");
     return;
   }
   saving.value = true;
@@ -613,7 +620,7 @@ const confirmCancel = async () => {
 const confirmMove = async () => {
   const session = target.value;
   if (!session || reason.value.trim().length < 3) {
-    error("Scrie un motiv", "Părintele primește motivul în email, deci nu poate lipsi.");
+    error("Scrie un motiv", "Părintele primește motivul în mesaj, deci nu poate lipsi.");
     return;
   }
   saving.value = true;
@@ -721,17 +728,16 @@ const loadWindows = async () => {
   }
 };
 
-const startRecover = (
-  session: ClassSessionWithAttendance | null,
-  preset?: { groupId: number; date: string }
-) => {
+const startRecover = (session: ClassSessionWithAttendance | null) => {
   target.value = session;
   reason.value = MOVE_REASON;
   recoverFromRow.value = session !== null;
   recoverGroupId.value = session
     ? session.group.id
-    : (preset?.groupId ?? (groupId.value === "all" ? groups.value[0]?.id : groupId.value));
-  recoverDate.value = session?.date ?? preset?.date ?? todayKey();
+    : groupId.value === "all"
+      ? groups.value[0]?.id
+      : groupId.value;
+  recoverDate.value = session?.date ?? todayKey();
   recovering.value = true;
   void loadWindows();
 };
@@ -748,7 +754,7 @@ const confirmRecover = async () => {
     return;
   }
   if (reason.value.trim().length < 3) {
-    error("Scrie un motiv", "Părintele primește motivul în email, deci nu poate lipsi.");
+    error("Scrie un motiv", "Părintele primește motivul în mesaj, deci nu poate lipsi.");
     return;
   }
   saving.value = true;
@@ -790,8 +796,5 @@ onMounted(async () => {
   await load();
   const asked = sessions.value.find((session) => String(session.id) === query.muta);
   if (asked) startRecover(asked);
-  else if (askedDay && groups.value.some((group) => String(group.id) === query.grupa)) {
-    startRecover(null, { groupId: Number(query.grupa), date: String(query.zi) });
-  }
 });
 </script>

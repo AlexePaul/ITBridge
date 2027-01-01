@@ -57,8 +57,7 @@ export const formatIsoDay = (iso: string): string => {
  * timetable - and saying so is the difference between a button people use and one they avoid.
  */
 export const generatedScheduleMessage = (result: GenerateClassSessionsResult): string => {
-  // A school with no active group at all. Reachable from the groups page, which offers the button
-  // even when the list below it is empty, and the generic branch would answer "pentru 0 grupe".
+  // A school with no active group at all; the generic branch would answer "pentru 0 grupe".
   // Only the school-wide run can land here: a targeted one is answered with 404 or GROUP_INACTIVE.
   if (result.groups === 0) {
     return "Nicio grupă activă, deci nu era nimic de generat.";

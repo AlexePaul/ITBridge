@@ -15,6 +15,11 @@
       </UButton>
     </template>
 
+    <p v-if="familyMail.off" class="text-sm border-l-2 border-warning pl-3 py-1">
+      Emailurile către părinți sunt oprite. Ce trimiți acum așteaptă și pleacă abia după ce se
+      pornesc.
+    </p>
+
     <AdminError v-if="loadError" :message="loadError" @retry="load" />
 
     <AdminLoading v-else-if="loading" />
@@ -80,7 +85,9 @@
       </template>
 
       <template v-if="sent.length">
-        <h2 class="text-xl font-semibold pt-2">Trimise ({{ sent.length }})</h2>
+        <h2 class="text-xl font-semibold pt-2">
+          {{ familyMail.off ? "Trimise sau în așteptare" : "Trimise" }} ({{ sent.length }})
+        </h2>
         <UCard v-for="project in sent" :key="project.id" variant="subtle">
           <div class="flex gap-4 items-center">
             <ProjectThumbnail
@@ -92,7 +99,7 @@
             <div class="flex-1 min-w-0">
               <p class="font-medium truncate">{{ project.title }}</p>
               <p class="text-sm text-muted truncate">
-                {{ project.child.firstName }} · trimis la
+                {{ project.child.firstName }} · {{ familyMail.off ? "pentru" : "trimis la" }}
                 <span class="font-mono">{{ project.sentToEmail || "—" }}</span>
               </p>
               <ProjectFiles :project="project" />
@@ -116,8 +123,10 @@
           -->
           <UCard v-if="reassigning?.sentAt" class="border border-warning" variant="subtle">
             <p class="text-sm">
-              Emailul a plecat deja către
-              <span class="font-mono">{{ reassigning?.sentToEmail }}</span
+              {{
+                familyMail.off ? "Emailul a plecat sau așteaptă să plece" : "Emailul a plecat deja"
+              }}
+              către <span class="font-mono">{{ reassigning?.sentToEmail }}</span
               >. Mutat, documentul se întoarce la „De verificat”, ca să-l trimiți familiei
               potrivite. Pe familia care l-a primit din greșeală <strong>o suni</strong> — un al
               doilea email care spune „ignorați ce ați primit" atrage atenția asupra lucrării mai
@@ -161,12 +170,16 @@
       </template>
     </UModal>
 
-    <UModal v-model:open="reportOpen" title="Ce s-a trimis">
+    <UModal
+      v-model:open="reportOpen"
+      :title="familyMail.off ? 'Ce așteaptă să plece' : 'Ce s-a trimis'"
+    >
       <template #body>
         <div class="space-y-3 text-sm">
           <p v-if="report?.queued.length">
             {{ countOf(report.queued.length, "părinte primește", "părinți primesc") }} documentele
-            copiilor.
+            copiilor{{ familyMail.off ? " după ce se pornesc emailurile către părinți." : "." }}
+            <template v-if="familyMail.off">Acum sunt oprite, deci n-a plecat nimic.</template>
           </p>
           <!--
             Undeliverable recipients are listed, never counted and dropped. A parent who does not
@@ -200,6 +213,7 @@
 </template>
 
 <script setup lang="ts">
+import { useFamilyMailStore } from "~/stores/familyMailStore";
 import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { useProjectsApi } from "~/composables/api/useProjectsApi";
@@ -233,6 +247,8 @@ definePageMeta({
   middleware: "admin-check" as any,
   title: "Proiectele grupei",
 });
+
+const familyMail = useFamilyMailStore();
 
 const route = useRoute();
 const groupId = Number(route.params.groupId);

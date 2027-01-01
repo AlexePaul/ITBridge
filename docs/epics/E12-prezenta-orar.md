@@ -128,8 +128,8 @@ decizia școlii — cei care predau sunt și cei care administrează —, deci n
 **Orizontul se rulează singur de la `TimetableHorizonJob`.** A fost manual multă vreme, și nota de
 aici spunea că „dacă o uită cineva orarul se golește din coadă, tăcut" — exact ce s-a și întâmplat
 cât timp singurul declanșator a fost `POST /class-sessions/generate`. Acum o trecere zilnică la 04:30
-pe ceasul școlii cere aceeași generare pentru toate grupele active; butonul rămâne pentru cine vrea
-orarul acum. Zilnic, nu săptămânal, fiindcă orizontul se măsoară din ziua curentă — iar costul e
+pe ceasul școlii cere aceeași generare pentru toate grupele active, iar o grupă nouă sau reactivată și
+o vacanță ștearsă își scriu orele pe loc; butonul a fost scos pe 31 decembrie 2026. Zilnic, nu săptămânal, fiindcă orizontul se măsoară din ziua curentă — iar costul e
 zero pe o dimineață în care totul e deja scris, prin idempotența pe `(grupă, dată)`.
 
 Migrarea `1787994566464-ClassSessionsAndOutbox` reconstruiește ședințele din combinațiile distincte
@@ -1215,8 +1215,3 @@ Niciuna nu ține pe loc ce s-a livrat; fiecare spune ce blochează.
   a răspuns la telefon (S3). Ce ar închide întrebarea e un al doilea moment pe rând — „a anunțat pe",
   tastat odată cu motivul — față de care deadline-ul s-ar putea compara. **Nu blochează nimic**:
   regula se aplică azi, de către birou, iar `inTime` arată pe rând când n-a fost respectată.
-- Cine reînnoiește orizontul de opt săptămâni, și când? Azi e o cerere HTTP pe care o face un
-  dezvoltator. Variantele sunt un buton în admin sau un cron lângă cel de la ora 10:00 — al doilea e
-  aproape gratuit acum, dar are aceeași problemă ca restul: cere un proces care rulează continuu.
-  **Nu blochează nimic din S1**, care funcționează; e o gaură de operare care se închide fie în
-  admin, fie odată cu [E01](E01-infrastructura-medii.md) S4.

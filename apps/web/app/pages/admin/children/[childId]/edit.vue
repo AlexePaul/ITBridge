@@ -211,6 +211,11 @@
           <p>
             {{ fullName }} iese de azi din {{ inForce?.group?.name ?? "grupă" }}. Orele de până acum
             rămân, iar locul se oferă primei familii de pe lista de așteptare.
+            {{
+              familyMail.emailed
+                ? ""
+                : "Dacă așteaptă cineva, scrie-i pe WhatsApp: familia nu primește email."
+            }}
           </p>
         </template>
       </AdminConfirmModal>
@@ -230,6 +235,7 @@
 </template>
 
 <script setup lang="ts">
+import { useFamilyMailStore } from "~/stores/familyMailStore";
 import * as z from "zod";
 import type { FormSubmitEvent } from "@nuxt/ui";
 import type { Child } from "~/types/child.types";
@@ -312,6 +318,8 @@ definePageMeta({
   middleware: "admin-check" as any,
   title: "Copil",
 });
+
+const familyMail = useFamilyMailStore();
 
 const schema = z.object({
   firstName: z.string().min(1, "Prenumele este obligatoriu"),

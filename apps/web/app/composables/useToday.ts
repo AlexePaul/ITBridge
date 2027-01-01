@@ -110,7 +110,7 @@ export function todoRows(
           key: "statement",
           icon: "i-lucide-upload",
           title: "Încarcă extrasul din George",
-          note: "ca să se vadă cine a plătit; până atunci nu primește nimeni reminder",
+          note: "ca să se vadă cine a plătit",
           to: "/admin/reconciliere",
         }
       : null,

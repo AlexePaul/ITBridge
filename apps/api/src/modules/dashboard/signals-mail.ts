@@ -1,3 +1,4 @@
+import { appBase } from 'src/modules/auth/portal-urls';
 import { EarlySignals } from './early-signals.service';
 import { countOf } from 'src/common/romanian-count';
 
@@ -60,7 +61,7 @@ export function composeSignalsDigest(signals: EarlySignals): ComposedSignalsDige
         lines.push('');
     }
 
-    lines.push('Detaliile și istoricul, pe săptămâni: /admin/rapoarte?tab=semnale');
+    lines.push(`Detaliile și istoricul, pe săptămâni: ${appBase()}/admin/rapoarte?tab=semnale`);
     lines.push('');
     lines.push('Mesaj automat, trimis luni dimineața doar când există ceva de semnalat. Pragurile sunt propuneri,');
     lines.push('scrise în signals.rules.ts, nu decizii.');

@@ -55,6 +55,11 @@
           grupă sau altă locație.
         </p>
 
+        <p v-if="familyMail.off" class="text-sm border-l-2 border-warning pl-3 py-1">
+          Emailurile către părinți sunt oprite. Un anunț trimis acum așteaptă și pleacă abia după ce
+          se pornesc. Ce e urgent scrie pe WhatsApp.
+        </p>
+
         <div class="flex flex-wrap gap-2">
           <UButton type="submit" :disabled="!canSend" :loading="sending">Trimite anunțul</UButton>
           <UButton
@@ -165,9 +170,14 @@
     >
       <template #body>
         <p class="text-sm">
-          Pleacă la
+          {{ familyMail.off ? "Se pune în așteptare pentru" : "Pleacă la" }}
           <strong>{{ countOf(preview?.recipients.deliverable ?? 0, "familie", "familii") }}</strong>
-          din {{ preview?.audienceLabel }}. Un email trimis nu se poate retrage.
+          din {{ preview?.audienceLabel }}.
+          {{
+            familyMail.off
+              ? "Emailurile către părinți sunt oprite, deci așteaptă până se pornesc."
+              : "Un email trimis nu se poate retrage."
+          }}
         </p>
         <p v-if="preview && preview.warnings.length > 0" class="text-sm mt-3">
           {{ warningSentence }} Trimite doar dacă e o coincidență, nu dacă e vorba despre copilul
@@ -179,6 +189,7 @@
 </template>
 
 <script setup lang="ts">
+import { useFamilyMailStore } from "~/stores/familyMailStore";
 import { countOf } from "~/composables/useRomanianCount";
 import { apiErrorCode, apiErrorMessage } from "~/composables/useApiError";
 import { useAnnouncementsApi } from "~/composables/api/useAnnouncementsApi";
@@ -212,6 +223,8 @@ definePageMeta({
   middleware: "admin-check" as any,
   title: "Anunțuri",
 });
+
+const familyMail = useFamilyMailStore();
 
 const api = useAnnouncementsApi();
 const groupsApi = useGroupsApi();
@@ -395,7 +408,9 @@ const send = async () => {
     const reached = Math.max(0, result.queued - skipped);
     success(
       (reached > 0
-        ? `Anunțul a plecat către ${countOf(reached, "familie", "familii")}.`
+        ? familyMail.off
+          ? `Anunțul așteaptă pentru ${countOf(reached, "familie", "familii")}. Pleacă după ce se pornesc emailurile către părinți.`
+          : `Anunțul a plecat către ${countOf(reached, "familie", "familii")}.`
         : "Anunțul n-a plecat la nicio familie.") +
         (skipped > 0
           ? ` ${countOf(skipped, "familie n-a avut", "familii n-au avut")} unde să-l primească — vezi lista de mai jos.`
