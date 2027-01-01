@@ -143,7 +143,10 @@
               Îți răspundem în cel mult 24 de ore. Dacă preferi, sună-ne la
               <a :href="SCHOOL_PHONE_HREF" class="link tnum">{{ SCHOOL_PHONE }}</a> sau scrie-ne
               direct la <a :href="`mailto:${SCHOOL_EMAIL}`" class="link">{{ SCHOOL_EMAIL }}</a
-              >. Mesajul ajunge doar în căsuța noastră de email.
+              >. Mesajul ajunge doar în căsuța noastră de email:
+              <NuxtLink to="/confidentialitate-si-cookies" class="link"
+                >ce facem cu datele tale</NuxtLink
+              >.
             </p>
           </div>
         </form>

@@ -1553,6 +1553,28 @@ textarea.input {
   color: color-mix(in srgb, var(--color-text) 70%, transparent);
 }
 
+.colophon-link {
+  display: block;
+  width: fit-content;
+  padding-block: 4px;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* The map's answer, on the page about data: what holds now, and the button that changes it. */
+.map-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rhythm-1);
+  margin-block: var(--rhythm-1);
+}
+
+.map-choice p {
+  margin: 0;
+}
+
 @media (pointer: coarse) {
   .footer-links {
     gap: 0;

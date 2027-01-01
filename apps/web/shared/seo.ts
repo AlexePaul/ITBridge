@@ -198,6 +198,16 @@ const LOCATION_PAGES: PageSeo[] = [
 // sitemap back), at the bottom of the list because nobody searches for them.
 const LEGAL_PAGES: PageSeo[] = [
   {
+    path: "/confidentialitate-si-cookies",
+    title: "Confidențialitate și cookie-uri | IT Bridge School",
+    description:
+      "Ce face site-ul IT Bridge School cu datele tale: mesajele din formularul de contact, harta " +
+      "Google și cum o oprești, ce ne poți cere.",
+    summary: "Ce date folosește site-ul public și cum oprești harta Google.",
+    priority: 0.2,
+    updated: "2027-01-01",
+  },
+  {
     path: "/termeni",
     title: "Termeni și condiții | IT Bridge School",
     description:
