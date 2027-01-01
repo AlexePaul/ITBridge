@@ -54,7 +54,7 @@ export const TESTIMONIALS = {
 
 /**
  * Two reviews families left on Google, chosen by the school. Word for word apart from typos, with
- * at most a first name and the child's class. Plain text for the reason above: no Review markup, and no star count that
+ * at most a first name. Plain text for the reason above: no Review markup, and no star count that
  * would go stale.
  */
 export const GOOGLE_REVIEWS: Testimonial[] = [
@@ -62,13 +62,13 @@ export const GOOGLE_REVIEWS: Testimonial[] = [
     quote:
       "Copiii participă de un an la cursurile de IT și suntem foarte mulțumiți. Profesorii sunt " +
       "răbdători, implicați și atenți cu copiii. Recomandăm cu tot dragul IT Bridge School!",
-    source: "Andra, mama unor gemeni din clasa I",
+    source: "Andra, mama unor gemeni",
   },
   {
     quote:
       "Recomand cursurile organizate de echipa IT Bridge School. Fetița le urmează de un an și " +
       "este foarte entuziasmată la fiecare ședință!",
-    source: "Părinte",
+    source: "Mama unei eleve din clasa I",
   },
 ];
 
