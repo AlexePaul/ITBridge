@@ -18,28 +18,14 @@
         <figure class="plate portrait plate-md">
           <NuxtPicture
             format="webp"
-            :src="paul.image"
-            :alt="paul.imageAlt"
+            :src="ana.image"
+            :alt="ana.imageAlt"
             width="900"
             height="1350"
             sizes="sm:100vw md:50vw lg:460px"
             loading="lazy"
           />
         </figure>
-        <div>
-          <h3 class="section-title" :id="paul.slug">{{ paul.name }}</h3>
-          <p class="label-sub">{{ paul.role }}</p>
-          <p class="body-text">{{ paul.bio }}</p>
-          <div class="stack" data-reveal-children>
-            <div v-for="item in paul.highlights" :key="item" class="marked">
-              <UIcon name="i-lucide-arrow-right" class="marker size-4" />
-              <span class="body-text">{{ item }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="split split-start section" data-reveal>
         <div>
           <h3 class="section-title" :id="ana.slug">{{ ana.name }}</h3>
           <p class="label-sub">{{ ana.role }}</p>
@@ -51,11 +37,25 @@
             </div>
           </div>
         </div>
+      </div>
+
+      <div class="split split-start section" data-reveal>
+        <div>
+          <h3 class="section-title" :id="paul.slug">{{ paul.name }}</h3>
+          <p class="label-sub">{{ paul.role }}</p>
+          <p class="body-text">{{ paul.bio }}</p>
+          <div class="stack" data-reveal-children>
+            <div v-for="item in paul.highlights" :key="item" class="marked">
+              <UIcon name="i-lucide-arrow-right" class="marker size-4" />
+              <span class="body-text">{{ item }}</span>
+            </div>
+          </div>
+        </div>
         <figure class="plate portrait plate-md self-end">
           <NuxtPicture
             format="webp"
-            :src="ana.image"
-            :alt="ana.imageAlt"
+            :src="paul.image"
+            :alt="paul.imageAlt"
             width="900"
             height="1350"
             sizes="sm:100vw md:50vw lg:460px"
