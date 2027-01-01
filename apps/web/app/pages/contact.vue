@@ -159,6 +159,14 @@
             </div>
           </div>
           <div class="marked">
+            <UIcon name="i-lucide-message-circle" class="marker size-4.5" />
+            <div>
+              <a :href="SCHOOL_WHATSAPP_HREF" class="link" target="_blank" rel="noopener"
+                >Scrie-ne pe WhatsApp</a
+              >
+            </div>
+          </div>
+          <div class="marked">
             <UIcon name="i-lucide-mail" class="marker size-4.5" />
             <div>
               <a :href="`mailto:${SCHOOL_EMAIL}`" class="link">{{ SCHOOL_EMAIL }}</a>
@@ -206,6 +214,7 @@ import {
   SCHOOL_LOCATIONS,
   SCHOOL_PHONE,
   SCHOOL_PHONE_HREF,
+  SCHOOL_WHATSAPP_HREF,
 } from "#shared/school";
 import {
   CONTACT_SUBJECTS,

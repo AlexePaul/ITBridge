@@ -1081,51 +1081,26 @@ textarea.input {
   }
 }
 
-/* The chat with the school: beside the menu button on a phone, beside the main one on a desktop. */
-.nav-whatsapp {
-  gap: 7px;
-}
-
-.nav-whatsapp-icon {
-  display: inline-flex;
-  flex: none;
-}
-
+/* The chat with the school: a control of the bar, as quiet as the menu button it sits beside on a
+   phone. The words are in the footer and on the contact page. */
 @media (min-width: 901px) {
-  .nav-whatsapp-bar {
-    display: none;
-  }
-}
-
-@media (min-width: 901px) and (max-width: 1100px) {
   .nav .nav-whatsapp {
-    padding-inline: 9px;
+    width: 35px;
+    height: 35px;
+    padding: 0;
   }
 
-  .nav-whatsapp-label {
+  .nav .nav-whatsapp-bar {
     display: none;
   }
 }
 
 @media (max-width: 900px) {
-  .nav .nav-whatsapp {
-    min-height: 44px;
-    padding: 0 14px;
-    font-size: 15px;
+  .nav-whatsapp-bar {
+    margin-right: calc(var(--space-2) - var(--space-4));
   }
 
   .nav .nav-whatsapp-wide {
-    display: none;
-  }
-}
-
-@media (max-width: 374px) {
-  .nav .nav-whatsapp {
-    width: 44px;
-    padding: 0;
-  }
-
-  .nav-whatsapp-label {
     display: none;
   }
 }

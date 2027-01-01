@@ -1,13 +1,12 @@
 <template>
   <a
     :href="href"
-    class="btn btn-secondary nav-whatsapp"
+    class="btn btn-secondary btn-icon nav-whatsapp"
     target="_blank"
     rel="noopener"
     aria-label="Scrie-ne pe WhatsApp"
   >
-    <span class="nav-whatsapp-icon" aria-hidden="true" v-html="icon"></span>
-    <span class="nav-whatsapp-label">WhatsApp</span>
+    <span class="inline-flex" aria-hidden="true" v-html="icon"></span>
   </a>
 </template>
 
