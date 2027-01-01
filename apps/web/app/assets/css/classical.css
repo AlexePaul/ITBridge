@@ -188,7 +188,8 @@
 }
 
 /* The public site: text straight on the pale grey it always had, with a beige band where a page
-   ends; in the dark, one warm grey, never pure black. The gold is the ramp's own, flat. It is a
+   ends; in the dark, one warm grey, never pure black. The gold is the ramp's own, flat, and the same
+   in both: a step deeper, a filled button reads brown. It is a
    fill and a decoration; as text, an outline or a focus ring it is too light on either, and
    the ink beside it does that. */
 html.site {
@@ -196,7 +197,7 @@ html.site {
   --color-band: #ece8dc;
   --color-surface: #ffffff;
   --color-text: #1f1e1d;
-  --color-accent: #b68235;
+  --color-accent: #e1ad66;
   --color-accent-ink: var(--color-accent-700);
   --color-accent-ink-hover: var(--color-accent-800);
   --color-text-2: color-mix(in srgb, var(--color-text) 76%, transparent);
