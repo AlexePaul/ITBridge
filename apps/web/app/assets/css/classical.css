@@ -1022,8 +1022,10 @@ textarea.input {
 @media (min-width: 901px) {
   .nav .btn {
     min-height: 0;
-    padding: 7px 15px;
+    padding: 6px 15px;
     font-size: 14px;
+    /* Whole pixels: at 16.8px the label was rounded up and sat high in the button. */
+    line-height: 21px;
   }
 }
 
