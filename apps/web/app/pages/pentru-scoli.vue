@@ -324,7 +324,7 @@ const faq = [
   },
   {
     question: "Unde se ține atelierul?",
-    answer: "La școala ta, chiar în sala voastră de clasă.",
+    answer: "La școala ta, chiar în sala voastră de clasă. Laptopurile le aducem noi.",
   },
   {
     question: "La ce școli ajungeți?",
