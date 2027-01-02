@@ -306,7 +306,7 @@ const steps = [
     title: "Ținem atelierul",
     body:
       `Venim la școală și lucrăm cu elevii o oră de curs, cam ${WORKSHOP_MINUTES} de minute. ` +
-      "Fiecare copil pleacă cu ceva făcut de el.",
+      "Copiii pleacă cu ceva făcut de ei.",
   },
 ];
 
@@ -319,8 +319,8 @@ const faq = [
   {
     question: "Pentru ce clase e atelierul?",
     answer:
-      `Pentru orice clasă, ${WORKSHOP_CLASSES}. Potrivim atelierul cu vârsta: cei mici desenează ` +
-      "și construiesc pe calculator, iar de la clasa a III-a elevii își fac primul joc în Scratch.",
+      `Pentru orice clasă, ${WORKSHOP_CLASSES}. Potrivim atelierul cu vârsta: cu cei mici desenăm ` +
+      "și construim pe calculator, iar de la clasa a III-a facem împreună un prim joc în Scratch.",
   },
   {
     question: "Unde se ține atelierul?",
