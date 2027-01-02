@@ -25,6 +25,7 @@
         <NuxtLink to="/locatii/drumul-taberei" class="link">Drumul Taberei</NuxtLink> și
         <NuxtLink to="/locatii/straulesti" class="link">Străulești</NuxtLink>.
       </p>
+      <p class="offer">{{ FIRST_LESSON_FREE }} Vezi cum e, apoi te hotărăști.</p>
       <div class="actions">
         <NuxtLink to="/cursuri" class="btn btn-primary">Vezi cursurile</NuxtLink>
         <!-- Moves to `/proba` (E20/S2) when the booking form opens; see `shared/parked-pages.ts`. -->
@@ -143,6 +144,7 @@ import { useReveal } from "~/composables/useReveal";
 import { useSeo } from "~/composables/useSeo";
 import { useJsonLd } from "~/composables/useJsonLd";
 import { SCHOOL_PHONE, SCHOOL_PHONE_HREF } from "#shared/school";
+import { FIRST_LESSON_FREE } from "#shared/courses";
 import { pageSeo } from "#shared/seo";
 import { GOOGLE_REVIEWS, GOOGLE_REVIEWS_HREF, TESTIMONIALS } from "#shared/testimonials";
 import { schoolGraph, webPageNode } from "#shared/structured-data";
