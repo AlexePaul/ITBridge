@@ -93,6 +93,16 @@ export async function openContext(browser, { device, stack }) {
     new MutationObserver(look).observe(document, { childList: true, subtree: true });
   });
 
+  // A build file the browser asked for and did not get, with the network's reason: "Failed to fetch
+  // dynamically imported module" says which screen stayed empty and never why. On the context, not
+  // the page: the service worker makes most of these requests, and only its own carries the reason.
+  context.on("requestfailed", (request) => {
+    if (!new URL(request.url()).pathname.startsWith("/_nuxt/")) return;
+    const reason = request.failure()?.errorText ?? "no reason given";
+    const asker = request.serviceWorker() ? "the service worker" : "the page";
+    console.log(`${device}: lost ${request.url()}, asked by ${asker}: ${reason}`);
+  });
+
   context.on("page", (page) => {
     const busy = new Set();
     inFlight.set(page, busy);
