@@ -125,6 +125,20 @@ const STATIC_PAGES: PageSeo[] = [
     priority: 0.7,
   },
   {
+    path: "/pentru-scoli",
+    // The phrase a teacher types, and the one the two chains that already do this rank for:
+    // "atelier gratuit programare școala altfel". No brand suffix, for length.
+    title: "Atelier gratuit de programare de Școala altfel, în București",
+    description:
+      "Pentru învățători și profesori: atelier gratuit de programare pentru clasa ta, de Școala " +
+      "altfel sau de Săptămâna verde. Venim la școală, în Sectorul 6 și Sectorul 1.",
+    summary:
+      "Atelierul gratuit de programare pe care școala îl ține în școli, de Școala altfel sau de " +
+      "Săptămâna verde: cum decurge și formularul prin care îl cere un profesor.",
+    priority: 0.7,
+    updated: "2027-01-02",
+  },
+  {
     path: "/proba",
     title: "Lecție de probă gratuită | IT Bridge School",
     description:
@@ -205,7 +219,7 @@ const LEGAL_PAGES: PageSeo[] = [
       "Google și cum o oprești, ce ne poți cere.",
     summary: "Ce date folosește site-ul public și cum oprești harta Google.",
     priority: 0.2,
-    updated: "2027-01-01",
+    updated: "2027-01-02",
   },
   {
     path: "/termeni",

@@ -816,6 +816,12 @@ Pagina: `apps/web/app/pages/locatii/straulesti.vue`
 
 Nu face nicio cerere către API.
 
+### `/pentru-scoli` — Pentru școli
+
+Pagina: `apps/web/app/pages/pentru-scoli.vue`
+
+Nu face nicio cerere către API.
+
 ### `/proba` — Lecție de probă
 
 Pagina: `apps/web/app/pages/proba.vue`

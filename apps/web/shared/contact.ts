@@ -10,9 +10,14 @@ import { z } from "zod";
  * post to it without ever loading the page.
  */
 
+/**
+ * The workshop is what the form on `/pentru-scoli` sends under (`shared/workshop.ts`); it is in
+ * the list here too, for the teacher who reaches the contact page first.
+ */
 export const CONTACT_SUBJECTS = [
   "Întrebare despre cursuri",
   "Înscriere",
+  "Atelier gratuit pentru o clasă",
   "Parteneriat",
   "Feedback",
   "Altele",
