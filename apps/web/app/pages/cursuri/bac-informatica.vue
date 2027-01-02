@@ -169,7 +169,7 @@ const faq = [
     answer:
       `Individual, ${BAC_INDIVIDUAL_PRICE} lei pentru o ședință de ${BAC_INDIVIDUAL_HOURS} ore. ` +
       `În grupă mică, atunci când se formează una, ${PRICE_ONE_CHILD} lei pe lună, ca la orice ` +
-      `alt nivel. Prețuri verificate în ${updated}.`,
+      `alt nivel. Lecția gratuită de la celelalte niveluri nu se aplică aici. Prețuri verificate în ${updated}.`,
   },
 ];
 
