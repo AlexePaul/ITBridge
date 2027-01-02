@@ -160,7 +160,7 @@
               class="input"
               rows="3"
               name="notes"
-              placeholder="Câți elevi sunt, dacă școala are laborator de informatică…"
+              placeholder="De exemplu, câți elevi sunt în clasă"
               :aria-invalid="Boolean(errors.notes)"
               :aria-describedby="errors.notes ? 'workshop-notes-error' : undefined"
             ></textarea>
@@ -324,7 +324,7 @@ const faq = [
   },
   {
     question: "Unde se ține atelierul?",
-    answer: "La școala ta, în laboratorul de informatică.",
+    answer: "La școala ta, chiar în sala voastră de clasă.",
   },
   {
     question: "La ce școli ajungeți?",
