@@ -44,6 +44,11 @@
         Despre copil ne ajunge vârsta și ce îl interesează. Numele lui nu e nevoie să îl scrii.
       </p>
       <p class="body-text measure-wide">
+        Dacă ești profesor și ne ceri
+        <NuxtLink to="/pentru-scoli" class="link">un atelier pentru clasa ta</NuxtLink>, ne mai
+        scrii școala și clasa. Numele elevilor nu ne trebuie.
+      </p>
+      <p class="body-text measure-wide">
         Dacă ne scrii pe WhatsApp, se aplică și regulile WhatsApp.
       </p>
     </section>
@@ -88,7 +93,8 @@ import { useRuntimeConfig } from "#imports";
 /**
  * What the public site does with a visitor's data, short enough to be read.
  *
- * Every sentence is something the code does today: `server/api/contact.post.ts` for the form,
+ * Every sentence is something the code does today: `server/api/contact.post.ts` for both forms
+ * (the contact page's and the one on `/pentru-scoli`, which sends through the same route),
  * `MapEmbed` for the map, and `pnpm test:privacy` for "no cookies of ours". Change one of those and
  * this page changes with it. Providers are named by what they do, which GDPR art. 13 allows; Google
  * is named because the reader chooses about its map. It is about the site only; the full policies in `docs/legal/`, which

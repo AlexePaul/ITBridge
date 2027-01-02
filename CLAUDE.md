@@ -1360,6 +1360,10 @@ network. Pe Vercel ruta se deployează ca funcție serverless lângă site, deci
 
 Schema e una singură, în `apps/web/shared/contact.ts`, validată în ambele părți: în pagină ca să
 apară eroarea sub câmp, în rută fiindcă ruta e publică și oricine poate posta pe ea direct.
+**Formularul de pe `/pentru-scoli` trimite prin aceeași rută** (2 ianuarie 2027): o învățătoare cere
+acolo un atelier gratuit pentru clasa ei, iar cererea pleacă drept mesaj de contact cu subiectul
+atelierului (`workshopAsContactMessage` din `shared/workshop.ts`, unde stau și faptele atelierului).
+Nu are rută proprie: o a doua cale de trimitere ar fi o a doua cheie de păzit.
 `CONTACT_FROM` trebuie să fie pe un domeniu verificat în Resend, altfel fiecare trimitere pică cu
 403 — iar o cheie de trimitere restricționată nu poate interoga `/domains` ca să-ți spună asta
 dinainte. Ambele variabile sunt în `turbo.json`, la `globalEnv`, și trebuie setate și în Vercel.

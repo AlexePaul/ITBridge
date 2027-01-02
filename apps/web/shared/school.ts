@@ -79,6 +79,15 @@ export function schoolWhatsapp(text?: string): string {
 export const SCHOOL_WHATSAPP_HREF = schoolWhatsapp(
   "Bună ziua! Aș dori informații despre cursurile pentru copii."
 );
+/**
+ * The same chat as a teacher opens it, from `/pentru-scoli`: whoever answers should see from the
+ * first line that this one is a school asking for a workshop, not a parent asking about courses.
+ * Here, and not beside the rest of the workshop in `workshop.ts`, because the header reads it on
+ * every page and that file brings the form's validation with it.
+ */
+export const SCHOOL_WHATSAPP_WORKSHOP_HREF = schoolWhatsapp(
+  "Bună ziua! Aș dori un atelier gratuit de programare pentru clasa mea."
+);
 export const SCHOOL_EMAIL = "office@itbridgeschool.com";
 
 /** The company behind the school, which answers for the data left on the site. */
