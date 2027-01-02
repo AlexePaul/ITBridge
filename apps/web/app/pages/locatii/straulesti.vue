@@ -108,7 +108,7 @@
         <div class="entry">
           <h3 class="sub-title">Cât costă</h3>
           <p class="body-text">
-            <strong>{{ FIRST_LESSON_FREE }}</strong> Apoi, {{ PRICE_ONE_CHILD }} lei pe lună pentru
+            <strong>{{ FIRST_LESSON_TERMS }}</strong> Apoi, {{ PRICE_ONE_CHILD }} lei pe lună pentru
             un copil. {{ PRICE_TWO_CHILDREN }} lei pe lună pentru doi copii din aceeași familie,
             adică {{ PRICE_PER_SIBLING }} lei fiecare. Un modul durează 6–8 săptămâni.
           </p>
@@ -160,6 +160,7 @@ import {
 } from "#shared/school";
 import {
   FIRST_LESSON_FREE,
+  FIRST_LESSON_TERMS,
   PRICE_ONE_CHILD,
   PRICE_PER_SIBLING,
   PRICE_TWO_CHILDREN,

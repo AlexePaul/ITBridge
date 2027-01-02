@@ -149,8 +149,11 @@ export const SESSION_HOURS = 1.5;
 export const MODULE_WEEKS_MIN = 6;
 export const MODULE_WEEKS_MAX = 8;
 
-/** True for everybody and at every level (Paul, 2 January 2027). Said the same way everywhere. */
+/** True for everybody, at every level but Bacalaureat prep (Paul, 2 January 2027). */
 export const FIRST_LESSON_FREE = "Prima lecție e gratuită.";
+/** The same with its exception: wherever the levels or the prices are listed. */
+export const FIRST_LESSON_TERMS =
+  "Prima lecție e gratuită, mai puțin la pregătirea pentru Bacalaureat.";
 
 /**
  * Bacalaureat prep is the one level that is mostly taught one-to-one, and it is
