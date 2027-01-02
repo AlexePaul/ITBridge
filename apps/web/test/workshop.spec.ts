@@ -3,6 +3,7 @@ import { CONTACT_SUBJECTS, HONEYPOT_FIELD, contactMessageSchema } from "../share
 import { PUBLIC_PAGES } from "../shared/seo";
 import { SCHOOL_WHATSAPP_HREF, SCHOOL_WHATSAPP_WORKSHOP_HREF } from "../shared/school";
 import {
+  WORKSHOP_ROOMS,
   WORKSHOP_SECTORS,
   WORKSHOP_SUBJECT,
   workshopAsContactMessage,
@@ -89,8 +90,9 @@ describe("the workshop request, among the rest of the site", () => {
     expect(workshopFieldOf("subject")).toBeNull();
   });
 
-  it("names the sectors of the two rooms", () => {
+  it("names the two rooms and their sectors", () => {
     expect(WORKSHOP_SECTORS).toBe("Sectorul 6 și Sectorul 1");
+    expect(WORKSHOP_ROOMS).toBe("Drumul Taberei și Străulești");
   });
 
   it("opens the same chat as the rest of the site, with a teacher's first line", () => {

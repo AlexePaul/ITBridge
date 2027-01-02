@@ -32,6 +32,11 @@ export const WORKSHOP_SECTORS = SCHOOL_LOCATIONS.map((location) =>
   location.district.replace("Sector ", "Sectorul ")
 ).join(" și ");
 
+/** "Drumul Taberei și Străulești", the two rooms by the names their neighbourhoods go by. */
+export const WORKSHOP_ROOMS = SCHOOL_LOCATIONS.map((location) => location.neighbourhood).join(
+  " și "
+);
+
 /** The subject the request arrives under, one of `CONTACT_SUBJECTS`. */
 export const WORKSHOP_SUBJECT =
   "Atelier gratuit pentru o clasă" satisfies ContactMessage["subject"];

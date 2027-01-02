@@ -128,10 +128,11 @@ const STATIC_PAGES: PageSeo[] = [
     path: "/pentru-scoli",
     // The phrase a teacher types, and the one the two chains that already do this rank for:
     // "atelier gratuit programare școala altfel". No brand suffix, for length.
-    title: "Atelier gratuit de programare de Școala altfel, în București",
+    title: "Atelier gratuit de programare pentru Școala altfel, București",
+    // Under 155 characters, so the two sectors survive the cut on a desktop result.
     description:
-      "Pentru învățători și profesori: atelier gratuit de programare pentru clasa ta, de Școala " +
-      "altfel sau de Săptămâna verde. Venim la școală, în Sectorul 6 și Sectorul 1.",
+      "Atelier gratuit de programare pentru clasa ta, de Școala altfel sau de Săptămâna verde. " +
+      "Venim la școală, în Sectorul 6 și Sectorul 1.",
     summary:
       "Atelierul gratuit de programare pe care școala îl ține în școli, de Școala altfel sau de " +
       "Săptămâna verde: cum decurge și formularul prin care îl cere un profesor.",

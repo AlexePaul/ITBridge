@@ -90,6 +90,7 @@
                 name="name"
                 autocomplete="name"
                 placeholder="ex. Maria Ionescu"
+                aria-required="true"
                 :aria-invalid="Boolean(errors.name)"
                 :aria-describedby="errors.name ? 'workshop-name-error' : undefined"
               />
@@ -107,6 +108,7 @@
                 name="reply"
                 autocomplete="tel"
                 placeholder="ex. 07xx xxx xxx"
+                aria-required="true"
                 :aria-invalid="Boolean(errors.reply)"
                 :aria-describedby="errors.reply ? 'workshop-reply-error' : undefined"
               />
@@ -123,8 +125,9 @@
               class="input"
               type="text"
               name="school"
-              autocomplete="organization"
+              autocomplete="off"
               placeholder="ex. Școala nr. 100, clasa a III-a B"
+              aria-required="true"
               :aria-invalid="Boolean(errors.school)"
               :aria-describedby="errors.school ? 'workshop-school-error' : undefined"
             />
@@ -133,7 +136,7 @@
             </p>
           </div>
           <div class="field">
-            <label for="workshop-when">Când ar fi, dacă știi deja</label>
+            <label for="workshop-when">În ce săptămână, dacă știi deja</label>
             <input
               id="workshop-when"
               v-model="form.when"
@@ -225,7 +228,7 @@
     <section class="section-close" data-reveal>
       <h2 class="block-title">Ești părinte?</h2>
       <p class="body-text measure-wide">
-        Cursurile pentru copii se țin la sălile noastre din Drumul Taberei și Străulești.
+        Cursurile pentru copii se țin la sălile noastre din {{ WORKSHOP_ROOMS }}.
         {{ FIRST_LESSON_FREE }}
       </p>
       <div class="actions">
@@ -263,6 +266,7 @@ import {
   SCHOOL_PROGRAMMES_YEAR,
   WORKSHOP_CLASSES,
   WORKSHOP_MINUTES,
+  WORKSHOP_ROOMS,
   WORKSHOP_SECTORS,
   workshopAsContactMessage,
   workshopFieldErrorsOf,
@@ -309,17 +313,17 @@ const steps = [
 // Shown on the page and carried in the structured data, as on the courses page.
 const faq = [
   {
-    question: "Cât costă?",
+    question: "Cât costă atelierul?",
     answer: "Nimic. Atelierul e gratuit pentru școală, pentru profesor și pentru părinți.",
   },
   {
-    question: "Pentru ce clase e?",
+    question: "Pentru ce clase e atelierul?",
     answer:
       `Pentru orice clasă, ${WORKSHOP_CLASSES}. Potrivim atelierul cu vârsta: cei mici desenează ` +
       "și construiesc pe calculator, iar de la clasa a III-a elevii își fac primul joc în Scratch.",
   },
   {
-    question: "Unde se ține?",
+    question: "Unde se ține atelierul?",
     answer:
       "La școală, în laboratorul de informatică. Dacă școala nu are laborator, scrie-ne oricum " +
       "și căutăm împreună o variantă.",
@@ -327,8 +331,8 @@ const faq = [
   {
     question: "La ce școli ajungeți?",
     answer:
-      `La școli din ${WORKSHOP_SECTORS}, aproape de sălile noastre din Drumul Taberei și ` +
-      "Străulești. Dacă școala ta e în altă zonă din București, întreabă-ne.",
+      `La școli din ${WORKSHOP_SECTORS}, aproape de sălile noastre din ${WORKSHOP_ROOMS}. ` +
+      "Dacă școala ta e în altă zonă din București, întreabă-ne.",
   },
   {
     question: "Cine ține atelierul?",
