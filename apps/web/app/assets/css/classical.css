@@ -547,6 +547,15 @@ h2.kicker:not(:has(+ .section-title)) {
   margin: 20px 0 0;
 }
 
+/* The one sentence of a first screen a parent should leave with. */
+.offer {
+  font-size: clamp(18px, 1.8vw, 21px);
+  line-height: 1.5;
+  font-weight: 600;
+  margin: 16px 0 0;
+  text-wrap: balance;
+}
+
 .body-text {
   font-size: 17px;
   line-height: 1.55;
@@ -1684,6 +1693,7 @@ article > .section {
 }
 
 .lede + .note,
+.offer + .note,
 .btn + .note {
   margin-top: 14px;
 }

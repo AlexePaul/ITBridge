@@ -9,6 +9,7 @@
         Bucureștii Noi. Aceleași șase niveluri de programare ca la Drumul Taberei, de la clasa 0
         până la pregătirea pentru Bacalaureat, în grupe mici, cu o ședință de 1,5 ore pe săptămână.
       </p>
+      <p class="offer">{{ FIRST_LESSON_FREE }} Vezi cum e, apoi te hotărăști.</p>
       <p class="note">Actualizat: {{ CONTENT_UPDATED }}</p>
       <div class="actions">
         <a :href="SCHOOL_PHONE_HREF" class="btn btn-primary tnum">{{ SCHOOL_PHONE }}</a>
@@ -107,9 +108,9 @@
         <div class="entry">
           <h3 class="sub-title">Cât costă</h3>
           <p class="body-text">
-            {{ PRICE_ONE_CHILD }} lei pe lună pentru un copil. {{ PRICE_TWO_CHILDREN }} lei pe lună
-            pentru doi copii din aceeași familie, adică {{ PRICE_PER_SIBLING }} lei fiecare. Un
-            modul durează 6–8 săptămâni.
+            <strong>{{ FIRST_LESSON_FREE }}</strong> Apoi, {{ PRICE_ONE_CHILD }} lei pe lună pentru
+            un copil. {{ PRICE_TWO_CHILDREN }} lei pe lună pentru doi copii din aceeași familie,
+            adică {{ PRICE_PER_SIBLING }} lei fiecare. Un modul durează 6–8 săptămâni.
           </p>
           <p class="body-text">
             Aceleași prețuri ca la
@@ -157,7 +158,12 @@ import {
   SCHOOL_PHONE,
   SCHOOL_PHONE_HREF,
 } from "#shared/school";
-import { PRICE_ONE_CHILD, PRICE_PER_SIBLING, PRICE_TWO_CHILDREN } from "#shared/courses";
+import {
+  FIRST_LESSON_FREE,
+  PRICE_ONE_CHILD,
+  PRICE_PER_SIBLING,
+  PRICE_TWO_CHILDREN,
+} from "#shared/courses";
 import { CONTENT_UPDATED, pageSeo } from "#shared/seo";
 import {
   breadcrumbNode,
