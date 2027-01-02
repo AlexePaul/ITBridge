@@ -15,7 +15,7 @@
         pe calculator până la C++, olimpiade și Bacalaureat. Un modul durează 6–8 săptămâni, cu o
         ședință de 1,5 ore pe săptămână, în grupe mici.
       </p>
-      <p class="offer">{{ FIRST_LESSON_FREE }} Vezi cum e, apoi te hotărăști.</p>
+      <p class="offer">{{ FIRST_LESSON_TERMS }}</p>
       <p class="note">Actualizat: {{ updated }}</p>
     </section>
 
@@ -119,10 +119,10 @@
           </p>
         </div>
         <p class="body-text measure">
-          <strong>{{ FIRST_LESSON_FREE }}</strong> Apoi, {{ PRICE_ONE_CHILD }} lei pe lună pentru un
-          copil și {{ PRICE_TWO_CHILDREN }} lei pe lună pentru doi copii din aceeași familie, adică
-          {{ PRICE_PER_SIBLING }} lei fiecare. Prețul acoperă ședințele lunii și materialele de
-          curs. Aceleași prețuri la
+          <strong>{{ FIRST_LESSON_TERMS }}</strong> Apoi, {{ PRICE_ONE_CHILD }} lei pe lună pentru
+          un copil și {{ PRICE_TWO_CHILDREN }} lei pe lună pentru doi copii din aceeași familie,
+          adică {{ PRICE_PER_SIBLING }} lei fiecare. Prețul acoperă ședințele lunii și materialele
+          de curs. Aceleași prețuri la
           <NuxtLink to="/locatii/drumul-taberei" class="link">Drumul Taberei</NuxtLink> și la
           <NuxtLink to="/locatii/straulesti" class="link">Străulești</NuxtLink>.
         </p>
@@ -180,7 +180,7 @@ import { SCHOOL_LOCATIONS, SCHOOL_PHONE, SCHOOL_PHONE_HREF } from "#shared/schoo
 import {
   BAC_FORMAT_NOTE,
   COURSE_LEVELS,
-  FIRST_LESSON_FREE,
+  FIRST_LESSON_TERMS,
   ONLINE_NOTE,
   PRICE_ONE_CHILD,
   PRICE_PER_SIBLING,
@@ -280,7 +280,7 @@ const faq = [
     // the date it was checked, so the page can be told apart from an older copy.
     question: "Cât costă?",
     answer:
-      `${FIRST_LESSON_FREE} Apoi, ${PRICE_ONE_CHILD} lei pe lună pentru un copil și ${PRICE_TWO_CHILDREN} lei pe lună pentru ` +
+      `${FIRST_LESSON_TERMS} Apoi, ${PRICE_ONE_CHILD} lei pe lună pentru un copil și ${PRICE_TWO_CHILDREN} lei pe lună pentru ` +
       `doi copii din aceeași familie, adică ${PRICE_PER_SIBLING} lei fiecare. ` +
       `${BAC_FORMAT_NOTE} Prețuri verificate în ${updated}.`,
   },
